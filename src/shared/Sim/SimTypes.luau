@@ -50,6 +50,8 @@ export type Regiment = {
 	charging: boolean, -- set by Charge (7B.10)
 	chargeTargetId: number?,
 	chargeStartedAt: number?, -- for the charge cooldown
+	formingTo: SimFormation?, -- an ordered formation change in progress (7B.19)
+	formingUntil: number?,
 	withdrawing: boolean?, -- left melee by order; contact doesn't stop it until it is clear
 	charge: ChargeState?,
 	disorderedUntil: number, -- 7B.9

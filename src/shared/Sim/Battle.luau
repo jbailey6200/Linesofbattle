@@ -208,6 +208,9 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	state.time = state.tick * dt
 
 	Orders.apply(state, applyHits) -- 1
+	for _, r in state.regiments do
+		Orders.updateFormation(state, r)
+	end
 	Smoke.update(state.clouds, dt, state.time, state.weather, state.balance)
 	local ai = state.ai
 	if state.deploying then
@@ -230,7 +233,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	for _, r in state.regiments do -- 3
 		if r.moraleState == "Broken" then
 			Routing.step(state, r, dt)
-		elseif r.moraleState ~= "Spent" and r.charge == nil then
+		elseif r.moraleState ~= "Spent" and r.charge == nil and r.formingTo == nil then
 			local event = Movement.step(r, dt, state.balance, state.grid)
 			if event then
 				table.insert(state.events, event)

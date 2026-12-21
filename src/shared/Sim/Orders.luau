@@ -124,9 +124,48 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 	elseif order.kind == "Target" then
 		r.assignedTargetId = order.targetId
 	elseif order.kind == "Formation" then
-		r.formation = order.formation
-		r.files = Formations.defaultFiles(order.formation, r.startingStrength)
+		-- 7B.19: a change takes time, standing still, and into or out of Square disordered; the
+		-- new formation counts only once it is formed. Not while charging.
+		local to = order.formation
+		if r.charge ~= nil or to == (r.formingTo or r.formation) then
+			return
+		end
+		if r.formingTo ~= nil then -- a new order mid-change starts over from the current formation
+			r.formingTo, r.formingUntil = nil, nil
+			if to == r.formation then
+				return
+			end
+		end
+		local seconds = Orders.formationSeconds(r.formation, to)
+		local square = to == "Square" or r.formation == "Square"
+		Movement.halt(r)
+		table.clear(r.waypoints)
+		r.following = false
 		r.autoColumn = false
+		r.formingTo, r.formingUntil = to, state.time + seconds
+		if square then
+			Disorder.set(r, state.time, seconds)
+		end
+	end
+end
+
+-- 7B.19 change times (the Discipline skill comes with M2).
+function Orders.formationSeconds(from: string, to: string): number
+	if to == "Square" then
+		return if from == "Column" then 8 else 6
+	elseif from == "Square" then
+		return 5
+	end
+	return 6 -- Line <-> Column
+end
+
+-- Finishes a formation change whose time is up (tick step 1).
+function Orders.updateFormation(state: BattleState, r: Regiment)
+	local to = r.formingTo
+	if to ~= nil and state.time >= (r.formingUntil or 0) then
+		r.formation = to
+		r.files = Formations.defaultFiles(to, r.startingStrength)
+		r.formingTo, r.formingUntil = nil, nil
 	end
 end
 

@@ -139,5 +139,48 @@ return function(t: TestKit.Kit)
 			t.expect(s.inMelee[1]).toBe(nil) -- and it does get away
 			t.expect(r.z).toBeLessThan(30)
 		end)
+		t.it("6. forming square takes 6 s, disordered, and too late against horse 10 studs out", function()
+			local s = battle({ line(1, 1, 0, 0, 0) })
+			Battle.order(s, 1, { kind = "Formation", formation = "Square" })
+			run(s, 1)
+			local r = s.regiments[1]
+			t.expect(r.formation).toBe("Line")
+			t.expect(r.disorderedUntil).toBeGreaterThan(s.time + 5)
+			run(s, 58)
+			t.expect(r.formation).toBe("Line")
+			run(s, 2)
+			t.expect(r.formation).toBe("Square")
+			-- Square -> Line takes 5 s.
+			Battle.order(s, 1, { kind = "Formation", formation = "Line" })
+			run(s, 49)
+			t.expect(r.formation).toBe("Square")
+			run(s, 2)
+			t.expect(r.formation).toBe("Line")
+
+			local c = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 110, math.pi) })
+			c.regiments[2].holdFire = true
+			Battle.order(c, 1, { kind = "Charge", targetId = 2 })
+			local ordered = false
+			local seen = run(c, 60, function(_i: number, st: any)
+				local h = st.regiments[1]
+				if not ordered and h.charge and 110 - h.z < 10 then
+					Battle.order(st, 2, { kind = "Formation", formation = "Square" })
+					ordered = true
+				end
+			end)
+			t.expect(seen.bounce).toBe(nil)
+			t.expect(seen.impact).toBe(1)
+		end)
+
+		t.it("6. a charging regiment can't change formation mid-charge", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 55, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 1)
+			Battle.order(s, 1, { kind = "Formation", formation = "Square" })
+			run(s, 20)
+			t.expect(s.regiments[1].formation).toBe("Line")
+			t.expect(s.regiments[1].formingTo).toBe(nil)
+		end)
 	end)
 end
