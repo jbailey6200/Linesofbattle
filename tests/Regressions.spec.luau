@@ -182,5 +182,24 @@ return function(t: TestKit.Kit)
 			t.expect(s.regiments[1].formation).toBe("Line")
 			t.expect(s.regiments[1].formingTo).toBe(nil)
 		end)
+		t.it("7. neither infantry nor guns fire into a melee their own side is fighting", function()
+			local s = battle({
+				line(1, 1, 0, 0, 0),
+				line(2, 2, 0, 2, math.pi),
+				line(3, 1, -130, 2, math.pi / 2),
+				{ id = 4, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = -250, facing = 0 },
+			})
+			s.regiments[3].assignedTargetId = 2
+			local intoMelee = 0
+			for _ = 1, 400 do
+				for _, e in Battle.step(s) do
+					local shot = e.kind == "Volley" or e.kind == "RoundShot" or e.kind == "Canister"
+					if shot and (e :: any).to == 2 and s.inMelee[2] and s.meleeSides[2][1] then
+						intoMelee += 1
+					end
+				end
+			end
+			t.expect(intoMelee).toBe(0)
+		end)
 	end)
 end

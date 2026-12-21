@@ -6,7 +6,7 @@
 	Target choice follows 7B.2 (see Targeting.update). Auto-face: when the target, or with no target
 	the nearest visible enemy in range, is outside the ±35° arc, a standing regiment turns toward it at
 	wheel speed, unless it is set to Hold facing or its player gave a facing in the last 10 s.
-	Not yet: "never fire at an enemy in melee with a friend" (comes with Melee).
+	Nobody fires at an enemy in melee with one of its own side (state.meleeSides, set at contact).
 ]]
 
 local Arcs = require("./Arcs")
@@ -21,6 +21,12 @@ local Targeting = {}
 
 function Targeting.canBeTargeted(target: Regiment): boolean
 	return target.moraleState ~= "Broken" and target.moraleState ~= "Spent" and RegimentSim.isAlive(target)
+end
+
+-- Is e in melee with a regiment of `side`? Then that side must not fire into the melee.
+function Targeting.inFriendlyMelee(state: BattleState, side: number, e: Regiment): boolean
+	local sides = state.meleeSides[e.id]
+	return sides ~= nil and sides[side] == true
 end
 
 -- Sight, footprints and ground live in Visibility.luau; re-exported here for callers.
@@ -67,7 +73,12 @@ end
 
 -- Alive, targetable, in range and in sight (any angle)?
 local function reachable(state: BattleState, r: Regiment, e: Regiment?, maxRange: number): boolean
-	if e == nil or e.side == r.side or not Targeting.canBeTargeted(e) then
+	if
+		e == nil
+		or e.side == r.side
+		or not Targeting.canBeTargeted(e)
+		or Targeting.inFriendlyMelee(state, r.side, e)
+	then
 		return false
 	end
 	local cx, cz = RegimentSim.center(e)
@@ -134,6 +145,9 @@ function Targeting.update(state: BattleState, r: Regiment, maxRange: number): (R
 
 	-- 1 Assigned.
 	local assigned = byId(state, r.assignedTargetId)
+	if assigned and Targeting.inFriendlyMelee(state, r.side, assigned) then
+		return settle(nil) -- keep the order, but hold while friends are fighting it
+	end
 	if r.assignedTargetId ~= nil then
 		if reachable(state, r, assigned, maxRange) then
 			return settle(assigned)

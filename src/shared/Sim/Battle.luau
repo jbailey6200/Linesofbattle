@@ -66,6 +66,7 @@ function Battle.new(config: Config): BattleState
 		weather = config.weather,
 		losCache = {},
 		inMelee = {},
+		meleeSides = {},
 		deploying = false,
 		spawns = config.spawns,
 		ai = config.ai,
@@ -172,6 +173,7 @@ end
 
 local function markContacts(state: BattleState)
 	local inMelee: { [number]: boolean } = {}
+	local sides: { [number]: { [number]: boolean } } = {}
 	local list = state.regiments
 	for i = 1, #list do
 		for j = i + 1, #list do
@@ -179,6 +181,10 @@ local function markContacts(state: BattleState)
 			if a.side ~= b.side and Melee.inContact(a, b, state.balance) then
 				inMelee[a.id] = true
 				inMelee[b.id] = true
+				sides[a.id] = sides[a.id] or {}
+				sides[a.id][b.side] = true
+				sides[b.id] = sides[b.id] or {}
+				sides[b.id][a.side] = true
 				stopAt(a, b)
 				stopAt(b, a)
 			end
@@ -190,6 +196,7 @@ local function markContacts(state: BattleState)
 		end
 	end
 	state.inMelee = inMelee
+	state.meleeSides = sides
 end
 
 -- The officer's checked position for a regiment in Follow mode (8.7), from the server each tick.

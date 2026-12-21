@@ -59,7 +59,7 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 	local best: Choice? = nil
 	local bestDist = math.huge
 	for _, e in state.regiments do
-		if e.side ~= r.side and Targeting.canBeTargeted(e) then
+		if e.side ~= r.side and Targeting.canBeTargeted(e) and not Targeting.inFriendlyMelee(state, r.side, e) then
 			local cx, cz = RegimentSim.center(e)
 			local d = RegimentSim.distance(gx, gz, cx, cz)
 			local onHill = Targeting.ground(state, gx, gz) - Targeting.ground(state, cx, cz) >= balance.height.hill
