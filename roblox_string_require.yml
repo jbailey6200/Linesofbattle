@@ -1,0 +1,9 @@
+---
+# Selene 0.27's roblox std only allows require(ModuleScript | number). Roblox now also takes
+# string paths ("./Sibling"), which Sim modules use (docs/decisions.md D7).
+base: roblox
+name: roblox_string_require
+globals:
+  require:
+    args:
+      - type: any

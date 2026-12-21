@@ -1,4 +1,4 @@
-std = "roblox"
+std = "roblox_string_require"
 
 [lints]
 undefined_variable = "deny"

@@ -19,9 +19,13 @@
 	M0 covers Line and Column. Square, Loose, Wedge and artillery arrive with M1/M2.
 ]]
 
+-- Sim modules require siblings by relative string path; this works the same in Lune and Roblox
+-- (docs/decisions.md D7).
+local Vec2 = require("./Vec2")
+
 local Formations = {}
 
-export type Vec2 = { x: number, z: number }
+export type Vec2 = Vec2.Vec2
 export type FormationName = "Line" | "Column"
 
 Formations.FILE_SPACING = 2.5
@@ -100,7 +104,7 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 		local members = fileMembers[occupied[column]]
 		local x = (column - 1 - centerOffset) * fileSpacing
 		for rank = 1, #members do
-			positions[members[rank]] = { x = x, z = (rank - 1) * rankSpacing }
+			positions[members[rank]] = Vec2.new(x, (rank - 1) * rankSpacing)
 		end
 	end
 
@@ -108,10 +112,10 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 	local bearerZ = ranks * rankSpacing
 	local halfGap = Formations.BEARER_HALF_GAP
 	if aliveMask[strength + 1] then
-		positions[strength + 1] = { x = -halfGap, z = bearerZ }
+		positions[strength + 1] = Vec2.new(-halfGap, bearerZ)
 	end
 	if aliveMask[strength + 2] then
-		positions[strength + 2] = { x = halfGap, z = bearerZ }
+		positions[strength + 2] = Vec2.new(halfGap, bearerZ)
 	end
 
 	return positions
