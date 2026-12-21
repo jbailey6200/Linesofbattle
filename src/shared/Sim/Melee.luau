@@ -122,6 +122,12 @@ function Melee.expected(a: Regiment, b: Regiment, now: number, balance: Balance,
 		return 0
 	end
 	local direct, wrap = Melee.engaged(a, b, balance)
+	-- Wrapping (7B.11) is the wider attacker's extra files bending round; a regiment that is itself
+	-- hit in the flank or rear fights only with the men who face the enemy, and none wrap.
+	local _, ownBand = bandMult(b, a, balance)
+	if ownBand ~= "Front" then
+		wrap = 0
+	end
 	local flank = bandMult(a, b, balance)
 	local m = balance.melee
 	local def = if b.formation == "Square" and a.role == "Cavalry" then m.squareVsCavalry else 1

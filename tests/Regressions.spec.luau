@@ -2,6 +2,7 @@
 -- Regressions from the Dec 21 code audit (tools/audit-dec21 on branch audit-dec21): one spec per fix.
 local Battle = require("../src/shared/Sim/Battle")
 local Interpolation = require("../src/shared/Net/Interpolation")
+local Melee = require("../src/shared/Sim/Melee")
 local Fixtures = require("./lib/Fixtures")
 local TestKit = require("./lib/TestKit")
 
@@ -135,7 +136,7 @@ return function(t: TestKit.Kit)
 			t.expect(morale - r.morale).toBeGreaterThan(9.9)
 			t.expect(r.disorderedUntil).toBeGreaterThan(s.time)
 			t.expect(strength - r.strength).toBeGreaterThan(-1) -- the free strike may kill none at small odds
-			run(s, 150)
+			run(s, 250) -- it wheels about first, then marches off
 			t.expect(s.inMelee[1]).toBe(nil) -- and it does get away
 			t.expect(r.z).toBeLessThan(30)
 		end)
@@ -224,6 +225,21 @@ return function(t: TestKit.Kit)
 			-- Every ticket lost since is a man of regiment 3, the one still fighting.
 			t.expect(afterSpent - s.tickets[2]).toBe(80 - s.regiments[3].strength)
 			t.expect(volleys).toBeGreaterThan(5)
+		end)
+
+		t.it("9. a regiment hit in the flank or rear fights back only with men facing, no wrap", function()
+			local function exchange(ax: number, az: number, af: number): (number, number)
+				local s = battle({ line(1, 1, ax, az, af), line(2, 2, 0, 0, 0) })
+				local a, b = s.regiments[1], s.regiments[2]
+				return Melee.expected(a, b, 99, B), Melee.expected(b, a, 99, B)
+			end
+			local frontA, frontB = exchange(0, 3, math.pi)
+			t.expect(frontA).toBeNear(frontB, 1e-9)
+			local flankA, flankB = exchange(-53, -1, math.pi / 2)
+			t.expect(flankA).toBeGreaterThan(flankB * 10)
+			local rearA, rearB = exchange(0, -9, 0)
+			t.expect(rearA).toBeGreaterThan(0.5)
+			t.expect(rearB).toBe(0)
 		end)
 	end)
 end
