@@ -1,0 +1,136 @@
+--!strict
+--[[
+	Formations
+	Slot positions per formation and strength (bible 7.2). Pure Luau, no Roblox APIs: the server uses it
+	for arcs, cover and round-shot paths, the client for drawing, so both agree on where every man stands.
+
+	Local regiment space, in studs:
+	  x  along the front, negative = left, the line is centered on x = 0
+	  z  depth, 0 = the front rank, positive = toward the rear
+
+	Slots: 1..strength are soldiers, the last two (strength + 1, strength + 2) are the flag bearers.
+	Soldier slot i starts at file (i - 1) % files, rank floor((i - 1) / files).
+
+	Closing ranks: inside each file the living men step forward to fill the front ranks, keeping their
+	order. A file with nobody alive is dropped and the remaining files close toward the center, so a
+	shrinking line gets narrower, not gappy. The client eases men to the new layout over 1.5 s; the
+	server uses it at once.
+
+	M0 covers Line and Column. Square, Loose, Wedge and artillery arrive with M1/M2.
+]]
+
+local Formations = {}
+
+export type Vec2 = { x: number, z: number }
+export type FormationName = "Line" | "Column"
+
+Formations.FILE_SPACING = 2.5
+Formations.RANK_SPACING = 2.5
+Formations.BEARERS = 2
+-- Bearers stand this far either side of the center line.
+Formations.BEARER_HALF_GAP = 1.25
+
+local SUPPORTED: { [string]: boolean } = { Line = true, Column = true }
+
+--[[
+	Files a formation starts with for a given strength (bible 7.2):
+	  Line: strength / 2 (two ranks: 40 files for 80 men, 20 for 40)
+	  Column: 10 ranks deep (8 files for 80 men, 4 for 40, 3 for 30)
+]]
+function Formations.defaultFiles(formation: FormationName, strength: number): number
+	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
+	assert(strength >= 1, "Formations: strength must be at least 1")
+	if formation == "Line" then
+		return math.ceil(strength / 2)
+	end
+	return math.ceil(strength / 10)
+end
+
+-- Total slots for a strength, bearers included.
+function Formations.slotCount(strength: number): number
+	return strength + Formations.BEARERS
+end
+
+-- A full alive mask (every slot alive) for a strength.
+function Formations.fullMask(strength: number): { boolean }
+	local mask = table.create(strength + Formations.BEARERS, true)
+	return mask
+end
+
+--[[
+	layout(formation, files, aliveMask) -> positions
+	aliveMask has one entry per slot (soldiers then the two bearers). positions[i] is slot i's
+	position, or nil when slot i is dead. Iterate it with a numeric for over 1..#aliveMask.
+]]
+function Formations.layout(formation: FormationName, files: number, aliveMask: { boolean }): { [number]: Vec2 }
+	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
+	local slots = #aliveMask
+	local strength = slots - Formations.BEARERS
+	assert(strength >= 1, "Formations: aliveMask needs at least one soldier and two bearers")
+	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
+
+	local fileSpacing = Formations.FILE_SPACING
+	local rankSpacing = Formations.RANK_SPACING
+	local ranks = math.ceil(strength / files)
+
+	-- Living men per file, in rank order (front first). Arrays only, for determinism.
+	local fileMembers: { { number } } = table.create(files)
+	for f = 1, files do
+		fileMembers[f] = {}
+	end
+	for i = 1, strength do
+		if aliveMask[i] then
+			local f = (i - 1) % files + 1
+			table.insert(fileMembers[f], i)
+		end
+	end
+
+	-- Files that still have someone in them, left to right.
+	local occupied: { number } = {}
+	for f = 1, files do
+		if #fileMembers[f] > 0 then
+			table.insert(occupied, f)
+		end
+	end
+
+	local positions: { [number]: Vec2 } = {}
+	local liveFiles = #occupied
+	local centerOffset = (liveFiles - 1) / 2
+	for column = 1, liveFiles do
+		local members = fileMembers[occupied[column]]
+		local x = (column - 1 - centerOffset) * fileSpacing
+		for rank = 1, #members do
+			positions[members[rank]] = { x = x, z = (rank - 1) * rankSpacing }
+		end
+	end
+
+	-- Bearers: at the center, one step behind the formation's rear rank.
+	local bearerZ = ranks * rankSpacing
+	local halfGap = Formations.BEARER_HALF_GAP
+	if aliveMask[strength + 1] then
+		positions[strength + 1] = { x = -halfGap, z = bearerZ }
+	end
+	if aliveMask[strength + 2] then
+		positions[strength + 2] = { x = halfGap, z = bearerZ }
+	end
+
+	return positions
+end
+
+-- Front width in studs of a layout (0 when one file or fewer is left).
+function Formations.width(positions: { [number]: Vec2 }, slots: number): number
+	local minX, maxX = math.huge, -math.huge
+	for i = 1, slots - Formations.BEARERS do
+		local p = positions[i]
+		if p then
+			minX = math.min(minX, p.x)
+			maxX = math.max(maxX, p.x)
+		end
+	end
+	if minX > maxX then
+		return 0
+	end
+	return maxX - minX
+end
+
+return Formations
