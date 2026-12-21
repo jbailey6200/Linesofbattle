@@ -55,3 +55,18 @@ Same seeds 1..100, no balance retuned:
 
 Only the guns-v-horse duel moved (27-72 → 40-60): the AI horse no longer lands repeated or
 routed charges.
+
+## After the audit fixes, group 2 (melee contact, formation times, no fire into melee, spent, wrap, morale cap, AI hold fire, waypoints, battery Target, rivers, poses), 2026-12-21
+
+Same seeds 1..100, no balance retuned:
+
+| Scenario | Side 1 wins | Side 2 wins | Draws | Avg length | Avg losses (1 / 2) | Tickets within 30% |
+|---|---|---|---|---|---|---|
+| 1v1 line | 45 | 55 | 0 | 624 s | 57.7 / 56.2 | 41% |
+| 2v2 line + horse (mirror) | 45 | 55 | 0 | 883 s | 62.6 / 59.4 | 47% |
+| line + 5 guns v line + horse | 77 | 23 | 0 | 554 s | 53.4 / 92.0 | 17% |
+
+Guns v horse swung back to the guns (40-60 → 77-23). Likely causes: a horse that rides into a line
+now stops at contact, squares take 6 s to form (so both sides' horse lands more), guns no longer
+fire into their own side's melee, and a regiment hit in the flank no longer wraps. Not retuned, as
+asked; the cavalry balance needs another look against these rules.
