@@ -4,8 +4,9 @@
 	A thin wrapper: the rules live in Shared/Sim/Battle, which gets the secret Balance table from
 	ServerStorage. Each tick hands the state to ReplicationService for snapshots and events.
 
-	M1: until MatchService exists (M3), start() opens a prototype battle, 1 v 1 line infantry on flat
-	ground, both lines ordered forward, so clients have something to watch.
+	M1: until MatchService exists (M3), start() opens a prototype battle on flat ground: 1 v 1 line
+	infantry ordered forward, plus a red battery off the blue line's flank, so clients have something
+	to watch (volleys, raking round shot, ragdolls).
 ]]
 
 local RunService = game:GetService("RunService")
@@ -78,7 +79,18 @@ local function prototype()
 	BattleService.startBattle({
 		{ id = 1, side = 1, strength = 80, x = 0, z = -110, facing = 0 },
 		{ id = 2, side = 2, strength = 80, x = 0, z = 110, facing = math.pi },
-	})
+		-- A battery off the blue line's flank, to rake it (and show cannonballs and ragdolls).
+		{
+			id = 3,
+			side = 1,
+			role = "Artillery",
+			strength = 20,
+			guns = 5,
+			x = 120,
+			z = 61,
+			facing = -math.pi / 2,
+		},
+	} :: any)
 	Battle.order(state, 1, { kind = "Move", x = 0, z = -60 })
 	Battle.order(state, 2, { kind = "Move", x = 0, z = 60 })
 end

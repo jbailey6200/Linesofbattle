@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 
@@ -23,6 +24,16 @@ local NEAR, MID = 120, 350
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
 local STEP_HZ = 1.6
+-- Cannonball ragdolls (cosmetic): near/mid LOD only, at most 16 at once on PC (8 on phones), frozen
+-- after 6 s or when a newer one needs the slot, oldest first.
+local RAGDOLL_CAP_PC, RAGDOLL_CAP_PHONE = 16, 8
+local RAGDOLL_SECONDS = 6
+
+type Pending = { view: RegimentView.View, slot: number, at: number, dirX: number, dirZ: number }
+type Active = { rig: any, endsAt: number }
+local pendingBalls: { Pending } = {}
+local activeRagdolls: { Active } = {}
+local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
 local views: { RegimentView.View } = {}
 local byId: { [number]: RegimentView.View } = {}
@@ -35,7 +46,86 @@ local function nearBudget(): number
 	return if UserInputService.PreferredInput == Enum.PreferredInput.Touch then NEAR_BUDGET_PHONE else NEAR_BUDGET_PC
 end
 
+local function isPhone(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+local function freezeOldest()
+	local a = table.remove(activeRagdolls, 1)
+	if a then
+		Ragdoll.freeze(a.rig)
+		ragdollStats.frozen += 1
+	end
+end
+
+--[[
+	A cannonball from (gx, gz) moving along heading will kill these slots of a regiment: each man
+	ragdolls when the ball reaches him (ballSpeed studs/s), if he is within the near/mid LOD.
+]]
+function SoldierRenderer.ballKills(
+	regimentId: number,
+	slots: { number },
+	gx: number,
+	gz: number,
+	heading: number,
+	ballSpeed: number
+)
+	local v = byId[regimentId]
+	if v == nil then
+		return
+	end
+	local dirX, dirZ = math.sin(heading), math.cos(heading)
+	for _, slot in slots do
+		local pos = RegimentView.slotPosition(v, slot)
+		local dist = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(gx, 0, gz)).Magnitude
+		v.pending[slot] = true
+		table.insert(pendingBalls, { view = v, slot = slot, at = clock + dist / ballSpeed, dirX = dirX, dirZ = dirZ })
+	end
+end
+
+function SoldierRenderer.ragdollStats(): { active: number, started: number, frozen: number, skipped: number }
+	return {
+		active = #activeRagdolls,
+		started = ragdollStats.started,
+		frozen = ragdollStats.frozen,
+		skipped = ragdollStats.skipped,
+	}
+end
+
+local function stepRagdolls(camPos: Vector3)
+	local cap = if isPhone() then RAGDOLL_CAP_PHONE else RAGDOLL_CAP_PC
+	local i = 1
+	while i <= #pendingBalls do
+		local p = pendingBalls[i]
+		if clock >= p.at then
+			table.remove(pendingBalls, i)
+			local v, slot = p.view, p.slot
+			v.pending[slot] = false
+			local pos = RegimentView.slotPosition(v, slot)
+			if not v.mask[slot] and not v.fallen[slot] and (pos - camPos).Magnitude < MID then
+				while #activeRagdolls >= cap do
+					freezeOldest()
+				end
+				v.fallen[slot] = true
+				v.ragdolled[slot] = true
+				Ragdoll.start(v.rigs[slot], p.dirX, p.dirZ, slot)
+				table.insert(activeRagdolls, { rig = v.rigs[slot], endsAt = clock + RAGDOLL_SECONDS })
+				ragdollStats.started += 1
+			else
+				ragdollStats.skipped += 1 -- too far: the plain fall plays on the next update
+			end
+		else
+			i += 1
+		end
+	end
+	while activeRagdolls[1] and clock >= activeRagdolls[1].endsAt do
+		freezeOldest()
+	end
+end
+
 function SoldierRenderer.clear()
+	table.clear(pendingBalls)
+	table.clear(activeRagdolls)
 	for _, v in views do
 		RegimentView.destroy(v)
 	end
@@ -105,6 +195,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			end
 		end
 	end
+	stepRagdolls(camPos)
 	if #partsList > 0 then
 		workspace:BulkMoveTo(partsList, cframeList, Enum.BulkMoveMode.FireCFrameChanged)
 	end

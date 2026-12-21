@@ -28,6 +28,25 @@ local CANNON_SOUNDS = { near = "", mid = "", far = "" }
 
 type Cloud = { part: Part, smoke: ParticleEmitter, endsAt: number }
 
+-- Cannonballs are the one projectile drawn in flight. The path matches the sim's round shot
+-- (Balance.roundShot, display copy): it grazes 30 studs short of the aim point, then runs 60 studs,
+-- skipping over heads from 40 to 48. Speed is a believable on-screen speed, not the real one.
+VfxController.BALL_SPEED = 220
+local BALL_RUN, SKIP_START, SKIP_END = 60, 40, 48
+local BALL_POOL = 10
+type Ball = {
+	part: Part,
+	active: boolean,
+	t: number, -- seconds since firing
+	gun: Vector3,
+	graze: Vector3,
+	dir: Vector3,
+	toGraze: number, -- seconds to the graze point
+	dusted: number, -- dust kicks done (graze, skip landing, end)
+}
+local balls: { Ball } = {}
+local nextBall = 1
+
 local folder: Folder? = nil
 local clouds: { Cloud } = {}
 local nextCloud = 1
@@ -79,6 +98,24 @@ local function build()
 	f.Name = "BattleVfx"
 	f.Parent = workspace
 	folder = f
+	for _ = 1, BALL_POOL do
+		local p = anchoredPart("Cannonball")
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.new(0.7, 0.7, 0.7)
+		p.Transparency = 1
+		p.Color = Color3.fromRGB(35, 35, 38)
+		p.Material = Enum.Material.Metal
+		table.insert(balls, {
+			part = p,
+			active = false,
+			t = 0,
+			gun = Vector3.zero,
+			graze = Vector3.zero,
+			dir = Vector3.zAxis,
+			toGraze = 0,
+			dusted = 0,
+		})
+	end
 	for _ = 1, MAX_CLOUDS do
 		local p = anchoredPart("SmokeCloud")
 		table.insert(clouds, { part = p, smoke = smokeEmitter(p, 3), endsAt = 0 })
@@ -160,8 +197,74 @@ function VfxController.cannon(gx: number, gz: number, tx: number, tz: number)
 	play(CANNON_SOUNDS, Vector3.new(gx, 2, gz))
 end
 
+local function dust(at: Vector3, amount: number)
+	if burst then
+		burst.part.Size = Vector3.new(2, 1, 2)
+		burst.part.CFrame = CFrame.new(at.X, 0.5, at.Z)
+		burst.smoke:Emit(math.ceil(amount * particleScale()))
+	end
+end
+
+-- A round shot from the gun (gx, gz) that grazes at (sx, sz) heading along `heading`.
+function VfxController.ball(gx: number, gz: number, sx: number, sz: number, heading: number)
+	if #balls == 0 then
+		return
+	end
+	local b = balls[nextBall]
+	nextBall = nextBall % BALL_POOL + 1
+	b.active = true
+	b.t = 0
+	b.gun = Vector3.new(gx, 2.5, gz)
+	b.graze = Vector3.new(sx, 0.6, sz)
+	b.dir = Vector3.new(math.sin(heading), 0, math.cos(heading))
+	b.toGraze = (b.graze - b.gun).Magnitude / VfxController.BALL_SPEED
+	b.dusted = 0
+	b.part.Transparency = 0
+	b.part.CFrame = CFrame.new(b.gun)
+end
+
+-- Height of the ball `d` studs past the graze point: low through the ranks, up over heads in the skip.
+local function heightAlong(d: number): number
+	if d >= SKIP_START and d <= SKIP_END then
+		local u = (d - SKIP_START) / (SKIP_END - SKIP_START)
+		return 1.2 + 5 * math.sin(u * math.pi)
+	end
+	return 1.2
+end
+
+local function stepBalls(dt: number)
+	for _, b in balls do
+		if b.active then
+			b.t += dt
+			local pos: Vector3
+			if b.t < b.toGraze then
+				pos = b.gun:Lerp(b.graze, b.t / b.toGraze)
+			else
+				local d = (b.t - b.toGraze) * VfxController.BALL_SPEED
+				if b.dusted == 0 then
+					dust(b.graze, 4)
+					b.dusted = 1
+				elseif b.dusted == 1 and d >= SKIP_END then
+					dust(b.graze + b.dir * SKIP_END, 3)
+					b.dusted = 2
+				end
+				if d >= BALL_RUN then
+					dust(b.graze + b.dir * BALL_RUN, 2)
+					b.active = false
+					b.part.Transparency = 1
+					continue
+				end
+				local ground = b.graze + b.dir * d
+				pos = Vector3.new(ground.X, heightAlong(d), ground.Z)
+			end
+			b.part.CFrame = CFrame.new(pos)
+		end
+	end
+end
+
 function VfxController.update(dt: number)
 	clock += dt
+	stepBalls(dt)
 	for _, c in clouds do
 		if c.smoke.Enabled and clock >= c.endsAt then
 			c.smoke.Enabled = false

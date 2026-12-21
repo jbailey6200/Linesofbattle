@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 
 local RegimentView = {}
@@ -26,6 +27,11 @@ export type View = {
 	rigs: { SoldierFactory.Rig },
 	mask: { boolean },
 	fallen: { boolean },
+	pending: { boolean }, -- killed by a ball that hasn't reached him yet: don't play the plain fall
+	ragdolled: { boolean },
+	lastX: number,
+	lastZ: number,
+	lastFacing: number,
 	from: { Vector2 },
 	to: { Vector2 },
 	easeStart: number,
@@ -49,6 +55,11 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		rigs = rigs,
 		mask = Formations.fullMask(strength),
 		fallen = table.create(slots, false),
+		pending = table.create(slots, false),
+		ragdolled = table.create(slots, false),
+		lastX = 0,
+		lastZ = 0,
+		lastFacing = 0,
 		from = {},
 		to = {},
 		easeStart = -math.huge,
@@ -103,6 +114,7 @@ function RegimentView.update(
 	parts: { BasePart },
 	cframes: { CFrame }
 ): (number, number)
+	view.lastX, view.lastZ, view.lastFacing = x, z, facing
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	local moved = 0
 	for i = 1, view.slots do
@@ -112,7 +124,12 @@ function RegimentView.update(
 		if view.mask[i] then
 			if view.fallen[i] then
 				view.fallen[i] = false -- back from the dead (a refill or a corrected mask)
+				if view.ragdolled[i] then
+					view.ragdolled[i] = false
+					Ragdoll.restore(rig)
+				end
 			end
+			view.pending[i] = false
 			table.insert(parts, rig.root)
 			table.insert(cframes, cf)
 			moved += 1
@@ -124,7 +141,7 @@ function RegimentView.update(
 				rig.joints[3].Transform = CFrame.Angles(0, 0, -s)
 				rig.joints[4].Transform = CFrame.Angles(0, 0, -s)
 			end
-		elseif not view.fallen[i] then
+		elseif not view.fallen[i] and not view.pending[i] then
 			view.fallen[i] = true
 			table.insert(parts, rig.root)
 			table.insert(cframes, cf * FALL)
@@ -134,8 +151,17 @@ function RegimentView.update(
 	return moved, nearLeft
 end
 
+-- World position of a slot's man as last drawn (for timing a ball's arrival).
+function RegimentView.slotPosition(view: View, slot: number): Vector3
+	local p = view.to[slot] or Vector2.zero
+	return slotCFrame(view.lastX, view.lastZ, view.lastFacing, p.X, p.Y, TORSO_Y).Position
+end
+
 function RegimentView.destroy(view: View)
-	for _, rig in view.rigs do
+	for i, rig in view.rigs do
+		if view.ragdolled[i] then
+			Ragdoll.restore(rig)
+		end
 		SoldierFactory.release(rig)
 	end
 	table.clear(view.rigs)

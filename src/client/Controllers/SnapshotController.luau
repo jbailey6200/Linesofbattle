@@ -56,6 +56,11 @@ local function mirror(snap: SnapshotCodec.Snapshot?)
 	player:SetAttribute("SnapshotsReceived", stats.snapshots)
 	player:SetAttribute("SnapshotsRejected", stats.rejected)
 	player:SetAttribute("DeathsReceived", stats.deaths)
+	local rs = controllers.SoldierRenderer and controllers.SoldierRenderer.ragdollStats()
+	if rs then
+		player:SetAttribute("RagdollsActive", rs.active)
+		player:SetAttribute("RagdollsStarted", rs.started)
+	end
 	if snap then
 		player:SetAttribute("SnapTick", snap.tick)
 		local alive = 0
@@ -108,6 +113,8 @@ local function onEvents(b: buffer)
 		return
 	end
 	stats.events += 1
+	-- Ball deaths come before their RoundShot record in a batch; collect them per target regiment.
+	local ballDeaths: { [number]: { number } } = {}
 	for _, rec in batch.records do
 		if rec.kind == "Death" then
 			local m = masks[rec.regiment]
@@ -115,13 +122,34 @@ local function onEvents(b: buffer)
 				m[rec.slot] = false
 			end
 			stats.deaths += 1
+			if rec.cause == "ball" then
+				local list = ballDeaths[rec.regiment] or {}
+				table.insert(list, rec.slot)
+				ballDeaths[rec.regiment] = list
+			end
 		elseif rec.kind == "Volley" then
 			local p = lastPoses[rec.from]
 			if p then
 				local files = math.ceil(p.strength / 2)
 				controllers.VfxController.volley(p.x + meta.originX, p.z + meta.originZ, p.facing, files * 2.5, files)
 			end
-		elseif rec.kind == "RoundShot" or rec.kind == "Shell" then
+		elseif rec.kind == "RoundShot" then
+			local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
+			controllers.VfxController.cannon(gx, gz, rec.sx + meta.originX, rec.sz + meta.originZ)
+			controllers.VfxController.ball(gx, gz, rec.sx + meta.originX, rec.sz + meta.originZ, rec.heading)
+			local victims = ballDeaths[rec.to]
+			if victims then
+				ballDeaths[rec.to] = nil
+				controllers.SoldierRenderer.ballKills(
+					rec.to,
+					victims,
+					gx,
+					gz,
+					rec.heading,
+					controllers.VfxController.BALL_SPEED
+				)
+			end
+		elseif rec.kind == "Shell" then
 			local g, t = lastPoses[rec.from], lastPoses[rec.to]
 			if g and t then
 				controllers.VfxController.cannon(
