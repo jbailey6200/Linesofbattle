@@ -1,0 +1,57 @@
+# Asset intake results (task 0.6), 2026-12-21
+
+I ran this in Studio, in my own empty Baseplate. A second window, a local `intake.rbxl`, was used to save the results. The four Merge places and `lines_.rbxl` were not touched.
+
+## 1. `tools/assetcheck.luau` as written (InsertService:LoadAsset)
+
+| Id | Kind | Result |
+|---|---|---|
+| 3381058398 | horse | load failed: "Requester does not have permission for Asset." |
+| 7915666367 | horse | load failed (same) |
+| 4924115616 | horse | load failed (same) |
+| 9846597451 | horse | load failed (same) |
+| 8587336685 | musket | load failed (same) |
+| 8431554325 | hat | load failed (same) |
+| 8277354730 | hat | load failed (same) |
+| 11164591248 | hat | load failed (same) |
+| 10949899913 | coat | **loaded**: 0 scripts, 7,719 parts / 5,756 MeshParts, 0 sounds, 0 animations. Mesh triangles unreadable (see below). Already in Jeremy's inventory. |
+
+As expected, LoadAsset only loads what the logged-in account owns. To get past that, I inserted the five horses and the musket kit with **Studio's own insert** (the toolbox path, the same as dragging from the Toolbox; nothing was bought). Then I ran the same checks on what was inserted.
+
+**Triangles:** `AssetService:CreateEditableMeshAsync` refuses every mesh we don't own ("no permission to load asset"). So assetcheck's triangle estimate only covers plain parts, and the store's triangle figures in `docs/asset-candidates.md` stay the reference.
+
+## 2. Checks on the inserted assets
+
+| Id | What it is | Size (studs, W × H × L) | Classes inside | Scripts | Danger hits | Attachments | Animations |
+|---|---|---|---|---|---|---|---|
+| **3381058398** horse rigged and animated | 21 MeshParts on 22 Motor6Ds, Humanoid rig | 2.2 × 9.5 × 13.4 | MeshPart 21, Part 2, Motor6D 22, Humanoid, Animator, **KeyframeSequence 5** (68 keyframes, 510 poses), Animation 1 | 0 | none | none | **walk 2.0 s, idle 5.0 s, trot 1.0 s, canter 1.0 s, gallop 0.6 s** as KeyframeSequences in `AnimSaves`, plus one Animation pointing at the creator's own id |
+| 7915666367 Horse (Animator edition) | parts and unions, Humanoid rig | 8.6 × 6.4 × 2.8 | Part 4, UnionOperation 5, Motor6D 8, Decal 2 | 0 (Studio marked it for sandboxing, but none were found) | none | none | none |
+| 4924115616 Animatable Horse | 9 plain parts | 5.0 × 4.1 × 2.0 | Part 9, Motor6D 8, 1 KeyframeSequence (1 keyframe, a pose) | 0 | none | none | 1 pose only |
+| 9846597451 Cavalry Horse | 2 MeshParts + 54 parts, no rig | 12.4 × 6.6 × 4.4 | MeshPart 2, Part 54, Model 5 | 0 | none | none | none |
+| 8587336685 ACS 2.0.1 Napoleonic Muskets | 5 ACS tools (musket, rifle, pistol, bayonet charge, sabre) + gun models | 1.3 × 10.2 × 9.3 | MeshPart 53, UnionOperation 39, Part 14, Sound 59, ParticleEmitter 15, Tool 5, ModuleScript 10 | 10 ModuleScripts (`ACS_Settings`, `ACS_Animations` × 5): settings tables | **none** (no `require(<number>)`, `getfenv`, `loadstring`, `HttpService`, purchase or teleport calls, or encoded strings) | Muzzle, Chamber, NVAim (ACS) | none |
+
+**The horse has KeyframeSequences.** Jeremy can publish these from his own account so they play in the game (`tools/intake/README.md` step 4). We don't have to write the gaits by hand. The loop flag is off on all 5; set it when publishing (or with `track.Looped = true` in code).
+
+## 3. Cleaned and saved (README step 3)
+
+| File | Built from | What was done | Attachments added |
+|---|---|---|---|
+| `src/replicated-assets/Assets/Horses/horse_basic.rbxm` | 3381058398 | The Humanoid is replaced by an AnimationController + Animator, and the stray Animation is removed. The 5 KeyframeSequences are kept in `AnimSaves`. Root and head are hidden. All parts have CanCollide, CanTouch and CanQuery off. Only the root is anchored, and every limb is Massless. The pivot is on the ground under the root, facing −Z (hooves at y = 0). | `SaddleAttachment` on Torso (just behind the withers, y 6.47), `HitchAttachment` on Torso (chest front, y 4.75) |
+| `src/replicated-assets/Assets/Weapons/wpn_musket_early.rbxm` | 8587336685, `GunModels.Musket` | Only the 9 visible MeshParts are kept (stock, metal, furnishings, lock, ramrod, strap). Every ACS script, tool, sound, particle, union and attachment is dropped. The parts are welded to `Body`. Colors and materials only, no textures. 6.6 studs long, lying along Z. | `RightGripAttachment` on Body at the lock; the pivot is there too |
+
+Both files load in a Rojo build: `ReplicatedStorage.Assets.Horses.horse_basic` and `ReplicatedStorage.Assets.Weapons.wpn_musket_early`. All 21 horse mesh ids survive, and there are 0 scripts. Each model carries `SourceAssetId`, `Creator` and `Licence` attributes.
+
+**Notes for M1:**
+- **The horse is big next to an R6 soldier:** withers about 6.8 studs against a 5-stud man, and 13.4 studs from nose to tail. The bible's 2 × 5 footprint won't fit. Either scale it (`Model:ScaleTo(0.75)` keeps the joints; keyframe position offsets are tiny), or widen cavalry spacing. Decide when the first rider sits on it.
+- **The musket grip** is at the lock, with the musket lying along Z. Its rotation against the R6 `RightGripAttachment` needs a real check, with a soldier holding it, in M1.
+
+## 4. Toolchain changes this run forced
+
+- **Rojo 7.4.4 → 7.7.1.** Studio now saves MeshPart meshes as the new `Content` type. Rojo 7.4.4 silently dropped them, so every horse mesh came out empty in a Rojo build. 7.7.1 keeps them; this was checked on the built place.
+- **Lune 0.8.9 → 0.11.2.** 0.8.9 can't read current Studio place files ("Decompression failed"). The tests pass on 0.11.2 (29/29).
+- **New:** `tools/intake/extract.luau` writes each cleaned asset from a saved intake place to its `.rbxm`.
+
+## 5. Not done, and why
+
+- **Hats (8431554325, 8277354730, 11164591248) and the coat pack:** not cleaned. The brief limited step 3 to the horse and the musket.
+- **The other 3 horses:** inspected only. 7915666367 is the fallback rig (parts and unions, under budget). 4924115616 is a 9-part block horse for far LOD.

@@ -6,7 +6,8 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 
 | Asset id | Name | Creator | Link | Date checked | Scripts removed | What it is used for | Licence / free-to-use status | Notes |
 |---|---|---|---|---|---|---|---|---|
-| *(none yet)* | | | | | | | | |
+| 3381058398 | horse rigged and animated | BlckBrryJam (user 983971750) | https://create.roblox.com/store/asset/3381058398 | 2026-12-21 | none found (Humanoid and a stray Animation removed) | `Assets/Horses/horse_basic`: cavalry, officer and limber horse; its 5 KeyframeSequences (walk, idle, trot, canter, gallop) | Creator Store, free. Description: "Free to use! But please give credit!" | **Credit BlckBrryJam** in the game description and credits screen. The gaits must be re-published from Jeremy's account before they play |
+| 8587336685 | ACS 2.0.1 Napoleonic Muskets (meshes of `GunModels.Musket` only) | Emoji222OfficerEmoji | https://create.roblox.com/store/asset/8587336685 | 2026-12-21 | 10 ModuleScripts (`ACS_Settings`, `ACS_Animations` × 5) plus 5 Tools, 59 Sounds, 15 ParticleEmitters; nothing kept except 9 MeshParts | `Assets/Weapons/wpn_musket_early`: the starter musket | Creator Store, free | No danger patterns found in the removed scripts |
 
 ## How to fill a row
 

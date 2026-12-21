@@ -20,6 +20,8 @@ This calls Roblox's public toolbox and economy endpoints only. It never sends a 
 
 ## 2. Run the check (Studio, Edit mode)
 
+If an asset is not in the inventory, `LoadAsset` fails with "Requester does not have permission". Insert it the Toolbox way instead (drag it in from the Toolbox, or Claude's Studio insert), into `ServerStorage.IntakeInbox`, and run the same checks on it. See [docs/asset-intake-results.md](../../docs/asset-intake-results.md) for the 2026-12-21 run.
+
 1. **File > New**, Baseplate. Use a fresh empty place: never the game place and never `lines_.rbxl`.
 2. **Game Settings > Security**: leave HTTP and API access off. The check doesn't need them, and a backdoor can't call out without them.
 3. **View > Command Bar**. Paste the whole of `tools/assetcheck.luau` and press Enter.
@@ -46,7 +48,7 @@ For each asset that is kept:
    - **Horse:** `SaddleAttachment` on the back, where the rider sits, and `HitchAttachment` at the front, for limbers.
 3. Set the PrimaryPart and pivot to that attachment.
 4. Run `tools/assetcheck.luau` again on the cleaned asset, to check it has no scripts and has the right attachment.
-5. Right-click > **Save to File** as `src/replicated-assets/Assets/<kind>/<catalog id>.rbxm`, for example `src/replicated-assets/Assets/Hats/hat_bicorne_athwart.rbxm`. Rojo maps that folder into `ReplicatedStorage.Assets`.
+5. Save it as `src/replicated-assets/Assets/<Kind>/<catalog id>.rbxm`, for example `src/replicated-assets/Assets/Hats/hat_bicorne_athwart.rbxm`. Rojo maps that folder into `ReplicatedStorage.Assets`. Either right-click > **Save to File**, or put the cleaned models in `ServerStorage.IntakeOut` of a place opened from a local `.rbxl`, save it, and run `lune run tools/intake/extract <that.rbxl>`. The folder comes from the name prefix (`horse_`, `wpn_`, `hat_`, `coat_`).
 6. Add its row to `docs/licenses.md`: id, name, creator, link, date, scripts removed, use, licence status.
    - For 3381058398 the creator asks for credit, so its row says so, and the game description credits BlckBrryJam.
 

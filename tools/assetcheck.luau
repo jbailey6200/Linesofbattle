@@ -86,9 +86,16 @@ local folder = workspace:FindFirstChild("AssetIntake") or Instance.new("Folder")
 folder.Name = "AssetIntake"
 folder.Parent = workspace
 
+-- Packs reuse the same mesh many times; count each mesh id once. false = unreadable.
+local triangleCache: { [string]: number | false } = {}
+
 local function meshTriangles(meshId: string): number?
 	if not USE_EDITABLE_MESH or meshId == "" then
 		return nil
+	end
+	local cached = triangleCache[meshId]
+	if cached ~= nil then
+		return if cached then cached else nil
 	end
 	local ok, result = pcall(function()
 		local editable = AssetService:CreateEditableMeshAsync(Content.fromUri(meshId))
@@ -96,6 +103,7 @@ local function meshTriangles(meshId: string): number?
 		editable:Destroy()
 		return count
 	end)
+	triangleCache[meshId] = if ok then result :: number else false
 	return if ok then result :: number else nil
 end
 
