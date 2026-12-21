@@ -128,6 +128,9 @@ function Melee.expected(a: Regiment, b: Regiment, now: number, balance: Balance,
 	if b.moraleState == "Broken" then
 		def *= m.routedTaken
 	end
+	if b.role == "Artillery" then
+		def *= m.overrun -- the battery is overrun (7B.15)
+	end
 	def *= Disorder.taken(b, now, balance)
 	local value = meleeValue(a, now, balance) * (if a.moraleState == "Shaken" then m.shaken else 1)
 	local base = value * m.rate * Melee.chargeMult(a, now, balance) * def * (extraMult or 1)

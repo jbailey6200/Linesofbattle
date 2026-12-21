@@ -4,7 +4,7 @@
 	only queues orders (Battle.order), sees what clients see, and has a reaction delay.
 	- Side planner (every 5 s): a line of foot regiments facing the enemy at about 0.8 × effective
 	  musket range from the enemy's center, 15 studs apart; cavalry in reserve off the right flank,
-	  guns behind the center; the horse rides for the flank of the enemy guns, or else of the enemy foot. (Sectors,
+	  guns off the left flank (behind the center needs high ground: M2 maps); the horse rides for the flank of the enemy guns, or else of the enemy foot. (Sectors,
 	  objectives and high ground come with M2 maps.)
 	- Regiment utility (every 1 s, staggered): AIPolicy scores × Balance.ai weights; it switches
 	  only when a new action beats the current one by 0.15, at most once per 3 s, and acts after a
@@ -89,8 +89,19 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 	if #own == 0 or #enemies == 0 then
 		return
 	end
-	local ex, ez = centroid(enemies)
-	local ox, oz = centroid(own)
+	-- Lines face lines: measure from the enemy's foot (and our own) when there is any, so a horse
+	-- riding about or guns standing back don't drag the whole line around.
+	local function feet(list: { Regiment }): { Regiment }
+		local out: { Regiment } = {}
+		for _, r in list do
+			if r.role == "Line" or r.role == "Light" then
+				table.insert(out, r)
+			end
+		end
+		return if #out > 0 then out else list
+	end
+	local ex, ez = centroid(feet(enemies))
+	local ox, oz = centroid(feet(own))
 	local f = RegimentSim.headingTo(ox, oz, ex, ez)
 	local fx, fz = RegimentSim.forward(f)
 	local rx, rz = RegimentSim.right(f)
@@ -165,8 +176,12 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 			p.slots[r.id] = { x = px + rx * l - fx * ai.reserveBack, z = pz + rz * l - fz * ai.reserveBack, facing = f }
 		end
 	end
+	-- Guns: on flat ground a battery behind its own line can't fire through it (7B.3), so it stands
+	-- off the line's left flank, a little back (the horse takes the right). High ground behind the
+	-- center comes with the M2 maps' crest cells.
 	for k, r in guns do
-		local l = (k - (#guns + 1) / 2) * ai.gunSpread
+		local battery = 4 * 12 -- 5 guns, 12 studs apart
+		local l = -(total / 2 + ai.gunsOut + battery / 2 + (k - 1) * (battery + ai.gunSpread))
 		p.slots[r.id] = { x = px + rx * l - fx * ai.gunsBack, z = pz + rz * l - fz * ai.gunsBack, facing = f }
 	end
 end
@@ -285,6 +300,11 @@ local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPoli
 		return
 	end
 	local ai = state.balance.ai
+	-- Engaged and close to the slot: stand and fire rather than shuffle (marching men don't fire).
+	local engaged = m.action == "EngageTarget" and (r.targetId ~= nil or m.targetId ~= nil)
+	if engaged and RegimentSim.distance(r.x, r.z, slot.x, slot.z) <= ai.holdWhenEngaged then
+		return
+	end
 	local issued = m.issuedSlot
 	local moved = issued == nil or RegimentSim.distance(issued.x, issued.z, slot.x, slot.z) > ai.atSlot
 	if moved and RegimentSim.distance(r.x, r.z, slot.x, slot.z) > ai.atSlot then

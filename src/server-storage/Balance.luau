@@ -231,6 +231,7 @@ local Balance = {
 		squareVsCavalry = 0.25,
 		wrapShare = 0.25,
 		routedTaken = 1.5,
+		overrun = 2, -- 7B.15: an enemy in contact with a battery kills crews at melee ×2
 	},
 
 	disorder = {
@@ -255,11 +256,13 @@ local Balance = {
 		lineGap = 15,
 		cavalryOut = 40,
 		reserveBack = 60,
-		gunsBack = 60,
+		gunsBack = 20,
+		gunsOut = 20, -- gap between the line's left end and the battery
 		gunSpread = 30,
 		returnFire = 0.25, -- target value for an enemy that is firing at us
 		gunFlankDistance = 90, -- the horse's waiting point off an enemy battery's flank
 		atSlot = 10,
+		holdWhenEngaged = 20, -- a regiment with a target in range stays put unless its slot is farther
 		advanceFull = 100,
 		squareRange = 80,
 		facingDeg = 30,

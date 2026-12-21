@@ -23,3 +23,22 @@ Findings:
   guns' cost should match their weight. Not tuned now: 1.6 asks for an AI that fights back.
 - The 7.8 gate (both sides within 30% of each other's tickets in 60% of 1,000 full 8v8 battles)
   is an M2 gate; the 1v1 mirror is at 42% now.
+
+## Cavalry balance pass (M2 task 2.4), 2026-12-21
+
+Same command and seeds (1..100 per scenario), after the AI changes in decisions D34 (horse rides
+for the guns' flank and charges guns from any side, overrun ×2 on gun crews, guns off the line's
+left flank, engaged lines stand and fire, lines measure from the enemy's foot):
+
+| Scenario | Side 1 wins | Side 2 wins | Draws | Avg length | Avg losses (1 / 2) | Tickets within 30% |
+|---|---|---|---|---|---|---|
+| 1v1 line | 40 | 59 | 1 | 648 s | 57.9 / 56.1 | 49% |
+| 2v2 line + horse (mirror) | 45 | 55 | 0 | 897 s | 62.0 / 60.1 | 51% |
+| line + 5 guns v line + horse | 27 | 72 | 1 | 674 s | 79.3 / 64.5 | 38% |
+
+- Guns v horse went from 100-0 to 27-72: the horse side now wins most of these. Not tuned to 50/50
+  on purpose (Jeremy: don't chase it); the duel swings a lot with small changes (D34). The full
+  8v8 7.8 gate (1,000 battles) is still the M2 measure.
+- The 1v1 mirror moved from 51/46 to 40/59 with the same seeds; the lines now measure from the
+  enemy's foot and stand when engaged, which changes the angles. 100 battles is too few to call
+  that a side bias (a 95% band around 50 is about ±10); recheck with 1,000 seeds in M2.
