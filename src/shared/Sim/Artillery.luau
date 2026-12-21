@@ -50,7 +50,8 @@ end
 
 type Choice = { target: Regiment, killMult: number, range: number, errorMult: number }
 
--- Picks gun k's target: nearest in arc and range that this gun type can reach, with its modifiers.
+-- Picks gun k's target: the assigned one if it can reach it, else the nearest in arc and range that
+-- this gun type can reach, with its modifiers.
 local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz: number): Choice?
 	local balance = state.balance
 	local half = balance.arcs.gunHalfDeg * math.pi / 180
@@ -66,7 +67,9 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 			local range = balance.roundShot.range * (if onHill then balance.height.gunRange else 1)
 			local heading = RegimentSim.headingTo(gx, gz, cx, cz)
 			local inArc = math.abs(RegimentSim.angleDiff(heading, r.facing)) <= half
-			if inArc and d >= minRange and d <= range and d < bestDist then
+			-- The Target order's regiment comes first whenever this gun can reach it (7B.2).
+			local rank = if e.id == r.assignedTargetId then -1 else d
+			if inArc and d >= minRange and d <= range and rank < bestDist then
 				local result, reason, crest = Targeting.sightFrom(state, r, gx, gz, `gun{k}`, e)
 				local reverseSlope = result == "blocked"
 					and reason == "terrain"
@@ -86,7 +89,7 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 						range = range,
 						errorMult = if onHill then balance.height.gunAim else 1,
 					}
-					bestDist = d
+					bestDist = rank
 				end
 			end
 		end

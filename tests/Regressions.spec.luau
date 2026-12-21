@@ -317,5 +317,27 @@ return function(t: TestKit.Kit)
 			t.expect(#r.waypoints).toBe(2)
 			t.expect(r.waypoints[2].z).toBeNear(120, 1)
 		end)
+		t.it("13. guns fire at their Target order's regiment, not the nearest", function()
+			local s = battle({
+				{ id = 1, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = 0, facing = 0 },
+				line(2, 2, -60, 200, math.pi),
+				line(3, 2, 60, 260, math.pi),
+			})
+			for _, r in s.regiments do
+				r.holdFire = r.id ~= 1
+			end
+			Battle.order(s, 1, { kind = "Target", targetId = 3 })
+			local at: { [number]: number } = {}
+			for _ = 1, 600 do
+				for _, e in Battle.step(s) do
+					if e.kind == "RoundShot" then
+						local to = (e :: any).to
+						at[to] = (at[to] or 0) + 1
+					end
+				end
+			end
+			t.expect(at[3] or 0).toBeGreaterThan(5)
+			t.expect(at[2] or 0).toBe(0)
+		end)
 	end)
 end
