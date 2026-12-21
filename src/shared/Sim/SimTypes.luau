@@ -1,0 +1,147 @@
+--!strict
+--[[
+	SimTypes
+	Types shared by the Sim modules: the battle state, one regiment, events, and the shape of the
+	Balance table (server: ServerStorage.Balance; tutorial: Config/TutorialBalance).
+	Sim modules may only require siblings, so these live here rather than in Shared/Types.
+]]
+
+export type Role = "Line" | "Light" | "Cavalry" | "Artillery"
+export type SimFormation = "Line" | "Column"
+export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
+export type Band = "Front" | "Flank" | "Rear"
+export type Weapon = "musket" | "rifle"
+
+export type MoveOrder = { x: number, z: number, facing: number? }
+
+export type Regiment = {
+	id: number,
+	side: number,
+	role: Role,
+	weapon: Weapon,
+	formation: SimFormation,
+	files: number,
+	-- Center of the front rank, in studs. facing in radians: 0 faces +z, pi/2 faces +x.
+	x: number,
+	z: number,
+	facing: number,
+	alive: { boolean }, -- one per slot; bearers are the last two
+	startingStrength: number,
+	strength: number, -- alive soldiers, bearers excluded
+	morale: number,
+	moraleState: MoraleState,
+	breaks: number,
+	reload: number, -- seconds until loaded
+	gunReload: { number }, -- artillery: seconds until each gun fires
+	targetId: number?,
+	holdFire: boolean,
+	fireNow: boolean, -- next volley may go beyond effective range (7B.21 comes later)
+	spentCounted: boolean, -- tickets already charged for a spent regiment's survivors
+	aim: number, -- 1 + skill + gear (11B, capped there)
+	move: MoveOrder?,
+	marching: boolean,
+	lastUnderFireAt: number, -- for recovery (7.5)
+	enemyNearSince: number?, -- broken: when an enemy was last within the rally radius
+	clearSince: number?,
+	cadence: { [string]: number }, -- "<kind>:<attackerId>" -> time of the last morale event
+	recentFire: { { from: number, dirX: number, dirZ: number, at: number } }, -- for crossfire
+}
+
+export type Event =
+	{ kind: "Volley", from: number, to: number, hits: number, shooters: number }
+	| { kind: "RoundShot", from: number, to: number, hits: number, raking: boolean }
+	| { kind: "Death", regiment: number, slot: number }
+	| { kind: "MoraleState", regiment: number, state: MoraleState }
+
+export type BattleState = {
+	time: number,
+	tick: number,
+	seed: number,
+	rng: any, -- Rng (typed in Rng.luau; kept loose here to avoid a require cycle)
+	regiments: { Regiment },
+	tickets: { number },
+	orders: { { regimentId: number, kind: string, order: any } },
+	events: { Event },
+	balance: Balance,
+	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
+}
+
+export type Balance = {
+	tickets: number,
+	tickSeconds: number,
+	movement: {
+		speeds: { [Role]: number },
+		columnSpeedMult: number,
+		wheelThresholdDeg: number,
+		wheelDegPerSec: number,
+		columnTurnDegPerSec: number,
+		arriveDistance: number,
+	},
+	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number } },
+	volley: {
+		nearRange: number,
+		nearHit: number,
+		farHit: number,
+		formationTaken: { [string]: number },
+		shakenAim: number,
+		shakenReload: number,
+		rainReload: number,
+		firingRanks: { [string]: number },
+	},
+	arcs: {
+		regimentHalfDeg: number,
+		columnHalfDeg: number,
+		looseHalfDeg: number,
+		gunHalfDeg: number,
+		fileFullDeg: number,
+		fileObliqueDeg: number,
+		obliqueAim: number,
+		frontBandDeg: number,
+		flankBandDeg: number,
+		enfiladeFlank: number,
+		enfiladeRear: number,
+		enfiladeLoose: number,
+	},
+	clamps: { offenseMax: number, defenseMin: number, pMin: number, pMax: number, volleyMoraleMax: number },
+	roundShot: {
+		range: number,
+		interval: number,
+		grazeShort: number,
+		pathLength: number,
+		killRadius: number,
+		killChance: number,
+		killDecay: number,
+		maxKills: number,
+		errorDeg: number,
+		rakingDeg: number,
+	},
+	morale: {
+		start: number,
+		casualtyTotal: number,
+		massShare: number,
+		massLoss: number,
+		flank: number,
+		rear: number,
+		cavalryCharge: number,
+		cavalryChargeSquare: number,
+		artilleryDeath: number,
+		rakingBall: number,
+		neighbourBreak: number,
+		neighbourRadius: number,
+		cadence: number,
+		recoveryDelay: number,
+		recoveryPerSec: number,
+		shaken: number,
+		broken: number,
+		rallyClearRadius: number,
+		rallyClearTime: number,
+		rallyTo: number,
+		maxBreaks: number,
+		spentShare: number,
+		crossfireMult: number,
+		crossfireMinDeg: number,
+		crossfireWindow: number,
+	},
+}
+
+return {}
