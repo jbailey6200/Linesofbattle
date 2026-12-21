@@ -50,7 +50,7 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 	currentId = battleId
 	local roster = {}
 	for _, r in state.regiments do
-		table.insert(roster, { id = r.id, side = r.side, role = r.role, slots = #r.alive })
+		table.insert(roster, { id = r.id, side = r.side, role = r.role, slots = #r.alive, x = r.x, z = r.z })
 	end
 	startInfo = {
 		battleId = battleId,

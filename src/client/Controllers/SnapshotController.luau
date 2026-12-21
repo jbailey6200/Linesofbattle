@@ -6,15 +6,20 @@
 	battle id are ignored. On start it asks for the full state, so a client that joins mid-battle
 	catches up.
 
-	M1 task 1.3: rendering (SoldierRenderer) and the 200 ms interpolation come in task 1.4. For
+	It owns the client's one RenderStepped loop (4.3): each frame it samples the regiments 200 ms
+	behind the newest snapshot (Net/Interpolation) and calls CameraController, SoldierRenderer and
+	VfxController in that order. Volleys and cannon shots from BattleEvent go to VfxController. For
 	checks, the latest tick, counts and the battle id are mirrored as attributes on the LocalPlayer.
 ]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local EventCodec = require(ReplicatedStorage.Shared.Net.EventCodec)
+local Interpolation = require(ReplicatedStorage.Shared.Net.Interpolation)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 
@@ -26,6 +31,8 @@ local info: { [string]: any }? = nil
 local history: { SnapshotCodec.Snapshot } = {}
 local masks: { [number]: { boolean } } = {}
 local stats = { snapshots = 0, rejected = 0, deaths = 0, events = 0 }
+local controllers: { [string]: any } = {}
+local lastPoses: { [number]: Interpolation.Pose } = {}
 
 function SnapshotController.info(): { [string]: any }?
 	return info
@@ -96,7 +103,8 @@ end
 
 local function onEvents(b: buffer)
 	local batch = EventCodec.decode(b)
-	if batch == nil or info == nil or batch.battleId ~= info.battleId then
+	local meta = info
+	if batch == nil or meta == nil or batch.battleId ~= meta.battleId then
 		return
 	end
 	stats.events += 1
@@ -107,11 +115,29 @@ local function onEvents(b: buffer)
 				m[rec.slot] = false
 			end
 			stats.deaths += 1
+		elseif rec.kind == "Volley" then
+			local p = lastPoses[rec.from]
+			if p then
+				local files = math.ceil(p.strength / 2)
+				controllers.VfxController.volley(p.x + meta.originX, p.z + meta.originZ, p.facing, files * 2.5, files)
+			end
+		elseif rec.kind == "RoundShot" or rec.kind == "Shell" then
+			local g, t = lastPoses[rec.from], lastPoses[rec.to]
+			if g and t then
+				controllers.VfxController.cannon(
+					g.x + meta.originX,
+					g.z + meta.originZ,
+					t.x + meta.originX,
+					t.z + meta.originZ
+				)
+			end
 		end
 	end
 end
 
-function SnapshotController.init(_controllers: { [string]: any }) end
+function SnapshotController.init(c: { [string]: any })
+	controllers = c
+end
 
 function SnapshotController.start()
 	Remotes.event("BattleStart").OnClientEvent:Connect(function(payload: { [string]: any })
@@ -122,6 +148,22 @@ function SnapshotController.start()
 		table.clear(history)
 		table.clear(masks)
 		mirror(nil)
+		local p = payload :: any
+		-- Center the camera between the regiments, and snap to regiment 1 (no slot owners yet).
+		local sx, sz, n = 0, 0, 0
+		for _, r in p.regiments do
+			if r.x and r.z then
+				sx += r.x
+				sz += r.z
+				n += 1
+			end
+		end
+		controllers.CameraController.setBattle(if n > 0 then sx / n else 0, if n > 0 then sz / n else 0)
+		controllers.CameraController.setSnapTarget(function(): Vector2?
+			local pose = lastPoses[1]
+			return if pose then Vector2.new(pose.x + p.originX, pose.z + p.originZ) else nil
+		end)
+		task.spawn(controllers.SoldierRenderer.battleStarted, p.regiments)
 	end)
 	Remotes.event("FullState").OnClientEvent:Connect(function(b: buffer)
 		onSnapshot(b, true)
@@ -131,6 +173,19 @@ function SnapshotController.start()
 	end)
 	Remotes.event("BattleEvent").OnClientEvent:Connect(onEvents)
 	Remotes.event("RequestFullState"):FireServer()
+
+	RunService.RenderStepped:Connect(function(dt: number)
+		controllers.CameraController.update(dt)
+		if info ~= nil and #history > 0 then
+			local renderTime = Workspace:GetServerTimeNow() - info.startedAt - Interpolation.DELAY
+			local poses = Interpolation.sample(history, renderTime)
+			if poses then
+				lastPoses = poses
+				controllers.SoldierRenderer.update(dt, poses, masks, info)
+			end
+		end
+		controllers.VfxController.update(dt)
+	end)
 end
 
 return SnapshotController
