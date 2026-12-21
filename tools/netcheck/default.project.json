@@ -1,0 +1,35 @@
+{
+	"name": "NetCheck",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Shared": { "$path": "../../src/shared" },
+			"Packages": { "$path": "../../Packages" },
+			"Assets": { "$path": "../../src/replicated-assets/Assets" },
+			"Maps": { "$path": "../../src/replicated-assets/Maps" }
+		},
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"Server": { "$path": "../../src/server" },
+			"ServerPackages": { "$path": "../../ServerPackages" },
+			"NetCheckServer": { "$path": "server/NetCheckServer.server.luau" }
+		},
+		"ServerStorage": {
+			"$className": "ServerStorage",
+			"$path": "../../src/server-storage"
+		},
+		"StarterPlayer": {
+			"$className": "StarterPlayer",
+			"StarterPlayerScripts": {
+				"$className": "StarterPlayerScripts",
+				"Client": { "$path": "../../src/client" },
+				"NetCheckClient": { "$path": "client/NetCheckClient.client.luau" }
+			}
+		},
+		"Workspace": {
+			"$className": "Workspace",
+			"$properties": { "StreamingEnabled": false }
+		}
+	}
+}

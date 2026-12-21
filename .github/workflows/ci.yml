@@ -23,7 +23,7 @@ jobs:
         run: wally install
 
       - name: Lint (Selene)
-        run: selene src tools/perftest tools/assetcheck.luau
+        run: selene src tools/perftest tools/netcheck tools/assetcheck.luau
 
       - name: Format check (StyLua)
         run: stylua --check src tests tools
@@ -36,6 +36,9 @@ jobs:
 
       - name: Build perf test place
         run: rojo build tools/perftest/default.project.json -o build/perftest.rbxl
+
+      - name: Build two-client check place
+        run: rojo build tools/netcheck/default.project.json -o build/netcheck.rbxl
 
       - name: Type check (luau-lsp)
         run: |

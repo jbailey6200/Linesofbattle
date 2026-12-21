@@ -62,7 +62,7 @@ local function mirror(snap: SnapshotCodec.Snapshot?)
 		player:SetAttribute("AliveSlots", alive)
 		local parts = {}
 		for _, r in snap.regiments do
-			table.insert(parts, string.format("%d:%.1f,%.1f,%d", r.id, r.x, r.z, r.strength))
+			table.insert(parts, string.format("%d:%.2f,%.2f,%d", r.id, r.x, r.z, r.strength))
 		end
 		player:SetAttribute("SnapSummary", table.concat(parts, " "))
 	end
