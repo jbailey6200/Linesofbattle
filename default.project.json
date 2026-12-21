@@ -56,7 +56,12 @@
 					"Anchored": true,
 					"Locked": true,
 					"Size": [2048, 4, 2048],
-					"Position": [0, -2, 0],
+					"CFrame": {
+						"CFrame": {
+							"position": [0, -2, 0],
+							"orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+						}
+					},
 					"Color": [0.37, 0.55, 0.27],
 					"Material": "Grass",
 					"TopSurface": "Smooth",

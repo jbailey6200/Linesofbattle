@@ -11,6 +11,7 @@
 	SnapshotController calls update(dt) from the one RenderStepped loop, before the renderers.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -25,7 +26,7 @@ local ZOOM_STEP = 0.12 -- share of height per wheel notch
 
 local focus = Vector2.new(0, 0)
 local yaw = 0 -- 0 looks toward +z
-local height = 160
+local height = 110
 local origin = Vector2.new(0, 0)
 local snapTarget: (() -> Vector2?)? = nil
 
@@ -143,6 +144,12 @@ function CameraController.update(dt: number)
 	local fx, fz = math.sin(yaw), math.cos(yaw)
 	local target = Vector3.new(focus.X, 0, focus.Y)
 	local eye = target - Vector3.new(fx, 0, fz) * back + Vector3.new(0, height, 0)
+	-- Studio checks can pin the view with two LocalPlayer attributes (CameraEye, CameraTarget).
+	local player = Players.LocalPlayer
+	local pinnedEye, pinnedTarget = player:GetAttribute("CameraEye"), player:GetAttribute("CameraTarget")
+	if typeof(pinnedEye) == "Vector3" and typeof(pinnedTarget) == "Vector3" then
+		eye, target = pinnedEye, pinnedTarget
+	end
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = CFrame.lookAt(eye, target)

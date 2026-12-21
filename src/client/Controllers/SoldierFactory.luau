@@ -176,14 +176,14 @@ function SoldierFactory.sideLook(side: number): Look
 end
 
 -- Colours a rig for its regiment and slot (skin from the slot number, so all clients agree).
-function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean)
+function SoldierFactory.dress(rig: Rig, look: Look, slot: number, _bearer: boolean)
 	local skin = SKINS[(slot - 1) % #SKINS + 1]
 	for _, p in rig.parts do
 		local name = p.Name
 		if name == "Head" then
 			p.Color = skin
 		elseif name == "Torso" or name == "Right Arm" or name == "Left Arm" then
-			p.Color = if bearer then look.facings else look.coat
+			p.Color = look.coat
 		elseif name == "Right Leg" or name == "Left Leg" then
 			p.Color = look.trousers
 		end
