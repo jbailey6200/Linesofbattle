@@ -89,7 +89,7 @@ function Interpolation.sample(history: { SnapshotCodec.Snapshot }, renderTime: n
 	end
 	-- Past the newest: extrapolate from the last two, capped, then hold.
 	local ahead = math.min(renderTime - newest.serverTime, Interpolation.MAX_EXTRAPOLATION)
-	local prev = if n >= 2 then byId(history[n - 1]) else {}
+	local prev: { [number]: SnapshotCodec.RegimentSnap } = if n >= 2 then byId(history[n - 1]) else {}
 	local span = if n >= 2 then newest.serverTime - history[n - 1].serverTime else 0
 	for _, r in newest.regiments do
 		local p = prev[r.id]
