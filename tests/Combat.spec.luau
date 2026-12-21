@@ -97,10 +97,35 @@ return function(t: TestKit.Kit)
 				t.expect(frontal).toBeLessThan(2.2)
 			end)
 
-			t.it("kills ×2.5 to ×4 a frontal ball when raking along the ranks", function()
+			t.it("kills ×2.5 to ×4 a frontal ball when raking along the ranks (a ball on the line)", function()
 				local ratio = raking / frontal
 				t.expect(ratio >= 2.5 and ratio <= 4).toBe(true)
 				t.expect(rakingShare).toBe(1)
+			end)
+
+			-- D17, Jeremy's call: keep the ±3° aim error, so raking pays mostly up close.
+			t.it(
+				"raking with the real aim error pays up close (×2.5 to ×4 at 60 studs, still ×1.5+ at 100)",
+				function()
+					local close = ballStats(60, -1.25, 10000)
+					local mid = ballStats(100, -1.25, 10000)
+					local front60 = ballStats(0, 58.75, 10000)
+					t.expect(close / front60 >= 2.5 and close / front60 <= 4).toBe(true)
+					t.expect(mid / front60).toBeGreaterThan(1.5)
+				end
+			)
+
+			t.it("raking at long range mostly misses (a 2-rank line is a thin target from the flank)", function()
+				local rng = Rng.new(21)
+				local target = Fixtures.regiment(2, 2, 0, 0, 0)
+				local misses = 0
+				for _ = 1, 5000 do
+					local shot = Combat.roundShot(300, -1.25, target, rng, B) :: any
+					if #shot.victims == 0 then
+						misses += 1
+					end
+				end
+				t.expect(misses / 5000).toBeGreaterThan(0.6)
 			end)
 
 			t.it("never kills more than 4 with one ball", function()
