@@ -3,7 +3,8 @@
 	EventCodec (bible 6.1 BattleEvent, 6.2): the reliable per-tick batch of battle events, as a buffer.
 	Header: battleId u8, tick u16, count u16. Then `count` records, each kind u8 + a fixed payload:
 	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister)
-	  2 Volley      from u8, to u8, hits u8
+	  2 Volley      from u8, to u8, hits u8, band u8 (0 front, 1 flank, 2 rear), cover u8 (the target's
+	                covered share × 255): for FLANKED!, ENFILADE! and IN COVER (7B.20, 7B.23)
 	  3 RoundShot   from u8, to u8, hits u8, raking u8, gun x u16, z u16, graze x u16, z u16 (0.05-stud
 	                steps from the map origin), heading u8 (256 steps): enough to draw the ball's path
 	  4 Shell       from u8, to u8, hits u8
@@ -21,7 +22,7 @@ local EventCodec = {}
 
 export type Record =
 	{ kind: "Death", regiment: number, slot: number, cause: string }
-	| { kind: "Volley", from: number, to: number, hits: number }
+	| { kind: "Volley", from: number, to: number, hits: number, band: string?, cover: number? }
 	| {
 		kind: "RoundShot",
 		from: number,
@@ -54,7 +55,8 @@ local KIND_IDS: { [string]: number } = {
 	Charge = 8,
 	Canister = 9,
 }
-local PAYLOAD: { number } = { 3, 3, 13, 3, 2, 3, 4, 3, 8 } -- bytes after the kind byte, by kind id
+local PAYLOAD: { number } = { 3, 5, 13, 3, 2, 3, 4, 3, 8 }
+local BANDS: { string } = { "Front", "Flank", "Rear" } -- bytes after the kind byte, by kind id
 local CAUSES: { string } = { "volley", "ball", "shell", "canister" }
 -- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
 EventCodec.CHARGE_WHAT =
@@ -88,7 +90,13 @@ function EventCodec.encode(batch: Batch): buffer
 			buffer.writeu8(b, o, r.regiment)
 			buffer.writeu8(b, o + 1, r.slot)
 			buffer.writeu8(b, o + 2, (table.find(CAUSES, r.cause) or 1) - 1)
-		elseif r.kind == "Volley" or r.kind == "Shell" then
+		elseif r.kind == "Volley" then
+			buffer.writeu8(b, o, r.from)
+			buffer.writeu8(b, o + 1, r.to)
+			buffer.writeu8(b, o + 2, math.min(r.hits, 255))
+			buffer.writeu8(b, o + 3, (table.find(BANDS, r.band or "Front") or 1) - 1)
+			buffer.writeu8(b, o + 4, math.clamp(math.round((r.cover or 0) * 255), 0, 255))
+		elseif r.kind == "Shell" then
 			buffer.writeu8(b, o, r.from)
 			buffer.writeu8(b, o + 1, r.to)
 			buffer.writeu8(b, o + 2, math.min(r.hits, 255))
@@ -155,11 +163,17 @@ function EventCodec.decode(b: buffer): Batch?
 			end
 			rec = { kind = "Death", regiment = buffer.readu8(b, o), slot = buffer.readu8(b, o + 1), cause = cause }
 		elseif kind == 2 then
+			local band = BANDS[buffer.readu8(b, o + 3) + 1]
+			if band == nil then
+				return nil
+			end
 			rec = {
 				kind = "Volley",
 				from = buffer.readu8(b, o),
 				to = buffer.readu8(b, o + 1),
 				hits = buffer.readu8(b, o + 2),
+				band = band,
+				cover = buffer.readu8(b, o + 4) / 255,
 			}
 		elseif kind == 3 then
 			rec = {

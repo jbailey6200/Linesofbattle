@@ -64,6 +64,22 @@ local Strings = {
 		Disordered = "DISORDERED",
 		Routing = "ROUTING",
 		Rallied = "RALLIED",
+		Flanked = "FLANKED!",
+		Enfilade = "ENFILADE!",
+		InCover = "IN COVER",
+	},
+
+	-- The regiment card (7B.20), bottom left.
+	Card = {
+		Strength = "{n} men",
+		Morale = "Morale {n}",
+		Reload = "Reload",
+		Loaded = "Loaded",
+		InCover = "Cover",
+		Flanked = "Flanked",
+		Enfilade = "Enfilade",
+		Disordered = "Disordered",
+		Braced = "Braced",
 	},
 
 	Morale = {
@@ -156,6 +172,7 @@ return table.freeze({
 	Roles = Strings.Roles,
 	Formations = Strings.Formations,
 	Words = Strings.Words,
+	Card = Strings.Card,
 	Morale = Strings.Morale,
 	Orders = Strings.Orders,
 	Match = Strings.Match,

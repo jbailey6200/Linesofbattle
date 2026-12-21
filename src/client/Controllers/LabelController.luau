@@ -1,7 +1,7 @@
 --!strict
 --[[
 	LabelController (bible 7B.20): combat words that float briefly over a regiment (CHARGE!,
-	BRACED, FALTERED, DISORDERED, ROUTING, RALLIED), at most one per regiment per 2 s (Render/Words).
+	BRACED, FALTERED, DISORDERED, ROUTING, RALLIED, FLANKED!, ENFILADE!, IN COVER), at most one per regiment per 2 s (Render/Words).
 	- One BillboardGui per regiment, built at battle start and reused: an Attachment on Terrain
 	  follows the regiment's center each frame, and a word fades out with a Quad tween.
 	- SnapshotController feeds it Charge and MoraleState records and each snapshot's flags, and
@@ -32,6 +32,7 @@ local throttle: Words.Throttle = {}
 local morale: { [number]: string } = {}
 local flags: { [number]: number } = {}
 local folder: Folder? = nil
+local status: { [number]: { [string]: number } } = {} -- for the regiment card (Render/Card)
 local shown = 0
 
 local function container(): Folder
@@ -102,9 +103,26 @@ function LabelController.battleStarted(regiments: { any })
 	table.clear(throttle)
 	table.clear(morale)
 	table.clear(flags)
+	table.clear(status)
 	for _, r in regiments do
 		labels[r.id] = make(r.id)
 	end
+end
+
+-- Fire words (7B.23): ENFILADE! on the shooter, FLANKED! and IN COVER on the target.
+function LabelController.fire(from: number, to: number, band: string?, cover: number?, raking: boolean?)
+	local now = os.clock()
+	for _, said in Words.fromFire(from, to, band, cover, raking) do
+		local s = status[said.regiment] or {}
+		s[said.key] = now
+		status[said.regiment] = s
+		LabelController.say(said.regiment, said.key)
+	end
+end
+
+-- When each fire word was last seen on a regiment (the card lights its icons from it).
+function LabelController.status(regimentId: number): { [string]: number }
+	return status[regimentId] or {}
 end
 
 function LabelController.charge(rec: { regiment: number, target: number, what: string })

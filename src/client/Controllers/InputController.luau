@@ -22,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local HitTest = require(ReplicatedStorage.Shared.Net.HitTest)
 local InputMachine = require(script.Parent.Parent.Input.InputMachine)
@@ -46,6 +47,8 @@ local ghost: Part? = nil
 local ghostArrow: Part? = nil
 local orderRemote: RemoteEvent? = nil
 local sent = 0
+local cardAt = 0
+local fullStrength: { [number]: number } = {}
 
 local function ownId(): number?
 	local id = Players.LocalPlayer:GetAttribute("RegimentId")
@@ -416,6 +419,21 @@ function InputController.update(_dt: number)
 	end
 	local view = InputController.view()
 	local hud = controllers.HudController
+	local now = os.clock()
+	local id = ownId()
+	if pose and id and now - cardAt >= 0.2 then
+		cardAt = now
+		fullStrength[id] = math.max(fullStrength[id] or 0, pose.strength)
+		hud.card(Card.view({
+			strength = pose.strength,
+			full = fullStrength[id],
+			morale = pose.morale,
+			moraleState = SnapshotCodec.MORALE_STATES[pose.moraleState] or "Steady",
+			reloadPhase = pose.reloadPhase,
+			disordered = bit32.band(pose.flags, SnapshotCodec.FLAGS.disordered) ~= 0,
+			braced = bit32.band(pose.flags, SnapshotCodec.FLAGS.braced) ~= 0,
+		}, controllers.LabelController.status(id), now))
+	end
 	if view == nil then
 		if barKey ~= "none" then
 			hud.setVisible(false)

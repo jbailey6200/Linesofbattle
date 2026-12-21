@@ -7,8 +7,9 @@
 	  FALTERED, bounce → DISORDERED on the horse that bounced.
 	- Morale changes: to Broken → ROUTING; from Broken to Steady or Shaken → RALLIED.
 	- Snapshot flags: the disordered flag rising → DISORDERED.
-	FLANKED!, ENFILADE! and IN COVER need the fire band and cover in the Volley record; they come
-	with the regiment card (M2).
+	- Fire (7B.23): a volley from the target's flank or rear band, or a raking cannonball → ENFILADE!
+	  on the shooter and FLANKED! on the target; a volley into a target at least half in cover → IN
+	  COVER on the target.
 ]]
 
 local Words = {}
@@ -16,7 +17,16 @@ local Words = {}
 Words.INTERVAL = 2
 Words.SHOW_SECONDS = 1.6
 
-export type Key = "Charge" | "Braced" | "Faltered" | "Disordered" | "Routing" | "Rallied"
+export type Key =
+	"Charge"
+	| "Braced"
+	| "Faltered"
+	| "Disordered"
+	| "Routing"
+	| "Rallied"
+	| "Flanked"
+	| "Enfilade"
+	| "InCover"
 
 function Words.fromCharge(what: string): Key?
 	if what == "start" then
@@ -45,6 +55,27 @@ function Words.fromFlags(previous: number, now: number, disorderedBit: number): 
 		return "Disordered"
 	end
 	return nil
+end
+
+Words.COVER_SHARE = 0.5
+
+export type Said = { regiment: number, key: Key }
+
+-- The words a volley (band, cover) or a round shot (raking) gives, shooter first.
+function Words.fromFire(from: number, to: number, band: string?, cover: number?, raking: boolean?): { Said }
+	local out: { Said } = {}
+	local function add(regiment: number, key: Key)
+		local said: Said = { regiment = regiment, key = key }
+		table.insert(out, said)
+	end
+	if band == "Flank" or band == "Rear" or raking then
+		add(from, "Enfilade")
+		add(to, "Flanked")
+	end
+	if (cover or 0) >= Words.COVER_SHARE then
+		add(to, "InCover")
+	end
+	return out
 end
 
 export type Throttle = { [number]: number }

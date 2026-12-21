@@ -114,6 +114,8 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 			to = target.id,
 			hits = kills,
 			shooters = result.shooters,
+			band = result.band,
+			cover = coveredShare,
 		}
 		table.insert(state.events, event)
 

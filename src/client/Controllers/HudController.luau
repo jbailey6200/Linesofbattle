@@ -5,6 +5,8 @@
 	  once; refresh() only changes text and colors, never rebuilds.
 	- Eight buttons along the bottom, each at least 56 px tall with 16 pt text, scale-sized with a
 	  UISizeConstraint; below 600 px wide they wrap into two rows of four.
+	- The regiment card above the bar, bottom left (7B.20): strength, morale and state, reload, and
+	  icons for cover, flanked, enfilade, disordered and braced.
 	- Buttons use Activated (mouse, touch and gamepad selection alike). Labels come from Strings via
 	  the ContextBar model. InputController owns what a press does.
 ]]
@@ -14,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -26,6 +29,20 @@ local grid: UIGridLayout? = nil
 local buttons: { [string]: TextButton } = {}
 local pressHandler: ((id: string, arg: any?) -> ())? = nil
 local args: { [string]: any } = {}
+
+-- The regiment card (7B.20).
+type CardParts = {
+	frame: Frame,
+	strengthFill: Frame,
+	strengthText: TextLabel,
+	moraleFill: Frame,
+	moraleText: TextLabel,
+	reloadFill: Frame,
+	reloadText: TextLabel,
+	icons: { [string]: TextLabel },
+}
+local card: CardParts? = nil
+local CARD_W, CARD_ROW = 220, 22
 
 local function layout()
 	local camera = Workspace.CurrentCamera
@@ -40,6 +57,108 @@ local function layout()
 	local pad = Theme.Padding;
 	(bar :: Frame).Size = UDim2.new(if small then 0.98 else 0.8, 0, 0, rows * h + (rows + 1) * pad);
 	(grid :: UIGridLayout).CellSize = UDim2.new(1 / cols, -pad - pad / cols, 0, h)
+	if card then
+		-- Above the bar, in the left corner.
+		card.frame.Position = UDim2.new(0, pad, 1, -(rows * h + (rows + 1) * pad) - 2 * pad)
+	end
+end
+
+local function meter(parent: Frame, y: number, color: Color3): (Frame, TextLabel)
+	local back = Instance.new("Frame")
+	back.AnchorPoint = Vector2.new(0, 0)
+	back.Position = UDim2.new(0, 0, 0, y)
+	back.Size = UDim2.new(1, 0, 0, CARD_ROW)
+	back.BackgroundColor3 = Theme.Colors.Surface
+	back.BorderSizePixel = 0
+	back.Parent = parent
+	local fill = Instance.new("Frame")
+	fill.AnchorPoint = Vector2.new(0, 0)
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	local text = Instance.new("TextLabel")
+	text.AnchorPoint = Vector2.new(0, 0)
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Theme.Fonts.Body
+	text.TextSize = Theme.TextSizes.Small
+	text.TextColor3 = Theme.Colors.Text
+	text.TextXAlignment = Enum.TextXAlignment.Left
+	text.Text = ""
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.Parent = text
+	text.Parent = back
+	return fill, text
+end
+
+local function buildCard(screen: ScreenGui)
+	local frame = Instance.new("Frame")
+	frame.Name = "RegimentCard"
+	frame.AnchorPoint = Vector2.new(0, 1)
+	frame.BackgroundColor3 = Theme.Colors.Background
+	frame.BackgroundTransparency = 0.25
+	frame.Size = UDim2.fromOffset(CARD_W, 4 * (CARD_ROW + 4) + 2 * Theme.Padding)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = Theme.Corner
+	corner.Parent = frame
+	local inner = Instance.new("Frame")
+	inner.Name = "Rows"
+	inner.AnchorPoint = Vector2.new(0, 0)
+	inner.BackgroundTransparency = 1
+	inner.Position = UDim2.fromOffset(Theme.Padding, Theme.Padding)
+	inner.Size = UDim2.new(1, -2 * Theme.Padding, 1, -2 * Theme.Padding)
+	inner.Parent = frame
+	local strengthFill, strengthText = meter(inner, 0, Color3.fromRGB(120, 150, 90))
+	local moraleFill, moraleText = meter(inner, CARD_ROW + 4, Color3.fromRGB(70, 110, 170))
+	local reloadFill, reloadText = meter(inner, 2 * (CARD_ROW + 4), Color3.fromRGB(170, 140, 70))
+	local row = Instance.new("Frame")
+	row.Name = "Icons"
+	row.AnchorPoint = Vector2.new(0, 0)
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.new(0, 0, 0, 3 * (CARD_ROW + 4))
+	row.Size = UDim2.new(1, 0, 0, CARD_ROW)
+	row.Parent = inner
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.Padding = UDim.new(0, 3)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = row
+	local icons: { [string]: TextLabel } = {}
+	for i, key in Card.ICONS do
+		local chip = Instance.new("TextLabel")
+		chip.Name = key
+		chip.LayoutOrder = i
+		chip.AutomaticSize = Enum.AutomaticSize.X
+		chip.Size = UDim2.new(0, 0, 1, 0)
+		chip.BackgroundColor3 = Theme.Colors.SurfaceOn
+		chip.Font = Theme.Fonts.Body
+		chip.TextSize = 12
+		chip.TextColor3 = Theme.Colors.Text
+		chip.Text = (Strings.Card :: any)[key] or key
+		chip.Visible = false
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 4)
+		c.Parent = chip
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 4)
+		pad.PaddingRight = UDim.new(0, 4)
+		pad.Parent = chip
+		chip.Parent = row
+		icons[key] = chip
+	end
+	frame.Parent = screen
+	card = {
+		frame = frame,
+		strengthFill = strengthFill,
+		strengthText = strengthText,
+		moraleFill = moraleFill,
+		moraleText = moraleText,
+		reloadFill = reloadFill,
+		reloadText = reloadText,
+		icons = icons,
+	}
 end
 
 local function makeButton(id: string, order: number, parent: Frame): TextButton
@@ -112,6 +231,7 @@ local function build()
 		buttons[id] = makeButton(id, i, frame)
 	end
 	gui, bar, grid = screen, frame, g
+	buildCard(screen)
 	layout()
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
 end
@@ -146,6 +266,33 @@ function HudController.refresh(view: ContextBar.View)
 			args[model.id] = model.arg
 		end
 	end
+end
+
+-- Redraws the regiment card (cheap: call it a few times a second).
+function HudController.card(view: Card.View)
+	local c = card
+	if c == nil then
+		return
+	end
+	local strings = Strings.Card :: any
+	c.strengthFill.Size = UDim2.fromScale(view.strength, 1)
+	c.strengthText.Text = Strings.format(strings.Strength, { n = view.men })
+	c.moraleFill.Size = UDim2.fromScale(view.morale, 1)
+	local state = (Strings.Morale :: any)[view.moraleState] or view.moraleState
+	c.moraleText.Text = `{Strings.format(strings.Morale, { n = view.moraleValue })} · {state}`
+	c.reloadFill.Size = UDim2.fromScale(view.reload, 1)
+	c.reloadText.Text = if view.reload >= 1 then strings.Loaded else strings.Reload
+	for _, icon in view.icons do
+		local chip = c.icons[icon.key]
+		if chip then
+			chip.Visible = icon.on
+		end
+	end
+end
+
+-- For checks: the regiment card's frame.
+function HudController.cardFrame(): Frame?
+	return if card then card.frame else nil
 end
 
 -- For checks: the bar's buttons by id.

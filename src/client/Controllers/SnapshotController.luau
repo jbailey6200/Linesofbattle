@@ -134,12 +134,14 @@ local function onEvents(b: buffer)
 				ballDeaths[rec.regiment] = list
 			end
 		elseif rec.kind == "Volley" then
+			controllers.LabelController.fire(rec.from, rec.to, rec.band, rec.cover, false)
 			local p = lastPoses[rec.from]
 			if p then
 				local files = math.ceil(p.strength / 2)
 				controllers.VfxController.volley(p.x + meta.originX, p.z + meta.originZ, p.facing, files * 2.5, files)
 			end
 		elseif rec.kind == "RoundShot" then
+			controllers.LabelController.fire(rec.from, rec.to, nil, nil, rec.raking)
 			local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
 			controllers.VfxController.cannon(gx, gz, rec.sx + meta.originX, rec.sz + meta.originZ)
 			controllers.VfxController.ball(gx, gz, rec.sx + meta.originX, rec.sz + meta.originZ, rec.heading)

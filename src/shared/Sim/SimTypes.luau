@@ -80,7 +80,7 @@ export type Regiment = {
 }
 
 export type Event =
-	{ kind: "Volley", from: number, to: number, hits: number, shooters: number }
+	{ kind: "Volley", from: number, to: number, hits: number, shooters: number, band: Band, cover: number } -- cover: the target's covered share
 	| {
 		kind: "RoundShot",
 		from: number,
