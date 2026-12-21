@@ -48,7 +48,8 @@
 		"Workspace": {
 			"$className": "Workspace",
 			"$properties": {
-				"StreamingEnabled": false
+				"StreamingEnabled": false,
+				"PlayerScriptsUseInputActionSystem": "Enabled"
 			},
 			"Ground": {
 				"$className": "Part",
