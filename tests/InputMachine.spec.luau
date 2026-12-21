@@ -66,7 +66,7 @@ return function(t: TestKit.Kit)
 			end
 		)
 
-		t.it("Shift or the waypoint button appends, up to 3 waypoints", function()
+		t.it("Shift or the waypoint button always appends (the server keeps 3; a 4th never wipes the route)", function()
 			local m = InputMachine.new(1)
 			local appends = {}
 			for i = 1, 5 do
@@ -75,7 +75,7 @@ return function(t: TestKit.Kit)
 				local out = InputMachine.pointerUp(m, { x = i * 10, z = 0 }, GROUND, true, i + 0.5)
 				table.insert(appends, (out[2] :: any).order.append)
 			end
-			t.expect(appends).toEqual({ true, true, true, false, true })
+			t.expect(appends).toEqual({ true, true, true, true, true })
 			InputMachine.button(m, "Waypoint", nil, 10)
 			t.expect(m.waypointArmed).toBe(true)
 		end)

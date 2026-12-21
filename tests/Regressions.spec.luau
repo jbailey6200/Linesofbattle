@@ -3,6 +3,7 @@
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Battle = require("../src/shared/Sim/Battle")
 local Disorder = require("../src/shared/Sim/Disorder")
+local InputMachine = require("../src/client/Input/InputMachine")
 local Interpolation = require("../src/shared/Net/Interpolation")
 local Melee = require("../src/shared/Sim/Melee")
 local Morale = require("../src/shared/Sim/Morale")
@@ -279,6 +280,42 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(s.regiments[1].holdFire).toBe(false)
 			t.expect(volleys).toBeGreaterThan(5)
+		end)
+		t.it("12. a 4th waypoint after earlier ones finished is queued, not a wipe of the route", function()
+			local m = InputMachine.new(1)
+			local s = battle({ line(1, 1, 0, 0, 0) })
+			local r = s.regiments[1]
+			local function drag(z: number, now: number)
+				InputMachine.pointerDown(
+					m,
+					{ x = 0, y = 0 },
+					{ x = r.x, z = r.z },
+					{ kind = "own", regimentId = 1 },
+					now
+				)
+				InputMachine.pointerMove(m, { x = 50, y = 0 }, { x = 0, z = z })
+				for _, i in InputMachine.pointerUp(m, { x = 0, z = z }, { kind = "ground" }, true, now + 0.5) do
+					if (i :: any).order then
+						Battle.order(s, 1, (i :: any).order)
+					end
+				end
+				run(s, 1)
+			end
+			drag(30, 1)
+			drag(60, 2)
+			drag(90, 3)
+			-- Walk until the first point is done (two still queued), then add a 4th.
+			for _ = 1, 600 do
+				if r.move and r.move.z > 50 then
+					break
+				end
+				run(s, 1)
+			end
+			t.expect(r.move.z).toBeNear(60, 1)
+			drag(120, 20)
+			t.expect(r.move.z).toBeNear(60, 1) -- still on its route
+			t.expect(#r.waypoints).toBe(2)
+			t.expect(r.waypoints[2].z).toBeNear(120, 1)
 		end)
 	end)
 end
