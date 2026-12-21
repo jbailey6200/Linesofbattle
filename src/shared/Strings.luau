@@ -1,0 +1,153 @@
+--!strict
+--[[
+	Strings
+	Every UI string in one module (task 0.5), so Roblox auto-translation can pick them up and
+	LocalizationService can replace them later. Controllers never hard-code UI text: they read
+	Strings.<Group>.<Key>, and use Strings.format() for text with values in it.
+
+	Placeholders use {name} and are filled by Strings.format(template, { name = value }).
+	Keep every key in English sentence case; numbers and names are always passed in, never joined by hand.
+]]
+
+local function deepFreeze<T>(t: T): T
+	local tbl = t :: any
+	for _, value in tbl do
+		if type(value) == "table" and not table.isfrozen(value) then
+			deepFreeze(value)
+		end
+	end
+	return table.freeze(tbl)
+end
+
+local Strings = {
+	Common = {
+		Ok = "OK",
+		Cancel = "Cancel",
+		Back = "Back",
+		Close = "Close",
+		Confirm = "Confirm",
+		Loading = "Loading...",
+		Owned = "Owned",
+		Equipped = "Equipped",
+		Equip = "Equip",
+		Buy = "Buy",
+		Locked = "Locked",
+		Gold = "Gold",
+		Premium = "Premium",
+		TryAgain = "Something went wrong. Please try again.",
+	},
+
+	Roles = {
+		Line = "Line infantry",
+		Light = "Light infantry",
+		Cavalry = "Cavalry",
+		Artillery = "Artillery",
+	},
+
+	Formations = {
+		Line = "Line",
+		Column = "Column",
+		ColumnAuto = "Column (auto)",
+		Square = "Square",
+		Loose = "Loose order",
+		Wedge = "Wedge",
+		Limbered = "Limbered",
+		Unlimbered = "Unlimbered",
+		Garrison = "Garrison",
+	},
+
+	Morale = {
+		Steady = "Steady",
+		Shaken = "Shaken",
+		Broken = "Broken",
+		Spent = "Spent",
+	},
+
+	Orders = {
+		Move = "Move",
+		Charge = "Charge",
+		Follow = "Follow",
+		Halt = "Halt",
+		FireNow = "Fire now",
+		HoldFire = "Hold fire",
+		FireAtWill = "Fire at will",
+		Refill = "Refill",
+		Formation = "Formation",
+		HoldFacing = "Hold facing",
+	},
+
+	Match = {
+		Camp = "Camp",
+		Deploy = "Deploy",
+		Battle = "Battle",
+		Results = "Results",
+		NextBattleIn = "Next battle in {time}",
+		DeployEndsIn = "Battle starts in {time}",
+		Ready = "Ready",
+		Victory = "Victory",
+		Defeat = "Defeat",
+		Draw = "Draw",
+	},
+
+	Hud = {
+		-- The floating team label (bible 1.1): "Player's X" in the faction color.
+		RegimentLabel = "{player}'s {role}",
+		AiRegimentLabel = "{role} (AI)",
+		Tickets = "Tickets",
+		Strength = "Strength {alive}/{total}",
+		Ping = "Ping",
+	},
+
+	Camp = {
+		Play = "Play",
+		Barracks = "Barracks",
+		Quartermaster = "Quartermaster",
+		OrdersBoard = "Orders board",
+		InviteFriends = "Invite friends",
+		Trial = "Trial",
+	},
+
+	Settings = {
+		Title = "Settings",
+		Quality = "Quality",
+		QualityAuto = "Auto",
+		QualityLow = "Low",
+		QualityMedium = "Medium",
+		QualityHigh = "High",
+		ReduceSmoke = "Reduce smoke",
+		Colorblind = "Colorblind colors",
+		Volume = "Volume",
+		InvertCamera = "Invert camera",
+	},
+}
+
+deepFreeze(Strings)
+
+--[[
+	Fills {name} placeholders. Unknown placeholders are left as they are, so a missing value
+	shows up on screen instead of failing silently.
+]]
+local function format(template: string, values: { [string]: string | number }): string
+	return (
+		string.gsub(template, "{(%w+)}", function(key: string): string?
+			local value = values[key]
+			if value == nil then
+				return nil
+			end
+			return tostring(value)
+		end)
+	)
+end
+
+return table.freeze({
+	Common = Strings.Common,
+	Roles = Strings.Roles,
+	Formations = Strings.Formations,
+	Morale = Strings.Morale,
+	Orders = Strings.Orders,
+	Match = Strings.Match,
+	Hud = Strings.Hud,
+	Camp = Strings.Camp,
+	Settings = Strings.Settings,
+	format = format,
+})
