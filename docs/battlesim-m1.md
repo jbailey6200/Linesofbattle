@@ -42,3 +42,16 @@ left flank, engaged lines stand and fire, lines measure from the enemy's foot):
 - The 1v1 mirror moved from 51/46 to 40/59 with the same seeds; the lines now measure from the
   enemy's foot and stand when engaged, which changes the angles. 100 battles is too few to call
   that a side bias (a 95% band around 50 is about ±10); recheck with 1,000 seeds in M2.
+
+## After the audit fixes, group 1 (charges, routed chargers, render fixes), 2026-12-21
+
+Same seeds 1..100, no balance retuned:
+
+| Scenario | Side 1 wins | Side 2 wins | Draws | Avg length | Avg losses (1 / 2) | Tickets within 30% |
+|---|---|---|---|---|---|---|
+| 1v1 line | 40 | 59 | 1 | 648 s | 57.9 / 56.1 | 49% |
+| 2v2 line + horse (mirror) | 45 | 55 | 0 | 897 s | 62.0 / 60.1 | 51% |
+| line + 5 guns v line + horse | 40 | 60 | 0 | 585 s | 71.9 / 72.6 | 18% |
+
+Only the guns-v-horse duel moved (27-72 → 40-60): the AI horse no longer lands repeated or
+routed charges.
