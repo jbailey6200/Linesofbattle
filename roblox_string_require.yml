@@ -7,3 +7,7 @@ globals:
   require:
     args:
       - type: any
+  # Newer than Selene 0.27's generated Roblox std (used by tools/assetcheck.luau).
+  Content.fromUri:
+    args:
+      - type: string

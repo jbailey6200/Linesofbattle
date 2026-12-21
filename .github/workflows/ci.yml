@@ -23,7 +23,7 @@ jobs:
         run: wally install
 
       - name: Lint (Selene)
-        run: selene src tools/perftest
+        run: selene src tools/perftest tools/assetcheck.luau
 
       - name: Format check (StyLua)
         run: stylua --check src tests tools
@@ -42,6 +42,7 @@ jobs:
           curl -sSLo globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
           rojo sourcemap default.project.json -o sourcemap.json
           luau-lsp analyze --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src
+          luau-lsp analyze --definitions=globalTypes.d.luau tools/assetcheck.luau
           cd tools/perftest
           rojo sourcemap default.project.json -o sourcemap.json
           luau-lsp analyze --sourcemap=sourcemap.json --definitions=../../globalTypes.d.luau src
