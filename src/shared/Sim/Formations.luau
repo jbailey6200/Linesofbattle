@@ -74,7 +74,7 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 	local ranks = math.ceil(strength / files)
 
 	-- Living men per file, in rank order (front first). Arrays only, for determinism.
-	local fileMembers: { { number } } = table.create(files)
+	local fileMembers: { { number } } = {}
 	for f = 1, files do
 		fileMembers[f] = {}
 	end

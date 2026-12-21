@@ -129,10 +129,10 @@ deepFreeze(Strings)
 ]]
 local function format(template: string, values: { [string]: string | number }): string
 	return (
-		string.gsub(template, "{(%w+)}", function(key: string): string?
+		string.gsub(template, "{(%w+)}", function(key: string): string
 			local value = values[key]
 			if value == nil then
-				return nil
+				return "{" .. key .. "}"
 			end
 			return tostring(value)
 		end)
