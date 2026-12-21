@@ -81,7 +81,9 @@ end
 -- New target slots for a formation and alive mask; men ease there from where they stand now.
 function RegimentView.relayout(view: View, formation: string, mask: { boolean }, now: number)
 	local strength = view.slots - Formations.BEARERS
-	local name = if formation == "Column" then "Column" else "Line"
+	local name: Formations.FormationName = if formation == "Column" or formation == "Square"
+		then formation :: any
+		else "Line"
 	local files = Formations.defaultFiles(name, strength)
 	local layout = Formations.layout(name, files, mask)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
