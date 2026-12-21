@@ -233,6 +233,8 @@ local Balance = {
 		wrapShare = 0.25,
 		routedTaken = 1.5,
 		overrun = 2, -- 7B.15: an enemy in contact with a battery kills crews at melee ×2
+		withdrawMorale = 10, -- 7B.11: an ordered withdrawal from melee (cavalry pays half)
+		withdrawDisorder = 3, -- 7B.9: leaving melee disorders (the bible gives no length; as charge contact)
 	},
 
 	disorder = {

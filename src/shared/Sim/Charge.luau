@@ -157,6 +157,7 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, speed: 
 		local fx, fz = RegimentSim.forward(away)
 		finish(r)
 		Movement.order(r, r.x + fx * c.bounceBack, r.z + fz * c.bounceBack, away)
+		r.withdrawing = true -- pulling back is part of the bounce: contact doesn't stop it
 		event(state, r, target.id, "bounce")
 		return
 	end

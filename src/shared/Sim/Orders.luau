@@ -14,9 +14,11 @@
 
 local Charge = require("./Charge")
 local Cover = require("./Cover")
+local Disorder = require("./Disorder")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
 local Melee = require("./Melee")
+local Morale = require("./Morale")
 local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -58,11 +60,28 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 	Movement.order(r, x, z, facing, state.grid, state.balance)
 end
 
+-- An ordered withdrawal from melee (7B.11): every enemy in contact gets one free strike, the
+-- regiment loses 10 morale (cavalry 5) and is disordered (7B.9). Contact then doesn't stop it.
+function Orders.withdraw(state: BattleState, r: Regiment, applyHits: Melee.ApplyHits)
+	local m = state.balance.melee
+	for _, e in state.regiments do
+		if e.side ~= r.side and RegimentSim.isAlive(e) and Melee.inContact(e, r, state.balance) then
+			Melee.strike(state, e, r, applyHits)
+		end
+	end
+	Morale.apply(r, m.withdrawMorale * (if r.role == "Cavalry" then 0.5 else 1), state.time)
+	Disorder.set(r, state.time, m.withdrawDisorder)
+	r.withdrawing = true
+end
+
 local function apply(state: BattleState, r: Regiment, order: Order, applyHits: Melee.ApplyHits)
 	if order.kind == "Move" then
 		r.following = false
 		if r.charge then
 			Charge.cancel(r)
+		end
+		if state.inMelee[r.id] and not r.withdrawing and not order.append then
+			Orders.withdraw(state, r, applyHits)
 		end
 		if order.append and (r.move ~= nil or #r.waypoints > 0) then
 			if #r.waypoints < Orders.MAX_WAYPOINTS then

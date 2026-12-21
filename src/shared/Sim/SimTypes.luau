@@ -50,6 +50,7 @@ export type Regiment = {
 	charging: boolean, -- set by Charge (7B.10)
 	chargeTargetId: number?,
 	chargeStartedAt: number?, -- for the charge cooldown
+	withdrawing: boolean?, -- left melee by order; contact doesn't stop it until it is clear
 	charge: ChargeState?,
 	disorderedUntil: number, -- 7B.9
 	braced: boolean, -- for the label ("BRACED")
@@ -281,6 +282,8 @@ export type Balance = {
 		wrapShare: number,
 		routedTaken: number,
 		overrun: number,
+		withdrawMorale: number,
+		withdrawDisorder: number,
 	},
 	disorder: { defense: number, fire: number, morale: number },
 	routing: { infantrySpeed: number, cavalrySpeed: number },

@@ -155,6 +155,21 @@ local function updateMorale(state: BattleState, dt: number)
 end
 
 -- Which regiments touch an enemy this tick (they fight in melee, and don't volley).
+-- A regiment marching into an enemy stops there and fights (no walking through lines). Only a move
+-- whose destination lies on the enemy's side counts (not one turning away, which may brush it), and
+-- not a withdrawal by order, a charge or a rout.
+local function stopAt(r: Regiment, enemy: Regiment)
+	local move = r.move
+	if move == nil or r.withdrawing or r.charge ~= nil or r.moraleState == "Broken" then
+		return
+	end
+	local ex, ez = RegimentSim.center(enemy)
+	if (move.x - r.x) * (ex - r.x) + (move.z - r.z) * (ez - r.z) > 0 then
+		Movement.halt(r)
+		table.clear(r.waypoints)
+	end
+end
+
 local function markContacts(state: BattleState)
 	local inMelee: { [number]: boolean } = {}
 	local list = state.regiments
@@ -164,7 +179,14 @@ local function markContacts(state: BattleState)
 			if a.side ~= b.side and Melee.inContact(a, b, state.balance) then
 				inMelee[a.id] = true
 				inMelee[b.id] = true
+				stopAt(a, b)
+				stopAt(b, a)
 			end
+		end
+	end
+	for _, r in list do
+		if not inMelee[r.id] then
+			r.withdrawing = nil
 		end
 	end
 	state.inMelee = inMelee

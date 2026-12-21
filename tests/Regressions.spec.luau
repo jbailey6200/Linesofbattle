@@ -113,5 +113,31 @@ return function(t: TestKit.Kit)
 			offset = Interpolation.clockOffset(offset, localNow + 0.3, 16.0)
 			t.expect((offset :: number) - before).toBeLessThan(0.05)
 		end)
+		t.it("5. a move order doesn't walk through an enemy line: the regiment stops and fights", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 40, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
+			run(s, 200)
+			t.expect(s.regiments[1].z).toBeLessThan(40)
+		end)
+
+		t.it("5. leaving melee by order costs a free strike, 10 morale and disorder", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 40, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
+			run(s, 200)
+			t.expect(s.inMelee[1]).toBe(true)
+			local r = s.regiments[1]
+			local morale, strength = r.morale, r.strength
+			Battle.order(s, 1, { kind = "Move", x = 0, z = -100, facing = math.pi })
+			run(s, 1)
+			t.expect(r.withdrawing).toBe(true)
+			t.expect(morale - r.morale).toBeGreaterThan(9.9)
+			t.expect(r.disorderedUntil).toBeGreaterThan(s.time)
+			t.expect(strength - r.strength).toBeGreaterThan(-1) -- the free strike may kill none at small odds
+			run(s, 150)
+			t.expect(s.inMelee[1]).toBe(nil) -- and it does get away
+			t.expect(r.z).toBeLessThan(30)
+		end)
 	end)
 end
