@@ -7,7 +7,8 @@
 	- A short burst at the front (Emit) adds the look of the shot; muzzle flashes are particle bursts,
 	  never lights. Round shot and shells: a flash and a puff at the battery, a dust kick at the target.
 	- Sound: up to 24 pooled sounds through a "Battle" SoundGroup, near / mid / far variants by
-	  distance. Sound ids are empty until free assets are picked (asset intake), and then nothing plays.
+	  distance. Placeholder sounds from the client's own rbxasset://sounds for now (volley and cannon;
+	  canister uses the cannon's), until real recordings are picked.
 	- Phones (Touch) cut particle counts in half, never lifetimes.
 ]]
 
@@ -22,9 +23,23 @@ local CLOUD_LIFE = 12
 local CLOUD_AHEAD, CLOUD_DEPTH = 15, 20
 local MAX_CLOUDS = 40
 local MAX_SOUNDS = 24
--- Sound ids by distance band (near < 150, mid < 400, far beyond). Empty until assets are picked.
-local VOLLEY_SOUNDS = { near = "", mid = "", far = "" }
-local CANNON_SOUNDS = { near = "", mid = "", far = "" }
+-- Sound ids by distance band (near < 150, mid < 400, far beyond), with a playback speed so far
+-- shots sound duller. PLACEHOLDERS: sounds that ship with every Roblox client (rbxasset://sounds),
+-- so they always load and cost no asset rights. Swap for real musket and cannon recordings at the
+-- sound intake; the code doesn't change.
+type SoundSet = { near: string, mid: string, far: string, speed: { near: number, mid: number, far: number } }
+local VOLLEY_SOUNDS: SoundSet = {
+	near = "rbxasset://sounds/snap.wav",
+	mid = "rbxasset://sounds/snap.wav",
+	far = "rbxasset://sounds/bass.wav",
+	speed = { near = 0.8, mid = 0.6, far = 0.7 },
+}
+local CANNON_SOUNDS: SoundSet = {
+	near = "rbxasset://sounds/impact_explosion_03.mp3",
+	mid = "rbxasset://sounds/impact_explosion_03.mp3",
+	far = "rbxasset://sounds/bass.wav",
+	speed = { near = 0.9, mid = 0.75, far = 0.5 },
+}
 
 type Cloud = { part: Part, smoke: ParticleEmitter, endsAt: number }
 
@@ -145,9 +160,10 @@ local function build()
 	end
 end
 
-local function play(set: { near: string, mid: string, far: string }, at: Vector3)
+local function play(set: SoundSet, at: Vector3)
 	local d = (workspace.CurrentCamera.CFrame.Position - at).Magnitude
-	local id = if d < 150 then set.near elseif d < 400 then set.mid else set.far
+	local band = if d < 150 then "near" elseif d < 400 then "mid" else "far"
+	local id = (set :: any)[band] :: string
 	if id == "" then
 		return
 	end
@@ -155,6 +171,7 @@ local function play(set: { near: string, mid: string, far: string }, at: Vector3
 	nextSound = nextSound % MAX_SOUNDS + 1;
 	(s.Parent :: BasePart).CFrame = CFrame.new(at)
 	s.SoundId = id
+	s.PlaybackSpeed = (set.speed :: any)[band]
 	s:Play()
 end
 
