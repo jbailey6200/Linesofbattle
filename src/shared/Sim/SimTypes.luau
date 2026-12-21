@@ -35,6 +35,10 @@ export type Regiment = {
 	gunReload: { number }, -- artillery: seconds until each gun fires
 	targetId: number?,
 	holdFire: boolean,
+	holdFacing: boolean, -- 7B.1: no auto-face
+	lastFacingOrderAt: number,
+	loadedSince: number?, -- loaded and holding fire since (7B.21)
+	commandFireAt: number?, -- a fire-by-command volley goes off at this time
 	fireNow: boolean, -- next volley may go beyond effective range (7B.21 comes later)
 	spentCounted: boolean, -- tickets already charged for a spent regiment's survivors
 	aim: number, -- 1 + skill + gear (11B, capped there)
@@ -63,6 +67,10 @@ export type BattleState = {
 	orders: { { regimentId: number, kind: string, order: any } },
 	events: { Event },
 	balance: Balance,
+	grid: any?, -- Grid.Grid (kept loose here; Grid.luau has the type)
+	clouds: { any }, -- Smoke.Cloud
+	weather: { windX: number, windZ: number, shortSmoke: boolean }?,
+	losCache: { [string]: { result: string, at: number } },
 	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
 }
 
@@ -114,6 +122,45 @@ export type Balance = {
 		maxKills: number,
 		errorDeg: number,
 		rakingDeg: number,
+		skipStart: number,
+		skipLength: number,
+	},
+	los: {
+		sampleStep: number,
+		partialClearance: number,
+		woodsSight: number,
+		eye: { [Role]: number },
+		gunOverFriendHeight: number,
+		cacheSeconds: number,
+		partialTaken: number,
+	},
+	cover: {
+		taken: { [string]: number },
+		arcDeg: number,
+		lookAhead: number,
+		moraleMult: number,
+		snapDistance: number,
+		snapFacingDeg: number,
+		snapBehind: number,
+	},
+	smoke: {
+		ahead: number,
+		depth: number,
+		life: number,
+		lifeShort: number,
+		drift: number,
+		perCloud: number,
+		floor: number,
+		maxClouds: number,
+	},
+	facing: { autoFaceAfterOrder: number },
+	command: {
+		holdSeconds: number,
+		makeReady: number,
+		present: number,
+		closeRange: number,
+		closeAim: number,
+		closeMorale: number,
 	},
 	morale: {
 		start: number,

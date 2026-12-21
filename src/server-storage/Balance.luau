@@ -81,6 +81,52 @@ local Balance = {
 		maxKills = 4,
 		errorDeg = 3,
 		rakingDeg = 20,
+		skipStart = 40, -- the ball rises over heads from here (after passing the aim point)
+		skipLength = 8,
+	},
+
+	los = {
+		sampleStep = 5,
+		partialClearance = 2,
+		woodsSight = 40,
+		eye = { Line = 5, Light = 5, Cavalry = 8, Artillery = 4 },
+		gunOverFriendHeight = 8,
+		cacheSeconds = 1,
+		partialTaken = 0.75,
+	},
+
+	cover = {
+		taken = { none = 1, hedge = 0.75, wall = 0.5, earthwork = 0.45, woods = 0.6, building = 0.35, crops = 1 },
+		arcDeg = 70,
+		lookAhead = 5,
+		moraleMult = 0.7,
+		snapDistance = 15,
+		snapFacingDeg = 45,
+		snapBehind = 2,
+	},
+
+	smoke = {
+		ahead = 15,
+		depth = 20,
+		life = 12,
+		lifeShort = 8,
+		drift = 1,
+		perCloud = 0.85,
+		floor = 0.6,
+		maxClouds = 40,
+	},
+
+	facing = {
+		autoFaceAfterOrder = 10, -- seconds a player's facing order wins over auto-face
+	},
+
+	command = {
+		holdSeconds = 5,
+		makeReady = 0.8,
+		present = 0.6,
+		closeRange = 50,
+		closeAim = 1.2,
+		closeMorale = 5,
 	},
 
 	morale = {

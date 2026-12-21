@@ -25,6 +25,8 @@ export type FireLoss = {
 	artillery: boolean?,
 	raking: boolean?,
 	crossfire: boolean?,
+	moraleMult: number?, -- cover: ×0.7 while half the men are covered (7B.4)
+	extra: number?, -- fire by command within 50 studs: -5 (7B.21)
 }
 
 -- True if this attacker's shock of this kind may count now (and marks it).
@@ -61,6 +63,7 @@ function Morale.fireLoss(regiment: Regiment, attackerId: number, loss: FireLoss,
 	if loss.crossfire then
 		total *= m.crossfireMult
 	end
+	total = total * (loss.moraleMult or 1) + (loss.extra or 0)
 	return math.min(total, balance.clamps.volleyMoraleMax)
 end
 

@@ -9,7 +9,7 @@
 
 	Round shot: the ball grazes 30 studs short of the (erroneous) aim point and then runs 60 studs;
 	every living soldier within 1.5 studs of that path, in path order, dies with 0.6 × 0.65^n, at most
-	4 per ball. Bearers are skipped while any soldier lives. Raking needs no extra multiplier.
+	4 per ball. The ball skips once: from 40 to 48 studs along the path it is above head height. Bearers are skipped while any soldier lives. Raking needs no extra multiplier.
 ]]
 
 local Arcs = require("./Arcs")
@@ -145,7 +145,8 @@ function Combat.roundShot(
 		local p = positions[slot]
 		local px, pz = p.x - sx, p.z - sz
 		local t = px * dx + pz * dz
-		if t >= 0 and t <= rs.pathLength and math.abs(px * dz - pz * dx) <= rs.killRadius then
+		local inSkip = t >= rs.skipStart and t <= rs.skipStart + rs.skipLength
+		if t >= 0 and t <= rs.pathLength and not inSkip and math.abs(px * dz - pz * dx) <= rs.killRadius then
 			table.insert(candidates, { slot = slot, t = t })
 		end
 	end

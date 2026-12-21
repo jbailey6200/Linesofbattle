@@ -1,20 +1,26 @@
 --!strict
 --[[
-	Fire: steps 5 and 6 of the tick (bible 7.1): infantry target selection and volleys, then artillery.
-	Deaths, morale and tickets are applied here through Battle's callbacks so the order of effects is
-	the same every run (arrays only, regiments in id order, guns in gun order).
+	Fire: steps 5 and 6 of the tick (bible 7.1): infantry volleys, then artillery. Deaths, morale and
+	tickets are applied through Battle's hook so effects happen in the same order every run (arrays
+	only, regiments in id order, guns in gun order).
 
-	Target selection (7B.2, first pass): keep the current target while it is alive, not Broken or
-	Spent, in range and inside the arc; otherwise take the nearest such enemy. Assigned targets,
-	charging enemies and the 3 s arc grace come with Charge and the HUD.
-	Auto-fire starts at the weapon's effective range (150 musket); "Fire now" allows max range.
+	Infantry:
+	- Auto-fire goes as soon as the regiment is loaded and its target is within effective range
+	  (150 musket); "Fire now" allows max range. Hold fire keeps the target and stops auto volleys.
+	- Fire by command (7B.21): holding, loaded for 5 s and with a target, "Fire now" starts "Make
+	  ready" (0.8 s) and "Present" (0.6 s), then a full volley; within 50 studs it aims ×1.2 and costs
+	  the target an extra -5 morale.
+	- Every volley uses cover (7B.4), partial sight ×0.75 (7B.23) and smoke on the line (7B.6), and
+	  leaves its own smoke cloud.
 ]]
 
-local Arcs = require("./Arcs")
 local Combat = require("./Combat")
+local Cover = require("./Cover")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Smoke = require("./Smoke")
+local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -34,45 +40,69 @@ export type Hooks = {
 	) -> number,
 }
 
-local function canBeTargeted(target: Regiment): boolean
-	return target.moraleState ~= "Broken" and target.moraleState ~= "Spent" and RegimentSim.isAlive(target)
-end
-
 local function canFire(r: Regiment): boolean
 	return r.role ~= "Cavalry" and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" and r.strength > 0
 end
 
--- Nearest valid enemy center inside the arc and within maxRange of (fromX, fromZ).
-local function chooseTarget(
-	state: BattleState,
-	r: Regiment,
-	maxRange: number,
-	arcCheck: (number, number) -> boolean
-): Regiment?
-	local best: Regiment? = nil
-	local bestDist = math.huge
-	for _, e in state.regiments do
-		if e.side ~= r.side and canBeTargeted(e) then
-			local cx, cz = RegimentSim.center(e)
-			local d = RegimentSim.distance(r.x, r.z, cx, cz)
-			if d <= maxRange and d < bestDist and arcCheck(cx, cz) then
-				best, bestDist = e, d
-			end
-		end
-	end
-	return best
+-- Is the regiment ready for fire by command right now?
+function Fire.canCommand(state: BattleState, r: Regiment): boolean
+	return r.holdFire
+		and r.reload <= 0
+		and r.loadedSince ~= nil
+		and state.time - (r.loadedSince :: number) >= state.balance.command.holdSeconds
+		and r.targetId ~= nil
 end
 
-local function byId(state: BattleState, id: number?): Regiment?
-	if id == nil then
-		return nil
+-- Starts a fire-by-command volley (Make ready, Present, Fire). Returns false if not ready.
+function Fire.command(state: BattleState, r: Regiment): boolean
+	if not Fire.canCommand(state, r) or r.commandFireAt ~= nil then
+		return false
 	end
-	for _, r in state.regiments do
-		if r.id == id then
-			return r
-		end
+	local c = state.balance.command
+	r.commandFireAt = state.time + c.makeReady + c.present
+	return true
+end
+
+local function volley(state: BattleState, r: Regiment, target: Regiment, commanded: boolean, hooks: Hooks)
+	local balance = state.balance
+	local cx, cz = RegimentSim.center(target)
+	local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
+	local close = commanded and d <= balance.command.closeRange
+	local cover, coveredShare =
+		Cover.forRegiment(state.grid, RegimentSim.worldPositions(target), target.startingStrength, r.x, r.z, balance)
+	local partial = if Targeting.sight(state, r, target) == "partial" then balance.los.partialTaken else 1
+	local smoke = Smoke.factor(state.clouds, r.x, r.z, cx, cz, balance)
+	local result = Combat.volley(r, target, state.rng, balance, {
+		cover = cover,
+		defense = partial * smoke,
+		offense = if close then balance.command.closeAim else 1,
+	})
+	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
+	local kills = hooks.applyHits(state, r, target, result.victims, {
+		kills = #result.victims,
+		band = result.band,
+		crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance),
+		moraleMult = Cover.moraleMult(coveredShare, balance),
+		extra = if close then balance.command.closeMorale else nil,
+	}, dirX, dirZ)
+	local event: SimTypes.Event = {
+		kind = "Volley",
+		from = r.id,
+		to = target.id,
+		hits = kills,
+		shooters = result.shooters,
+	}
+	table.insert(state.events, event)
+
+	local width = math.ceil(r.strength / 2) * 2.5
+	Smoke.add(state.clouds, r.x, r.z, r.facing, width, state.time, state.weather, balance)
+	local reload = balance.weapons[r.weapon].reload
+	if r.moraleState == "Shaken" then
+		reload *= balance.volley.shakenReload
 	end
-	return nil
+	r.reload = reload
+	r.fireNow = false
+	r.loadedSince = nil
 end
 
 function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
@@ -80,47 +110,27 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	for _, r in state.regiments do
 		if r.role ~= "Artillery" and canFire(r) then
 			r.reload = math.max(0, r.reload - dt)
-			local weapon = balance.weapons[r.weapon]
-			local function arc(px: number, pz: number): boolean
-				return Arcs.inArc(r, px, pz, balance)
+			if r.reload <= 0 and r.holdFire then
+				r.loadedSince = r.loadedSince or state.time
+			elseif not r.holdFire then
+				r.loadedSince = nil
 			end
-			local target = byId(state, r.targetId)
-			if target then
-				local cx, cz = RegimentSim.center(target)
-				local d = RegimentSim.distance(r.x, r.z, cx, cz)
-				if not canBeTargeted(target) or d > weapon.maxRange or not arc(cx, cz) then
-					target = nil
-				end
-			end
-			target = target or chooseTarget(state, r, weapon.maxRange, arc)
-			r.targetId = if target then target.id else nil
 
-			if target and r.reload <= 0 and not r.holdFire and not r.marching then
+			local weapon = balance.weapons[r.weapon]
+			local target = Targeting.update(state, r, weapon.maxRange)
+			if target == nil then
+				Targeting.autoFace(state, r, weapon.maxRange, dt)
+			end
+
+			if r.commandFireAt ~= nil and state.time >= (r.commandFireAt :: number) then
+				r.commandFireAt = nil
+				if target then
+					volley(state, r, target, true, hooks)
+				end
+			elseif target and r.reload <= 0 and not r.holdFire and not r.marching then
 				local cx, cz = RegimentSim.center(target)
-				local d = RegimentSim.distance(r.x, r.z, cx, cz)
-				if d <= weapon.effectiveRange or r.fireNow then
-					local result = Combat.volley(r, target, state.rng, balance)
-					local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
-					local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
-					local kills = hooks.applyHits(state, r, target, result.victims, {
-						kills = #result.victims,
-						band = result.band,
-						crossfire = crossfire,
-					}, dirX, dirZ)
-					local event: SimTypes.Event = {
-						kind = "Volley",
-						from = r.id,
-						to = target.id,
-						hits = kills,
-						shooters = result.shooters,
-					}
-					table.insert(state.events, event)
-					local reload = weapon.reload
-					if r.moraleState == "Shaken" then
-						reload *= balance.volley.shakenReload
-					end
-					r.reload = reload
-					r.fireNow = false
+				if RegimentSim.distance(r.x, r.z, cx, cz) <= weapon.effectiveRange or r.fireNow then
+					volley(state, r, target, false, hooks)
 				end
 			end
 		end
@@ -151,7 +161,7 @@ function Fire.artillery(state: BattleState, dt: number, hooks: Hooks)
 				r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
 				if r.gunReload[k] <= 0 and gunCrewed(r, k) and not r.holdFire and not r.marching then
 					local gx, gz = Fire.gunPosition(r, k)
-					local target = chooseTarget(
+					local target = Targeting.nearest(
 						state,
 						r,
 						balance.roundShot.range,

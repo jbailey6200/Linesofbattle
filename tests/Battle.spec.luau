@@ -6,7 +6,7 @@ local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
 
--- Two lines 220 studs apart, a battery behind side 1, both lines ordered to close to 120 studs.
+-- Two lines 220 studs apart, a battery off side 1's flank, both lines ordered to close to 120 studs.
 local function setup(seed: number)
 	local state = Battle.new({
 		seed = seed,
@@ -14,7 +14,17 @@ local function setup(seed: number)
 		regiments = {
 			{ id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 },
 			{ id = 2, side = 2, strength = 80, x = 0, z = 220, facing = math.pi },
-			{ id = 3, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = -60, facing = 0 },
+			-- The battery stands off the line's flank: friendly regiments block fire (7B.3).
+			{
+				id = 3,
+				side = 1,
+				role = "Artillery",
+				strength = 20,
+				guns = 5,
+				x = 120,
+				z = -20,
+				facing = math.atan2(-120, 190),
+			},
 		},
 	})
 	Battle.order(state, 1, { kind = "Move", x = 0, z = 50 })
@@ -50,7 +60,14 @@ return function(t: TestKit.Kit)
 			t.expect(counts.Volley).toBeGreaterThan(4)
 			t.expect(counts.RoundShot).toBeGreaterThan(10)
 			local lost = (B.tickets - state.tickets[1]) + (B.tickets - state.tickets[2])
-			t.expect(lost).toBe(counts.Death)
+			-- Every death costs a ticket; a Spent regiment's survivors cost half (7.6).
+			local half = 0
+			for _, r in state.regiments do
+				if r.spentCounted then
+					half += math.ceil(r.strength / 2)
+				end
+			end
+			t.expect(lost).toBe(counts.Death + half)
 			local r1 = Battle.regiment(state, 1) :: any
 			t.expect(r1.z).toBeNear(50, 0.5)
 		end)

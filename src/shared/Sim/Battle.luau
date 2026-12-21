@@ -10,6 +10,7 @@
 	  8 morale and states   9 tickets (objectives later)   10 respawn (later)   11 events
 ]]
 
+local Cover = require("./Cover")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
 local Morale = require("./Morale")
@@ -17,6 +18,7 @@ local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
+local Smoke = require("./Smoke")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -28,6 +30,8 @@ export type Config = {
 	seed: number,
 	balance: Balance,
 	regiments: { RegimentSim.Spec },
+	grid: any?, -- Grid.Grid; nil = flat open ground
+	weather: Smoke.Weather?,
 	ai: ((state: BattleState) -> ())?,
 }
 
@@ -38,6 +42,7 @@ export type Order =
 	| { kind: "FireNow" }
 	| { kind: "Target", targetId: number? }
 	| { kind: "Formation", formation: SimTypes.SimFormation }
+	| { kind: "HoldFacing", on: boolean }
 
 function Battle.new(config: Config): BattleState
 	local regiments: { Regiment } = {}
@@ -57,6 +62,10 @@ function Battle.new(config: Config): BattleState
 		orders = {},
 		events = {},
 		balance = config.balance,
+		grid = config.grid,
+		clouds = {},
+		weather = config.weather,
+		losCache = {},
 		ai = config.ai,
 	}
 	return state
@@ -76,16 +85,28 @@ function Battle.order(state: BattleState, regimentId: number, order: Order)
 	table.insert(state.orders, { regimentId = regimentId, kind = order.kind, order = order })
 end
 
-local function applyOrder(r: Regiment, order: Order)
+local function applyOrder(state: BattleState, r: Regiment, order: Order)
 	if order.kind == "Move" then
-		Movement.order(r, order.x, order.z, order.facing)
+		local x, z, facing = order.x, order.z, order.facing
+		if facing ~= nil then
+			-- A move ending near a hedge or wall lines up on it (7B.4).
+			local sx, sz, sf = Cover.snap(state.grid, x, z, facing, state.balance)
+			x, z, facing = sx, sz, sf
+			r.lastFacingOrderAt = state.time
+		end
+		Movement.order(r, x, z, facing)
 	elseif order.kind == "Halt" then
 		Movement.halt(r)
 	elseif order.kind == "FireMode" then
 		r.holdFire = order.holdFire
 	elseif order.kind == "FireNow" then
-		r.fireNow = true
-		r.holdFire = false
+		-- Holding and loaded for 5 s: fire by command (7B.21). Otherwise fire at the next chance.
+		if not Fire.command(state, r) then
+			r.fireNow = true
+			r.holdFire = false
+		end
+	elseif order.kind == "HoldFacing" then
+		r.holdFacing = order.on
 	elseif order.kind == "Target" then
 		r.targetId = order.targetId
 	elseif order.kind == "Formation" then
@@ -104,7 +125,7 @@ local function applyOrders(state: BattleState)
 			table.insert(later, queued)
 		elseif r and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" then
 			seen[key] = true
-			applyOrder(r, queued.order)
+			applyOrder(state, r, queued.order)
 		end
 	end
 	state.orders = later
@@ -183,6 +204,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	state.time = state.tick * dt
 
 	applyOrders(state) -- 1
+	Smoke.update(state.clouds, dt, state.time, state.weather, state.balance)
 	local ai = state.ai
 	if ai and state.tick % math.round(1 / dt) == 0 then
 		ai(state) -- 2
