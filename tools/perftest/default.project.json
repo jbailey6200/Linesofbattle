@@ -1,0 +1,39 @@
+{
+	"name": "PerfTest",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Sim": {
+				"$path": "../../src/shared/Sim"
+			}
+		},
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"PerfServer": {
+				"$path": "src/server"
+			}
+		},
+		"StarterPlayer": {
+			"$className": "StarterPlayer",
+			"StarterPlayerScripts": {
+				"$className": "StarterPlayerScripts",
+				"PerfClient": {
+					"$path": "src/client"
+				}
+			}
+		},
+		"Players": {
+			"$className": "Players",
+			"$properties": {
+				"CharacterAutoLoads": false
+			}
+		},
+		"Workspace": {
+			"$className": "Workspace",
+			"$properties": {
+				"StreamingEnabled": false
+			}
+		}
+	}
+}
