@@ -14,7 +14,6 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
@@ -29,6 +28,7 @@ local KEEP = 3
 
 local info: { [string]: any }? = nil
 local history: { SnapshotCodec.Snapshot } = {}
+local clockOffset: number? = nil -- local clock minus battle time (Interpolation.clockOffset)
 local masks: { [number]: { boolean } } = {}
 local stats = { snapshots = 0, rejected = 0, deaths = 0, events = 0 }
 local controllers: { [string]: any } = {}
@@ -107,6 +107,7 @@ local function onSnapshot(b: buffer, full: boolean)
 	applyMasks(snap)
 	controllers.LabelController.snapshot(snap)
 	table.insert(history, snap)
+	clockOffset = Interpolation.clockOffset(clockOffset, os.clock(), snap.serverTime)
 	while #history > KEEP do
 		table.remove(history, 1)
 	end
@@ -198,6 +199,7 @@ function SnapshotController.start()
 		end
 		info = payload
 		table.clear(history)
+		clockOffset = nil
 		table.clear(masks)
 		mirror(nil)
 		local p = payload :: any
@@ -230,8 +232,9 @@ function SnapshotController.start()
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		controllers.CameraController.update(dt)
-		if info ~= nil and #history > 0 then
-			local renderTime = Workspace:GetServerTimeNow() - info.startedAt - Interpolation.DELAY
+		local offset = clockOffset
+		if info ~= nil and #history > 0 and offset ~= nil then
+			local renderTime = os.clock() - offset - Interpolation.DELAY
 			local poses = Interpolation.sample(history, renderTime)
 			if poses then
 				lastPoses = poses

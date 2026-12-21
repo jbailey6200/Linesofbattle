@@ -12,6 +12,22 @@ local Interpolation = {}
 
 Interpolation.DELAY = 0.2
 Interpolation.MAX_EXTRAPOLATION = 0.3
+Interpolation.CLOCK_FOLLOW = 0.1 -- how fast the battle clock follows snapshots that arrive later
+
+--[[
+	The battle clock (audit fix 4): render time comes from the snapshots' own battle time, not the
+	wall clock, since the server drops time after a hitch (at most 3 catch-up ticks a frame).
+	`offset` is local clock minus battle time. A snapshot that arrives early (smaller offset) is
+	taken at once; a later one is followed slowly, so the clock walks back after a server hitch
+	without jumping on one late packet. Render at localNow - offset - DELAY.
+]]
+function Interpolation.clockOffset(offset: number?, localNow: number, serverTime: number): number
+	local sample = localNow - serverTime
+	if offset == nil or sample < offset then
+		return sample
+	end
+	return offset + (sample - offset) * Interpolation.CLOCK_FOLLOW
+end
 
 export type Pose = {
 	x: number,

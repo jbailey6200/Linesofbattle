@@ -1,6 +1,7 @@
 --!strict
 -- Regressions from the Dec 21 code audit (tools/audit-dec21 on branch audit-dec21): one spec per fix.
 local Battle = require("../src/shared/Sim/Battle")
+local Interpolation = require("../src/shared/Net/Interpolation")
 local Fixtures = require("./lib/Fixtures")
 local TestKit = require("./lib/TestKit")
 
@@ -90,6 +91,27 @@ return function(t: TestKit.Kit)
 			t.expect(s.regiments[1].charge).toBe(nil)
 			t.expect(seen.impact).toBe(nil)
 			t.expect(s.regiments[2].strength).toBe(80)
+		end)
+		t.it("4. the client's battle clock follows the server after a hitch instead of running ahead", function()
+			-- Snapshots every 0.1 s of battle time; the server loses 0.7 s at battle time 10.
+			local offset: number? = nil
+			local localNow = 0
+			for k = 1, 100 do
+				localNow += 0.1
+				offset = Interpolation.clockOffset(offset, localNow, k * 0.1)
+			end
+			t.expect(localNow - (offset :: number)).toBeNear(10, 0.01)
+			localNow += 0.7 -- the hitch: wall time passes, battle time doesn't
+			for k = 101, 160 do
+				localNow += 0.1
+				offset = Interpolation.clockOffset(offset, localNow, k * 0.1)
+			end
+			-- Drawn time is back with the server's clock (16.0), not 0.7 s ahead of it.
+			t.expect(localNow - (offset :: number)).toBeNear(16, 0.05)
+			-- And one late packet doesn't drag the clock back by much.
+			local before = offset :: number
+			offset = Interpolation.clockOffset(offset, localNow + 0.3, 16.0)
+			t.expect((offset :: number) - before).toBeLessThan(0.05)
 		end)
 	end)
 end
