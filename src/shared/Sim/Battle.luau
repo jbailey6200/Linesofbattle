@@ -11,6 +11,7 @@
 ]]
 
 local Artillery = require("./Artillery")
+local Collisions = require("./Collisions")
 local Cover = require("./Cover")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
@@ -95,7 +96,7 @@ local function applyOrder(state: BattleState, r: Regiment, order: Order)
 			x, z, facing = sx, sz, sf
 			r.lastFacingOrderAt = state.time
 		end
-		Movement.order(r, x, z, facing)
+		Movement.order(r, x, z, facing, state.grid, state.balance)
 	elseif order.kind == "Halt" then
 		Movement.halt(r)
 	elseif order.kind == "FireMode" then
@@ -113,6 +114,7 @@ local function applyOrder(state: BattleState, r: Regiment, order: Order)
 	elseif order.kind == "Formation" then
 		r.formation = order.formation
 		r.files = Formations.defaultFiles(order.formation, r.startingStrength)
+		r.autoColumn = false
 	end
 end
 
@@ -212,9 +214,13 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	end
 	for _, r in state.regiments do
 		if r.moraleState ~= "Broken" and r.moraleState ~= "Spent" then
-			Movement.step(r, dt, state.balance) -- 3
+			local event = Movement.step(r, dt, state.balance, state.grid) -- 3
+			if event then
+				table.insert(state.events, event)
+			end
 		end
 	end
+	Collisions.resolve(state, dt)
 	Fire.infantry(state, dt, HOOKS) -- 5
 	Artillery.step(state, dt, applyHits) -- 6
 	updateMorale(state, dt) -- 8

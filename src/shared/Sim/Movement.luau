@@ -1,19 +1,27 @@
 --!strict
 --[[
-	Movement (bible 7.3, basic): straight-line moves to an order point, then an optional final facing.
-	Speeds: line 8, light 10, cavalry walk 12, artillery limbered 6 studs/s; Column ×1.3.
-	A Line that must turn more than 30° wheels first at 15°/s before stepping off; smaller turns are
-	made while marching. A Column turns freely (90°/s) as it goes.
-
-	Not yet: A* paths on the grid, terrain speeds, wheeling about one end (Line turns about its
-	center for now), collisions. Those come with Grid in task 1.2.
+	Movement (bible 7.3)
+	- Speeds: line 8, light 10, cavalry walk 12, artillery limbered 6 studs/s; Column ×1.3.
+	  Terrain: woods ×0.5, ford ×0.5, road in Column ×1.25, uphill over 10° ×0.8.
+	- Paths: with a grid, a move follows an A* path (Path.luau); without one it goes straight.
+	- Wheeling: a Line that must turn more than 30° swings about one end at 15°/s (the end on the
+	  inside of the turn stays put), then steps off. Smaller turns are made while marching. A Column
+	  turns freely (90°/s).
+	- Auto-column: a Line turns to Column on its own when the next 25 studs hold a gap narrower than
+	  its front (a bridge, a lane between woods), and back to Line once the whole column is through.
+	  Instant for now; the 6 s change of 7B.19 comes with formation timings.
+	Collisions are Collisions.luau.
 ]]
 
+local Formations = require("./Formations")
+local Grid = require("./Grid")
+local Path = require("./Path")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
 type Balance = SimTypes.Balance
+type Event = SimTypes.Event
 
 local Movement = {}
 
@@ -26,6 +34,30 @@ function Movement.speed(regiment: Regiment, balance: Balance): number
 	return speed
 end
 
+-- Terrain speed multiplier where the regiment stands, heading as given.
+function Movement.terrainMult(grid: Grid.Grid?, regiment: Regiment, heading: number, balance: Balance): number
+	if grid == nil then
+		return 1
+	end
+	local t = balance.movement.terrain
+	local kind = Grid.terrainAt(grid, regiment.x, regiment.z)
+	local mult = 1
+	if kind == "wood" then
+		mult = t.wood
+	elseif kind == "ford" then
+		mult = t.ford
+	elseif kind == "road" and regiment.formation == "Column" then
+		mult = t.roadColumn
+	end
+	local fx, fz = RegimentSim.forward(heading)
+	local rise = Grid.heightAt(grid, regiment.x + fx * 5, regiment.z + fz * 5)
+		- Grid.heightAt(grid, regiment.x, regiment.z)
+	if rise / 5 > math.tan(balance.paths.uphillDeg * math.pi / 180) then
+		mult *= t.uphill
+	end
+	return mult
+end
+
 local function turnRate(regiment: Regiment, balance: Balance): number
 	local deg = if regiment.formation == "Column"
 		then balance.movement.columnTurnDegPerSec
@@ -33,7 +65,7 @@ local function turnRate(regiment: Regiment, balance: Balance): number
 	return deg * math.pi / 180
 end
 
--- Turns toward a heading by at most rate × dt. Returns the angle still to turn (radians, >= 0).
+-- Turns toward a heading by at most maxStep. Returns the angle still to turn (radians, >= 0).
 local function turnToward(regiment: Regiment, heading: number, maxStep: number): number
 	local diff = RegimentSim.angleDiff(heading, regiment.facing)
 	local step = math.clamp(diff, -maxStep, maxStep)
@@ -41,44 +73,145 @@ local function turnToward(regiment: Regiment, heading: number, maxStep: number):
 	return math.abs(diff - step)
 end
 
-function Movement.order(regiment: Regiment, x: number, z: number, facing: number?)
+-- Swings a Line about the end on the inside of the turn (that end stays where it is).
+local function wheel(regiment: Regiment, heading: number, maxStep: number)
+	local diff = RegimentSim.angleDiff(heading, regiment.facing)
+	local step = math.clamp(diff, -maxStep, maxStep)
+	local half = Formations.width(RegimentSim.layout(regiment), #regiment.alive) / 2
+	local side = if step >= 0 then 1 else -1 -- turning right pivots on the right end
+	local rx, rz = RegimentSim.right(regiment.facing)
+	local px, pz = regiment.x + rx * half * side, regiment.z + rz * half * side
+	local vx, vz = regiment.x - px, regiment.z - pz
+	local c, s = math.cos(step), math.sin(step)
+	regiment.x = px + vx * c + vz * s
+	regiment.z = pz - vx * s + vz * c
+	regiment.facing = (regiment.facing + step) % (2 * math.pi)
+end
+
+function Movement.order(regiment: Regiment, x: number, z: number, facing: number?, grid: Grid.Grid?, balance: Balance?)
 	regiment.move = { x = x, z = z, facing = facing }
+	regiment.pathIndex = 1
+	regiment.path = if grid and balance then Path.find(grid, regiment.x, regiment.z, x, z, balance) else nil
 end
 
 function Movement.halt(regiment: Regiment)
 	regiment.move = nil
+	regiment.path = nil
 	regiment.marching = false
 end
 
-function Movement.step(regiment: Regiment, dt: number, balance: Balance)
+local function setFormation(regiment: Regiment, formation: SimTypes.SimFormation, auto: boolean): Event
+	regiment.formation = formation
+	regiment.files = Formations.defaultFiles(formation, regiment.startingStrength)
+	regiment.autoColumn = auto and formation == "Column"
+	return { kind = "Formation", regiment = regiment.id, formation = formation, auto = auto }
+end
+
+-- Is there a gap narrower than `width` from `back` studs behind to `ahead` studs in front?
+local function narrowAround(
+	grid: Grid.Grid,
+	r: Regiment,
+	heading: number,
+	width: number,
+	back: number,
+	ahead: number,
+	balance: Balance
+): boolean
+	local fx, fz = RegimentSim.forward(heading)
+	local step = 5
+	local d = -back
+	while d <= ahead do
+		local x, z = r.x + fx * d, r.z + fz * d
+		if Path.passableAt(grid, x, z, balance) and Path.width(grid, x, z, fx, fz, width / 2 + 5, balance) < width then
+			return true
+		end
+		d += step
+	end
+	return false
+end
+
+-- Auto-column in and out. Returns an event when the formation changed.
+local function autoColumn(r: Regiment, heading: number, remaining: number, grid: Grid.Grid?, balance: Balance): Event?
+	if grid == nil or r.role == "Artillery" then
+		return nil
+	end
+	local lineFront = Formations.defaultFiles("Line", r.startingStrength) * Formations.FILE_SPACING
+	local need = lineFront + balance.paths.widthMargin
+	-- Look no further than the move's end (the map edge beyond it is not a gap).
+	local ahead = math.min(balance.paths.lookAhead, remaining)
+	if r.formation == "Line" then
+		if narrowAround(grid, r, heading, need, 0, ahead, balance) then
+			return setFormation(r, "Column", true)
+		end
+	elseif r.autoColumn then
+		local depth = (r.startingStrength / r.files) * Formations.RANK_SPACING
+		if not narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
+			return setFormation(r, "Line", false)
+		end
+	end
+	return nil
+end
+
+-- One tick of movement. Returns an auto-formation event if one happened.
+function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: Grid.Grid?): Event?
 	local move = regiment.move
 	regiment.marching = false
 	if not move then
-		return
+		return nil
 	end
 	local rate = turnRate(regiment, balance) * dt
-	local dist = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
+	local path = regiment.path
+	local wx, wz = move.x, move.z
+	if path then
+		local p = path[regiment.pathIndex]
+		while p and regiment.pathIndex < #path and RegimentSim.distance(regiment.x, regiment.z, p.x, p.z) <= 1 do
+			regiment.pathIndex += 1
+			p = path[regiment.pathIndex]
+		end
+		if p then
+			wx, wz = p.x, p.z
+		end
+	end
+	local dist = RegimentSim.distance(regiment.x, regiment.z, wx, wz)
+	local finalLeg = path == nil or regiment.pathIndex >= #path
 
-	if dist > balance.movement.arriveDistance then
-		local heading = RegimentSim.headingTo(regiment.x, regiment.z, move.x, move.z)
+	if dist > balance.movement.arriveDistance or not finalLeg then
+		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
+		local remaining = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
+		local event = autoColumn(regiment, heading, remaining, grid, balance)
 		local offDeg = math.abs(RegimentSim.angleDiff(heading, regiment.facing)) * 180 / math.pi
 		if regiment.formation ~= "Column" and offDeg > balance.movement.wheelThresholdDeg then
-			turnToward(regiment, heading, rate) -- wheel in place first
-			return
+			wheel(regiment, heading, rate)
+			regiment.needsRepath = path ~= nil
+			return event
+		end
+		if regiment.needsRepath and grid then
+			-- Wheeling swung the front center sideways: plan again from where it now stands.
+			regiment.needsRepath = false
+			regiment.path = Path.find(grid, regiment.x, regiment.z, move.x, move.z, balance)
+			regiment.pathIndex = 1
+			return event
 		end
 		turnToward(regiment, heading, rate)
-		local stepLen = math.min(Movement.speed(regiment, balance) * dt, dist)
+		local speed = Movement.speed(regiment, balance) * Movement.terrainMult(grid, regiment, heading, balance)
+		local stepLen = math.min(speed * dt, dist)
 		local fx, fz = RegimentSim.forward(heading)
 		regiment.x += fx * stepLen
 		regiment.z += fz * stepLen
 		regiment.marching = true
-		return
+		return event
 	end
 
 	regiment.x, regiment.z = move.x, move.z
+	local event: Event? = nil
+	if regiment.autoColumn then
+		event = autoColumn(regiment, regiment.facing, 0, grid, balance)
+	end
 	if move.facing == nil or turnToward(regiment, move.facing, rate) <= 1e-6 then
 		regiment.move = nil
+		regiment.path = nil
 	end
+	return event
 end
 
 return Movement

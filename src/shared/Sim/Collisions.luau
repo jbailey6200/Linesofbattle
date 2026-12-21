@@ -1,0 +1,85 @@
+--!strict
+--[[
+	Collisions (bible 7.3): regiments push apart when their footprint boxes overlap. Friendly regiments
+	are separated fully every tick, so they never pass through each other; enemy regiments are pushed
+	with a soft spring (melee contact, 7B.11, comes later). Boxes are the footprints from Targeting;
+	overlap uses the separating-axis test on the two boxes' four axes and pushes along the shallowest.
+	Pairs are handled in id order, so the result is deterministic.
+]]
+
+local LineOfSight = require("./LineOfSight")
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+local Targeting = require("./Targeting")
+
+type Regiment = SimTypes.Regiment
+type BattleState = SimTypes.BattleState
+type Box = LineOfSight.Box
+
+local Collisions = {}
+
+local function axes(b: Box): { { number } }
+	local s, c = math.sin(b.facing), math.cos(b.facing)
+	return { { c, -s }, { s, c } } -- right, forward
+end
+
+local function radius(b: Box, ax: number, az: number): number
+	local s, c = math.sin(b.facing), math.cos(b.facing)
+	return b.halfWidth * math.abs(c * ax - s * az) + b.halfDepth * math.abs(s * ax + c * az)
+end
+
+--[[
+	Penetration of two boxes: (depth, axisX, axisZ) with the axis pointing from a to b, or depth <= 0
+	when they don't overlap.
+]]
+function Collisions.overlap(a: Box, b: Box): (number, number, number)
+	local dx, dz = b.cx - a.cx, b.cz - a.cz
+	local best, bx, bz = math.huge, 0, 0
+	for _, list in { axes(a), axes(b) } do
+		for _, axis in list do
+			local ax, az = axis[1], axis[2]
+			local dist = dx * ax + dz * az
+			local depth = radius(a, ax, az) + radius(b, ax, az) - math.abs(dist)
+			if depth <= 0 then
+				return 0, 0, 0
+			end
+			if depth < best then
+				local sign = if dist >= 0 then 1 else -1
+				best, bx, bz = depth, ax * sign, az * sign
+			end
+		end
+	end
+	return best, bx, bz
+end
+
+local function active(r: Regiment): boolean
+	return r.moraleState ~= "Spent" and RegimentSim.isAlive(r)
+end
+
+function Collisions.resolve(state: BattleState, dt: number)
+	local balance = state.balance
+	local regiments = state.regiments
+	local soft = math.min(1, balance.collision.springPerSec * dt)
+	for i = 1, #regiments do
+		local a = regiments[i]
+		if active(a) then
+			for j = i + 1, #regiments do
+				local b = regiments[j]
+				if active(b) then
+					local depth, nx, nz = Collisions.overlap(Targeting.footprint(a), Targeting.footprint(b))
+					if depth > 0 then
+						local friends = a.side == b.side
+						local share = if friends and balance.collision.friendlyHard then 1 else soft
+						local push = depth * share / 2
+						a.x -= nx * push
+						a.z -= nz * push
+						b.x += nx * push
+						b.z += nz * push
+					end
+				end
+			end
+		end
+	end
+end
+
+return Collisions

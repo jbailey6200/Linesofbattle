@@ -3,7 +3,7 @@
 	Grid (bible 12.4, 7B.3, 7B.4): the map's 10-stud cells. Heights are stored at cell corners and read
 	with bilinear interpolation; each cell has a terrain class and a cover type, and linear cover
 	(hedge, wall, earthwork) has an outward direction in radians (same convention as facing).
-	A* (task 1.2) will live here too.
+	Paths (A*) are in Path.luau.
 
 	Baked maps arrive as `<Map>.grid.luau` (one buffer string per layer); tests build small grids with
 	Grid.new and the setters below. Arrays only; cell (i, j) is index j * cols + i + 1.
@@ -11,7 +11,7 @@
 
 local Grid = {}
 
-export type Terrain = "open" | "wood" | "road" | "ford" | "river" | "building" | "sunken"
+export type Terrain = "open" | "wood" | "road" | "ford" | "river" | "building" | "sunken" | "bridge"
 export type CoverType = "none" | "hedge" | "wall" | "earthwork" | "woods" | "building" | "crops"
 
 export type Grid = {

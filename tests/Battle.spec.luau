@@ -2,6 +2,7 @@
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("./lib/Fixtures")
 local Movement = require("../src/shared/Sim/Movement")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
@@ -111,18 +112,18 @@ return function(t: TestKit.Kit)
 			t.expect(col.z).toBeNear(10.4, 1e-6)
 		end)
 
-		t.it("wheels a Line in place at 15°/s before a turn of more than 30°", function()
+		t.it("wheels a Line about its inside end at 15°/s before a turn of more than 30°", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
-			Movement.order(line, 100, 0) -- 90° to the right
-			for _ = 1, 30 do -- 3 s: 45°, still more than 30° off
+			Movement.order(line, 100, -40) -- well to the right: wheel on the right end
+			for _ = 1, 30 do -- 3 s: 45°
 				Movement.step(line, 0.1, B)
 			end
-			t.expect(line.x).toBe(0)
 			t.expect(math.deg(line.facing)).toBeNear(45, 1e-6)
-			for _ = 1, 20 do
-				Movement.step(line, 0.1, B)
-			end
-			t.expect(line.x).toBeGreaterThan(0)
+			-- The right end (48.75 studs right of center at the start) has not moved.
+			local rx, rz = RegimentSim.right(line.facing)
+			t.expect(line.x + rx * 48.75).toBeNear(48.75, 1e-6)
+			t.expect(line.z + rz * 48.75).toBeNear(0, 1e-6)
+			t.expect(line.marching).toBe(false)
 		end)
 
 		t.it("turns to the ordered facing on arrival, then clears the order", function()

@@ -29,6 +29,23 @@ local Balance = {
 		wheelDegPerSec = 15,
 		columnTurnDegPerSec = 90,
 		arriveDistance = 0.5,
+		terrain = { wood = 0.5, ford = 0.5, roadColumn = 1.25, uphill = 0.8 },
+	},
+
+	paths = {
+		-- Cost per stud of each terrain class (nil/absent = impassable). Speeds are in movement.terrain.
+		cost = { open = 1, road = 0.8, wood = 2, ford = 2, sunken = 1.1, bridge = 1 },
+		uphillDeg = 10, -- steeper than this costs ×1.25 and moves ×0.8
+		uphillCost = 1.25,
+		smoothStep = 2.5,
+		clearance = 3, -- smoothed legs keep this far from dearer or impassable cells
+		lookAhead = 25, -- studs ahead checked for a gap narrower than the front (auto-column)
+		widthMargin = 2.5,
+	},
+
+	collision = {
+		springPerSec = 4, -- share of the overlap removed per second (soft spring)
+		friendlyHard = true, -- friends are separated fully each tick, so they never pass through
 	},
 
 	weapons = {

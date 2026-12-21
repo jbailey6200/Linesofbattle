@@ -48,6 +48,10 @@ export type Regiment = {
 	spentCounted: boolean, -- tickets already charged for a spent regiment's survivors
 	aim: number, -- 1 + skill + gear (11B, capped there)
 	move: MoveOrder?,
+	path: { { x: number, z: number } }?, -- waypoints to move.x/z (A*, smoothed)
+	pathIndex: number,
+	needsRepath: boolean, -- a wheel moved the front center off its path; re-plan when it steps off
+	autoColumn: boolean, -- in Column only for a narrow gap; returns to Line after (7.3)
 	marching: boolean,
 	lastUnderFireAt: number, -- for recovery (7.5)
 	enemyNearSince: number?, -- broken: when an enemy was last within the rally radius
@@ -62,6 +66,7 @@ export type Event =
 	| { kind: "Shell", from: number, to: number, hits: number }
 	| { kind: "Death", regiment: number, slot: number }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
+	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
 
 export type BattleState = {
 	time: number,
@@ -90,7 +95,18 @@ export type Balance = {
 		wheelDegPerSec: number,
 		columnTurnDegPerSec: number,
 		arriveDistance: number,
+		terrain: { wood: number, ford: number, roadColumn: number, uphill: number },
 	},
+	paths: {
+		cost: { [string]: number },
+		uphillDeg: number,
+		uphillCost: number,
+		smoothStep: number,
+		clearance: number,
+		lookAhead: number,
+		widthMargin: number,
+	},
+	collision: { springPerSec: number, friendlyHard: boolean },
 	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number } },
 	volley: {
 		nearRange: number,
