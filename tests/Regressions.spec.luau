@@ -2,6 +2,7 @@
 -- Regressions from the Dec 21 code audit (tools/audit-dec21 on branch audit-dec21): one spec per fix.
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Battle = require("../src/shared/Sim/Battle")
+local Combat = require("../src/shared/Sim/Combat")
 local Disorder = require("../src/shared/Sim/Disorder")
 local InputMachine = require("../src/client/Input/InputMachine")
 local Interpolation = require("../src/shared/Net/Interpolation")
@@ -362,6 +363,13 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(wet).toBe(0)
 			t.expect(s.regiments[1].move).toBe(nil)
+		end)
+		t.it("G3a. a volley at cavalry uses its ×1.1 hits-taken, not a line's ×1.0", function()
+			local s = battle({ line(1, 1, 0, 0, 0), cavalry(2, 2, 0, 100, math.pi), line(3, 2, 0, 100, math.pi) })
+			local shooter = s.regiments[1]
+			local horse = Combat.volley(shooter, s.regiments[2], s.rng, B)
+			local foot = Combat.volley(shooter, s.regiments[3], s.rng, B)
+			t.expect(horse.p).toBeGreaterThan(foot.p * 1.05)
 		end)
 	end)
 end

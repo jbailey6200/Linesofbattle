@@ -100,7 +100,9 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	if shooter.moraleState == "Shaken" then
 		offense *= balance.volley.shakenAim
 	end
-	local taken = balance.volley.formationTaken[target.formation] or 1
+	-- Cavalry takes its own ×1.1 whatever its formation (its formations are named Line and Column).
+	local takenKey = if target.role == "Cavalry" then "Cavalry" else target.formation
+	local taken = balance.volley.formationTaken[takenKey] or 1
 	local defense = taken * (m.cover or 1) * (m.defense or 1)
 	local pFull = Combat.hitChance(base, offense, defense, balance)
 	local pOblique = Combat.hitChance(base, offense * balance.arcs.obliqueAim, defense, balance)
