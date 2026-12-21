@@ -121,6 +121,12 @@ function CameraController.snap()
 	end
 end
 
+-- A one-finger or mouse drag on open ground (InputController): the ground follows the pointer.
+function CameraController.dragBy(deltaPixels: Vector2)
+	local studsPerPixel = height / 400
+	panBy(-deltaPixels.X * studsPerPixel, deltaPixels.Y * studsPerPixel)
+end
+
 function CameraController.state(): { focus: Vector2, yaw: number, height: number }
 	return { focus = focus, yaw = yaw, height = height }
 end

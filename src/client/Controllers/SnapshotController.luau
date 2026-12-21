@@ -46,6 +46,11 @@ function SnapshotController.history(): { SnapshotCodec.Snapshot }
 	return history
 end
 
+-- The regiments as drawn this frame (200 ms behind), in the snapshot frame (relative to the origin).
+function SnapshotController.poses(): { [number]: Interpolation.Pose }
+	return lastPoses
+end
+
 function SnapshotController.alive(regimentId: number): { boolean }?
 	return masks[regimentId]
 end
@@ -177,7 +182,7 @@ function SnapshotController.start()
 		table.clear(masks)
 		mirror(nil)
 		local p = payload :: any
-		-- Center the camera between the regiments, and snap to regiment 1 (no slot owners yet).
+		-- Center the camera between the regiments, and snap to my regiment (RegimentId, set by the server).
 		local sx, sz, n = 0, 0, 0
 		for _, r in p.regiments do
 			if r.x and r.z then
@@ -188,7 +193,8 @@ function SnapshotController.start()
 		end
 		controllers.CameraController.setBattle(if n > 0 then sx / n else 0, if n > 0 then sz / n else 0)
 		controllers.CameraController.setSnapTarget(function(): Vector2?
-			local pose = lastPoses[1]
+			local own = Players.LocalPlayer:GetAttribute("RegimentId")
+			local pose = lastPoses[if type(own) == "number" then own else 1]
 			return if pose then Vector2.new(pose.x + p.originX, pose.z + p.originZ) else nil
 		end)
 		task.spawn(controllers.SoldierRenderer.battleStarted, p.regiments)
@@ -212,6 +218,7 @@ function SnapshotController.start()
 				controllers.SoldierRenderer.update(dt, poses, masks, info)
 			end
 		end
+		controllers.InputController.update(dt)
 		controllers.VfxController.update(dt)
 	end)
 end

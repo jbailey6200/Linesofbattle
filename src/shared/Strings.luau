@@ -74,6 +74,8 @@ local Strings = {
 		Refill = "Refill",
 		Formation = "Formation",
 		HoldFacing = "Hold facing",
+		Waypoint = "+ Waypoint",
+		ChargePick = "Pick target",
 	},
 
 	Match = {
