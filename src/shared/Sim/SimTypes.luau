@@ -295,6 +295,8 @@ export type Balance = {
 		reserveBack: number,
 		gunsBack: number,
 		gunSpread: number,
+		gunFlankDistance: number,
+		returnFire: number,
 		atSlot: number,
 		advanceFull: number,
 		squareRange: number,

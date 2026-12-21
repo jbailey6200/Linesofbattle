@@ -34,8 +34,8 @@ export type View = {
 	lastZ: number,
 	lastFacing: number,
 	firedAt: number, -- client clock of the last volley seen in the snapshot flags
-	far: boolean, -- drawn as a rank strip (8.2 far LOD)
-	strip: { body: Part, band: Part }?,
+	far: boolean, -- drawn as simple blocks (8.2 far LOD)
+	strip: { body: { Part }, band: { Part }, shown: { boolean } }?, -- one block and cap per slot
 	from: { Vector2 },
 	to: { Vector2 },
 	easeStart: number,
@@ -173,25 +173,42 @@ end
 ]]
 local HIDDEN = CFrame.new(0, -500, 0)
 
-local function ensureStrip(view: View, coat: Color3, faction: Color3): { body: Part, band: Part }
+local function farPart(name: string, color: Color3, size: Vector3): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = color
+	p.Size = size
+	p.CFrame = HIDDEN
+	p.Parent = workspace
+	return p
+end
+
+-- Far LOD (8.2): each soldier is one simple block in his coat colour with a faction-colour cap,
+-- 2 parts instead of a rig's ~27, built once per regiment the first time it goes far.
+local FAR_BODY = Vector3.new(1.2, 4.4, 0.9)
+local FAR_CAP = Vector3.new(1.2, 0.6, 0.9)
+
+local function ensureStrip(
+	view: View,
+	coat: Color3,
+	faction: Color3
+): { body: { Part }, band: { Part }, shown: { boolean } }
 	if view.strip then
-		return view.strip :: { body: Part, band: Part }
+		return view.strip :: any
 	end
-	local function part(name: string, color: Color3): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanTouch = false
-		p.CanQuery = false
-		p.CastShadow = false
-		p.Material = Enum.Material.SmoothPlastic
-		p.Color = color
-		p.CFrame = HIDDEN
-		p.Parent = workspace
-		return p
+	local body, band, shown = {}, {}, {}
+	for i = 1, view.slots do
+		body[i] = farPart("FarSoldier", coat, FAR_BODY)
+		band[i] = farPart("FarCap", faction, FAR_CAP)
+		shown[i] = false
 	end
-	local strip = { body = part("RankStrip", coat), band = part("FactionBand", faction) }
+	local strip = { body = body, band = band, shown = shown }
 	view.strip = strip
 	return strip
 end
@@ -220,46 +237,64 @@ function RegimentView.setFar(
 			end
 		end
 	elseif view.strip then
-		view.strip.body.CFrame = HIDDEN
-		view.strip.band.CFrame = HIDDEN
+		local strip = view.strip :: any
+		for i = 1, view.slots do
+			if strip.shown[i] then
+				strip.shown[i] = false
+				table.insert(parts, strip.body[i])
+				table.insert(cframes, HIDDEN)
+				table.insert(parts, strip.band[i])
+				table.insert(cframes, HIDDEN)
+				moved += 2
+			end
+		end
 	end
 	return moved
 end
 
--- Places the far block over the living men's footprint.
-function RegimentView.updateFar(view: View, x: number, z: number, facing: number)
+-- Places the far blocks on the living men (queued for BulkMoveTo). Returns how many it moved.
+function RegimentView.updateFar(
+	view: View,
+	x: number,
+	z: number,
+	facing: number,
+	parts: { BasePart },
+	cframes: { CFrame }
+): number
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
 	local strip = view.strip
 	if strip == nil then
-		return
+		return 0
 	end
-	local minX = math.huge
-	local maxX = -math.huge
-	local maxZ = 0
+	local moved = 0
 	for i = 1, view.slots do
 		local p: Vector2? = view.to[i]
 		if view.mask[i] and p ~= nil then
-			minX = math.min(minX, p.X)
-			maxX = math.max(maxX, p.X)
-			maxZ = math.max(maxZ, p.Y)
+			strip.shown[i] = true
+			table.insert(parts, strip.body[i])
+			table.insert(cframes, slotCFrame(x, z, facing, p.X, p.Y, 2.2))
+			table.insert(parts, strip.band[i])
+			table.insert(cframes, slotCFrame(x, z, facing, p.X, p.Y, 4.7))
+			moved += 2
+		elseif strip.shown[i] then
+			strip.shown[i] = false
+			table.insert(parts, strip.body[i])
+			table.insert(cframes, HIDDEN)
+			table.insert(parts, strip.band[i])
+			table.insert(cframes, HIDDEN)
+			moved += 2
 		end
 	end
-	if minX > maxX then
-		strip.body.CFrame, strip.band.CFrame = HIDDEN, HIDDEN
-		return
-	end
-	local width, depth = maxX - minX + 2, maxZ + 1.5
-	local cx, cz = (minX + maxX) / 2, maxZ / 2
-	strip.body.Size = Vector3.new(width, 4.4, depth)
-	strip.body.CFrame = slotCFrame(x, z, facing, cx, cz, 2.2)
-	strip.band.Size = Vector3.new(width, 0.6, depth)
-	strip.band.CFrame = slotCFrame(x, z, facing, cx, cz, 4.7)
+	return moved
 end
 
 function RegimentView.destroy(view: View)
-	if view.strip then
-		view.strip.body:Destroy()
-		view.strip.band:Destroy()
+	local strip = view.strip
+	if strip then
+		for i = 1, #strip.body do
+			strip.body[i]:Destroy()
+			strip.band[i]:Destroy()
+		end
 		view.strip = nil
 	end
 	for i, rig in view.rigs do

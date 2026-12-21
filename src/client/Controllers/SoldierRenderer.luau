@@ -4,7 +4,8 @@
 	- One RegimentView per regiment, rigs from SoldierFactory's pool (warmed at BattleStart).
 	- LOD tiers by distance from the camera: near (< 120 studs) every frame and posed, up to the near
 	  budget (PC 300, phone 120); mid (120 to 350) at 10 Hz; far (> 350) at 5 Hz. Regiments off screen
-	  are not updated. Far meshes / rank strips come later (8.2); far soldiers are full rigs for now.
+	  are not updated. Far soldiers are simple blocks: one coat-colour block and a faction cap each,
+	  the rigs parked out of sight (RegimentView, 8.2).
 	- One workspace:BulkMoveTo per frame for every moved root.
 	SnapshotController calls update(dt) from the one RenderStepped loop (4.3).
 ]]
@@ -195,7 +196,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			if far then
 				if visible and clock >= v.nextUpdate then
 					v.nextUpdate = clock + interval
-					RegimentView.updateFar(v, x, z, pose.facing)
+					moved += RegimentView.updateFar(v, x, z, pose.facing, partsList, cframeList)
 				end
 			elseif visible and clock >= v.nextUpdate then
 				v.nextUpdate = clock + interval

@@ -68,7 +68,7 @@ function AIPolicy.cavalryThreat(r: Regiment, e: Regiment, balance: Balance): boo
 	return math.abs(RegimentSim.angleDiff(h, e.facing)) <= math.rad(balance.ai.facingDeg)
 end
 
--- The best target in reach: closest × weakest × not in cover. Returns it and its 0..1 value.
+-- The best target in reach: closest × weakest, plus whoever is shooting at us. Returns it and its value.
 function AIPolicy.bestTarget(ctx: Context): (Regiment?, number)
 	local r, balance = ctx.r, ctx.balance
 	local reach = if r.role == "Artillery"
@@ -82,7 +82,9 @@ function AIPolicy.bestTarget(ctx: Context): (Regiment?, number)
 		if d <= reach and e.moraleState ~= "Broken" then
 			local close = 1 - d / reach
 			local weak = 1 - e.strength / math.max(e.startingStrength, 1)
-			local value = 0.5 + 0.35 * close + 0.15 * weak
+			-- Answer whoever is shooting at us first (a line that splits its fire loses the duel).
+			local threat = if e.targetId == r.id and e.role ~= "Cavalry" then ctx.balance.ai.returnFire else 0
+			local value = 0.5 + 0.35 * close + 0.15 * weak + threat
 			if value > bestValue then
 				best, bestValue = e, value
 			end
@@ -145,8 +147,14 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			then
 				local band = Arcs.band(e, r.x, r.z, ctx.balance)
 				local shaken = e.moraleState == "Shaken" or e.moraleState == "Broken"
-				local exposed = band ~= "Front" or e.role == "Artillery"
-				local s = if shaken and exposed then 1 elseif shaken or exposed then 0.85 else 0
+				local s: number
+				if e.role == "Artillery" then
+					s = 0.9 -- guns can't stand a charge from any side
+				elseif shaken then
+					s = if band ~= "Front" then 1 else 0 -- never into a shaken line's volleys head-on
+				else
+					s = if band == "Rear" then 0.85 else 0 -- steady foot only from behind
+				end
 				if s > bestScore then
 					best, bestScore = e, s
 				end

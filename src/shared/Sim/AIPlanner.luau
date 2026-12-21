@@ -4,7 +4,8 @@
 	only queues orders (Battle.order), sees what clients see, and has a reaction delay.
 	- Side planner (every 5 s): a line of foot regiments facing the enemy at about 0.8 × effective
 	  musket range from the enemy's center, 15 studs apart; cavalry in reserve off the right flank,
-	  guns behind the center. (Sectors, objectives and high ground come with M2 maps.)
+	  guns behind the center; the horse rides for the flank of the enemy guns, or else of the enemy foot. (Sectors,
+	  objectives and high ground come with M2 maps.)
 	- Regiment utility (every 1 s, staggered): AIPolicy scores × Balance.ai weights; it switches
 	  only when a new action beats the current one by 0.15, at most once per 3 s, and acts after a
 	  0.5 to 1.5 s reaction delay. Positioning runs alongside: a regiment that isn't charging,
@@ -18,6 +19,7 @@ local Formations = require("./Formations")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Visibility = require("./Visibility")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -128,9 +130,40 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 		p.slots[r.id] = { x = px + rx * l, z = pz + rz * l, facing = f }
 		lat += w + ai.lineGap
 	end
+	-- The horse rides for a flank: an enemy battery's if there is one (guns can't turn fast, and a
+	-- charge into a battery hits ×1.5), else a Shaken enemy foot regiment's (AIPolicy charges
+	-- shaken foot only in the flank or rear, and steady foot only from behind). From there a flank charge is never
+	-- braced. With no target it waits in reserve off the right of the line.
+	local prey: Regiment? = nil
+	for _, e in enemies do
+		if e.role == "Artillery" and e.moraleState ~= "Broken" then
+			prey = e
+			break
+		end
+	end
+	if prey == nil then
+		for _, e in enemies do
+			if (e.role == "Line" or e.role == "Light") and e.moraleState == "Shaken" then
+				prey = e
+				break
+			end
+		end
+	end
 	for k, r in horse do
-		local l = total / 2 + ai.cavalryOut + (k - 1) * ai.cavalryOut
-		p.slots[r.id] = { x = px + rx * l - fx * ai.reserveBack, z = pz + rz * l - fz * ai.reserveBack, facing = f }
+		local target = prey
+		if target then
+			local gx, gz = RegimentSim.center(target)
+			local grx, grz = RegimentSim.right(target.facing)
+			local box = Visibility.footprint(target)
+			-- The flank on the side nearer to this horse, clear of the target's front.
+			local side = if (r.x - gx) * grx + (r.z - gz) * grz >= 0 then 1 else -1
+			local d = box.halfWidth + ai.gunFlankDistance + (k - 1) * ai.cavalryOut
+			local sx, sz = gx + grx * side * d, gz + grz * side * d
+			p.slots[r.id] = { x = sx, z = sz, facing = RegimentSim.headingTo(sx, sz, gx, gz) }
+		else
+			local l = total / 2 + ai.cavalryOut + (k - 1) * ai.cavalryOut
+			p.slots[r.id] = { x = px + rx * l - fx * ai.reserveBack, z = pz + rz * l - fz * ai.reserveBack, facing = f }
+		end
 	end
 	for k, r in guns do
 		local l = (k - (#guns + 1) / 2) * ai.gunSpread
@@ -216,7 +249,10 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 			currentScore = s
 			if target and m.targetId and target.id ~= m.targetId and action == "EngageTarget" then
 				-- Same action, a better target: retarget without counting a switch.
-				act(p, state, r, m, action, target.id, enemies)
+				m.targetId = target.id
+				m.issuedTargetId = target.id
+				note(p, state, `r{r.id} retarget {target.id}`)
+				Battle.order(state, r.id, { kind = "Target", targetId = target.id })
 			end
 		end
 		if s > bestScore then
