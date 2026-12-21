@@ -17,7 +17,7 @@ type Regiment = SimTypes.Regiment
 
 local SnapshotBuilder = {}
 
-export type Options = { battleId: number, originX: number, originZ: number }
+export type Options = { battleId: number, originX: number, originZ: number, full: boolean? } -- full: add masks (FullState)
 
 local ORDER_KIND_MOVE = table.find(OrderCodec.KINDS, "Move") :: number
 
@@ -47,7 +47,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			fired[e.from] = true
 		end
 	end
-	local keyframe = SnapshotCodec.isKeyframe(state.tick)
+	local keyframe = SnapshotCodec.isKeyframe(state.tick) or opts.full == true
 	local regiments: { SnapshotCodec.RegimentSnap } = {}
 	local masks: { { boolean } } = {}
 	for _, r in state.regiments do

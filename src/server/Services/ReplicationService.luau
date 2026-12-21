@@ -1,15 +1,96 @@
 --!strict
 --[[
-	ReplicationService
-	Packs snapshots (buffer), deaths and events; full snapshot for joiners.
-
-	M0 stub. init() only wires references and never yields; start() may connect events and spawn loops.
+	ReplicationService (bible 6.1, 6.2): sends the battle to clients.
+	- Snapshot (unreliable, 10 Hz): SnapshotCodec buffer, alive masks on every 20th tick.
+	- BattleEvent (reliable, per tick when anything happened): deaths, volleys, round shot, morale
+	  states, formation changes and exact tickets (EventCodec).
+	- BattleStart: battle id, start time (GetServerTimeNow), map origin and the regiment roster; sent
+	  to everyone when a battle starts and to a player who asks.
+	- FullState: a snapshot with every alive mask, for a player who joins or asks (RequestFullState,
+	  at most once per 5 s per player).
 ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local EventCodec = require(ReplicatedStorage.Shared.Net.EventCodec)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SnapshotBuilder = require(ReplicatedStorage.Shared.Net.SnapshotBuilder)
+local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 
 local ReplicationService = {}
 
-function ReplicationService.init(_services: { [string]: any }) end
+-- Until maps carry their own origin (10.5): positions are sent from this corner (±1,600 studs).
+local ORIGIN_X, ORIGIN_Z = -1600, -1600
+local FULL_STATE_COOLDOWN = 5
 
-function ReplicationService.start() end
+local current: any = nil
+local currentId = 0
+local startInfo: { [string]: any }? = nil
+local lastFullState: { [Player]: number } = {}
+
+local function options(full: boolean?): SnapshotBuilder.Options
+	return { battleId = currentId, originX = ORIGIN_X, originZ = ORIGIN_Z, full = full }
+end
+
+local function sendFullState(player: Player)
+	if current == nil or startInfo == nil then
+		return
+	end
+	Remotes.event("BattleStart"):FireClient(player, startInfo)
+	local snap = SnapshotBuilder.snapshot(current, options(true))
+	Remotes.event("FullState"):FireClient(player, SnapshotCodec.encode(snap))
+end
+
+-- Called by BattleService when a battle begins.
+function ReplicationService.battleStarted(state: any, battleId: number)
+	current = state
+	currentId = battleId
+	local roster = {}
+	for _, r in state.regiments do
+		table.insert(roster, { id = r.id, side = r.side, role = r.role, slots = #r.alive })
+	end
+	startInfo = {
+		battleId = battleId,
+		startedAt = Workspace:GetServerTimeNow(),
+		originX = ORIGIN_X,
+		originZ = ORIGIN_Z,
+		regiments = roster,
+	}
+	Remotes.event("BattleStart"):FireAllClients(startInfo)
+end
+
+-- Called by BattleService after every tick.
+function ReplicationService.publish(state: any, battleId: number)
+	current = state
+	currentId = battleId
+	local snap = SnapshotBuilder.snapshot(state, options())
+	Remotes.unreliable("Snapshot"):FireAllClients(SnapshotCodec.encode(snap))
+	local batch = SnapshotBuilder.events(state, options())
+	if #batch.records > 0 then
+		Remotes.event("BattleEvent"):FireAllClients(EventCodec.encode(batch))
+	end
+end
+
+function ReplicationService.init(_services: { [string]: any })
+	Remotes.setup()
+end
+
+function ReplicationService.start()
+	Remotes.event("RequestFullState").OnServerEvent:Connect(function(player: Player)
+		local now = os.clock()
+		local last = lastFullState[player]
+		if last and now - last < FULL_STATE_COOLDOWN then
+			return -- rate limit: 1 per 5 s
+		end
+		lastFullState[player] = now
+		sendFullState(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastFullState[player] = nil
+	end)
+end
 
 return ReplicationService

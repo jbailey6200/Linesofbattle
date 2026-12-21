@@ -12,6 +12,7 @@
 	Keyframes (every 20th tick) add, per regiment, a slot count u8 and its alive bitmask
 	(ceil(slots / 8) bytes, slot 1 in bit 0 of the first byte).
 
+	FullState uses the same layout with masks on any tick (decode with full = true).
 	decode() returns nil for any buffer whose length is not exactly what the regiment count and the
 	keyframe rule say, or whose enums are out of range.
 ]]
@@ -144,14 +145,14 @@ function SnapshotCodec.encode(snap: Snapshot): buffer
 end
 
 -- Decodes a snapshot for a battle with `regimentCount` regiments; nil if the buffer is malformed.
-function SnapshotCodec.decode(b: buffer, regimentCount: number): Snapshot?
+function SnapshotCodec.decode(b: buffer, regimentCount: number, full: boolean?): Snapshot?
 	local len = buffer.len(b)
 	local fixed = SnapshotCodec.HEADER_BYTES + regimentCount * SnapshotCodec.REGIMENT_BYTES
 	if len < fixed or len < SnapshotCodec.HEADER_BYTES then
 		return nil
 	end
 	local tick = buffer.readu16(b, 1)
-	local keyframe = SnapshotCodec.isKeyframe(tick)
+	local keyframe = SnapshotCodec.isKeyframe(tick) or full == true
 	if not keyframe and len ~= fixed then
 		return nil
 	end

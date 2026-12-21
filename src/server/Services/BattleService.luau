@@ -1,15 +1,94 @@
 --!strict
 --[[
-	BattleService
-	Owns one Battle: map load, 10 Hz tick loop calling Sim/Battle, tickets, objectives, end.
+	BattleService (bible 4.2, 4.2b, 7.1): owns the one battle on this server and runs its 10 Hz tick.
+	A thin wrapper: the rules live in Shared/Sim/Battle, which gets the secret Balance table from
+	ServerStorage. Each tick hands the state to ReplicationService for snapshots and events.
 
-	M0 stub. init() only wires references and never yields; start() may connect events and spawn loops.
+	M1: until MatchService exists (M3), start() opens a prototype battle, 1 v 1 line infantry on flat
+	ground, both lines ordered forward, so clients have something to watch.
 ]]
+
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
+local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
 
-function BattleService.init(_services: { [string]: any }) end
+export type Spec = { id: number, side: number, strength: number, x: number, z: number, facing: number }
 
-function BattleService.start() end
+local services: { [string]: any } = {}
+local state: any = nil
+local battleId = 0
+local accumulator = 0
+local heartbeat: RBXScriptConnection? = nil
+
+-- The current battle state (nil between battles).
+function BattleService.current(): any
+	return state
+end
+
+function BattleService.battleId(): number
+	return battleId
+end
+
+-- Applies a validated order to a regiment of the current battle (OrderService calls this).
+function BattleService.applyOrder(regimentId: number, order: any)
+	if state then
+		Battle.order(state, regimentId, order)
+	end
+end
+
+-- Starts a battle with these regiments. Stops any running one first.
+function BattleService.startBattle(regiments: { Spec }, seed: number?)
+	BattleService.stopBattle()
+	battleId = (battleId + 1) % 256
+	state = Battle.new({ seed = seed or os.time(), balance = Balance :: any, regiments = regiments :: any })
+	accumulator = 0
+	services.ReplicationService.battleStarted(state, battleId)
+	local dt = Balance.tickSeconds
+	heartbeat = RunService.Heartbeat:Connect(function(frameDt: number)
+		accumulator += frameDt
+		-- At most 3 catch-up ticks per frame, so a long hitch can't spiral.
+		local ticks = 0
+		while accumulator >= dt and ticks < 3 do
+			accumulator -= dt
+			ticks += 1
+			Battle.step(state)
+			services.ReplicationService.publish(state, battleId)
+		end
+		if ticks == 3 then
+			accumulator = 0
+		end
+	end)
+end
+
+function BattleService.stopBattle()
+	if heartbeat then
+		heartbeat:Disconnect()
+		heartbeat = nil
+	end
+	state = nil
+end
+
+local function prototype()
+	BattleService.startBattle({
+		{ id = 1, side = 1, strength = 80, x = 0, z = -110, facing = 0 },
+		{ id = 2, side = 2, strength = 80, x = 0, z = 110, facing = math.pi },
+	})
+	Battle.order(state, 1, { kind = "Move", x = 0, z = -60 })
+	Battle.order(state, 2, { kind = "Move", x = 0, z = 60 })
+end
+
+function BattleService.init(s: { [string]: any })
+	services = s
+end
+
+function BattleService.start()
+	prototype()
+end
 
 return BattleService
