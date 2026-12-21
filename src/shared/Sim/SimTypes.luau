@@ -34,6 +34,10 @@ export type Regiment = {
 	reload: number, -- seconds until loaded
 	gunReload: { number }, -- artillery: seconds until each gun fires
 	targetId: number?,
+	assignedTargetId: number?, -- the player's Target order (7B.2 priority 1)
+	outOfArcSince: number?, -- target stickiness: dropped after 3 s out of the arc
+	charging: boolean, -- set by Charge (7B.10)
+	chargeTargetId: number?,
 	holdFire: boolean,
 	holdFacing: boolean, -- 7B.1: no auto-face
 	lastFacingOrderAt: number,
@@ -154,6 +158,7 @@ export type Balance = {
 		maxClouds: number,
 	},
 	facing: { autoFaceAfterOrder: number },
+	targeting: { chargeAlert: number, arcGrace: number, tieDistance: number },
 	command: {
 		holdSeconds: number,
 		makeReady: number,

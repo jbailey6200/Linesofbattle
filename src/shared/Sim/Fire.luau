@@ -117,10 +117,11 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 			end
 
 			local weapon = balance.weapons[r.weapon]
-			local target = Targeting.update(state, r, weapon.maxRange)
-			if target == nil then
-				Targeting.autoFace(state, r, weapon.maxRange, dt)
+			local found, inArc = Targeting.update(state, r, weapon.maxRange)
+			if not inArc then
+				Targeting.autoFace(state, r, weapon.maxRange, dt, found)
 			end
+			local target = if inArc then found else nil
 
 			if r.commandFireAt ~= nil and state.time >= (r.commandFireAt :: number) then
 				r.commandFireAt = nil

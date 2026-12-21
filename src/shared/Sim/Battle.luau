@@ -108,7 +108,7 @@ local function applyOrder(state: BattleState, r: Regiment, order: Order)
 	elseif order.kind == "HoldFacing" then
 		r.holdFacing = order.on
 	elseif order.kind == "Target" then
-		r.targetId = order.targetId
+		r.assignedTargetId = order.targetId
 	elseif order.kind == "Formation" then
 		r.formation = order.formation
 		r.files = Formations.defaultFiles(order.formation, r.startingStrength)

@@ -3,13 +3,10 @@
 	Targeting (bible 7B.1, 7B.2, 7B.3): who a regiment may shoot, line of sight with a 1 s cache, and
 	auto-face.
 
-	Target choice, first pass: keep the current target while it is alive, not Broken or Spent, in
-	range, inside the arc and visible; otherwise the nearest such enemy. Assigned targets, charging
-	enemies and the 3 s arc grace come with Charge and the HUD.
-
-	Auto-face: when the nearest visible enemy in range is outside the ±35° arc, a standing regiment
-	turns toward it at wheel speed, unless it is set to Hold facing or its player gave a facing in the
-	last 10 s.
+	Target choice follows 7B.2 (see Targeting.update). Auto-face: when the target, or with no target
+	the nearest visible enemy in range, is outside the ±35° arc, a standing regiment turns toward it at
+	wheel speed, unless it is set to Hold facing or its player gave a facing in the last 10 s.
+	Not yet: "never fire at an enemy in melee with a friend" (comes with Melee).
 ]]
 
 local Arcs = require("./Arcs")
@@ -112,35 +109,147 @@ function Targeting.nearest(
 	return best
 end
 
--- Keeps or picks the infantry target for this tick (sets r.targetId) and returns it.
-function Targeting.update(state: BattleState, r: Regiment, maxRange: number): Regiment?
-	local balance = state.balance
-	local function arc(px: number, pz: number): boolean
-		return Arcs.inArc(r, px, pz, balance)
+local function byId(state: BattleState, id: number?): Regiment?
+	if id == nil then
+		return nil
 	end
-	local target: Regiment? = nil
 	for _, e in state.regiments do
-		if e.id == r.targetId then
-			target = e
+		if e.id == id then
+			return e
 		end
 	end
-	if target then
-		local cx, cz = RegimentSim.center(target)
-		local ok = Targeting.canBeTargeted(target)
-			and RegimentSim.distance(r.x, r.z, cx, cz) <= maxRange
-			and arc(cx, cz)
-			and Targeting.sight(state, r, target) ~= "blocked"
-		if not ok then
-			target = nil
-		end
-	end
-	target = target or Targeting.nearest(state, r, maxRange, arc)
-	r.targetId = if target then target.id else nil
-	return target
+	return nil
 end
 
--- Auto-face toward the nearest visible enemy outside the arc (call when there is no target).
-function Targeting.autoFace(state: BattleState, r: Regiment, maxRange: number, dt: number)
+-- Alive, targetable, in range and in sight (any angle)?
+local function reachable(state: BattleState, r: Regiment, e: Regiment?, maxRange: number): boolean
+	if e == nil or e.side == r.side or not Targeting.canBeTargeted(e) then
+		return false
+	end
+	local cx, cz = RegimentSim.center(e)
+	return RegimentSim.distance(r.x, r.z, cx, cz) <= maxRange and Targeting.sight(state, r, e) ~= "blocked"
+end
+
+-- How many of r's front files could fire on e (the tie-break in 7B.2).
+local function filesReaching(state: BattleState, r: Regiment, e: Regiment): number
+	local slots = {}
+	for i = 1, math.min(r.files, r.startingStrength) do
+		table.insert(slots, i)
+	end
+	local w = Arcs.fileWeights(
+		RegimentSim.worldPositions(r),
+		slots,
+		r.facing,
+		RegimentSim.worldPositions(e),
+		#e.alive,
+		state.balance
+	)
+	local n = 0
+	for _, slot in slots do
+		if (w[slot] or 0) > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Weaker first: Shaken before Steady, then lower strength.
+local function weakness(e: Regiment): number
+	return (if e.moraleState == "Shaken" then 0 else 1000) + e.strength
+end
+
+--[[
+	Keeps or picks the infantry target for this tick (sets r.targetId). Priority (7B.2):
+	  1 the assigned target (Target order), while reachable
+	  2 an enemy charging this regiment within 80 studs
+	  3 the current target, kept until it leaves range or sight, breaks, dies, or stays out of the
+	    arc for 3 s
+	  4 the nearest enemy inside the arc; near-ties go to the one most files can reach, then the weakest
+	Returns the target and whether it is inside the arc (only then may the regiment fire).
+]]
+function Targeting.update(state: BattleState, r: Regiment, maxRange: number): (Regiment?, boolean)
+	local balance = state.balance
+	local function arc(e: Regiment): boolean
+		local cx, cz = RegimentSim.center(e)
+		return Arcs.inArc(r, cx, cz, balance)
+	end
+	local function settle(e: Regiment?): (Regiment?, boolean)
+		r.targetId = if e then e.id else nil
+		if e == nil then
+			r.outOfArcSince = nil
+			return nil, false
+		end
+		local inside = arc(e)
+		if inside then
+			r.outOfArcSince = nil
+		else
+			r.outOfArcSince = r.outOfArcSince or state.time
+		end
+		return e, inside
+	end
+
+	-- 1 Assigned.
+	local assigned = byId(state, r.assignedTargetId)
+	if r.assignedTargetId ~= nil then
+		if reachable(state, r, assigned, maxRange) then
+			return settle(assigned)
+		end
+		r.assignedTargetId = nil
+	end
+
+	-- 2 Charging us.
+	local chargeRange = balance.targeting.chargeAlert
+	local charger: Regiment? = nil
+	local chargerDist = math.huge
+	for _, e in state.regiments do
+		if e.side ~= r.side and e.charging and e.chargeTargetId == r.id and Targeting.canBeTargeted(e) then
+			local d = RegimentSim.distance(r.x, r.z, e.x, e.z)
+			if d <= chargeRange and d < chargerDist then
+				charger, chargerDist = e, d
+			end
+		end
+	end
+	if charger then
+		return settle(charger)
+	end
+
+	-- 3 Sticky current target.
+	local current = byId(state, r.targetId)
+	if reachable(state, r, current, maxRange) then
+		local cur = current :: Regiment
+		local graceOver = r.outOfArcSince ~= nil
+			and not arc(cur)
+			and state.time - (r.outOfArcSince :: number) >= balance.targeting.arcGrace
+		if not graceOver then
+			return settle(cur)
+		end
+	end
+	r.outOfArcSince = nil
+
+	-- 4 Nearest in the arc, then files reaching, then weakest.
+	local best: Regiment? = nil
+	local bestDist, bestFiles, bestWeak = math.huge, -1, math.huge
+	for _, e in state.regiments do
+		if reachable(state, r, e, maxRange) and arc(e) then
+			local cx, cz = RegimentSim.center(e)
+			local d = RegimentSim.distance(r.x, r.z, cx, cz)
+			local better = d < bestDist - balance.targeting.tieDistance
+			if not better and math.abs(d - bestDist) <= balance.targeting.tieDistance then
+				local files = filesReaching(state, r, e)
+				local weak = weakness(e)
+				better = files > bestFiles or (files == bestFiles and weak < bestWeak)
+			end
+			if better then
+				best, bestDist = e, d
+				bestFiles, bestWeak = filesReaching(state, r, e), weakness(e)
+			end
+		end
+	end
+	return settle(best)
+end
+
+-- Auto-face (7B.1): turn toward `toward` (the target outside the arc), or the nearest visible enemy.
+function Targeting.autoFace(state: BattleState, r: Regiment, maxRange: number, dt: number, toward: Regiment?)
 	local balance = state.balance
 	if r.holdFacing or r.marching or r.move ~= nil then
 		return
@@ -148,7 +257,7 @@ function Targeting.autoFace(state: BattleState, r: Regiment, maxRange: number, d
 	if state.time - r.lastFacingOrderAt < balance.facing.autoFaceAfterOrder then
 		return
 	end
-	local enemy = Targeting.nearest(state, r, maxRange, nil)
+	local enemy = toward or Targeting.nearest(state, r, maxRange, nil)
 	if enemy == nil then
 		return
 	end

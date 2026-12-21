@@ -120,6 +120,12 @@ local Balance = {
 		autoFaceAfterOrder = 10, -- seconds a player's facing order wins over auto-face
 	},
 
+	targeting = {
+		chargeAlert = 80, -- an enemy charging us within this range is the target (7B.2)
+		arcGrace = 3, -- keep a target this long after it leaves the arc
+		tieDistance = 5, -- nearer by less than this counts as a tie
+	},
+
 	command = {
 		holdSeconds = 5,
 		makeReady = 0.8,
