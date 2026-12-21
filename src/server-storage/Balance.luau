@@ -83,6 +83,29 @@ local Balance = {
 		rakingDeg = 20,
 		skipStart = 40, -- the ball rises over heads from here (after passing the aim point)
 		skipLength = 8,
+		minRange = 30,
+	},
+
+	shell = {
+		radius = 6,
+		killChance = 0.25,
+		maxKills = 8,
+		minRange = 80,
+		reload = 20,
+	},
+
+	height = {
+		hill = 6, -- studs of height difference that count as a hill (7B.5)
+		downhill = 1.1,
+		uphill = 0.9,
+		gunRange = 1.2,
+		gunAim = 0.7, -- aim error multiplier for guns on a hill
+	},
+
+	defilade = {
+		reverseSlopeBehind = 10, -- the crest is at least this far in front of the target
+		reverseSlopeBall = 0.3,
+		deadGroundShell = 0.7,
 	},
 
 	los = {

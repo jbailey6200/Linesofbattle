@@ -40,6 +40,10 @@ export type VolleyResult = {
 
 export type ShotResult = { victims: { number }, raking: boolean, band: SimTypes.Band }
 
+-- Extra round-shot and shell inputs: range (a gun on a hill reaches 20% further), aim error
+-- multiplier (a hill: ×0.7), kill chance multiplier (reverse slope ×0.3, dead ground shells ×0.7).
+export type ShotExtra = { range: number?, errorMult: number?, killMult: number? }
+
 -- Base hit chance at a range for a weapon (0 beyond max range).
 function Combat.baseHit(range: number, maxRange: number, balance: Balance): number
 	local v = balance.volley
@@ -123,15 +127,18 @@ function Combat.roundShot(
 	target: Regiment,
 	rng: Rng,
 	balance: Balance,
-	errorDeg: number?
+	errorDeg: number?,
+	extra: ShotExtra?
 ): ShotResult?
 	local rs = balance.roundShot
 	local ax, az = RegimentSim.center(target)
 	local range = RegimentSim.distance(gx, gz, ax, az)
-	if range > rs.range or range <= 0 then
+	local x: ShotExtra = extra or {}
+	if range > (x.range or rs.range) or range < rs.minRange then
 		return nil
 	end
-	local err = errorDeg or rs.errorDeg
+	local err = (errorDeg or rs.errorDeg) * (x.errorMult or 1)
+	local killMult = x.killMult or 1
 	local heading = RegimentSim.headingTo(gx, gz, ax, az) + rng:range(-err, err) * math.pi / 180
 	local dx, dz = RegimentSim.forward(heading)
 	local sx = gx + dx * (range - rs.grazeShort)
@@ -162,7 +169,7 @@ function Combat.roundShot(
 		if #victims >= rs.maxKills then
 			break
 		end
-		if rng:next() < rs.killChance * rs.killDecay ^ #victims then
+		if rng:next() < rs.killChance * rs.killDecay ^ #victims * killMult then
 			table.insert(victims, c.slot)
 		end
 	end
@@ -174,6 +181,62 @@ function Combat.roundShot(
 	local fx, fz = RegimentSim.forward(target.facing)
 	local raking = alongFront >= limit or (target.formation == "Column" and math.abs(dx * fx + dz * fz) >= limit)
 	return { victims = victims, raking = raking, band = Arcs.band(target, gx, gz, balance) }
+end
+
+--[[
+	A howitzer shell (7B.15): lands at the aim point ± the aim error (sideways and in range), ignores
+	line of sight. Each living man within 6 studs of the burst dies with 0.25 (× killMult), nearest
+	first, at most 8. Bearers are skipped while any soldier lives. Minimum range 80 studs.
+]]
+function Combat.shell(
+	gx: number,
+	gz: number,
+	target: Regiment,
+	rng: Rng,
+	balance: Balance,
+	extra: ShotExtra?
+): { number }?
+	local sh = balance.shell
+	local x: ShotExtra = extra or {}
+	local ax, az = RegimentSim.center(target)
+	local range = RegimentSim.distance(gx, gz, ax, az)
+	if range > (x.range or balance.roundShot.range) or range < sh.minRange then
+		return nil
+	end
+	local err = math.tan(balance.roundShot.errorDeg * (x.errorMult or 1) * math.pi / 180) * range
+	local heading = RegimentSim.headingTo(gx, gz, ax, az)
+	local fx, fz = RegimentSim.forward(heading)
+	local rx, rz = RegimentSim.right(heading)
+	local side, long = rng:range(-err, err), rng:range(-err, err)
+	local bx, bz = ax + rx * side + fx * long, az + rz * side + fz * long
+
+	type Candidate = { slot: number, d: number }
+	local positions = RegimentSim.worldPositions(target)
+	local candidates: { Candidate } = {}
+	for _, slot in RegimentSim.hittableSlots(target) do
+		local p = positions[slot]
+		local d = RegimentSim.distance(p.x, p.z, bx, bz)
+		if d <= sh.radius then
+			table.insert(candidates, { slot = slot, d = d })
+		end
+	end
+	table.sort(candidates, function(a: Candidate, b: Candidate): boolean
+		if a.d == b.d then
+			return a.slot < b.slot
+		end
+		return a.d < b.d
+	end)
+	local victims: { number } = {}
+	local chance = sh.killChance * (x.killMult or 1)
+	for _, c in candidates do
+		if #victims >= sh.maxKills then
+			break
+		end
+		if rng:next() < chance then
+			table.insert(victims, c.slot)
+		end
+	end
+	return victims
 end
 
 return Combat

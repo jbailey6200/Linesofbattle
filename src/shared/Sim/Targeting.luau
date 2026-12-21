@@ -51,16 +51,26 @@ local function groundAt(state: BattleState, x: number, z: number): number
 	return if state.grid then Grid.heightAt(state.grid, x, z) else 0
 end
 
--- Line of sight from a's front center to b's center, cached for 1 s per pair.
-function Targeting.sight(state: BattleState, a: Regiment, b: Regiment): LineOfSight.Result
-	local key = `{a.id}:{b.id}`
+--[[
+	Line of sight from a point of regiment a (its front center, or a gun) to b's center, cached for 1 s
+	per (a, point, b). Returns the result, what blocked it and the crest distance (LineOfSight.detail).
+]]
+function Targeting.sightFrom(
+	state: BattleState,
+	a: Regiment,
+	fromX: number,
+	fromZ: number,
+	pointKey: string,
+	b: Regiment
+): (LineOfSight.Result, LineOfSight.Reason, number)
+	local key = `{a.id}:{pointKey}:{b.id}`
 	local cached = state.losCache[key]
 	local balance = state.balance
 	if cached and state.time - cached.at < balance.los.cacheSeconds then
-		return cached.result :: LineOfSight.Result
+		return cached.result :: LineOfSight.Result, (cached :: any).reason, (cached :: any).crest
 	end
 	local blockers: { LineOfSight.Box } = {}
-	local myGround = groundAt(state, a.x, a.z)
+	local myGround = groundAt(state, fromX, fromZ)
 	for _, f in state.regiments do
 		if f ~= a and f.side == a.side and RegimentSim.isAlive(f) then
 			local over = a.role == "Artillery"
@@ -71,10 +81,10 @@ function Targeting.sight(state: BattleState, a: Regiment, b: Regiment): LineOfSi
 		end
 	end
 	local cx, cz = RegimentSim.center(b)
-	local result = LineOfSight.check(
+	local result, reason, crest = LineOfSight.detail(
 		state.grid,
-		a.x,
-		a.z,
+		fromX,
+		fromZ,
 		balance.los.eye[a.role],
 		cx,
 		cz,
@@ -82,8 +92,58 @@ function Targeting.sight(state: BattleState, a: Regiment, b: Regiment): LineOfSi
 		balance,
 		blockers
 	)
-	state.losCache[key] = { result = result, at = state.time }
+	state.losCache[key] = { result = result, at = state.time, reason = reason, crest = crest } :: any
+	return result, reason, crest
+end
+
+-- Line of sight from a's front center to b's center.
+function Targeting.sight(state: BattleState, a: Regiment, b: Regiment): LineOfSight.Result
+	local result = Targeting.sightFrom(state, a, a.x, a.z, "front", b)
 	return result
+end
+
+-- Ground height at a point (0 without a grid).
+function Targeting.ground(state: BattleState, x: number, z: number): number
+	return groundAt(state, x, z)
+end
+
+--[[
+	Share of the target's front-rank men (every 4th file) whose own sight line from the shooter is
+	only partial or blocked (7B.23 partial defilade). Not cached: it runs once per volley.
+]]
+function Targeting.partialShare(state: BattleState, a: Regiment, b: Regiment): number
+	if state.grid == nil then
+		return 0
+	end
+	local balance = state.balance
+	local layout = RegimentSim.layout(b)
+	local positions = RegimentSim.worldPositions(b)
+	local checked, hidden = 0, 0
+	local file = 0
+	for i = 1, b.startingStrength do
+		local p = layout[i]
+		if p and p.z == 0 then
+			file += 1
+			if file % 4 == 1 then
+				local w = positions[i]
+				local result = LineOfSight.check(
+					state.grid,
+					a.x,
+					a.z,
+					balance.los.eye[a.role],
+					w.x,
+					w.z,
+					balance.los.eye[b.role],
+					balance
+				)
+				checked += 1
+				if result ~= "clear" then
+					hidden += 1
+				end
+			end
+		end
+	end
+	return if checked > 0 then hidden / checked else 0
 end
 
 -- Nearest visible enemy within maxRange of r whose center passes `accept` (nil: any angle).

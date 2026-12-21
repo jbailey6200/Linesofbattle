@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Fire: steps 5 and 6 of the tick (bible 7.1): infantry volleys, then artillery. Deaths, morale and
+	Fire: step 5 of the tick (bible 7.1), infantry volleys (artillery is Artillery.luau). Deaths, morale and
 	tickets are applied through Battle's hook so effects happen in the same order every run (arrays
 	only, regiments in id order, guns in gun order).
 
@@ -63,6 +63,14 @@ function Fire.command(state: BattleState, r: Regiment): boolean
 	return true
 end
 
+-- Height (7B.5): firing down 6+ studs hits +10%, up 6+ studs -10%.
+function Fire.heightMult(state: BattleState, shooter: Regiment, target: Regiment): number
+	local h = state.balance.height
+	local cx, cz = RegimentSim.center(target)
+	local drop = Targeting.ground(state, shooter.x, shooter.z) - Targeting.ground(state, cx, cz)
+	return if drop >= h.hill then h.downhill elseif drop <= -h.hill then h.uphill else 1
+end
+
 local function volley(state: BattleState, r: Regiment, target: Regiment, commanded: boolean, hooks: Hooks)
 	local balance = state.balance
 	local cx, cz = RegimentSim.center(target)
@@ -70,12 +78,15 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	local close = commanded and d <= balance.command.closeRange
 	local cover, coveredShare =
 		Cover.forRegiment(state.grid, RegimentSim.worldPositions(target), target.startingStrength, r.x, r.z, balance)
-	local partial = if Targeting.sight(state, r, target) == "partial" then balance.los.partialTaken else 1
+	-- Per-man partial defilade (7B.23): the hidden share of the front rank takes ×0.75.
+	local hiddenShare = Targeting.partialShare(state, r, target)
+	local partial = 1 - hiddenShare * (1 - balance.los.partialTaken)
+	local hill = Fire.heightMult(state, r, target)
 	local smoke = Smoke.factor(state.clouds, r.x, r.z, cx, cz, balance)
 	local result = Combat.volley(r, target, state.rng, balance, {
 		cover = cover,
 		defense = partial * smoke,
-		offense = if close then balance.command.closeAim else 1,
+		offense = hill * (if close then balance.command.closeAim else 1),
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local kills = hooks.applyHits(state, r, target, result.victims, {
@@ -132,67 +143,6 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 				local cx, cz = RegimentSim.center(target)
 				if RegimentSim.distance(r.x, r.z, cx, cz) <= weapon.effectiveRange or r.fireNow then
 					volley(state, r, target, false, hooks)
-				end
-			end
-		end
-	end
-end
-
--- Gun k of an artillery regiment stands (k - (guns + 1) / 2) × 12 studs along its front.
-function Fire.gunPosition(r: Regiment, k: number): (number, number)
-	local guns = #r.gunReload
-	return RegimentSim.toWorld(r, (k - (guns + 1) / 2) * 12, 0)
-end
-
-local function gunCrewed(r: Regiment, k: number): boolean
-	for slot = 4 * k - 3, 4 * k do
-		if r.alive[slot] then
-			return true
-		end
-	end
-	return false
-end
-
-function Fire.artillery(state: BattleState, dt: number, hooks: Hooks)
-	local balance = state.balance
-	local half = balance.arcs.gunHalfDeg * math.pi / 180
-	for _, r in state.regiments do
-		if r.role == "Artillery" and canFire(r) then
-			for k = 1, #r.gunReload do
-				r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
-				if r.gunReload[k] <= 0 and gunCrewed(r, k) and not r.holdFire and not r.marching then
-					local gx, gz = Fire.gunPosition(r, k)
-					local target = Targeting.nearest(
-						state,
-						r,
-						balance.roundShot.range,
-						function(px: number, pz: number): boolean
-							local h = RegimentSim.headingTo(gx, gz, px, pz)
-							return math.abs(RegimentSim.angleDiff(h, r.facing)) <= half
-						end
-					)
-					if target then
-						local shot = Combat.roundShot(gx, gz, target, state.rng, balance)
-						if shot then
-							local cx, cz = RegimentSim.center(target)
-							local d = math.max(RegimentSim.distance(gx, gz, cx, cz), 1e-6)
-							local kills = hooks.applyHits(state, r, target, shot.victims, {
-								kills = #shot.victims,
-								band = shot.band,
-								artillery = true,
-								raking = shot.raking,
-							}, (cx - gx) / d, (cz - gz) / d)
-							local event: SimTypes.Event = {
-								kind = "RoundShot",
-								from = r.id,
-								to = target.id,
-								hits = kills,
-								raking = shot.raking,
-							}
-							table.insert(state.events, event)
-						end
-						r.gunReload[k] = balance.roundShot.interval
-					end
 				end
 			end
 		end

@@ -10,6 +10,7 @@
 	  8 morale and states   9 tickets (objectives later)   10 respawn (later)   11 events
 ]]
 
+local Artillery = require("./Artillery")
 local Cover = require("./Cover")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
@@ -215,7 +216,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 		end
 	end
 	Fire.infantry(state, dt, HOOKS) -- 5
-	Fire.artillery(state, dt, HOOKS) -- 6
+	Artillery.step(state, dt, applyHits) -- 6
 	updateMorale(state, dt) -- 8
 	return state.events -- 9 tickets are charged as deaths happen; 11 events
 end

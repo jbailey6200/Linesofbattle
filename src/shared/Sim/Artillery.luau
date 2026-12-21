@@ -1,0 +1,154 @@
+--!strict
+--[[
+	Artillery: step 6 of the tick (bible 7.4, 7B.5, 7B.15, 7B.23). Each crewed gun fires on its own:
+	round shot every 15 s (30 to 400 studs), howitzer shells every 20 s (80 to 400 studs), inside the
+	gun's ±30° arc. Sight is checked from each gun.
+
+	- Round shot needs sight, except into a reverse slope (the target 10+ studs behind the crest that
+	  hides it), where the ball mostly skips over: kill chance ×0.3. Dead ground can't be targeted.
+	- Shells ignore sight; into dead ground they are ×0.7 accurate (kill chance), reverse slopes normal.
+	- A gun 6+ studs above its target (a hill) reaches 20% further with 30% less aim error.
+]]
+
+local Arcs = require("./Arcs")
+local Combat = require("./Combat")
+local Morale = require("./Morale")
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+local Targeting = require("./Targeting")
+
+type Regiment = SimTypes.Regiment
+type BattleState = SimTypes.BattleState
+
+local Artillery = {}
+
+export type ApplyHits = (
+	state: BattleState,
+	attacker: Regiment,
+	target: Regiment,
+	victims: { number },
+	loss: Morale.FireLoss,
+	dirX: number,
+	dirZ: number
+) -> number
+
+-- Gun k of a battery stands (k - (guns + 1) / 2) × 12 studs along its front.
+function Artillery.gunPosition(r: Regiment, k: number): (number, number)
+	local guns = #r.gunReload
+	return RegimentSim.toWorld(r, (k - (guns + 1) / 2) * 12, 0)
+end
+
+local function gunCrewed(r: Regiment, k: number): boolean
+	for slot = 4 * k - 3, 4 * k do
+		if r.alive[slot] then
+			return true
+		end
+	end
+	return false
+end
+
+type Choice = { target: Regiment, killMult: number, range: number, errorMult: number }
+
+-- Picks gun k's target: nearest in arc and range that this gun type can reach, with its modifiers.
+local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz: number): Choice?
+	local balance = state.balance
+	local half = balance.arcs.gunHalfDeg * math.pi / 180
+	local howitzer = r.gunType == "howitzer"
+	local minRange = if howitzer then balance.shell.minRange else balance.roundShot.minRange
+	local best: Choice? = nil
+	local bestDist = math.huge
+	for _, e in state.regiments do
+		if e.side ~= r.side and Targeting.canBeTargeted(e) then
+			local cx, cz = RegimentSim.center(e)
+			local d = RegimentSim.distance(gx, gz, cx, cz)
+			local onHill = Targeting.ground(state, gx, gz) - Targeting.ground(state, cx, cz) >= balance.height.hill
+			local range = balance.roundShot.range * (if onHill then balance.height.gunRange else 1)
+			local heading = RegimentSim.headingTo(gx, gz, cx, cz)
+			local inArc = math.abs(RegimentSim.angleDiff(heading, r.facing)) <= half
+			if inArc and d >= minRange and d <= range and d < bestDist then
+				local result, reason, crest = Targeting.sightFrom(state, r, gx, gz, `gun{k}`, e)
+				local reverseSlope = result == "blocked"
+					and reason == "terrain"
+					and crest >= balance.defilade.reverseSlopeBehind
+				local killMult: number? = nil
+				if howitzer then
+					killMult = if result == "blocked" and not reverseSlope then balance.defilade.deadGroundShell else 1
+				elseif result ~= "blocked" then
+					killMult = 1
+				elseif reverseSlope then
+					killMult = balance.defilade.reverseSlopeBall
+				end
+				if killMult ~= nil then
+					best = {
+						target = e,
+						killMult = killMult,
+						range = range,
+						errorMult = if onHill then balance.height.gunAim else 1,
+					}
+					bestDist = d
+				end
+			end
+		end
+	end
+	return best
+end
+
+function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
+	local balance = state.balance
+	for _, r in state.regiments do
+		local active = r.role == "Artillery"
+			and r.strength > 0
+			and r.moraleState ~= "Broken"
+			and r.moraleState ~= "Spent"
+		if active then
+			for k = 1, #r.gunReload do
+				r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
+				if r.gunReload[k] <= 0 and gunCrewed(r, k) and not r.holdFire and not r.marching then
+					local gx, gz = Artillery.gunPosition(r, k)
+					local choice = choose(state, r, k, gx, gz)
+					if choice then
+						local target = choice.target
+						local extra: Combat.ShotExtra =
+							{ range = choice.range, errorMult = choice.errorMult, killMult = choice.killMult }
+						local cx, cz = RegimentSim.center(target)
+						local d = math.max(RegimentSim.distance(gx, gz, cx, cz), 1e-6)
+						local dirX, dirZ = (cx - gx) / d, (cz - gz) / d
+						if r.gunType == "howitzer" then
+							local victims = Combat.shell(gx, gz, target, state.rng, balance, extra) or {}
+							local band = Arcs.band(target, gx, gz, balance)
+							local kills = applyHits(state, r, target, victims, {
+								kills = #victims,
+								band = band,
+								artillery = true,
+							}, dirX, dirZ)
+							local event: SimTypes.Event = { kind = "Shell", from = r.id, to = target.id, hits = kills }
+							table.insert(state.events, event)
+							r.gunReload[k] = balance.shell.reload
+						else
+							local shot = Combat.roundShot(gx, gz, target, state.rng, balance, nil, extra)
+							if shot then
+								local kills = applyHits(state, r, target, shot.victims, {
+									kills = #shot.victims,
+									band = shot.band,
+									artillery = true,
+									raking = shot.raking,
+								}, dirX, dirZ)
+								local event: SimTypes.Event = {
+									kind = "RoundShot",
+									from = r.id,
+									to = target.id,
+									hits = kills,
+									raking = shot.raking,
+								}
+								table.insert(state.events, event)
+							end
+							r.gunReload[k] = balance.roundShot.interval
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+return Artillery

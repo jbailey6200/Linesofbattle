@@ -19,6 +19,7 @@ export type Regiment = {
 	side: number,
 	role: Role,
 	weapon: Weapon,
+	gunType: "gun" | "howitzer",
 	formation: SimFormation,
 	files: number,
 	-- Center of the front rank, in studs. facing in radians: 0 faces +z, pi/2 faces +x.
@@ -58,6 +59,7 @@ export type Regiment = {
 export type Event =
 	{ kind: "Volley", from: number, to: number, hits: number, shooters: number }
 	| { kind: "RoundShot", from: number, to: number, hits: number, raking: boolean }
+	| { kind: "Shell", from: number, to: number, hits: number }
 	| { kind: "Death", regiment: number, slot: number }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 
@@ -74,7 +76,7 @@ export type BattleState = {
 	grid: any?, -- Grid.Grid (kept loose here; Grid.luau has the type)
 	clouds: { any }, -- Smoke.Cloud
 	weather: { windX: number, windZ: number, shortSmoke: boolean }?,
-	losCache: { [string]: { result: string, at: number } },
+	losCache: { [string]: { result: string, at: number, reason: string?, crest: number? } },
 	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
 }
 
@@ -128,7 +130,11 @@ export type Balance = {
 		rakingDeg: number,
 		skipStart: number,
 		skipLength: number,
+		minRange: number,
 	},
+	shell: { radius: number, killChance: number, maxKills: number, minRange: number, reload: number },
+	height: { hill: number, downhill: number, uphill: number, gunRange: number, gunAim: number },
+	defilade: { reverseSlopeBehind: number, reverseSlopeBall: number, deadGroundShell: number },
 	los: {
 		sampleStep: number,
 		partialClearance: number,

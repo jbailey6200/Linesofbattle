@@ -28,6 +28,7 @@ export type Spec = {
 	z: number,
 	facing: number,
 	guns: number?, -- artillery only
+	gunType: ("gun" | "howitzer")?,
 }
 
 function RegimentSim.new(spec: Spec, morale: number): Regiment
@@ -41,6 +42,7 @@ function RegimentSim.new(spec: Spec, morale: number): Regiment
 		side = spec.side,
 		role = spec.role or "Line",
 		weapon = spec.weapon or "musket",
+		gunType = spec.gunType or "gun",
 		formation = formation,
 		files = Formations.defaultFiles(formation, spec.strength),
 		x = spec.x,

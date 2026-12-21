@@ -49,6 +49,69 @@ function LineOfSight.segmentHitsBox(ax: number, az: number, bx: number, bz: numb
 	return clip(ux, vx - ux, box.halfWidth) and clip(uz, vz - uz, box.halfDepth)
 end
 
+export type Reason = "none" | "terrain" | "building" | "woods" | "friend"
+
+--[[
+	The full answer: result, what blocked it, and for terrain the distance from the target back to the
+	crest that blocked it (where the ground rises highest above the sight line). Round shot uses that to
+	tell a reverse slope (crest 10+ studs in front of the target) from dead ground.
+]]
+function LineOfSight.detail(
+	grid: Grid.Grid?,
+	ax: number,
+	az: number,
+	aEye: number,
+	bx: number,
+	bz: number,
+	bEye: number,
+	balance: Balance,
+	blockers: { Box }?
+): (Result, Reason, number)
+	if blockers then
+		for _, box in blockers do
+			if LineOfSight.segmentHitsBox(ax, az, bx, bz, box) then
+				return "blocked", "friend", 0
+			end
+		end
+	end
+	if grid == nil then
+		return "clear", "none", 0
+	end
+	local los = balance.los
+	local ya = Grid.heightAt(grid, ax, az) + aEye
+	local yb = Grid.heightAt(grid, bx, bz) + bEye
+	local dx, dz = bx - ax, bz - az
+	local length = math.sqrt(dx * dx + dz * dz)
+	local steps = math.max(1, math.floor(length / los.sampleStep))
+	local woods = 0
+	local minClear = math.huge
+	local crest: number? = nil -- distance from the target to the crest top (most-over blocking sample)
+	local worst = 0
+	for k = 1, steps - 1 do
+		local t = k / steps
+		local x, z = ax + dx * t, az + dz * t
+		local terrain = Grid.terrainAt(grid, x, z)
+		if terrain == "building" then
+			return "blocked", "building", 0
+		elseif terrain == "wood" then
+			woods += length / steps
+			if woods > los.woodsSight then
+				return "blocked", "woods", 0
+			end
+		end
+		local clear = ya + (yb - ya) * t - Grid.heightAt(grid, x, z)
+		if clear < worst then
+			worst = clear
+			crest = length * (1 - t)
+		end
+		minClear = math.min(minClear, clear)
+	end
+	if crest ~= nil then
+		return "blocked", "terrain", crest
+	end
+	return if minClear < los.partialClearance then "partial" else "clear", "none", 0
+end
+
 function LineOfSight.check(
 	grid: Grid.Grid?,
 	ax: number,
@@ -60,43 +123,8 @@ function LineOfSight.check(
 	balance: Balance,
 	blockers: { Box }?
 ): Result
-	if blockers then
-		for _, box in blockers do
-			if LineOfSight.segmentHitsBox(ax, az, bx, bz, box) then
-				return "blocked"
-			end
-		end
-	end
-	if grid == nil then
-		return "clear"
-	end
-	local los = balance.los
-	local ya = Grid.heightAt(grid, ax, az) + aEye
-	local yb = Grid.heightAt(grid, bx, bz) + bEye
-	local dx, dz = bx - ax, bz - az
-	local length = math.sqrt(dx * dx + dz * dz)
-	local steps = math.max(1, math.floor(length / los.sampleStep))
-	local woods = 0
-	local minClear = math.huge
-	for k = 1, steps - 1 do
-		local t = k / steps
-		local x, z = ax + dx * t, az + dz * t
-		local terrain = Grid.terrainAt(grid, x, z)
-		if terrain == "building" then
-			return "blocked"
-		elseif terrain == "wood" then
-			woods += length / steps
-			if woods > los.woodsSight then
-				return "blocked"
-			end
-		end
-		local clear = ya + (yb - ya) * t - Grid.heightAt(grid, x, z)
-		if clear < 0 then
-			return "blocked"
-		end
-		minClear = math.min(minClear, clear)
-	end
-	return if minClear < los.partialClearance then "partial" else "clear"
+	local result = LineOfSight.detail(grid, ax, az, aEye, bx, bz, bEye, balance, blockers)
+	return result
 end
 
 return LineOfSight
