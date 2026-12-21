@@ -1,0 +1,172 @@
+--!strict
+local Battle = require("../src/shared/Sim/Battle")
+local Fixtures = require("./lib/Fixtures")
+local Grid = require("../src/shared/Sim/Grid")
+local OfficerRules = require("../src/shared/Net/OfficerRules")
+local OrderCodec = require("../src/shared/Net/OrderCodec")
+local OrderRules = require("../src/shared/Net/OrderRules")
+local RateLimiter = require("../src/server/Util/RateLimiter")
+local TestKit = require("./lib/TestKit")
+
+local B = Fixtures.balance
+local ORIGIN = -1600
+
+local function state(): any
+	return Battle.new({
+		seed = 1,
+		balance = B,
+		regiments = {
+			{ id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 },
+			{ id = 2, side = 2, strength = 80, x = 0, z = 100, facing = math.pi },
+			{ id = 3, side = 1, role = "Artillery", strength = 20, guns = 5, x = 100, z = 0, facing = 0 },
+			{ id = 4, side = 1, role = "Cavalry", strength = 40, x = -100, z = 0, facing = 0 },
+		},
+	})
+end
+
+local function ctx(s: any, id: number?): OrderRules.Context
+	return { state = s, regimentId = id or 1, originX = ORIGIN, originZ = ORIGIN, halfSize = 1600 }
+end
+
+-- A wire order as the client sends it, run through the codec both ways.
+local function wire(kind: string, x: number?, z: number?, arg: number?, facing: number?): any
+	local w: OrderCodec.Wire =
+		{ kind = kind, x = (x or 0) - ORIGIN, z = (z or 0) - ORIGIN, facing = facing, arg = arg or 0 }
+	return OrderCodec.decode(OrderCodec.encode(w))
+end
+
+return function(t: TestKit.Kit)
+	t.describe("OrderRules (6.1 Order)", function()
+		t.it("turns a move into world space, with the append bit as a waypoint", function()
+			local s = state()
+			local o = OrderRules.toSim(wire("Move", 40, 60, 1, math.pi / 2), ctx(s)) :: any
+			t.expect(o.kind).toBe("Move")
+			t.expect(o.x).toBeNear(40, 0.05)
+			t.expect(o.z).toBeNear(60, 0.05)
+			t.expect(o.append).toBe(true)
+			t.expect(o.facing).toBeNear(math.pi / 2, 0.03)
+			t.expect((OrderRules.toSim(wire("Move", 0, 0, 0), ctx(s)) :: any).append).toBe(false)
+		end)
+
+		t.it("refuses moves off the map or into a river, and bad enums", function()
+			local s = state()
+			local _, why = OrderRules.toSim({ kind = "Move", x = 3250, z = 1600, arg = 0 }, ctx(s))
+			t.expect(why).toBe("outOfBounds")
+			local grid = Grid.new(20, 20, 10, -100, -100)
+			local i, j = Grid.cellAt(grid, 5, 5)
+			Grid.setCell(grid, i :: number, j :: number, "river")
+			s.grid = grid
+			_, why = OrderRules.toSim(wire("Move", 5, 5), ctx(s))
+			t.expect(why).toBe("impassable")
+			_, why = OrderRules.toSim(wire("Move", 50, 50, 2), ctx(s))
+			t.expect(why).toBe("badEnum")
+			_, why = OrderRules.toSim(wire("FireMode", 0, 0, 7), ctx(s))
+			t.expect(why).toBe("badEnum")
+		end)
+
+		t.it("only targets and charges enemies, and checks who may do what", function()
+			local s = state()
+			t.expect((OrderRules.toSim(wire("Charge", 0, 0, 2), ctx(s)) :: any).targetId).toBe(2)
+			t.expect((OrderRules.toSim(wire("Charge", 0, 0, 0), ctx(s)) :: any).targetId).toBe(nil)
+			local _, why = OrderRules.toSim(wire("Charge", 0, 0, 3), ctx(s))
+			t.expect(why).toBe("badTarget") -- a friend
+			_, why = OrderRules.toSim(wire("Target", 0, 0, 99), ctx(s))
+			t.expect(why).toBe("badTarget")
+			_, why = OrderRules.toSim(wire("Charge", 0, 0, 2), ctx(s, 3))
+			t.expect(why).toBe("cannotOrder") -- guns don't charge
+			_, why = OrderRules.toSim(wire("AutoCountercharge", 0, 0, 1), ctx(s))
+			t.expect(why).toBe("cannotOrder") -- cavalry only
+			t.expect((OrderRules.toSim(wire("AutoCountercharge", 0, 0, 0), ctx(s, 4)) :: any).on).toBe(false)
+		end)
+
+		t.it("allows Line, Column and Square for infantry, not Square for cavalry", function()
+			local s = state()
+			local sq = OrderRules.formationArg("Square")
+			t.expect((OrderRules.toSim(wire("Formation", 0, 0, sq), ctx(s)) :: any).formation).toBe("Square")
+			local _, why = OrderRules.toSim(wire("Formation", 0, 0, sq), ctx(s, 4))
+			t.expect(why).toBe("badEnum")
+			_, why = OrderRules.toSim(wire("Formation", 0, 0, OrderRules.formationArg("Wedge")), ctx(s))
+			t.expect(why).toBe("badEnum")
+			_, why = OrderRules.toSim(wire("Formation", 0, 0, 200), ctx(s))
+			t.expect(why).toBe("badEnum")
+		end)
+
+		t.it("refuses broken regiments, no battle, and kinds not built yet", function()
+			local s = state()
+			local _, why = OrderRules.toSim(wire("Refill"), ctx(s))
+			t.expect(why).toBe("unsupported")
+			_, why = OrderRules.toSim(wire("Halt"), ctx(nil :: any))
+			t.expect(why).toBe("noBattle")
+			_, why = OrderRules.toSim(wire("Halt"), ctx(s, 9))
+			t.expect(why).toBe("noRegiment");
+			(Battle.regiment(s, 1) :: any).moraleState = "Broken"
+			_, why = OrderRules.toSim(wire("Halt"), ctx(s))
+			t.expect(why).toBe("cannotOrder")
+		end)
+
+		t.it("rejects wrong-length buffers and unknown kinds", function()
+			t.expect(OrderCodec.decode(buffer.create(6))).toBe(nil)
+			t.expect(OrderCodec.decode("hello")).toBe(nil)
+			local b = buffer.create(7)
+			buffer.writeu8(b, 0, 250)
+			t.expect(OrderCodec.decode(b)).toBe(nil)
+		end)
+	end)
+
+	t.describe("RateLimiter (SE-5)", function()
+		t.it("allows 10 orders per 2.5 s sliding window and drops the rest", function()
+			local l = RateLimiter.new(RateLimiter.ORDER)
+			for i = 1, 10 do
+				t.expect((RateLimiter.check(l, "p", i * 0.1))).toBe(true)
+			end
+			t.expect((RateLimiter.check(l, "p", 1.05))).toBe(false)
+			t.expect((RateLimiter.check(l, "q", 1.05))).toBe(true) -- per player
+			t.expect((RateLimiter.check(l, "p", 2.65))).toBe(true) -- the first one has left the window
+		end)
+
+		t.it("asks for a kick after 5 violations in 5 minutes, not for 5 spread over longer", function()
+			local l = RateLimiter.new(RateLimiter.ORDER)
+			local function flood(at: number): boolean
+				local kick = false
+				for k = 1, 11 do
+					local _, kk = RateLimiter.check(l, "p", at + k * 0.01)
+					kick = kick or kk
+				end
+				return kick
+			end
+			for v = 1, 4 do
+				t.expect(flood(v * 10)).toBe(false)
+			end
+			t.expect(flood(50)).toBe(true)
+			local spread = RateLimiter.new(RateLimiter.ORDER)
+			l = spread
+			for v = 1, 6 do
+				t.expect(flood(v * 100)).toBe(false)
+			end
+		end)
+	end)
+
+	t.describe("OfficerRules (8.7, 12.3)", function()
+		t.it("accepts a walk at the regiment's speed and snaps back a teleport", function()
+			local p, bad = OfficerRules.check({ x = 0, z = 0 }, 4, 0, 0.5, 8, 1600, nil)
+			t.expect(bad).toBe(false)
+			t.expect(p.x).toBe(4)
+			local q, tp = OfficerRules.check({ x = 0, z = 0 }, 40, 0, 0.5, 8, 1600, nil)
+			t.expect(tp).toBe(true)
+			t.expect(q.x).toBe(0)
+			local _, nan = OfficerRules.check({ x = 0, z = 0 }, 0 / 0, 0, 0.5, 8, 1600, nil)
+			t.expect(nan).toBe(true)
+		end)
+
+		t.it("clamps to the map and won't step into a river", function()
+			local p = OfficerRules.check({ x = 1598, z = 0 }, 1603, 0, 0.5, 8, 1600, nil)
+			t.expect(p.x).toBe(1600)
+			local grid = Grid.new(20, 20, 10, -100, -100)
+			local i, j = Grid.cellAt(grid, 5, 5)
+			Grid.setCell(grid, i :: number, j :: number, "river")
+			local q, bad = OfficerRules.check({ x = 2, z = 2 }, 5, 5, 0.5, 8, 1600, grid)
+			t.expect(bad).toBe(false)
+			t.expect(q.x).toBe(2)
+		end)
+	end)
+end

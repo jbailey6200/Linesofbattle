@@ -38,6 +38,7 @@ export type Order =
 	| { kind: "HoldFacing", on: boolean }
 	| { kind: "Charge", targetId: number? }
 	| { kind: "Follow", on: boolean? }
+	| { kind: "AutoCountercharge", on: boolean }
 
 local function byId(state: BattleState, id: number): Regiment?
 	for _, r in state.regiments do
@@ -97,6 +98,8 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		end
 	elseif order.kind == "HoldFacing" then
 		r.holdFacing = order.on
+	elseif order.kind == "AutoCountercharge" then
+		r.autoCountercharge = order.on
 	elseif order.kind == "Target" then
 		r.assignedTargetId = order.targetId
 	elseif order.kind == "Formation" then

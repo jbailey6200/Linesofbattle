@@ -30,6 +30,7 @@ local current: any = nil
 local currentId = 0
 local startInfo: { [string]: any }? = nil
 local lastFullState: { [Player]: number } = {}
+local owners: { { regiment: number, userId: number } } = {}
 
 local function options(full: boolean?): SnapshotBuilder.Options
 	return { battleId = currentId, originX = ORIGIN_X, originZ = ORIGIN_Z, full = full }
@@ -58,8 +59,27 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 		originX = ORIGIN_X,
 		originZ = ORIGIN_Z,
 		regiments = roster,
+		owners = owners,
 	}
 	Remotes.event("BattleStart"):FireAllClients(startInfo)
+end
+
+-- The map origin positions are sent from (OrderService turns wire positions back with it).
+function ReplicationService.originX(): number
+	return ORIGIN_X
+end
+
+function ReplicationService.originZ(): number
+	return ORIGIN_Z
+end
+
+-- Who commands which regiment (OrderService). Goes into BattleStart for players who join later;
+-- each player's own regiment is also a "RegimentId" attribute on their Player.
+function ReplicationService.setOwners(list: { { regiment: number, userId: number } })
+	owners = list
+	if startInfo then
+		startInfo.owners = owners
+	end
 end
 
 -- Called by BattleService after every tick.

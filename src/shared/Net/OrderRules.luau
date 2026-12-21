@@ -1,0 +1,145 @@
+--!strict
+--[[
+	OrderRules (bible 6.1 Order, 7B.18, 8.7): turns a decoded wire order into a Sim order, or says
+	why not. Pure, so it is tested in Lune. The checks run in the skill's order (schema and types
+	are OrderCodec's job; the rate limit and ownership are OrderService's): then state, ranges,
+	enums and targets.
+	The wire arg means, by kind:
+	- Move: bit 0 = append as a waypoint.
+	- Charge, Target: an enemy regiment id (0 = nearest for Charge, clear for Target).
+	- Follow, HoldFacing, AutoCountercharge: 0 off, 1 on.
+	- FireMode: 1 hold fire, 0 fire at will.
+	- Formation: an index into SnapshotCodec.FORMATIONS.
+	Refill, Garrison and AutoSkirmish come with their systems; until then they are refused.
+]]
+
+local Grid = require("../Sim/Grid")
+local SnapshotCodec = require("./SnapshotCodec")
+
+local OrderRules = {}
+
+export type Context = {
+	state: any, -- Sim BattleState
+	regimentId: number, -- the regiment this player commands
+	originX: number,
+	originZ: number,
+	halfSize: number, -- the map runs ±halfSize studs on x and z
+}
+
+export type Reason =
+	"noBattle"
+	| "noRegiment"
+	| "cannotOrder"
+	| "outOfBounds"
+	| "impassable"
+	| "badEnum"
+	| "badTarget"
+	| "unsupported"
+
+local FORMATIONS_BY_ROLE: { [string]: { string } } = {
+	Line = { "Line", "Column", "Square" },
+	Light = { "Line", "Column", "Square" },
+	Cavalry = { "Line", "Column" },
+	Artillery = {},
+}
+
+local function regiment(state: any, id: number): any
+	for _, r in state.regiments do
+		if r.id == id then
+			return r
+		end
+	end
+	return nil
+end
+
+local function toggle(arg: number): boolean?
+	if arg == 0 then
+		return false
+	elseif arg == 1 then
+		return true
+	end
+	return nil
+end
+
+-- The order for Battle.order, or nil and the reason it was refused.
+function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
+	local state = ctx.state
+	if state == nil then
+		return nil, "noBattle"
+	end
+	local r = regiment(state, ctx.regimentId)
+	if r == nil or r.strength <= 0 then
+		return nil, "noRegiment"
+	end
+	if r.moraleState == "Broken" or r.moraleState == "Spent" then
+		return nil, "cannotOrder"
+	end
+	local kind = wire.kind
+	local arg = wire.arg
+	if kind == "Move" then
+		local x, z = wire.x + ctx.originX, wire.z + ctx.originZ
+		if math.abs(x) > ctx.halfSize or math.abs(z) > ctx.halfSize then
+			return nil, "outOfBounds"
+		end
+		if state.grid then
+			local terrain = Grid.terrainAt(state.grid, x, z)
+			if terrain == "river" or terrain == "building" then
+				return nil, "impassable"
+			end
+		end
+		if arg > 1 then
+			return nil, "badEnum"
+		end
+		return { kind = "Move", x = x, z = z, facing = wire.facing, append = arg == 1 }
+	elseif kind == "Halt" then
+		return { kind = "Halt" }
+	elseif kind == "FireNow" then
+		return { kind = "FireNow" }
+	elseif kind == "Charge" or kind == "Target" then
+		local targetId: number? = if arg == 0 then nil else arg
+		if targetId ~= nil then
+			local t = regiment(state, targetId)
+			if t == nil or t.side == r.side or t.strength <= 0 then
+				return nil, "badTarget"
+			end
+		end
+		if kind == "Charge" then
+			if r.role == "Artillery" then
+				return nil, "cannotOrder"
+			end
+			return { kind = "Charge", targetId = targetId }
+		end
+		return { kind = "Target", targetId = targetId }
+	elseif kind == "Formation" then
+		local name = SnapshotCodec.FORMATIONS[arg]
+		local allowed = FORMATIONS_BY_ROLE[r.role] or {}
+		if name == nil or table.find(allowed, name) == nil then
+			return nil, "badEnum"
+		end
+		return { kind = "Formation", formation = name }
+	elseif kind == "FireMode" or kind == "Follow" or kind == "HoldFacing" or kind == "AutoCountercharge" then
+		local on = toggle(arg)
+		if on == nil then
+			return nil, "badEnum"
+		end
+		if kind == "FireMode" then
+			return { kind = "FireMode", holdFire = on }
+		elseif kind == "Follow" then
+			return { kind = "Follow", on = on }
+		elseif kind == "HoldFacing" then
+			return { kind = "HoldFacing", on = on }
+		end
+		if r.role ~= "Cavalry" then
+			return nil, "cannotOrder"
+		end
+		return { kind = "AutoCountercharge", on = on }
+	end
+	return nil, "unsupported"
+end
+
+-- The wire arg for an order the client builds (the inverse of toSim's reading).
+function OrderRules.formationArg(name: string): number
+	return table.find(SnapshotCodec.FORMATIONS, name) or 0
+end
+
+return OrderRules

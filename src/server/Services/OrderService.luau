@@ -1,15 +1,118 @@
 --!strict
 --[[
-	OrderService
-	Order remote: validate, rate-limit, hand to the battle sim.
-
-	M0 stub. init() only wires references and never yields; start() may connect events and spawn loops.
+	OrderService (bible 6.1 Order, SE-5): the Order remote. Each 7-byte buffer is checked in the
+	skill's order: schema and types (OrderCodec.decode), rate (10 per 2.5 s, kick after 5
+	violations in 5 minutes), ownership (the player's own regiment), then state, ranges, enums and
+	targets (OrderRules), and only then handed to BattleService.
+	M1 ownership: until MatchService assigns slots (M3), the first player commands regiment 1 and
+	the second regiment 2. Each player's regiment is a server-set "RegimentId" attribute on the
+	Player, and the owners list goes into BattleStart (ReplicationService.setOwners).
 ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
+local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
 
 local OrderService = {}
 
-function OrderService.init(_services: { [string]: any }) end
+-- Regiments a player can command in the prototype battle, in the order they are handed out.
+local PLAYER_REGIMENTS = { 1, 2 }
+local MAP_HALF = 1600
+local KICK_MESSAGE = "Too many orders were sent. Please rejoin."
 
-function OrderService.start() end
+local services: { [string]: any } = {}
+local limiter = RateLimiter.new(RateLimiter.ORDER)
+local owners: { [Player]: number } = {}
+
+local function publishOwners()
+	local list = {}
+	for _, id in PLAYER_REGIMENTS do
+		for player, owned in owners do
+			if owned == id then
+				table.insert(list, { regiment = id, userId = player.UserId })
+			end
+		end
+	end
+	services.ReplicationService.setOwners(list)
+end
+
+local function assign(player: Player)
+	for _, id in PLAYER_REGIMENTS do
+		local taken = false
+		for _, owned in owners do
+			if owned == id then
+				taken = true
+			end
+		end
+		if not taken then
+			owners[player] = id
+			player:SetAttribute("RegimentId", id)
+			publishOwners()
+			return
+		end
+	end
+	player:SetAttribute("RegimentId", nil)
+end
+
+-- The regiment a player commands, if any.
+function OrderService.regimentOf(player: Player): number?
+	return owners[player]
+end
+
+local function onOrder(player: Player, payload: any)
+	local wire = OrderCodec.decode(payload)
+	if wire == nil then
+		return
+	end
+	local allowed, kick = RateLimiter.check(limiter, player, os.clock())
+	if kick then
+		task.defer(function()
+			player:Kick(KICK_MESSAGE)
+		end)
+		return
+	end
+	if not allowed then
+		return
+	end
+	local regimentId = owners[player]
+	if regimentId == nil then
+		return
+	end
+	local order, _reason = OrderRules.toSim(wire, {
+		state = services.BattleService.current(),
+		regimentId = regimentId,
+		originX = services.ReplicationService.originX(),
+		originZ = services.ReplicationService.originZ(),
+		halfSize = MAP_HALF,
+	})
+	if order then
+		services.BattleService.applyOrder(regimentId, order)
+	end
+end
+
+function OrderService.init(s: { [string]: any })
+	services = s
+end
+
+function OrderService.start()
+	Remotes.event("Order").OnServerEvent:Connect(onOrder)
+	Players.PlayerAdded:Connect(assign)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		owners[player] = nil
+		RateLimiter.forget(limiter, player)
+		publishOwners()
+	end)
+	for _, player in Players:GetPlayers() do
+		if owners[player] == nil then
+			assign(player)
+		end
+	end
+end
 
 return OrderService
