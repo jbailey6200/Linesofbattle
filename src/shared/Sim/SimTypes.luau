@@ -49,6 +49,7 @@ export type Regiment = {
 	outOfArcSince: number?, -- target stickiness: dropped after 3 s out of the arc
 	charging: boolean, -- set by Charge (7B.10)
 	chargeTargetId: number?,
+	chargeStartedAt: number?, -- for the charge cooldown
 	charge: ChargeState?,
 	disorderedUntil: number, -- 7B.9
 	braced: boolean, -- for the label ("BRACED")
@@ -265,6 +266,7 @@ export type Balance = {
 		pursuitDisorder: number,
 		contactDisorder: number,
 		hitByCavalryDisorder: number,
+		cooldown: number,
 	},
 	melee: {
 		interval: number,

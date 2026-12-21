@@ -66,6 +66,12 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 	if r.formation == "Square" then
 		return false
 	end
+	-- One charge at a time: not while charging or in contact, and not again within the cooldown
+	-- (repeated orders re-ran the impact and the run limit).
+	if r.charge ~= nil or state.inMelee[r.id] or state.time - (r.chargeStartedAt or -math.huge) < c.cooldown then
+		event(state, r, targetId or 0, "refused")
+		return false
+	end
 	local cavalry = r.role == "Cavalry"
 	local range = if cavalry then c.cavalryRange else c.infantryRange
 	local target = byId(state, targetId)
@@ -91,6 +97,7 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 	r.charge = { targetId = target.id, phase = "Run", startedAt = state.time, startX = r.x, startZ = r.z, runup = 0 }
 	r.charging = true
 	r.chargeTargetId = target.id
+	r.chargeStartedAt = state.time
 	event(state, r, target.id, "start")
 
 	-- The target's point-blank reaction volley against an infantry charge.

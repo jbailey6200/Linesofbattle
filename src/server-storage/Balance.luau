@@ -217,6 +217,7 @@ local Balance = {
 		pursuitDisorder = 5,
 		contactDisorder = 3,
 		hitByCavalryDisorder = 5,
+		cooldown = 10, -- seconds from one charge's start to the next (not in the bible: D36)
 	},
 
 	melee = {
