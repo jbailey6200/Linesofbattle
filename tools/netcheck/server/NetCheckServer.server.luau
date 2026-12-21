@@ -11,7 +11,6 @@
 	every tick a client got matches the server within the 0.05-stud position step.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StudioTestService = game:GetService("StudioTestService")

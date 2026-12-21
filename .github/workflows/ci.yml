@@ -11,7 +11,7 @@ jobs:
     name: Lint, format, types, tests, build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install tools (Rokit, pinned in rokit.toml)
         uses: CompeyDev/setup-rokit@v0.2.2
@@ -51,7 +51,7 @@ jobs:
           luau-lsp analyze --sourcemap=sourcemap.json --definitions=../../globalTypes.d.luau src
 
       - name: Upload places
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: places
           path: build/*.rbxl
