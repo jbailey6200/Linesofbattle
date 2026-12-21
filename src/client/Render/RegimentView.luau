@@ -45,7 +45,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 	local rigs: { SoldierFactory.Rig } = {}
 	for slot = 1, slots do
 		local rig = SoldierFactory.acquire()
-		SoldierFactory.dress(rig, look, slot, slot > strength)
+		SoldierFactory.dress(rig, look, slot, slot > strength, side)
 		rigs[slot] = rig
 	end
 	local view: View = {

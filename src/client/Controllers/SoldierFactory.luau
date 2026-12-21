@@ -11,7 +11,21 @@
 	from Assets) arrive with the customizer (9B); until then coats are part colours by side.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local SoldierFactory = {}
+
+--[[
+	Uniform and hat (first pass, before the customizer): the free EddieOff1c1al uniforms are 3D mesh
+	pieces on each limb, not classic Shirt/Pants templates (docs/asset-intake-results.md), so a coat is
+	a set of pieces welded to the rig's limbs, its main colour re-tinted to the side's coat colour.
+	Hats weld at the head's HatAttachment. Detail costs parts (about 17 pieces a coat), so the
+	renderer will limit it to near soldiers once the phone numbers are in; for now every rig wears it.
+]]
+SoldierFactory.DETAIL = true
+local SIDE_HATS = { "hat_tricorne", "hat_shako_stovepipe" }
+local BEARER_HAT = "hat_bicorne_athwart"
+local COAT = "coat_borodino_line"
 
 export type Look = { coat: Color3, trousers: Color3, facings: Color3 }
 export type Rig = {
@@ -176,7 +190,97 @@ function SoldierFactory.sideLook(side: number): Look
 end
 
 -- Colours a rig for its regiment and slot (skin from the slot number, so all clients agree).
-function SoldierFactory.dress(rig: Rig, look: Look, slot: number, _bearer: boolean)
+local function asset(folder: string, name: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local f = assets and assets:FindFirstChild(folder)
+	local m = f and f:FindFirstChild(name)
+	return if m and m:IsA("Model") then m else nil
+end
+
+local function weld(part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame)
+	local w = Instance.new("Weld")
+	w.Name = "DetailWeld"
+	w.Part0, w.Part1 = part0, part1
+	w.C0, w.C1 = c0, c1
+	w.Parent = part1
+end
+
+-- The coat colour of a template: the most common colour among its torso pieces.
+local function mainColour(template: Model): Color3?
+	local torso = template:FindFirstChild("Torso")
+	if torso == nil then
+		return nil
+	end
+	local counts: { [string]: { c: Color3, n: number } } = {}
+	for _, p in torso:GetChildren() do
+		if p:IsA("BasePart") then
+			local key = p.BrickColor.Name
+			counts[key] = counts[key] or { c = p.Color, n = 0 }
+			counts[key].n += 1
+		end
+	end
+	local best: { c: Color3, n: number }? = nil
+	for _, v in counts do
+		if best == nil or v.n > best.n then
+			best = v
+		end
+	end
+	return if best then best.c else nil
+end
+
+local function clearDetail(rig: Rig)
+	local d = rig.model:FindFirstChild("Detail")
+	if d then
+		d:Destroy()
+	end
+end
+
+-- Coat pieces and a hat on a rig (replaces any it already wears).
+function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string)
+	clearDetail(rig)
+	local holder = Instance.new("Model")
+	holder.Name = "Detail"
+	holder.Parent = rig.model
+	local byName: { [string]: BasePart } = {}
+	for _, p in rig.parts do
+		byName[p.Name] = p
+	end
+	local coat = asset("Coats", COAT)
+	if coat then
+		local main = mainColour(coat)
+		for _, limb in coat:GetChildren() do
+			local target = byName[limb.Name]
+			if target then
+				for _, piece in limb:GetChildren() do
+					if piece:IsA("BasePart") then
+						local p = piece:Clone()
+						if main and p.BrickColor.Name == BrickColor.new(main).Name then
+							p.Color = look.coat
+						end
+						p.Parent = holder
+						weld(target, p, piece.CFrame, CFrame.identity)
+					end
+				end
+			end
+		end
+	end
+	local hat = asset("Hats", hatName)
+	local head = byName.Head
+	if hat and head then
+		local h = hat:Clone()
+		local handle = h.PrimaryPart
+		local att = handle and handle:FindFirstChild("HatAttachment") :: Attachment?
+		if handle and att then
+			for _, part in h:GetChildren() do
+				part.Parent = holder
+			end
+			weld(head, handle, CFrame.new(0, 0.6, 0), att.CFrame)
+		end
+		h:Destroy()
+	end
+end
+
+function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?)
 	local skin = SKINS[(slot - 1) % #SKINS + 1]
 	for _, p in rig.parts do
 		local name = p.Name
@@ -187,6 +291,9 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, _bearer: boole
 		elseif name == "Right Leg" or name == "Left Leg" then
 			p.Color = look.trousers
 		end
+	end
+	if SoldierFactory.DETAIL then
+		SoldierFactory.attachDetail(rig, look, if bearer then BEARER_HAT else SIDE_HATS[side or 1] or SIDE_HATS[1])
 	end
 end
 

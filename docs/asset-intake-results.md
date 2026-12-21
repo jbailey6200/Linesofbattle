@@ -55,3 +55,18 @@ Both files load in a Rojo build: `ReplicatedStorage.Assets.Horses.horse_basic` a
 
 - **Hats (8431554325, 8277354730, 11164591248) and the coat pack:** not cleaned. The brief limited step 3 to the horse and the musket.
 - **The other 3 horses:** inspected only. 7915666367 is the fallback rig (parts and unions, under budget). 4924115616 is a 9-part block horse for far LOD.
+
+## 6. Second run, 2026-12-21 (after Jeremy got some assets)
+
+`InsertService:LoadAsset` still refuses every candidate except the Borodino pack ("Requester does not have permission for Asset"), even after "Get". It seems to load only assets owned by the account in a way the toolbox "Get" doesn't cover. That is not needed any more: intake uses Studio's insert (D13).
+
+| Saved | From | Notes |
+|---|---|---|
+| `Assets/Hats/hat_bicorne_athwart.rbxm` | 8431554325 | 1 MeshPart, 3.59 × 1.35 × 2.14 studs. `HatAttachment` 0.35 above its bottom. Triangles (store): 808, vs the 300 budget (2.7×) |
+| `Assets/Hats/hat_tricorne.rbxm` | 8277354730 | one of the pack's 3 identical meshes, 3.32 × 1.16 × 1.62. Triangles (store): about 6,970 (23× the budget) |
+| `Assets/Hats/hat_shako_stovepipe.rbxm` | 11164591248 | "9eChasseur": shako, plate, chinstrap, chords, company ball, battalion dot (covers dropped), welded, attached at the pack's own head point. Triangles: about 1,300 per hat on the pack average (4.4×); the per-mesh count is unreadable from Studio |
+| `Assets/Coats/coat_borodino_line.rbxm` | 10949899913 | 17 mesh pieces from the pack's first figure, stored relative to each limb (Torso, arms, legs) |
+
+**The EddieOff1c1al packs have no Shirt or Pants at all.** Each figure is an R6 rig with 3D mesh pieces (coat skirts, lapels, belts, cuffs, gaiters) and textured sub-models welded on its limbs: 5,756 MeshParts and 13,044 Textures for 191 figures, about 30 pieces a figure. So the bible's 9B.3 plan (tinted classic shirt templates) doesn't apply to them; see D26.
+
+Triangle counts can't be read in Studio for meshes we don't own (EditableMesh refuses them), so the hat numbers above are the store's.
