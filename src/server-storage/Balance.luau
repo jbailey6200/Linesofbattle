@@ -245,7 +245,7 @@ local Balance = {
 
 	routing = { infantrySpeed = 11, cavalrySpeed = 20 },
 
-	follow = { replanSeconds = 1, minGap = 5 },
+	follow = { replanSeconds = 1, minGap = 5, slide = 0.8 }, -- slide: speed share when drifting after the officer
 
 	ai = { -- 7.8
 		planSeconds = 5,

@@ -3,6 +3,7 @@ local Battle = require("../src/shared/Sim/Battle")
 local Disorder = require("../src/shared/Sim/Disorder")
 local Fixtures = require("./lib/Fixtures")
 local Melee = require("../src/shared/Sim/Melee")
+local OfficerRules = require("../src/shared/Net/OfficerRules")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
@@ -242,7 +243,11 @@ return function(t: TestKit.Kit)
 			Battle.setFollowPoint(s, 1, 40, 40)
 			run(s, 200)
 			local r = Battle.regiment(s, 1) :: any
-			t.expect(RegimentSim.distance(r.x, r.z, 40, 40)).toBeLessThan(6)
+			-- The officer stands at the rear (OfficerRules.commandPoint), so that spot reaches him,
+			-- and the line keeps its facing (it drifts, no wheeling about).
+			local cx, cz = OfficerRules.commandPoint(r)
+			t.expect(RegimentSim.distance(cx, cz, 40, 40)).toBeLessThan(6)
+			t.expect(r.facing).toBeNear(0, 0.01)
 			Battle.order(s, 1, { kind = "Move", x = 0, z = 0 })
 			run(s, 1)
 			t.expect(r.following).toBe(false)

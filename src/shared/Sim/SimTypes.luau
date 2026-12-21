@@ -12,7 +12,7 @@ export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle"
 
-export type MoveOrder = { x: number, z: number, facing: number? }
+export type MoveOrder = { x: number, z: number, facing: number?, slide: boolean? } -- slide: keep facing (Follow)
 
 export type ChargeState = {
 	targetId: number,
@@ -290,7 +290,7 @@ export type Balance = {
 	},
 	disorder: { defense: number, fire: number, morale: number },
 	routing: { infantrySpeed: number, cavalrySpeed: number },
-	follow: { replanSeconds: number, minGap: number },
+	follow: { replanSeconds: number, minGap: number, slide: number },
 	ai: {
 		planSeconds: number,
 		thinkSeconds: number,

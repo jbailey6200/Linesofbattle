@@ -22,6 +22,7 @@ local Morale = require("./Morale")
 local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -193,11 +194,20 @@ function Orders.afterMovement(state: BattleState, r: Regiment)
 	end
 	if r.following and r.followX and r.followZ and r.charge == nil then
 		local f = state.balance.follow
-		local far = RegimentSim.distance(r.x, r.z, r.followX, r.followZ) > f.minGap
+		-- The officer walks at the rear (OfficerRules.commandPoint: 4 studs behind the ranks), so
+		-- the regiment aims to put that spot on him, not its front rank.
+		local box = Targeting.footprint(r)
+		local fx, fz = RegimentSim.forward(r.facing)
+		local back = box.halfDepth + 4
+		local tx = r.followX + (r.x - (box.cx - fx * back))
+		local tz = r.followZ + (r.z - (box.cz - fz * back))
+		local far = RegimentSim.distance(r.x, r.z, tx, tz) > f.minGap
 		if far and state.time - r.followPlannedAt >= f.replanSeconds then
 			r.followPlannedAt = state.time
-			local h = RegimentSim.headingTo(r.x, r.z, r.followX, r.followZ)
-			Movement.order(r, r.followX, r.followZ, h, state.grid, state.balance)
+			Movement.order(r, tx, tz, nil, state.grid, state.balance)
+			if r.move then
+				r.move.slide = true
+			end
 		end
 	end
 end

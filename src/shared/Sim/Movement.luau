@@ -189,6 +189,21 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	local dist = RegimentSim.distance(regiment.x, regiment.z, wx, wz)
 	local finalLeg = path == nil or regiment.pathIndex >= #path
 
+	if move.slide and dist > balance.movement.arriveDistance then
+		-- Follow (8.7): drift after the officer keeping the line's facing, no wheeling about (a
+		-- point behind or beside the line would otherwise make it pivot in place for seconds).
+		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
+		local speed = Movement.speed(regiment, balance)
+			* Movement.terrainMult(grid, regiment, heading, balance)
+			* balance.follow.slide
+		local stepLen = math.min(speed * dt, dist)
+		local fx, fz = RegimentSim.forward(heading)
+		regiment.x += fx * stepLen
+		regiment.z += fz * stepLen
+		regiment.marching = true
+		return nil
+	end
+
 	if dist > balance.movement.arriveDistance or not finalLeg then
 		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
 		local remaining = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
