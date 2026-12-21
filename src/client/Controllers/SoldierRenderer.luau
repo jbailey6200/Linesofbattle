@@ -213,6 +213,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					hasTarget = pose.targetId ~= 0,
 				})
 				local span = if poseName == "reload" then RELOAD_SECONDS else nil
+				-- The reload runs from the volley, not the game clock (audit fix 16).
+				local poseTime = if poseName == "reload" then clock - v.firedAt else clock
 				local m
 				m, nearLeft = RegimentView.update(
 					v,
@@ -222,6 +224,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					clock,
 					if dist < NEAR then poseName else nil,
 					span,
+					poseTime,
 					nearLeft,
 					partsList,
 					cframeList

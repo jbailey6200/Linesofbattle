@@ -121,6 +121,7 @@ function RegimentView.update(
 	now: number,
 	pose: string?,
 	span: number?,
+	poseTime: number?, -- the pose's own clock (the reload runs from the volley); default `now`
 	nearLeft: number,
 	parts: { BasePart },
 	cframes: { CFrame }
@@ -146,7 +147,7 @@ function RegimentView.update(
 			moved += 1
 			if pose ~= nil and nearLeft > 0 then
 				nearLeft -= 1
-				local a = Poses.sample(pose, now, i, span)
+				local a = Poses.sample(pose, poseTime or now, i, span)
 				rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
 				rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
 				rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)
