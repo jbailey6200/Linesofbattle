@@ -3,7 +3,8 @@
 	RateLimiter (bible 6.1, SE-5): per-player, per-remote sliding windows, after the skill's module
 	(security-hardening.md). Pure: the caller passes the time and the key (a Player or a user id),
 	so it is tested in Lune. A request over the limit is dropped and counts as a violation; enough
-	violations inside the violation window ask the caller to kick.
+	violations inside the violation window ask the caller to kick. A violation is one burst
+	over the limit: further drops inside the same window don't add to it.
 	Order: 10 per 2.5 s; kick after 5 violations in 5 minutes.
 ]]
 
@@ -52,7 +53,11 @@ function RateLimiter.check(limiter: Limiter, key: any, now: number): (boolean, b
 	track.times = prune(track.times, now - config.windowSeconds)
 	if #track.times >= config.maxRequests then
 		track.violations = prune(track.violations, now - (config.violationWindowSeconds or math.huge))
-		table.insert(track.violations, now)
+		-- One burst is one violation: drops inside the same window don't count again.
+		local lastViolation = track.violations[#track.violations]
+		if lastViolation == nil or now - lastViolation >= config.windowSeconds then
+			table.insert(track.violations, now)
+		end
 		local kick = config.kickAfterViolations ~= nil and #track.violations >= config.kickAfterViolations
 		return false, kick
 	end

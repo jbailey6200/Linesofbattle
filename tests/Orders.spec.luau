@@ -138,6 +138,11 @@ return function(t: TestKit.Kit)
 				t.expect(flood(v * 10)).toBe(false)
 			end
 			t.expect(flood(50)).toBe(true)
+			local once = RateLimiter.new(RateLimiter.ORDER)
+			for k = 1, 60 do
+				local _, kick = RateLimiter.check(once, "p", k * 0.02) -- 60 orders in 1.2 s: one burst
+				t.expect(kick).toBe(false)
+			end
 			local spread = RateLimiter.new(RateLimiter.ORDER)
 			l = spread
 			for v = 1, 6 do

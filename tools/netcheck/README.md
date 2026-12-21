@@ -15,3 +15,20 @@ print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "NetCh
 It starts a server and 2 clients. The server records its own battle for ticks 400..440, each client reports what it decoded from the snapshots in that window, and the result is `PASS ...` when both clients got snapshots and every regiment's position (within the 0.05-stud step) and strength matches. The harness scripts do nothing unless the test arguments are `"NetCheck"`.
 
 Last run: 2026-12-21, PASS (41 of 41 ticks compared on each client, 0 mismatches).
+
+## Order check (M1 task 1.5)
+
+Same place, other arguments:
+
+```lua
+print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "OrderCheck"))
+```
+
+Each client presses context-bar orders through the game's own InputController and the Order remote
+(player 1: Formation Column, Hold fire, a Move; player 2: Hold facing, a Wedge the server must refuse,
+then 30 orders in a second). Each also reports its bar (8 buttons, at least 56 px, visible). The
+server checks each player commands a regiment of their own, the orders landed on the right regiment,
+the bad formation was refused and the flood was capped.
+
+Last run: 2026-12-21, PASS (player 1: 3 accepted; player 2: 11 accepted, 20 dropped by the rate
+limiter, 1 refused as badEnum; both bars 8 buttons, 56 px, at 1096x660).

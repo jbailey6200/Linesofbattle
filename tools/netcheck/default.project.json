@@ -13,7 +13,8 @@
 			"$className": "ServerScriptService",
 			"Server": { "$path": "../../src/server" },
 			"ServerPackages": { "$path": "../../ServerPackages" },
-			"NetCheckServer": { "$path": "server/NetCheckServer.server.luau" }
+			"NetCheckServer": { "$path": "server/NetCheckServer.server.luau" },
+			"OrderCheckServer": { "$path": "server/OrderCheckServer.server.luau" }
 		},
 		"ServerStorage": {
 			"$className": "ServerStorage",
@@ -24,7 +25,8 @@
 			"StarterPlayerScripts": {
 				"$className": "StarterPlayerScripts",
 				"Client": { "$path": "../../src/client" },
-				"NetCheckClient": { "$path": "client/NetCheckClient.client.luau" }
+				"NetCheckClient": { "$path": "client/NetCheckClient.client.luau" },
+				"OrderCheckClient": { "$path": "client/OrderCheckClient.client.luau" }
 			}
 		},
 		"Workspace": {

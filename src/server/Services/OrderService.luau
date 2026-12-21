@@ -65,9 +65,15 @@ function OrderService.regimentOf(player: Player): number?
 	return owners[player]
 end
 
+-- Counts as Player attributes, for checks and the perf overlay (nothing secret).
+local function count(player: Player, name: string)
+	player:SetAttribute(name, ((player:GetAttribute(name) :: number?) or 0) + 1)
+end
+
 local function onOrder(player: Player, payload: any)
 	local wire = OrderCodec.decode(payload)
 	if wire == nil then
+		count(player, "OrdersRejected")
 		return
 	end
 	local allowed, kick = RateLimiter.check(limiter, player, os.clock())
@@ -78,13 +84,14 @@ local function onOrder(player: Player, payload: any)
 		return
 	end
 	if not allowed then
+		count(player, "OrdersDropped")
 		return
 	end
 	local regimentId = owners[player]
 	if regimentId == nil then
 		return
 	end
-	local order, _reason = OrderRules.toSim(wire, {
+	local order, reason = OrderRules.toSim(wire, {
 		state = services.BattleService.current(),
 		regimentId = regimentId,
 		originX = services.ReplicationService.originX(),
@@ -93,6 +100,10 @@ local function onOrder(player: Player, payload: any)
 	})
 	if order then
 		services.BattleService.applyOrder(regimentId, order)
+		count(player, "OrdersAccepted")
+	else
+		count(player, "OrdersRejected")
+		player:SetAttribute("LastOrderRejected", reason)
 	end
 end
 

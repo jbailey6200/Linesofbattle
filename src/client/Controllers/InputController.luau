@@ -219,6 +219,10 @@ local function pressBar(id: string)
 	end
 end
 
+-- For checks (tools/netcheck): press a bar button, or send an order as the drag would.
+InputController.press = press
+InputController.send = send
+
 -- The bar's view of my regiment, or nil when I have none.
 function InputController.view(): ContextBar.View?
 	local m = machine
