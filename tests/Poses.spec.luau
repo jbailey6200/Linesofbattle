@@ -1,5 +1,8 @@
 --!strict
+local roblox = require("@lune/roblox")
 local Poses = require("../src/client/Render/Poses")
+
+local CFrame = roblox.CFrame
 local TestKit = require("./lib/TestKit")
 
 return function(t: TestKit.Kit)
@@ -15,10 +18,49 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		t.it("raises both arms forward to present (mirrored joint signs)", function()
-			local a = Poses.sample("present", 0, 1)
-			t.expect(a.rs).toBeNear(-1.5)
-			t.expect(a.ls).toBeNear(1.35)
+		-- The real R6 joint maths (the same C0 / C1 as SoldierFactory), for a rig facing -Z.
+		local ROT_RIGHT = CFrame.new(0, 0, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0)
+		local ROT_LEFT = CFrame.new(0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+		local GRIP_C0 = CFrame.new(0, -1, -0.55) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
+		local GRIP_C1 = CFrame.new(0, 0, 1.2)
+		local function rig(a: Poses.Angles): (any, any, any)
+			local torso = CFrame.new(0, 3, 0)
+			local rArm = torso
+				* (CFrame.new(1, 0.5, 0) * ROT_RIGHT)
+				* CFrame.Angles(0, 0, a.rs)
+				* (CFrame.new(-0.5, 0.5, 0) * ROT_RIGHT):Inverse()
+			local lArm = torso
+				* (CFrame.new(-1, 0.5, 0) * ROT_LEFT)
+				* CFrame.Angles(0, 0, a.ls)
+				* (CFrame.new(0.5, 0.5, 0) * ROT_LEFT):Inverse()
+			local musket = rArm * GRIP_C0 * CFrame.Angles(a.m, 0, 0) * GRIP_C1:Inverse()
+			return rArm, lArm, musket
+		end
+
+		t.it("raises both arms toward the rig's front (-Z) to present, musket level forward", function()
+			local rArm, lArm, musket = rig(Poses.sample("present", 0, 1))
+			t.expect((-rArm.UpVector).Z).toBeLessThan(-0.95) -- the arm points forward
+			t.expect((-lArm.UpVector).Z).toBeLessThan(-0.9)
+			t.expect(musket.LookVector.Z).toBeLessThan(-0.95) -- muzzle forward
+			t.expect(math.abs(musket.LookVector.Y)).toBeLessThan(0.15) -- level
+			local muzzle = musket.Position + musket.LookVector * 2.25
+			t.expect(muzzle.Y).toBeGreaterThan(3) -- at shoulder height, not in the ground
+		end)
+
+		t.it("shoulders the musket muzzle up when standing or marching, and stands it upright to reload", function()
+			for _, name in { "stand", "march" } do
+				local _, _, musket = rig(Poses.sample(name, 0, 1))
+				t.expect(musket.LookVector.Y).toBeGreaterThan(0.95)
+			end
+			for _, at in { 2, 10, 18 } do
+				local _, _, musket = rig(Poses.sample("reload", at, 100, 20))
+				t.expect(musket.LookVector.Y).toBeGreaterThan(0.9)
+			end
+			-- Unposed (mid LOD) rigs: Transform identity, arm hanging = shouldered.
+			local _, _, still = rig({ rs = 0, ls = 0, rh = 0, lh = 0, m = 0 })
+			t.expect(still.LookVector.Y).toBeGreaterThan(0.99)
+			local _, _, charging = rig(Poses.sample("charge", 0, 100))
+			t.expect(charging.LookVector.Z).toBeLessThan(-0.95) -- bayonet levelled forward
 		end)
 
 		t.it("loops the march smoothly, legs opposite each other", function()
@@ -44,9 +86,9 @@ return function(t: TestKit.Kit)
 			local s1 = Poses.sample("reload", 2, slot, 20)
 			local s2 = Poses.sample("reload", 10, slot, 20)
 			local s3 = Poses.sample("reload", 18, slot, 20)
-			t.expect(s1.rs).toBeNear(-0.5)
-			t.expect(s2.rs).toBeNear(-2.6) -- ramming: right arm high
-			t.expect(s3.rs).toBeNear(-0.7)
+			t.expect(s1.rs).toBeNear(0.5)
+			t.expect(s2.rs).toBeNear(2.6) -- ramming: right arm high
+			t.expect(s3.rs).toBeNear(0.7)
 		end)
 
 		t.it("chooses the pose from the regiment's state", function()

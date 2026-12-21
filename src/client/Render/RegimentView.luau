@@ -149,6 +149,10 @@ function RegimentView.update(
 				rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
 				rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)
 				rig.joints[4].Transform = CFrame.Angles(0, 0, a.lh)
+				local grip = rig.joints[5]
+				if grip then
+					grip.Transform = CFrame.Angles(a.m, 0, 0)
+				end
 			end
 		elseif not view.fallen[i] and not view.pending[i] then
 			view.fallen[i] = true
@@ -167,9 +171,9 @@ function RegimentView.slotPosition(view: View, slot: number): Vector3
 end
 
 --[[
-	Far LOD (bible 8.2, 9B.4): beyond 350 studs a regiment is one block the size of its living ranks,
-	in the coat colour, with a band in the faction colour on top so two red-coated sides still differ
-	at full zoom. The living rigs are parked out of sight; the dead stay where they fell.
+	Far LOD (bible 8.2, 9B.4): beyond 350 studs each living soldier is one simple block in the coat
+	colour with a faction-colour cap, so two red-coated sides still differ at full zoom. The living
+	rigs are parked out of sight; the dead stay where they fell.
 ]]
 local HIDDEN = CFrame.new(0, -500, 0)
 

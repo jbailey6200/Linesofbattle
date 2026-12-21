@@ -15,18 +15,22 @@
 
 local Poses = {}
 
-export type Angles = { rs: number, ls: number, rh: number, lh: number }
-type Frame = { t: number, rs: number, ls: number, rh: number, lh: number }
+export type Angles = { rs: number, ls: number, rh: number, lh: number, m: number }
+type Frame = { t: number, rs: number, ls: number, rh: number, lh: number, g: number }
 type Pose = { period: number, frames: { Frame } }
 
--- Signs that turn "forward" into each joint's angle (from the R6 frames, see the header).
-local ARM_FORWARD = { rs = -1, ls = 1 }
+-- Signs that turn "forward" into each joint's angle (from the R6 frames, see the header). Checked
+-- with the real CFrame maths in tests/Poses.spec: a rig faces -Z, and these swing toward it.
+local ARM_FORWARD = { rs = 1, ls = -1 }
 local LEG_FORWARD = { rh = 1, lh = -1 }
 local MAX_OFFSET = 0.4
 
--- Forward angles (radians) per joint; converted with the signs above.
-local function f(t: number, rArm: number, lArm: number, rLeg: number, lLeg: number): Frame
-	return { t = t, rs = rArm, ls = lArm, rh = rLeg, lh = lLeg }
+-- Forward angles (radians) per joint; converted with the signs above. `gun` is the musket's own
+-- angle in the same swing plane (0 muzzle down, π/2 level forward, π muzzle up); the musket hangs
+-- on its own joint at the right hand: its joint angle is rArm + π - gun (about the joint's X).
+local SHOULDERED, LEVEL = math.pi - 0.1, math.pi / 2
+local function f(t: number, rArm: number, lArm: number, rLeg: number, lLeg: number, gun: number?): Frame
+	return { t = t, rs = rArm, ls = lArm, rh = rLeg, lh = lLeg, g = gun or SHOULDERED }
 end
 
 local POSES: { [string]: Pose } = {
@@ -41,31 +45,43 @@ local POSES: { [string]: Pose } = {
 			f(0.75, 0.1, 0, 0, 0),
 		},
 	},
-	makeReady = { period = 1, frames = { f(0, 0.7, 0.9, 0, 0) } },
-	present = { period = 1, frames = { f(0, 1.5, 1.35, 0.1, -0.15) } },
+	makeReady = { period = 1, frames = { f(0, 0.7, 0.9, 0, 0, 2.3) } }, -- muzzle up and forward
+	present = { period = 1, frames = { f(0, 1.5, 1.35, 0.1, -0.15, 1.5) } }, -- levelled along the arms
 	-- Fire: present, a kick up from the recoil in the first 0.15 s, then settle.
 	fire = {
 		period = 0.6,
-		frames = { f(0, 1.75, 1.6, 0.1, -0.15), f(0.15, 1.5, 1.35, 0.1, -0.15), f(0.6, 1.5, 1.35, 0.1, -0.15) },
+		frames = {
+			f(0, 1.75, 1.6, 0.1, -0.15, 1.75),
+			f(0.15, 1.5, 1.35, 0.1, -0.15, 1.5),
+			f(0.6, 1.5, 1.35, 0.1, -0.15, 1.5),
+		},
 	},
 	-- Reload in 3 steps over one period (scaled to the reload time): bite the cartridge, ram, return.
 	reload = {
 		period = 1,
 		frames = {
-			f(0, 0.5, 0.8, 0, 0),
-			f(0.33, 0.5, 0.8, 0, 0),
-			f(0.34, 2.6, 0.9, 0, 0),
-			f(0.66, 2.6, 0.9, 0, 0),
-			f(0.67, 0.7, 0.9, 0, 0),
-			f(1, 0.7, 0.9, 0, 0),
+			-- The musket stands upright in front (muzzle up) while he bites, rams and returns.
+			f(0, 0.5, 0.8, 0, 0, 2.9),
+			f(0.33, 0.5, 0.8, 0, 0, 2.9),
+			f(0.34, 2.6, 0.9, 0, 0, 2.9),
+			f(0.66, 2.6, 0.9, 0, 0, 2.9),
+			f(0.67, 0.7, 0.9, 0, 0, 2.9),
+			f(1, 0.7, 0.9, 0, 0, 2.9),
 		},
 	},
 	-- Charge: bayonets level, running legs.
 	charge = {
 		period = 0.7,
-		frames = { f(0, 1.2, 1.1, 0.8, -0.8), f(0.35, 1.2, 1.1, -0.8, 0.8), f(0.7, 1.2, 1.1, 0.8, -0.8) },
+		frames = {
+			f(0, 1.2, 1.1, 0.8, -0.8, LEVEL),
+			f(0.35, 1.2, 1.1, -0.8, 0.8, LEVEL),
+			f(0.7, 1.2, 1.1, 0.8, -0.8, LEVEL),
+		},
 	},
 }
+
+-- The musket joint's C0 holds the gun shouldered (muzzle up along the arm), so a rig that isn't
+-- posed (mid LOD) shoulders arms; the renderer sets Transform = CFrame.Angles(m, 0, 0).
 
 Poses.NAMES = { "stand", "march", "makeReady", "present", "fire", "reload", "charge" }
 
@@ -102,12 +118,20 @@ function Poses.sample(name: string, t: number, slot: number, span: number?): Ang
 	if #frames > 1 and u > frames[#frames].t then
 		-- Looping poses: blend from the last frame back to the first.
 		a, b =
-			frames[#frames],
-			{ t = pose.period, rs = frames[1].rs, ls = frames[1].ls, rh = frames[1].rh, lh = frames[1].lh }
+			frames[#frames], {
+				t = pose.period,
+				rs = frames[1].rs,
+				ls = frames[1].ls,
+				rh = frames[1].rh,
+				lh = frames[1].lh,
+				g = frames[1].g,
+			}
 	end
 	local k = if b.t > a.t then (u - a.t) / (b.t - a.t) else 0
+	local rArm = lerp(a.rs, b.rs, k)
 	return {
-		rs = lerp(a.rs, b.rs, k) * ARM_FORWARD.rs,
+		m = rArm + math.pi - lerp(a.g, b.g, k), -- the musket joint's angle (0 = shouldered on the arm)
+		rs = rArm * ARM_FORWARD.rs,
 		ls = lerp(a.ls, b.ls, k) * ARM_FORWARD.ls,
 		rh = lerp(a.rh, b.rh, k) * LEG_FORWARD.rh,
 		lh = lerp(a.lh, b.lh, k) * LEG_FORWARD.lh,

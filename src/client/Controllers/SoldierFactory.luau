@@ -35,7 +35,7 @@ export type Rig = {
 	model: Model,
 	root: BasePart,
 	parts: { BasePart },
-	joints: { Motor6D }, -- right shoulder, left shoulder, right hip, left hip
+	joints: { Motor6D }, -- right shoulder, left shoulder, right hip, left hip, musket grip
 }
 
 local BATCH = 100
@@ -161,10 +161,15 @@ local function build(): Rig
 	end
 	local musket = newPart("Musket", Vector3.new(0.2, 0.2, 4.5))
 	musket.Color = MUSKET_COLOR
-	local grip = Instance.new("Weld")
+	-- The musket hangs on its own joint at the right hand (posed with the arms, 8.3): at
+	-- Transform = identity it is shouldered, muzzle up, along a hanging arm.
+	local grip = Instance.new("Motor6D")
+	grip.Name = "Musket Grip"
 	grip.Part0, grip.Part1 = byName["Right Arm"], musket
-	grip.C0 = CFrame.new(0, -0.8, -1)
-	grip.Parent = musket
+	grip.C0 = CFrame.new(0, -1, -0.55) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
+	grip.C1 = CFrame.new(0, 0, 1.2)
+	grip.Parent = byName["Right Arm"]
+	table.insert(joints, grip)
 	musket.Parent = model
 	table.insert(parts, musket)
 

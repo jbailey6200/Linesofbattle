@@ -127,6 +127,9 @@ return function(t: TestKit.Kit)
 				for _, line_ in ai[side].log :: { string } do
 					local time, id = string.match(line_, "^([%d%.]+) r(%d+) ")
 					local now = tonumber(time) :: number
+					if string.find(line_, " retarget ", 1, true) then
+						continue -- a new target for the same action is not a switch
+					end
 					if last[id :: string] then
 						t.expect(now - last[id :: string] >= 2.95).toBe(true)
 					end
