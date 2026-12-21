@@ -56,3 +56,20 @@ DISORDERED over 2 and ROUTING over 1 (it reports every word it saw, with its lab
 
 Last run: 2026-12-21, PASS ("1:Routing 2:Disordered 1:Rallied", 3 labels). The first run that day
 reported no words and no stats line from an older build; the rerun on the current build passed.
+
+## Officer check (8.7)
+
+```lua
+print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "OfficerCheck"))
+```
+
+Checks the officer stands anchored at regiment 1's center rear and is the player's Character; the
+client presses Follow, gets the chase camera and walks him sideways for 4 s, and the regiment
+follows; Follow again goes back to Command (anchored) and the command camera. A mounted officer
+built on the server must have the horse's hooves on the ground and the seat on the saddle.
+
+Last run: 2026-12-21, PASS (regiment followed 45.4 → 74.0 studs; hooves at 0.00, seat 4.85 on a
+4.85 saddle). Two harness bugs found on the way: the place lacked `CharacterAutoLoads = false`,
+so Roblox spawned its own character over the officer; and the horse fell off (a WeldConstraint
+made before parenting doesn't hold the offset, a Weld does). NetCheck, OrderCheck and AICheck
+pass again on the same build.

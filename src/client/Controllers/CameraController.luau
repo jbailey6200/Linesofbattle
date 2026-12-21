@@ -4,7 +4,9 @@
 	- 40 to 260 studs high, tilted 45° (low) to 70° (high); it looks at a focus point on the ground.
 	- PC: WASD to pan, wheel to zoom, Q and E to rotate. Gamepad: left stick pans, right stick rotates
 	  (x) and zooms (y), bumpers rotate. Phone: two-finger drag pans, pinch zooms, twist rotates.
-	- Snap to my regiment: Space or gamepad Y (M1: regiment 1 until slots have owners).
+	- Snap to my regiment: Space or gamepad Y.
+	- Follow mode (8.7, OfficerMode attribute from the server): Roblox's chase camera behind the
+	  officer, and this camera's keys are switched off so they walk him instead.
 	- Bounds: the map plus a 100-stud margin (until maps carry their size: ±1,600 studs from the origin).
 	Keys and sticks use the Input Action System (InputContext / InputAction / InputBinding); the touch
 	gestures and the mouse wheel use UserInputService's gesture and wheel events.
@@ -30,6 +32,8 @@ local height = 110
 local origin = Vector2.new(0, 0)
 local snapTarget: (() -> Vector2?)? = nil
 
+local cameraContext: InputContext? = nil
+local following = false
 local pan: InputAction? = nil
 local rotate: InputAction? = nil
 local look: InputAction? = nil
@@ -59,6 +63,7 @@ local function buildInputs()
 	context.Priority = 2000
 	context.Sink = true
 	context.Parent = folder
+	cameraContext = context
 
 	pan = action(context, "CameraPan", Enum.InputActionType.Direction2D)
 	binding(
@@ -131,7 +136,39 @@ function CameraController.state(): { focus: Vector2, yaw: number, height: number
 	return { focus = focus, yaw = yaw, height = height }
 end
 
+-- Follow mode (8.7): the chase camera behind the officer (Roblox's own follow camera), and WASD and
+-- the sticks go to walking him. Returns true while it is in charge.
+local function chase(): boolean
+	local player = Players.LocalPlayer
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local want = player:GetAttribute("OfficerMode") == "Follow" and humanoid ~= nil
+	local camera = workspace.CurrentCamera
+	if want ~= following then
+		following = want
+		if cameraContext then
+			cameraContext.Enabled = not want
+		end
+		if want then
+			camera.CameraType = Enum.CameraType.Custom
+			camera.CameraSubject = humanoid
+		else
+			-- Back to the command camera, over where the officer stands.
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				focus = Vector2.new(root.Position.X, root.Position.Z)
+				clampFocus()
+			end
+		end
+	end
+	player:SetAttribute("CameraMode", if following then "Chase" else "Command")
+	return following
+end
+
 function CameraController.update(dt: number)
+	if chase() then
+		return
+	end
 	if pan then
 		local p = pan:GetState() :: Vector2
 		local speed = PAN_PER_HEIGHT * height * dt

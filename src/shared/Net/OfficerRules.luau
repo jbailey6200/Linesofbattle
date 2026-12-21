@@ -10,11 +10,34 @@
 ]]
 
 local Grid = require("../Sim/Grid")
+local RegimentSim = require("../Sim/RegimentSim")
+local Visibility = require("../Sim/Visibility")
 
 local OfficerRules = {}
 
 OfficerRules.CHECK_SECONDS = 0.5
 OfficerRules.SPEED_SLACK = 1.3
+OfficerRules.REAR_GAP = 4 -- studs behind the rear rank, in Command mode
+OfficerRules.HORSE_SCALE = 0.75 -- horse_basic is 6.8 studs at the withers next to a 5-stud man
+
+-- Command mode (8.7): the officer stands at the regiment's center rear, facing its way.
+function OfficerRules.commandPoint(r: any): (number, number, number)
+	local box = Visibility.footprint(r)
+	local fx, fz = RegimentSim.forward(r.facing)
+	local back = box.halfDepth + OfficerRules.REAR_GAP
+	return box.cx - fx * back, box.cz - fz * back, r.facing
+end
+
+-- Mounted for cavalry and artillery, on foot for line and light (8.7).
+function OfficerRules.mounted(role: string): boolean
+	return role == "Cavalry" or role == "Artillery"
+end
+
+-- R6 HipHeight that puts the rider's seat (the bottom of the torso) at the saddle's height.
+-- An R6 root stands 3 studs up (2 of leg, half a torso) plus HipHeight.
+function OfficerRules.hipHeight(saddleHeight: number): number
+	return math.max(0, saddleHeight - 2)
+end
 
 export type Checked = { x: number, z: number }
 

@@ -1,18 +1,29 @@
 --!strict
 --[[
-	OfficerService (bible 8.7, 12.3): the server side of Follow.
-	Every 0.5 s, for each player whose regiment is in Follow mode, it checks the officer's reported
-	position (OfficerRules: speed × 1.3 cap, map clamp, no impassable cells) and feeds the checked
-	point to the Sim (Battle.setFollowPoint). On a violation the officer is snapped back.
-	The officer model itself (8B.5, a Humanoid at the regiment's center rear, anchored in command
-	mode) and the chase camera are not built yet; until then the reported position is the player's
-	Character root if there is one, so Follow is driven from Studio tests or a spawned character.
+	OfficerService (bible 8.7, 8B.5, 12.3): each player's officer, and the server side of Follow.
+	- The officer is the player's Character: a standard R6 Humanoid (built from a default
+	  HumanoidDescription), on foot for line and light, mounted for cavalry and artillery. The horse
+	  is part of the model: horse_basic at 0.75 scale, every part massless and non-colliding, welded
+	  under the root so the rider's seat sits on its SaddleAttachment, with HipHeight raised to the
+	  saddle. He can't be hurt and blocks nothing.
+	- Command mode (default): the root is anchored, the server sets its CFrame every frame at the
+	  regiment's center rear, and the player's movement controls are off (Dev*MovementMode =
+	  Scriptable). No client physics, so no rubber-banding.
+	- Follow mode (the regiment's Follow order): the root is unanchored and owned by the player's
+	  client, WalkSpeed = the regiment's speed, controls on. Every 0.5 s the server checks the
+	  reported position (OfficerRules: speed x1.3, map clamp, no rivers), snaps him back on a
+	  violation, and feeds the checked point to the Sim (Battle.setFollowPoint). The regiment only
+	  ever follows that server copy.
+	- The mode is a server-set "OfficerMode" attribute on the Player; CameraController switches to
+	  the chase camera behind the officer in Follow mode.
+	AI regiments have no officer model.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
@@ -23,40 +34,243 @@ local Balance = require(ServerStorage.Balance)
 local OfficerService = {}
 
 local MAP_HALF = 1600
+local ROOT_UP = 3 -- an R6 root stands 3 studs above the ground at HipHeight 0
+
+export type Officer = {
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	mounted: boolean,
+	hipHeight: number,
+	mode: "Command" | "Follow",
+	regimentId: number,
+}
 
 local services: { [string]: any } = {}
+local officers: { [Player]: Officer } = {}
+local building: { [Player]: boolean } = {}
 local checked: { [Player]: OfficerRules.Checked } = {}
 local elapsed = 0
 
-local function rootOf(player: Player): BasePart?
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
+local function setControls(player: Player, on: boolean)
+	player.DevComputerMovementMode = if on
+		then Enum.DevComputerMovementMode.UserChoice
+		else Enum.DevComputerMovementMode.Scriptable
+	player.DevTouchMovementMode = if on
+		then Enum.DevTouchMovementMode.UserChoice
+		else Enum.DevTouchMovementMode.Scriptable
 end
 
-local function tick(dt: number)
-	local state = services.BattleService.current()
-	if state == nil then
-		return
+local function quiet(part: BasePart)
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Massless = true
+end
+
+-- Seats the rider on horse_basic (scaled), welded under the root. Returns the HipHeight to use.
+local function mount(model: Model, root: BasePart): number
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local source = assets and assets:FindFirstChild("Horses") and (assets :: any).Horses:FindFirstChild("horse_basic")
+	if source == nil or not source:IsA("Model") then
+		return 0
 	end
-	for _, player in Players:GetPlayers() do
-		local id = services.OrderService.regimentOf(player)
-		local r = id and Battle.regiment(state, id)
-		local root = rootOf(player)
-		if r and r.following and root then
-			local last = checked[player] or { x = r.x, z = r.z }
-			local p = root.Position
-			local maxSpeed = Movement.speed(r, Balance :: any)
-			local nextPoint, violation = OfficerRules.check(last, p.X, p.Z, dt, maxSpeed, MAP_HALF, state.grid)
-			if violation then
-				root.CFrame = CFrame.new(last.x, p.Y, last.z)
-			end
-			checked[player] = nextPoint
-			Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
-		else
-			checked[player] = nil
+	local horse = source:Clone()
+	horse.Name = "Horse"
+	horse:ScaleTo(OfficerRules.HORSE_SCALE)
+	local saddle = horse:FindFirstChild("SaddleAttachment", true) :: Attachment?
+	local pivot = horse:GetPivot()
+	-- Measure from the hooves (the lowest visible part), not the pivot.
+	local lowest = math.huge
+	for _, d in horse:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			lowest = math.min(lowest, d.Position.Y - d.Size.Y / 2)
 		end
 	end
+	local bottom = if lowest < math.huge then lowest - pivot.Position.Y else 0
+	local saddleLocal = if saddle
+		then pivot:PointToObjectSpace(saddle.WorldPosition)
+		else Vector3.new(0, 4.8 + bottom, 0)
+	local hip = OfficerRules.hipHeight(saddleLocal.Y - bottom)
+	-- Saddle under the seat, hooves on the ground (the ground is ROOT_UP + hip below the root).
+	local rootCF = root.CFrame
+	horse:PivotTo(rootCF * CFrame.new(-saddleLocal.X, -(ROOT_UP + hip) - bottom, -saddleLocal.Z))
+	-- Weld every horse part to the officer's root, so the horse rides with him as one rigid piece
+	-- (its Motor6D joints are kept for gaits later, but nothing may hang loose and fall).
+	for _, d in horse:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			quiet(d)
+			-- A classic Weld keeps its offset even if the root moves before the model is parented.
+			local w = Instance.new("Weld")
+			w.Part0 = root
+			w.Part1 = d
+			w.C0 = root.CFrame:ToObjectSpace(d.CFrame)
+			w.Parent = d
+		end
+	end
+	horse.Parent = model
+	-- A riding pose: legs forward and apart over the saddle.
+	local torso = model:FindFirstChild("Torso")
+	for _, name in { "Right Hip", "Left Hip" } do
+		local hipJoint = torso and torso:FindFirstChild(name)
+		if hipJoint and hipJoint:IsA("Motor6D") then
+			local side = if name == "Right Hip" then 1 else -1
+			hipJoint.C0 = hipJoint.C0 * CFrame.Angles(0, 0, side * math.rad(65))
+		end
+	end
+	return hip
+end
+
+-- Builds an officer model (exposed for checks). Yields while the default avatar loads.
+function OfficerService.build(name: string, role: string, at: CFrame): Officer?
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(
+			Instance.new("HumanoidDescription"),
+			Enum.HumanoidRigType.R6
+		)
+	end)
+	if not ok or model == nil then
+		warn(`[OfficerService] could not build an officer: {model}`)
+		return nil
+	end
+	local rig = model :: Model
+	rig.Name = name
+	local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+	humanoid.BreakJointsOnDeath = false
+	humanoid.RequiresNeck = false
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+	for _, d in rig:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanTouch = false
+			d.CanQuery = false
+		end
+	end
+	rig:PivotTo(at)
+	local mounted = OfficerRules.mounted(role)
+	local hip = if mounted then mount(rig, root) else 0
+	humanoid.HipHeight = hip
+	root.Anchored = true
+	return {
+		model = rig,
+		humanoid = humanoid,
+		root = root,
+		mounted = mounted,
+		hipHeight = hip,
+		mode = "Command",
+		regimentId = 0,
+	}
+end
+
+local function commandCFrame(r: any, officer: Officer): CFrame
+	local x, z, facing = OfficerRules.commandPoint(r)
+	local pos = Vector3.new(x, ROOT_UP + officer.hipHeight, z)
+	return CFrame.lookAt(pos, pos + Vector3.new(math.sin(facing), 0, math.cos(facing)))
+end
+
+local function ensure(player: Player)
+	local state = services.BattleService.current()
+	local id = services.OrderService.regimentOf(player)
+	if state == nil or id == nil or officers[player] or building[player] then
+		return
+	end
+	local r = Battle.regiment(state, id)
+	if r == nil then
+		return
+	end
+	building[player] = true
+	task.spawn(function()
+		local officer = OfficerService.build(player.Name, r.role, CFrame.new(r.x, ROOT_UP, r.z))
+		building[player] = nil
+		if officer == nil or player.Parent == nil then
+			return
+		end
+		officer.regimentId = id
+		officer.root.CFrame = commandCFrame(r, officer)
+		officer.model.Parent = Workspace
+		player.Character = officer.model
+		setControls(player, false)
+		player:SetAttribute("OfficerMode", "Command")
+		officers[player] = officer
+	end)
+end
+
+local function remove(player: Player)
+	local officer = officers[player]
+	officers[player] = nil
+	checked[player] = nil
+	if officer then
+		officer.model:Destroy()
+	end
+end
+
+local function setMode(player: Player, officer: Officer, r: any, mode: "Command" | "Follow")
+	officer.mode = mode
+	player:SetAttribute("OfficerMode", mode)
+	if mode == "Follow" then
+		officer.humanoid.WalkSpeed = Movement.speed(r, Balance :: any)
+		officer.root.Anchored = false
+		officer.root:SetNetworkOwner(player)
+		checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+		setControls(player, true)
+	else
+		setControls(player, false)
+		officer.root.Anchored = true
+		checked[player] = nil
+	end
+end
+
+-- Every 0.5 s in Follow mode: check the officer and feed the Sim.
+local function checkFollow(state: any, player: Player, officer: Officer, r: any, dt: number)
+	local last = checked[player] or { x = officer.root.Position.X, z = officer.root.Position.Z }
+	local p = officer.root.Position
+	local maxSpeed = Movement.speed(r, Balance :: any)
+	local nextPoint, violation = OfficerRules.check(last, p.X, p.Z, dt, maxSpeed, MAP_HALF, state.grid)
+	if violation then
+		officer.root.CFrame = CFrame.new(last.x, p.Y, last.z) * officer.root.CFrame.Rotation
+	end
+	checked[player] = nextPoint
+	Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
+end
+
+local function step(frameDt: number)
+	local state = services.BattleService.current()
+	elapsed += frameDt
+	local check = elapsed >= OfficerRules.CHECK_SECONDS
+	for _, player in Players:GetPlayers() do
+		local officer = officers[player]
+		local id = services.OrderService.regimentOf(player)
+		if officer and (id ~= officer.regimentId or state == nil) then
+			remove(player)
+			officer = nil
+		end
+		if officer == nil then
+			ensure(player)
+		elseif state then
+			local r = Battle.regiment(state, officer.regimentId)
+			if r then
+				local want: "Command" | "Follow" = if r.following then "Follow" else "Command"
+				if want ~= officer.mode then
+					setMode(player, officer, r, want)
+				end
+				if officer.mode == "Command" then
+					officer.root.CFrame = commandCFrame(r, officer)
+				elseif check then
+					officer.humanoid.WalkSpeed = Movement.speed(r, Balance :: any)
+					checkFollow(state, player, officer, r, elapsed)
+				end
+			end
+		end
+	end
+	if check then
+		elapsed = 0
+	end
+end
+
+-- The officer of a player (for checks).
+function OfficerService.officerOf(player: Player): Officer?
+	return officers[player]
 end
 
 function OfficerService.init(s: { [string]: any })
@@ -64,16 +278,8 @@ function OfficerService.init(s: { [string]: any })
 end
 
 function OfficerService.start()
-	RunService.Heartbeat:Connect(function(frameDt: number)
-		elapsed += frameDt
-		if elapsed >= OfficerRules.CHECK_SECONDS then
-			tick(elapsed)
-			elapsed = 0
-		end
-	end)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		checked[player] = nil
-	end)
+	RunService.Heartbeat:Connect(step)
+	Players.PlayerRemoving:Connect(remove)
 end
 
 return OfficerService

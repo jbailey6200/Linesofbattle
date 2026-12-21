@@ -163,6 +163,26 @@ return function(t: TestKit.Kit)
 			t.expect(nan).toBe(true)
 		end)
 
+		t.it(
+			"stands the officer 4 studs behind the regiment (rear rank and bearers), facing the regiment's way",
+			function()
+				local r = Fixtures.regiment(1, 1, 10, 20, 0) -- facing +z: the rear is toward -z
+				local x, z, facing = OfficerRules.commandPoint(r)
+				t.expect(x).toBeNear(10)
+				-- Behind the rear rank (2.5 back) and the bearers, with the 4-stud gap, but close.
+				t.expect(z).toBeLessThan(20 - 2.5 - 4 + 0.01)
+				t.expect(z).toBeGreaterThan(8)
+				t.expect(facing).toBe(0)
+				local turned = Fixtures.regiment(2, 1, 0, 0, math.pi / 2)
+				local tx, tz = OfficerRules.commandPoint(turned)
+				t.expect(tx).toBeLessThan(-5)
+				t.expect(tz).toBeNear(0, 0.01)
+				t.expect(OfficerRules.mounted("Cavalry")).toBe(true)
+				t.expect(OfficerRules.mounted("Line")).toBe(false)
+				t.expect(OfficerRules.hipHeight(4.85)).toBeNear(2.85)
+			end
+		)
+
 		t.it("clamps to the map and won't step into a river", function()
 			local p = OfficerRules.check({ x = 1598, z = 0 }, 1603, 0, 0.5, 8, 1600, nil)
 			t.expect(p.x).toBe(1600)
