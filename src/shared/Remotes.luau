@@ -11,7 +11,7 @@ local RunService = game:GetService("RunService")
 
 local Remotes = {}
 
-export type Name = "Snapshot" | "BattleEvent" | "BattleStart" | "FullState" | "RequestFullState" | "Order"
+export type Name = "Snapshot" | "BattleEvent" | "BattleStart" | "FullState" | "RequestFullState" | "Order" | "Ready"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -20,6 +20,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "FullState", class = "RemoteEvent" }, -- S→one: a keyframe snapshot
 	{ name = "RequestFullState", class = "RemoteEvent" }, -- C→S, 1 per 5 s
 	{ name = "Order", class = "RemoteEvent" }, -- C→S, 7-byte buffer (OrderCodec)
+	{ name = "Ready", class = "RemoteEvent" }, -- C→S, no payload; Deploy only, 1 per s
 }
 
 local FOLDER = "Remotes"

@@ -24,6 +24,7 @@ local OrderService = {}
 -- Regiments a player can command in the prototype battle, in the order they are handed out.
 local PLAYER_REGIMENTS = { 1, 2 }
 local MAP_HALF = 1600
+local DEPLOY_LINE = 40 -- Deploy zones: each side's own half, 40 studs back from the middle
 local KICK_MESSAGE = "Too many orders were sent. Please rejoin."
 
 local services: { [string]: any } = {}
@@ -97,7 +98,11 @@ local function onOrder(player: Player, payload: any)
 		originX = services.ReplicationService.originX(),
 		originZ = services.ReplicationService.originZ(),
 		halfSize = MAP_HALF,
+		deployLine = if services.MatchService.getState() == "Deploy" then DEPLOY_LINE else nil,
 	})
+	if services.MatchService.getState() == "Results" then
+		order, reason = nil, "noBattle" -- the battle is over
+	end
 	if order then
 		services.BattleService.applyOrder(regimentId, order)
 		count(player, "OrdersAccepted")

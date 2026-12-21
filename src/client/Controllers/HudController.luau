@@ -7,15 +7,20 @@
 	  UISizeConstraint; below 600 px wide they wrap into two rows of four.
 	- The regiment card above the bar, bottom left (7B.20): strength, morale and state, reload, and
 	  icons for cover, flanked, enfilade, disordered and braced.
+	- The match banner at the top (10.1): the Deploy countdown and Ready, the battle clock, and the
+	  Results (Victory / Defeat / Draw, why, losses, the next battle's countdown).
 	- Buttons use Activated (mouse, touch and gamepad selection alike). Labels come from Strings via
 	  the ContextBar model. InputController owns what a press does.
 ]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Banner = require(script.Parent.Parent.UI.Banner)
 local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -42,6 +47,10 @@ type CardParts = {
 	icons: { [string]: TextLabel },
 }
 local card: CardParts? = nil
+type BannerParts = { frame: Frame, title: TextLabel, lines: TextLabel, ready: TextButton }
+local banner: BannerParts? = nil
+local bannerAt = 0
+local controllers: { [string]: any } = {}
 local cardDraws = 0
 local CARD_W, CARD_ROW = 220, 22
 
@@ -162,6 +171,137 @@ local function buildCard(screen: ScreenGui)
 	}
 end
 
+local function buildBanner(screen: ScreenGui)
+	local frame = Instance.new("Frame")
+	frame.Name = "MatchBanner"
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, Theme.Padding)
+	frame.Size = UDim2.new(0.5, 0, 0, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.BackgroundColor3 = Theme.Colors.Background
+	frame.BackgroundTransparency = 0.25
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(260, 0)
+	limit.MaxSize = Vector2.new(520, math.huge)
+	limit.Parent = frame
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = Theme.Corner
+	corner.Parent = frame
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, Theme.Padding)
+	pad.PaddingBottom = UDim.new(0, Theme.Padding)
+	pad.PaddingLeft = UDim.new(0, Theme.Padding)
+	pad.PaddingRight = UDim.new(0, Theme.Padding)
+	pad.Parent = frame
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Padding = UDim.new(0, 4)
+	list.Parent = frame
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.LayoutOrder = 1
+	title.Size = UDim2.new(1, 0, 0, 30)
+	title.BackgroundTransparency = 1
+	title.Font = Theme.Fonts.Title
+	title.TextSize = Theme.TextSizes.Title
+	title.TextColor3 = Theme.Colors.Text
+	title.Text = ""
+	title.Parent = frame
+	local lines = Instance.new("TextLabel")
+	lines.Name = "Lines"
+	lines.LayoutOrder = 2
+	lines.Size = UDim2.new(1, 0, 0, 0)
+	lines.AutomaticSize = Enum.AutomaticSize.Y
+	lines.BackgroundTransparency = 1
+	lines.Font = Theme.Fonts.Body
+	lines.TextSize = Theme.TextSizes.Body
+	lines.TextColor3 = Theme.Colors.Text
+	lines.TextWrapped = true
+	lines.Text = ""
+	lines.Visible = false
+	lines.Parent = frame
+	local ready = Instance.new("TextButton")
+	ready.Name = "Ready"
+	ready.LayoutOrder = 3
+	ready.Size = UDim2.new(0, 160, 0, Theme.Touch.Battle)
+	ready.BackgroundColor3 = Theme.Colors.SurfaceOn
+	ready.Font = Theme.Fonts.Title
+	ready.TextSize = Theme.TextSizes.Body
+	ready.TextColor3 = Theme.Colors.Text
+	ready.Text = Strings.Match.Ready
+	ready.Visible = false
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = Theme.Corner
+	rc.Parent = ready
+	ready.Activated:Connect(function()
+		Remotes.event("Ready"):FireServer()
+	end)
+	ready.Parent = frame
+	frame.Parent = screen
+	banner = { frame = frame, title = title, lines = lines, ready = ready }
+end
+
+-- The match banner (10.1), four times a second (its own Heartbeat: it must keep counting down
+-- in Deploy and Results, whatever the render loop is doing).
+local updateCalls = 0
+function HudController.update()
+	updateCalls += 1
+	local b = banner
+	local now = os.clock()
+	if b == nil or now - bannerAt < 0.25 then
+		return
+	end
+	bannerAt = now
+	local player = Players.LocalPlayer
+	local state = Workspace:GetAttribute("MatchState")
+	local endsAt = Workspace:GetAttribute("MatchEndsAt")
+	local ownSide: number? = nil
+	local info = controllers.SnapshotController and controllers.SnapshotController.info()
+	local own = player:GetAttribute("RegimentId")
+	if info and own then
+		for _, r in info.regiments do
+			if r.id == own then
+				ownSide = r.side
+			end
+		end
+	end
+	local view = Banner.view({
+		state = if type(state) == "string" then state else nil,
+		secondsLeft = if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0,
+		ownSide = ownSide,
+		winner = Workspace:GetAttribute("MatchWinner") :: number?,
+		reason = Workspace:GetAttribute("MatchReason") :: string?,
+		losses = {
+			(Workspace:GetAttribute("MatchLosses1") :: number?) or 0,
+			(Workspace:GetAttribute("MatchLosses2") :: number?) or 0,
+		},
+		lasted = Workspace:GetAttribute("MatchSeconds") :: number?,
+		ready = player:GetAttribute("Ready") == true,
+	}, Strings)
+	b.frame.Visible = state ~= nil
+	b.title.Text = view.title
+	b.lines.Text = table.concat(view.lines, "\n")
+	b.lines.Visible = #view.lines > 0
+	b.ready.Visible = view.showReady
+	b.ready.Text = view.readyText
+	b.ready.Active = view.readyText == Strings.Match.Ready
+end
+
+-- For checks: how often the loop has asked for the banner.
+function HudController.updateCalls(): number
+	return updateCalls
+end
+
+-- For checks: the banner's texts.
+function HudController.bannerText(): string
+	local b = banner
+	if b == nil then
+		return ""
+	end
+	return b.title.Text .. (if b.lines.Visible then " / " .. b.lines.Text else "")
+end
+
 local function makeButton(id: string, order: number, parent: Frame): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = id
@@ -233,6 +373,7 @@ local function build()
 	end
 	gui, bar, grid = screen, frame, g
 	buildCard(screen)
+	buildBanner(screen)
 	layout()
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
 end
@@ -306,10 +447,13 @@ function HudController.buttons(): { [string]: TextButton }
 	return buttons
 end
 
-function HudController.init(_controllers: { [string]: any }) end
+function HudController.init(c: { [string]: any })
+	controllers = c
+end
 
 function HudController.start()
 	build()
+	RunService.Heartbeat:Connect(HudController.update)
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)

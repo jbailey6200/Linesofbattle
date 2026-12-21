@@ -10,6 +10,9 @@ if not ok or args ~= "LookCheck" then
 	return
 end
 
+-- Start the fighting after a 3 s Deploy, as before the match loop existed.
+require(game:GetService("ServerScriptService").Server.Services.MatchService).setTimers(3, 15 * 60, 20)
+
 local remote = Instance.new("RemoteEvent")
 remote.Name = "LookCheckReport"
 remote.Parent = ReplicatedStorage
@@ -41,6 +44,7 @@ for _, k in
 		"sounds",
 		"farBlocks",
 		"errors",
+		"matchState",
 	}
 do
 	table.insert(parts, `{k}: {tostring(r[k])}`)

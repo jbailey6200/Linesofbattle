@@ -115,6 +115,15 @@ local Strings = {
 		Victory = "Victory",
 		Defeat = "Defeat",
 		Draw = "Draw",
+		BattleTime = "{time}",
+		ReadyWaiting = "Ready ✓",
+		ReasonTickets = "{side} ran out of tickets",
+		ReasonRouted = "{side} broke and ran",
+		ReasonTime = "Time ran out",
+		YourSide = "Your side",
+		EnemySide = "The enemy",
+		Losses = "Losses: {own} of yours, {enemy} of theirs",
+		Lasted = "The battle lasted {time}",
 	},
 
 	Hud = {

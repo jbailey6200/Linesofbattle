@@ -115,6 +115,7 @@ export type BattleState = {
 	weather: { windX: number, windZ: number, shortSmoke: boolean }?,
 	spawns: { [number]: { x: number, z: number } }?, -- per side; routers run there (7B.12)
 	inMelee: { [number]: boolean }, -- regiments in contact with an enemy this tick
+	deploying: boolean, -- Deploy (10.4): orders and marching only; no AI, fire, melee or morale
 	losCache: { [string]: { result: string, at: number, reason: string?, crest: number? } },
 	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
 }

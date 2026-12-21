@@ -24,6 +24,7 @@ export type Context = {
 	originX: number,
 	originZ: number,
 	halfSize: number, -- the map runs ±halfSize studs on x and z
+	deployLine: number?, -- in Deploy: side 1 stays at z ≤ -deployLine, side 2 at z ≥ deployLine
 }
 
 export type Reason =
@@ -35,6 +36,7 @@ export type Reason =
 	| "badEnum"
 	| "badTarget"
 	| "unsupported"
+	| "outsideDeployZone"
 
 local FORMATIONS_BY_ROLE: { [string]: { string } } = {
 	Line = { "Line", "Column", "Square" },
@@ -80,6 +82,10 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 		local x, z = wire.x + ctx.originX, wire.z + ctx.originZ
 		if math.abs(x) > ctx.halfSize or math.abs(z) > ctx.halfSize then
 			return nil, "outOfBounds"
+		end
+		local line = ctx.deployLine
+		if line and ((r.side == 1 and z > -line) or (r.side == 2 and z < line)) then
+			return nil, "outsideDeployZone" -- Deploy (10.4): your own side only
 		end
 		if state.grid then
 			local terrain = Grid.terrainAt(state.grid, x, z)

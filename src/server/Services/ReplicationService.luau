@@ -45,7 +45,7 @@ local function sendFullState(player: Player)
 	Remotes.event("FullState"):FireClient(player, SnapshotCodec.encode(snap))
 end
 
--- Called by BattleService when a battle begins.
+-- Called by BattleService when a battle begins (at Deploy).
 function ReplicationService.battleStarted(state: any, battleId: number)
 	current = state
 	currentId = battleId
@@ -62,6 +62,9 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 		owners = owners,
 	}
 	Remotes.event("BattleStart"):FireAllClients(startInfo)
+	-- The opening positions straight away (the next snapshot is up to a tick away).
+	local snap = SnapshotBuilder.snapshot(state, options(true))
+	Remotes.event("FullState"):FireAllClients(SnapshotCodec.encode(snap))
 end
 
 -- The map origin positions are sent from (OrderService turns wire positions back with it).

@@ -22,6 +22,9 @@ if not ok or args ~= "OfficerCheck" then
 	return
 end
 
+-- Start the fighting after a 3 s Deploy, as before the match loop existed.
+require(game:GetService("ServerScriptService").Server.Services.MatchService).setTimers(3, 15 * 60, 20)
+
 local services = game:GetService("ServerScriptService").Server.Services
 local BattleService = require(services.BattleService)
 local OfficerService = require(services.OfficerService)

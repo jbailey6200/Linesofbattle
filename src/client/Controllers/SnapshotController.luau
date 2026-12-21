@@ -67,7 +67,6 @@ local function mirror(snap: SnapshotCodec.Snapshot?)
 		player:SetAttribute("RagdollsStarted", rs.started)
 	end
 	if snap then
-		player:SetAttribute("SnapTick", snap.tick)
 		local alive = 0
 		for _, m in masks do
 			for _, a in m do
@@ -82,6 +81,8 @@ local function mirror(snap: SnapshotCodec.Snapshot?)
 			table.insert(parts, string.format("%d:%.2f,%.2f,%d", r.id, r.x, r.z, r.strength))
 		end
 		player:SetAttribute("SnapSummary", table.concat(parts, " "))
+		-- After the summary: NetCheck reads the summary when SnapTick changes.
+		player:SetAttribute("SnapTick", snap.tick)
 	end
 end
 

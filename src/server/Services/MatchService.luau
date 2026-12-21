@@ -1,15 +1,180 @@
 --!strict
 --[[
-	MatchService
-	Server loop: Camp, Deploy, Battle, Results; join, leave, AFK; slots. Started last.
-
-	M0 stub. init() only wires references and never yields; start() may connect events and spawn loops.
+	MatchService (bible 10.1, 10.4): the server's match loop. Started last.
+	M1 (no camp, no slots table yet): Deploy → Battle → Results → Deploy, forever.
+	- Deploy (45 s): a new prototype battle is set up with the Sim in deploy mode: players can march
+	  their regiment to a start spot on their own side (OrderRules), but nobody fires, fights or is
+	  moved by the AI. A player's Ready (the Ready remote, 1 per s) counts; once every player is
+	  ready the battle starts after 3 s.
+	- Battle: the tick runs; MatchRules says when it is over (tickets, a side routed for 10 s, 15:00).
+	- Results (20 s): the battle is held still while clients show who won and the losses.
+	The state goes to clients as Workspace attributes (they replicate, and late joiners get them):
+	MatchState, MatchEndsAt (server time), MatchRound, and at Results MatchWinner (0 draw, 1, 2),
+	MatchReason, MatchLosses1, MatchLosses2, MatchSeconds.
 ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local MatchService = {}
 
-function MatchService.init(_services: { [string]: any }) end
+local READY_LEAD = 3 -- seconds from "everyone ready" to the first tick
 
-function MatchService.start() end
+local services: { [string]: any } = {}
+local matchState: MatchRules.MatchState = "Deploy"
+local endsAt = 0
+local round = 0
+local ready: { [Player]: boolean } = {}
+local lastReady: { [Player]: number } = {}
+local outcome: MatchRules.Outcome? = nil
+-- Round lengths; tests shorten them (setTimers), the bible's "debug setting" (10.3).
+local timers = {
+	deploy = MatchRules.DEPLOY_SECONDS,
+	battle = MatchRules.BATTLE_SECONDS,
+	results = MatchRules.RESULTS_SECONDS,
+}
+local watch = MatchRules.newWatch()
+
+function MatchService.getState(): MatchRules.MatchState
+	return matchState
+end
+
+local function publish()
+	Workspace:SetAttribute("MatchState", matchState)
+	Workspace:SetAttribute("MatchEndsAt", endsAt)
+	Workspace:SetAttribute("MatchRound", round)
+end
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function enterDeploy()
+	round += 1
+	matchState = "Deploy"
+	endsAt = now() + timers.deploy
+	table.clear(ready)
+	outcome = nil
+	watch = MatchRules.newWatch()
+	watch.battleSeconds = timers.battle
+	for _, key in { "MatchWinner", "MatchReason", "MatchLosses1", "MatchLosses2", "MatchSeconds" } do
+		Workspace:SetAttribute(key, nil)
+	end
+	services.BattleService.startPrototype(os.time() + round)
+	services.BattleService.current().deploying = true
+	services.BattleService.setRunning(true)
+	publish()
+end
+
+local function enterBattle()
+	matchState = "Battle"
+	endsAt = now() + timers.battle
+	local state = services.BattleService.current()
+	state.deploying = false
+	watch.startTime = state.time
+	publish()
+end
+
+local function enterResults(o: MatchRules.Outcome, state: any)
+	matchState = "Results"
+	endsAt = now() + timers.results
+	services.BattleService.setRunning(false)
+	local losses = MatchRules.losses(state)
+	Workspace:SetAttribute("MatchWinner", o.winner)
+	Workspace:SetAttribute("MatchReason", o.reason)
+	Workspace:SetAttribute("MatchLosses1", losses[1])
+	Workspace:SetAttribute("MatchLosses2", losses[2])
+	Workspace:SetAttribute("MatchSeconds", math.round(state.time - watch.startTime))
+	publish()
+end
+
+-- Every player ready: start in 3 s (clients are told the new start time).
+local function checkReady()
+	if matchState ~= "Deploy" then
+		return
+	end
+	local players = Players:GetPlayers()
+	if #players == 0 then
+		return
+	end
+	for _, p in players do
+		if not ready[p] then
+			return
+		end
+	end
+	local startAt = now() + READY_LEAD
+	if startAt < endsAt then
+		endsAt = startAt
+		publish()
+	end
+end
+
+-- Shorter rounds for Studio checks (they take effect from the next round, or now in Deploy).
+function MatchService.setTimers(deploy: number, battle: number, results: number)
+	timers = { deploy = deploy, battle = battle, results = results }
+	watch.battleSeconds = battle
+	if matchState == "Deploy" then
+		endsAt = math.min(endsAt, now() + deploy)
+		publish()
+	end
+end
+
+function MatchService.round(): number
+	return round
+end
+
+function MatchService.init(s: { [string]: any })
+	services = s
+end
+
+function MatchService.start()
+	Remotes.event("Ready").OnServerEvent:Connect(function(player: Player)
+		local t = os.clock()
+		if t - (lastReady[player] or -math.huge) < 1 then
+			return
+		end
+		lastReady[player] = t
+		if matchState == "Deploy" then
+			ready[player] = true
+			player:SetAttribute("Ready", true)
+			checkReady()
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		ready[player] = nil
+		lastReady[player] = nil
+		checkReady()
+	end)
+	services.BattleService.onTick(function(state: any)
+		if matchState == "Battle" and outcome == nil then
+			local o = MatchRules.outcome(state, watch)
+			if o then
+				outcome = o
+				enterResults(o, state)
+			end
+		end
+	end)
+	enterDeploy()
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			if now() >= endsAt then
+				if matchState == "Deploy" then
+					enterBattle()
+				elseif matchState == "Results" then
+					for _, p in Players:GetPlayers() do
+						p:SetAttribute("Ready", nil)
+					end
+					enterDeploy()
+				end
+			end
+		end
+	end)
+end
 
 return MatchService

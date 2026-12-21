@@ -22,6 +22,9 @@ if not ok or args ~= "NetCheck" then
 	return
 end
 
+-- Start the fighting after a 3 s Deploy, as before the match loop existed.
+require(game:GetService("ServerScriptService").Server.Services.MatchService).setTimers(3, 15 * 60, 20)
+
 local BattleService = require(game:GetService("ServerScriptService").Server.Services.BattleService)
 
 local FIRST, LAST = 400, 440
@@ -66,6 +69,7 @@ end
 local lines: { string } = {}
 local passed = true
 local clients = 0
+local firstMismatch: string? = nil
 for player, ticks in clientReports do
 	clients += 1
 	local compared, mismatches = 0, 0
@@ -78,6 +82,21 @@ for player, ticks in clientReports do
 				local c = summary[tostring(id)] or summary[id]
 				if c == nil or math.abs(c.x - r.x) > 0.05 or math.abs(c.z - r.z) > 0.05 or c.strength ~= r.strength then
 					mismatches += 1
+					if firstMismatch == nil then
+						firstMismatch = if c == nil
+							then `tick {tick} regiment {id} missing`
+							else string.format(
+								"tick %d regiment %d: client %.2f,%.2f,%d server %.2f,%.2f,%d",
+								tick,
+								id,
+								c.x,
+								c.z,
+								c.strength,
+								r.x,
+								r.z,
+								r.strength
+							)
+					end
 				end
 			end
 		end
@@ -86,6 +105,9 @@ for player, ticks in clientReports do
 		passed = false
 	end
 	table.insert(lines, `{player.Name}: {compared} ticks compared, {mismatches} mismatches`)
+end
+if firstMismatch then
+	table.insert(lines, firstMismatch)
 end
 if clients < 2 then
 	passed = false

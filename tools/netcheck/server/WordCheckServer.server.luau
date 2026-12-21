@@ -16,6 +16,9 @@ if not ok or args ~= "WordCheck" then
 	return
 end
 
+-- Start the fighting after a 3 s Deploy, as before the match loop existed.
+require(game:GetService("ServerScriptService").Server.Services.MatchService).setTimers(3, 15 * 60, 20)
+
 local BattleService = require(game:GetService("ServerScriptService").Server.Services.BattleService)
 
 local report = Instance.new("RemoteEvent")

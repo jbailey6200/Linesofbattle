@@ -73,3 +73,38 @@ Last run: 2026-12-21, PASS (regiment followed 45.4 → 74.0 studs; hooves at 0.0
 so Roblox spawned its own character over the officer; and the horse fell off (a WeldConstraint
 made before parenting doesn't hold the offset, a Weld does). NetCheck, OrderCheck and AICheck
 pass again on the same build.
+
+## Look check (uniforms, far blocks, card, sounds, poses)
+
+```lua
+print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "LookCheck"))
+```
+
+The client reports what the game drew 20 s into the battle: rigs wearing coats and their pieces,
+where every musket points (up / level / down), the regiment card as drawn by the game's own loop,
+the sound ids that played, and the far blocks with the camera pinned 900 studs away. It fails on
+any client script error (ScriptContext.Error).
+
+Last run: 2026-12-21, PASS: 186 rigs with coats (27 pieces on average), muskets up 165 / level 21 /
+down 0, card "72 men | Morale 97 · Steady | Reload" (54 draws), volley sound playing, 165 far blocks,
+no errors. Its first runs caught the card crashing every frame. The same build passes NetCheck,
+OrderCheck, AICheck, WordCheck (now also "2:Enfilade 3:Flanked") and OfficerCheck.
+
+## Match check (the match loop, 10.1)
+
+```lua
+print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "MatchCheck"))
+```
+
+Short rounds (Deploy 25 s, Battle 60 s, Results 6 s): the client presses Ready, which must start
+the battle early; the server ends it on tickets; the client must show Victory with the reason and
+losses; a second round must start a new battle that the client follows, with no client errors.
+
+Last run: 2026-12-21, PASS (Ready started it 7.9 s in; "Victory / The enemy ran out of tickets";
+round 2 on battle 2; no errors). On the same build LookCheck (muskets up 162 / level 24 / down 0,
+card drawn 71 times, 151 far blocks), NetCheck (41 ticks, 0 mismatches), OrderCheck, AICheck and
+WordCheck PASS. NetCheck first failed by one tick on the moving battery: the client set SnapTick
+before SnapSummary, so the check paired each tick with the last tick's positions (hidden while
+nothing moved); fixed, and the server now prints the first mismatch. OfficerCheck FAILS on one
+step: in Follow the regiment does not follow the officer sideways (x 0.0 → 0.0); not explained yet. Note: every Look check
+needs the Studio window restored (not minimized), or nothing renders and it fails.

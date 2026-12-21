@@ -80,7 +80,9 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			Charge.cancel(r)
 		end
 	elseif order.kind == "Charge" then
-		Charge.start(state, r, order.targetId, applyHits)
+		if not state.deploying then
+			Charge.start(state, r, order.targetId, applyHits)
+		end
 	elseif order.kind == "Follow" then
 		r.following = if order.on == nil then not r.following else order.on
 		if r.following then

@@ -4,9 +4,9 @@
 	A thin wrapper: the rules live in Shared/Sim/Battle, which gets the secret Balance table from
 	ServerStorage. Each tick hands the state to ReplicationService for snapshots and events.
 
-	M1: until MatchService exists (M3), start() opens a prototype battle on flat ground: 1 v 1 line
-	infantry plus a battery off the blue line's flank. AIService generals play every regiment no
-	player commands (OrderService), so a lone player fights the AI and an empty server is AI v AI.
+	M1: MatchService starts a prototype battle every round (startPrototype): 1 v 1 line infantry plus
+	a battery off the blue line's flank; during Deploy the Sim only marches (state.deploying).
+	AIService generals play every regiment no player commands (OrderService), so a lone player fights the AI and an empty server is AI v AI.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -26,6 +26,8 @@ local state: any = nil
 local battleId = 0
 local accumulator = 0
 local heartbeat: RBXScriptConnection? = nil
+local running = false -- held still at Results; runs through Deploy (marching only) and Battle
+local tickHooks: { (state: any) -> () } = {}
 
 -- The current battle state (nil between battles).
 function BattleService.current(): any
@@ -57,16 +59,37 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		accumulator += frameDt
 		-- At most 3 catch-up ticks per frame, so a long hitch can't spiral.
 		local ticks = 0
+		if not running then
+			accumulator = 0
+			return
+		end
 		while accumulator >= dt and ticks < 3 do
 			accumulator -= dt
 			ticks += 1
 			Battle.step(state)
 			services.ReplicationService.publish(state, battleId)
+			for _, hook in tickHooks do
+				hook(state)
+			end
 		end
 		if ticks == 3 then
 			accumulator = 0
 		end
 	end)
+end
+
+-- Runs or holds the battle's tick (MatchService holds it at Results).
+function BattleService.setRunning(on: boolean)
+	running = on
+end
+
+function BattleService.isRunning(): boolean
+	return running
+end
+
+-- Called after every tick with the state (MatchService watches for the end).
+function BattleService.onTick(hook: (state: any) -> ())
+	table.insert(tickHooks, hook)
 end
 
 function BattleService.stopBattle()
@@ -75,32 +98,35 @@ function BattleService.stopBattle()
 		heartbeat = nil
 	end
 	state = nil
+	running = false
 end
 
-local function prototype()
-	BattleService.startBattle({
-		{ id = 1, side = 1, strength = 80, x = 0, z = -110, facing = 0 },
-		{ id = 2, side = 2, strength = 80, x = 0, z = 110, facing = math.pi },
-		-- A battery off the blue line's flank, to rake it (and show cannonballs and ragdolls).
+-- The M1 prototype battle (MatchService starts one for every round).
+function BattleService.startPrototype(seed: number?)
+	BattleService.startBattle(
 		{
-			id = 3,
-			side = 1,
-			role = "Artillery",
-			strength = 20,
-			guns = 5,
-			x = 120,
-			z = 61,
-			facing = -math.pi / 2,
-		},
-	} :: any)
+			{ id = 1, side = 1, strength = 80, x = 0, z = -110, facing = 0 },
+			{ id = 2, side = 2, strength = 80, x = 0, z = 110, facing = math.pi },
+			-- A battery off the blue line's flank, to rake it (and show cannonballs and ragdolls).
+			{
+				id = 3,
+				side = 1,
+				role = "Artillery",
+				strength = 20,
+				guns = 5,
+				x = 120,
+				z = 61,
+				facing = -math.pi / 2,
+			},
+		} :: any,
+		seed
+	)
 end
 
 function BattleService.init(s: { [string]: any })
 	services = s
 end
 
-function BattleService.start()
-	prototype()
-end
+function BattleService.start() end
 
 return BattleService

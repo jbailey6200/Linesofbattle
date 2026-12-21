@@ -58,6 +58,14 @@ for _, d in Workspace:GetDescendants() do
 	end
 end
 report.muskets = `up {up}, level {level}, down {down}`
+local allMuskets = 0
+for _, d in Workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Name == "Musket" then
+		allMuskets += 1
+	end
+end
+report.matchState =
+	`{Workspace:GetAttribute("MatchState")} round {Workspace:GetAttribute("MatchRound")}, muskets anywhere {allMuskets}`
 
 -- Card: drawn by the game's own loop (never by this script), with its texts.
 local card = HudController.cardFrame()

@@ -66,6 +66,7 @@ function Battle.new(config: Config): BattleState
 		weather = config.weather,
 		losCache = {},
 		inMelee = {},
+		deploying = false,
 		spawns = config.spawns,
 		ai = config.ai,
 	}
@@ -187,6 +188,20 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	Orders.apply(state, applyHits) -- 1
 	Smoke.update(state.clouds, dt, state.time, state.weather, state.balance)
 	local ai = state.ai
+	if state.deploying then
+		-- Deploy (10.4): regiments march to their start spots; nothing else happens yet.
+		for _, r in state.regiments do
+			if r.moraleState ~= "Spent" then
+				local event = Movement.step(r, dt, state.balance, state.grid)
+				if event then
+					table.insert(state.events, event)
+				end
+				Orders.afterMovement(state, r)
+			end
+		end
+		Collisions.resolve(state, dt)
+		return state.events
+	end
 	if ai then
 		ai(state) -- 2 (the AI keeps its own 1 s and 5 s cadence)
 	end

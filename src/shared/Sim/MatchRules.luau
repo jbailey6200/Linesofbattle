@@ -1,0 +1,76 @@
+--!strict
+--[[
+	MatchRules (bible 10.1, 7.6): the match loop's timings and how a battle ends. Pure, so Lune
+	tests it; MatchService runs it.
+	M1 loop (no camp yet): Deploy (45 s, or early once every player is Ready) → Battle (up to 15:00)
+	→ Results (20 s) → the next Deploy.
+	A battle ends when a side's tickets run out, or when none of a side's regiments can fight (all
+	Broken or Spent) for 10 s, or at 15:00 (most tickets left wins; equal is a draw).
+]]
+
+local SimTypes = require("./SimTypes")
+
+type BattleState = SimTypes.BattleState
+
+local MatchRules = {}
+
+MatchRules.DEPLOY_SECONDS = 45
+MatchRules.BATTLE_SECONDS = 15 * 60
+MatchRules.RESULTS_SECONDS = 20
+MatchRules.ROUTED_SECONDS = 10
+
+export type MatchState = "Deploy" | "Battle" | "Results"
+export type Reason = "tickets" | "routed" | "time"
+export type Outcome = { winner: number, reason: Reason } -- winner 0 = draw
+
+-- downSince: per side, when it stopped being able to fight; startTime: the Sim time the fighting began.
+export type Watch = { downSince: { [number]: number }, startTime: number, battleSeconds: number }
+
+function MatchRules.newWatch(): Watch
+	return { downSince = {}, startTime = 0, battleSeconds = MatchRules.BATTLE_SECONDS }
+end
+
+local function canFight(state: BattleState, side: number): boolean
+	for _, r in state.regiments do
+		if r.side == side and r.strength > 0 and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" then
+			return true
+		end
+	end
+	return false
+end
+
+-- The outcome once the battle is over, else nil. Call it every tick.
+function MatchRules.outcome(state: BattleState, watch: Watch): Outcome?
+	local t1, t2 = state.tickets[1], state.tickets[2]
+	if t1 <= 0 or t2 <= 0 then
+		return { winner = if t1 <= 0 and t2 <= 0 then 0 elseif t1 <= 0 then 2 else 1, reason = "tickets" }
+	end
+	local down: { boolean } = {}
+	for side = 1, 2 do
+		if canFight(state, side) then
+			watch.downSince[side] = nil
+		elseif watch.downSince[side] == nil then
+			watch.downSince[side] = state.time
+		end
+		local since = watch.downSince[side]
+		down[side] = since ~= nil and state.time - since >= MatchRules.ROUTED_SECONDS
+	end
+	if down[1] or down[2] then
+		return { winner = if down[1] and down[2] then 0 elseif down[1] then 2 else 1, reason = "routed" }
+	end
+	if state.time - watch.startTime >= watch.battleSeconds then
+		return { winner = if t1 > t2 then 1 elseif t2 > t1 then 2 else 0, reason = "time" }
+	end
+	return nil
+end
+
+-- Soldiers each side has lost (for the Results screen).
+function MatchRules.losses(state: BattleState): { number }
+	local lost = { 0, 0 }
+	for _, r in state.regiments do
+		lost[r.side] += r.startingStrength - r.strength
+	end
+	return lost
+end
+
+return MatchRules
