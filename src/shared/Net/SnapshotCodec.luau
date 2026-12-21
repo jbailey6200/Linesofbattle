@@ -1,11 +1,220 @@
 --!strict
 --[[
-	SnapshotCodec
-	Buffer layout for snapshots, deaths and orders (both sides use it).
+	SnapshotCodec (bible 6.2): the 10 Hz battle snapshot as a little-endian buffer. Pure Luau (the
+	`buffer` library exists in Roblox and Lune), used by the server to send and the client to read.
 
-	M0 stub.
+	Header, 9 bytes: battleId u8, tick u16 (rolls over), serverTime f32 (seconds since the battle
+	started), tickets1 u8, tickets2 u8 (scaled 0..255 of the starting tickets; exact numbers come in
+	BattleEvent).
+	Each regiment, 15 bytes: id u8, x u16, z u16 (0.05-stud steps from the map origin), facing u8
+	(256 steps), formation u4 | moraleState u4 (formation in the low nibble), strength u8, morale u8,
+	orderKind u8, flags u16, reloadPhase u8, speed u8 (studs/s × 4), targetId u8 (0 = none).
+	Keyframes (every 20th tick) add, per regiment, a slot count u8 and its alive bitmask
+	(ceil(slots / 8) bytes, slot 1 in bit 0 of the first byte).
+
+	decode() returns nil for any buffer whose length is not exactly what the regiment count and the
+	keyframe rule say, or whose enums are out of range.
 ]]
 
 local SnapshotCodec = {}
+
+SnapshotCodec.HEADER_BYTES = 9
+SnapshotCodec.REGIMENT_BYTES = 15
+SnapshotCodec.KEYFRAME_EVERY = 20
+SnapshotCodec.POSITION_STEP = 0.05
+
+SnapshotCodec.FORMATIONS = { "Line", "Column", "Square", "Loose", "Wedge", "Limbered", "Unlimbered", "Garrison" }
+SnapshotCodec.MORALE_STATES = { "Steady", "Shaken", "Broken", "Spent" }
+
+-- Flag bits (u16), in the bible's order.
+SnapshotCodec.FLAGS = table.freeze({
+	firing = 0x0001,
+	charging = 0x0002,
+	holdFire = 0x0004,
+	inMelee = 0x0008,
+	refilling = 0x0010,
+	limbered = 0x0020,
+	tired = 0x0040,
+	exhausted = 0x0080,
+	disordered = 0x0100,
+	braced = 0x0200,
+	garrisoned = 0x0400,
+	changingFormation = 0x0800,
+	autoColumn = 0x1000,
+})
+
+export type RegimentSnap = {
+	id: number,
+	x: number,
+	z: number,
+	facing: number, -- radians
+	formation: number, -- index into FORMATIONS, 1-based
+	moraleState: number, -- index into MORALE_STATES, 1-based
+	strength: number,
+	morale: number,
+	orderKind: number,
+	flags: number,
+	reloadPhase: number, -- 0..255
+	speed: number, -- studs/s
+	targetId: number, -- 0 = none
+}
+
+export type Snapshot = {
+	battleId: number,
+	tick: number,
+	serverTime: number,
+	tickets1: number, -- 0..255 scaled
+	tickets2: number,
+	regiments: { RegimentSnap },
+	masks: { { boolean } }?, -- keyframes only: alive per slot, same order as regiments
+}
+
+function SnapshotCodec.isKeyframe(tick: number): boolean
+	return tick % SnapshotCodec.KEYFRAME_EVERY == 0
+end
+
+local function maskBytes(slots: number): number
+	return math.ceil(slots / 8)
+end
+
+-- Exact byte length of a snapshot.
+function SnapshotCodec.length(regimentCount: number, masks: { { boolean } }?): number
+	local n = SnapshotCodec.HEADER_BYTES + regimentCount * SnapshotCodec.REGIMENT_BYTES
+	if masks then
+		for _, m in masks do
+			n += 1 + maskBytes(#m)
+		end
+	end
+	return n
+end
+
+local function u8(v: number): number
+	return math.clamp(math.round(v), 0, 255)
+end
+
+local function u16(v: number): number
+	return math.clamp(math.round(v), 0, 65535)
+end
+
+function SnapshotCodec.encode(snap: Snapshot): buffer
+	local b = buffer.create(SnapshotCodec.length(#snap.regiments, snap.masks))
+	buffer.writeu8(b, 0, snap.battleId % 256)
+	buffer.writeu16(b, 1, snap.tick % 65536)
+	buffer.writef32(b, 3, snap.serverTime)
+	buffer.writeu8(b, 7, u8(snap.tickets1))
+	buffer.writeu8(b, 8, u8(snap.tickets2))
+	local o = SnapshotCodec.HEADER_BYTES
+	local step = SnapshotCodec.POSITION_STEP
+	for _, r in snap.regiments do
+		buffer.writeu8(b, o, u8(r.id))
+		buffer.writeu16(b, o + 1, u16(r.x / step))
+		buffer.writeu16(b, o + 3, u16(r.z / step))
+		buffer.writeu8(b, o + 5, math.round((r.facing % (2 * math.pi)) / (2 * math.pi) * 256) % 256)
+		buffer.writeu8(
+			b,
+			o + 6,
+			bit32.bor(bit32.band(r.formation - 1, 0x0F), bit32.lshift(bit32.band(r.moraleState - 1, 0x0F), 4))
+		)
+		buffer.writeu8(b, o + 7, u8(r.strength))
+		buffer.writeu8(b, o + 8, u8(r.morale))
+		buffer.writeu8(b, o + 9, u8(r.orderKind))
+		buffer.writeu16(b, o + 10, bit32.band(r.flags, 0xFFFF))
+		buffer.writeu8(b, o + 12, u8(r.reloadPhase))
+		buffer.writeu8(b, o + 13, u8(r.speed * 4))
+		buffer.writeu8(b, o + 14, u8(r.targetId))
+		o += SnapshotCodec.REGIMENT_BYTES
+	end
+	if snap.masks then
+		for _, m in snap.masks do
+			buffer.writeu8(b, o, #m)
+			o += 1
+			for k = 0, maskBytes(#m) - 1 do
+				local byte = 0
+				for bit = 0, 7 do
+					if m[k * 8 + bit + 1] then
+						byte = bit32.bor(byte, bit32.lshift(1, bit))
+					end
+				end
+				buffer.writeu8(b, o, byte)
+				o += 1
+			end
+		end
+	end
+	return b
+end
+
+-- Decodes a snapshot for a battle with `regimentCount` regiments; nil if the buffer is malformed.
+function SnapshotCodec.decode(b: buffer, regimentCount: number): Snapshot?
+	local len = buffer.len(b)
+	local fixed = SnapshotCodec.HEADER_BYTES + regimentCount * SnapshotCodec.REGIMENT_BYTES
+	if len < fixed or len < SnapshotCodec.HEADER_BYTES then
+		return nil
+	end
+	local tick = buffer.readu16(b, 1)
+	local keyframe = SnapshotCodec.isKeyframe(tick)
+	if not keyframe and len ~= fixed then
+		return nil
+	end
+	local snap: Snapshot = {
+		battleId = buffer.readu8(b, 0),
+		tick = tick,
+		serverTime = buffer.readf32(b, 3),
+		tickets1 = buffer.readu8(b, 7),
+		tickets2 = buffer.readu8(b, 8),
+		regiments = {},
+	}
+	local o = SnapshotCodec.HEADER_BYTES
+	local step = SnapshotCodec.POSITION_STEP
+	for _ = 1, regimentCount do
+		local packed = buffer.readu8(b, o + 6)
+		local formation = bit32.band(packed, 0x0F) + 1
+		local moraleState = bit32.rshift(packed, 4) + 1
+		if formation > #SnapshotCodec.FORMATIONS or moraleState > #SnapshotCodec.MORALE_STATES then
+			return nil
+		end
+		table.insert(snap.regiments, {
+			id = buffer.readu8(b, o),
+			x = buffer.readu16(b, o + 1) * step,
+			z = buffer.readu16(b, o + 3) * step,
+			facing = buffer.readu8(b, o + 5) / 256 * 2 * math.pi,
+			formation = formation,
+			moraleState = moraleState,
+			strength = buffer.readu8(b, o + 7),
+			morale = buffer.readu8(b, o + 8),
+			orderKind = buffer.readu8(b, o + 9),
+			flags = buffer.readu16(b, o + 10),
+			reloadPhase = buffer.readu8(b, o + 12),
+			speed = buffer.readu8(b, o + 13) / 4,
+			targetId = buffer.readu8(b, o + 14),
+		})
+		o += SnapshotCodec.REGIMENT_BYTES
+	end
+	if keyframe then
+		local masks: { { boolean } } = {}
+		for _ = 1, regimentCount do
+			if o >= len then
+				return nil
+			end
+			local slots = buffer.readu8(b, o)
+			o += 1
+			local bytes = maskBytes(slots)
+			if o + bytes > len then
+				return nil
+			end
+			local m: { boolean } = table.create(slots, false)
+			for i = 1, slots do
+				local byte = buffer.readu8(b, o + (i - 1) // 8)
+				m[i] = bit32.btest(byte, bit32.lshift(1, (i - 1) % 8))
+			end
+			o += bytes
+			table.insert(masks, m)
+		end
+		if o ~= len then
+			return nil
+		end
+		snap.masks = masks
+	end
+	return snap
+end
 
 return SnapshotCodec
