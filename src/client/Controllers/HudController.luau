@@ -42,6 +42,7 @@ type CardParts = {
 	icons: { [string]: TextLabel },
 }
 local card: CardParts? = nil
+local cardDraws = 0
 local CARD_W, CARD_ROW = 220, 22
 
 local function layout()
@@ -274,6 +275,7 @@ function HudController.card(view: Card.View)
 	if c == nil then
 		return
 	end
+	cardDraws += 1
 	local strings = Strings.Card :: any
 	c.strengthFill.Size = UDim2.fromScale(view.strength, 1)
 	c.strengthText.Text = Strings.format(strings.Strength, { n = view.men })
@@ -290,9 +292,13 @@ function HudController.card(view: Card.View)
 	end
 end
 
--- For checks: the regiment card's frame.
+-- For checks: the regiment card's frame, and how many times it has been drawn.
 function HudController.cardFrame(): Frame?
 	return if card then card.frame else nil
+end
+
+function HudController.cardDraws(): number
+	return cardDraws
 end
 
 -- For checks: the bar's buttons by id.

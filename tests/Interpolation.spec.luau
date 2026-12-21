@@ -36,6 +36,10 @@ return function(t: TestKit.Kit)
 		t.it("blends between the two snapshots around the render time", function()
 			local p = Interpolation.sample(history, 1.15) :: any
 			t.expect(p[1].x).toBeNear(101.2, 1e-6)
+			-- Everything the HUD reads comes through (the regiment card needs morale and reload).
+			for _, key in { "strength", "morale", "moraleState", "flags", "reloadPhase", "formation", "targetId" } do
+				assert(p[1][key] ~= nil, `pose has no {key}`)
+			end
 		end)
 
 		t.it("extrapolates past the newest snapshot along the last velocity, at most 300 ms", function()

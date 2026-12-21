@@ -17,7 +17,8 @@
 			"OrderCheckServer": { "$path": "server/OrderCheckServer.server.luau" },
 			"AICheckServer": { "$path": "server/AICheckServer.server.luau" },
 			"WordCheckServer": { "$path": "server/WordCheckServer.server.luau" },
-			"OfficerCheckServer": { "$path": "server/OfficerCheckServer.server.luau" }
+			"OfficerCheckServer": { "$path": "server/OfficerCheckServer.server.luau" },
+			"LookCheckServer": { "$path": "server/LookCheckServer.server.luau" }
 		},
 		"ServerStorage": {
 			"$className": "ServerStorage",
@@ -31,7 +32,8 @@
 				"NetCheckClient": { "$path": "client/NetCheckClient.client.luau" },
 				"OrderCheckClient": { "$path": "client/OrderCheckClient.client.luau" },
 				"WordCheckClient": { "$path": "client/WordCheckClient.client.luau" },
-				"OfficerCheckClient": { "$path": "client/OfficerCheckClient.client.luau" }
+				"OfficerCheckClient": { "$path": "client/OfficerCheckClient.client.luau" },
+				"LookCheckClient": { "$path": "client/LookCheckClient.client.luau" }
 			}
 		},
 		"Players": {
