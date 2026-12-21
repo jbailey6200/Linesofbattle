@@ -34,6 +34,8 @@ export type View = {
 	lastZ: number,
 	lastFacing: number,
 	firedAt: number, -- client clock of the last volley seen in the snapshot flags
+	far: boolean, -- drawn as a rank strip (8.2 far LOD)
+	strip: { body: Part, band: Part }?,
 	from: { Vector2 },
 	to: { Vector2 },
 	easeStart: number,
@@ -63,6 +65,8 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		lastZ = 0,
 		lastFacing = 0,
 		firedAt = -math.huge,
+		far = false,
+		strip = nil,
 		from = {},
 		to = {},
 		easeStart = -math.huge,
@@ -162,7 +166,102 @@ function RegimentView.slotPosition(view: View, slot: number): Vector3
 	return slotCFrame(view.lastX, view.lastZ, view.lastFacing, p.X, p.Y, TORSO_Y).Position
 end
 
+--[[
+	Far LOD (bible 8.2, 9B.4): beyond 350 studs a regiment is one block the size of its living ranks,
+	in the coat colour, with a band in the faction colour on top so two red-coated sides still differ
+	at full zoom. The living rigs are parked out of sight; the dead stay where they fell.
+]]
+local HIDDEN = CFrame.new(0, -500, 0)
+
+local function ensureStrip(view: View, coat: Color3, faction: Color3): { body: Part, band: Part }
+	if view.strip then
+		return view.strip :: { body: Part, band: Part }
+	end
+	local function part(name: string, color: Color3): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = color
+		p.CFrame = HIDDEN
+		p.Parent = workspace
+		return p
+	end
+	local strip = { body = part("RankStrip", coat), band = part("FactionBand", faction) }
+	view.strip = strip
+	return strip
+end
+
+-- Switches the far LOD on or off. Returns how many parts it moved (queued for BulkMoveTo).
+function RegimentView.setFar(
+	view: View,
+	far: boolean,
+	coat: Color3,
+	faction: Color3,
+	parts: { BasePart },
+	cframes: { CFrame }
+): number
+	if far == view.far then
+		return 0
+	end
+	view.far = far
+	local moved = 0
+	if far then
+		ensureStrip(view, coat, faction)
+		for i = 1, view.slots do
+			if view.mask[i] then
+				table.insert(parts, view.rigs[i].root)
+				table.insert(cframes, HIDDEN)
+				moved += 1
+			end
+		end
+	elseif view.strip then
+		view.strip.body.CFrame = HIDDEN
+		view.strip.band.CFrame = HIDDEN
+	end
+	return moved
+end
+
+-- Places the far block over the living men's footprint.
+function RegimentView.updateFar(view: View, x: number, z: number, facing: number)
+	view.lastX, view.lastZ, view.lastFacing = x, z, facing
+	local strip = view.strip
+	if strip == nil then
+		return
+	end
+	local minX = math.huge
+	local maxX = -math.huge
+	local maxZ = 0
+	for i = 1, view.slots do
+		local p: Vector2? = view.to[i]
+		if view.mask[i] and p ~= nil then
+			minX = math.min(minX, p.X)
+			maxX = math.max(maxX, p.X)
+			maxZ = math.max(maxZ, p.Y)
+		end
+	end
+	if minX > maxX then
+		strip.body.CFrame, strip.band.CFrame = HIDDEN, HIDDEN
+		return
+	end
+	local width, depth = maxX - minX + 2, maxZ + 1.5
+	local cx, cz = (minX + maxX) / 2, maxZ / 2
+	strip.body.Size = Vector3.new(width, 4.4, depth)
+	strip.body.CFrame = slotCFrame(x, z, facing, cx, cz, 2.2)
+	strip.band.Size = Vector3.new(width, 0.6, depth)
+	strip.band.CFrame = slotCFrame(x, z, facing, cx, cz, 4.7)
+end
+
 function RegimentView.destroy(view: View)
+	if view.strip then
+		view.strip.body:Destroy()
+		view.strip.band:Destroy()
+		view.strip = nil
+	end
 	for i, rig in view.rigs do
 		if view.ragdolled[i] then
 			Ragdoll.restore(rig)

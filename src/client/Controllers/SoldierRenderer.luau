@@ -23,6 +23,8 @@ local SoldierRenderer = {}
 
 local NEAR, MID = 120, 350
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
+-- Faction colours for the far band (until sides pick theirs, 9B.2).
+local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
 local RELOAD_SECONDS = 20 -- musket reload (display copy of Balance.weapons.musket.reload)
 -- Cannonball ragdolls (cosmetic): near/mid LOD only, at most 16 at once on PC (8 on phones), frozen
@@ -185,7 +187,17 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			local _, onScreen = camera:WorldToViewportPoint(center)
 			local visible = onScreen or dist < NEAR
 			local interval = if dist < NEAR then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
-			if visible and clock >= v.nextUpdate then
+			local far = dist >= MID
+			if far ~= v.far then
+				local look = SoldierFactory.sideLook(v.side)
+				moved += RegimentView.setFar(v, far, look.coat, FACTION[v.side] or look.coat, partsList, cframeList)
+			end
+			if far then
+				if visible and clock >= v.nextUpdate then
+					v.nextUpdate = clock + interval
+					RegimentView.updateFar(v, x, z, pose.facing)
+				end
+			elseif visible and clock >= v.nextUpdate then
 				v.nextUpdate = clock + interval
 				local F = SnapshotCodec.FLAGS
 				if bit32.btest(pose.flags, F.firing) then
