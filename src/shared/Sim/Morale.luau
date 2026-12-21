@@ -12,6 +12,7 @@
 	Recovery: +1.5/s after 5 s without being fired on.
 ]]
 
+local Disorder = require("./Disorder")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
@@ -65,6 +66,8 @@ function Morale.fireLoss(regiment: Regiment, attackerId: number, loss: FireLoss,
 		total *= m.crossfireMult
 	end
 	total = total * (loss.moraleMult or 1) + (loss.extra or 0)
+	-- Disorder's ×1.2 (7B.9) comes before the 30-a-volley cap (7.5), so the cap always holds.
+	total *= Disorder.morale(regiment, now, balance)
 	return math.min(total, balance.clamps.volleyMoraleMax)
 end
 

@@ -1,8 +1,10 @@
 --!strict
 -- Regressions from the Dec 21 code audit (tools/audit-dec21 on branch audit-dec21): one spec per fix.
 local Battle = require("../src/shared/Sim/Battle")
+local Disorder = require("../src/shared/Sim/Disorder")
 local Interpolation = require("../src/shared/Net/Interpolation")
 local Melee = require("../src/shared/Sim/Melee")
+local Morale = require("../src/shared/Sim/Morale")
 local Fixtures = require("./lib/Fixtures")
 local TestKit = require("./lib/TestKit")
 
@@ -240,6 +242,27 @@ return function(t: TestKit.Kit)
 			local rearA, rearB = exchange(0, -9, 0)
 			t.expect(rearA).toBeGreaterThan(0.5)
 			t.expect(rearB).toBe(0)
+		end)
+		t.it("10. one volley never costs more than the 30 morale cap, disordered or not", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 30, 0) })
+			local r = s.regiments[2]
+			Disorder.set(r, 0, 5)
+			local loss = Morale.fireLoss(r, 1, { kills = 20, band = "Rear" }, 0, B)
+			t.expect(loss).toBe(B.clamps.volleyMoraleMax)
+		end)
+
+		t.it("15. a fire command doesn't survive a rout", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 190, math.pi) })
+			s.regiments[1].holdFire = true
+			s.regiments[2].holdFire = true
+			run(s, 60)
+			Battle.order(s, 1, { kind = "FireNow" })
+			run(s, 1)
+			t.expect(s.regiments[1].commandFireAt ~= nil).toBe(true)
+			s.regiments[1].morale = 5
+			run(s, 2)
+			t.expect(s.regiments[1].moraleState).toBe("Broken")
+			t.expect(s.regiments[1].commandFireAt).toBe(nil)
 		end)
 	end)
 end

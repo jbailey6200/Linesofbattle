@@ -13,7 +13,6 @@
 local Artillery = require("./Artillery")
 local Charge = require("./Charge")
 local Collisions = require("./Collisions")
-local Disorder = require("./Disorder")
 local Fire = require("./Fire")
 local Morale = require("./Morale")
 local Melee = require("./Melee")
@@ -112,7 +111,6 @@ local function applyHits(
 	end
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)
-		* Disorder.morale(target, state.time, state.balance)
 	Morale.apply(target, amount, state.time)
 	Morale.recordFire(target, attacker.id, dirX, dirZ, state.time, state.balance)
 	return kills
@@ -138,6 +136,9 @@ local function updateMorale(state: BattleState, dt: number)
 		if changed then
 			local event: SimTypes.Event = { kind = "MoraleState", regiment = r.id, state = changed }
 			table.insert(state.events, event)
+			if changed == "Broken" or changed == "Spent" then
+				r.commandFireAt = nil -- a fire command doesn't outlast a rout
+			end
 			if changed == "Broken" or changed == "Spent" then
 				Movement.halt(r)
 				for _, f in state.regiments do
