@@ -1,5 +1,6 @@
 --!strict
 -- Regressions from the Dec 21 code audit (tools/audit-dec21 on branch audit-dec21): one spec per fix.
+local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Battle = require("../src/shared/Sim/Battle")
 local Disorder = require("../src/shared/Sim/Disorder")
 local Interpolation = require("../src/shared/Net/Interpolation")
@@ -263,6 +264,21 @@ return function(t: TestKit.Kit)
 			run(s, 2)
 			t.expect(s.regiments[1].moraleState).toBe("Broken")
 			t.expect(s.regiments[1].commandFireAt).toBe(nil)
+		end)
+		t.it("11. the AI opens fire with a regiment a player left on Hold fire", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 300, math.pi) })
+			s.ai = AIPlanner.hook({ AIPlanner.new(1, 1), AIPlanner.new(2, 1) })
+			s.regiments[1].holdFire = true
+			local volleys = 0
+			for _ = 1, 3000 do
+				for _, e in Battle.step(s) do
+					if e.kind == "Volley" and (e :: any).from == 1 then
+						volleys += 1
+					end
+				end
+			end
+			t.expect(s.regiments[1].holdFire).toBe(false)
+			t.expect(volleys).toBeGreaterThan(5)
 		end)
 	end)
 end

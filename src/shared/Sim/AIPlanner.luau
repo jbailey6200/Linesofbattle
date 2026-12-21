@@ -331,6 +331,10 @@ function AIPlanner.step(p: Planner, state: BattleState)
 		local skip = p.skip
 		if r.side == p.side and active(r) and r.moraleState ~= "Broken" and not (skip and skip(r.id)) then
 			k += 1
+			if r.holdFire then
+				-- The AI always fires at will: one it takes over from a player on Hold fire opens fire.
+				Battle.order(state, r.id, { kind = "FireMode", holdFire = false })
+			end
 			local m = p.memory[r.id]
 			if m == nil then
 				local fresh: Memory = {
