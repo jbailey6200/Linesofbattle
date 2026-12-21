@@ -90,10 +90,22 @@ local function wheel(regiment: Regiment, heading: number, maxStep: number)
 	regiment.facing = (regiment.facing + step) % (2 * math.pi)
 end
 
+-- With both ends on the grid and no path (across a river with no ford, into a building), there is
+-- no way there: the move is dropped rather than walked straight across (audit fix 14). Off the grid
+-- the regiment still walks straight.
+local function unreachable(grid: Grid.Grid, sx: number, sz: number, tx: number, tz: number): boolean
+	local si = Grid.cellAt(grid, sx, sz)
+	local ti = Grid.cellAt(grid, tx, tz)
+	return si ~= nil and ti ~= nil
+end
+
 function Movement.order(regiment: Regiment, x: number, z: number, facing: number?, grid: Grid.Grid?, balance: Balance?)
 	regiment.move = { x = x, z = z, facing = facing }
 	regiment.pathIndex = 1
 	regiment.path = if grid and balance then Path.find(grid, regiment.x, regiment.z, x, z, balance) else nil
+	if grid and regiment.path == nil and unreachable(grid, regiment.x, regiment.z, x, z) then
+		Movement.halt(regiment)
+	end
 end
 
 function Movement.halt(regiment: Regiment)
@@ -199,6 +211,9 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 			regiment.needsRepath = false
 			regiment.path = Path.find(grid, regiment.x, regiment.z, move.x, move.z, balance)
 			regiment.pathIndex = 1
+			if regiment.path == nil and unreachable(grid, regiment.x, regiment.z, move.x, move.z) then
+				Movement.halt(regiment)
+			end
 			return event
 		end
 		turnToward(regiment, heading, rate)

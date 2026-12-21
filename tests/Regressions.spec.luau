@@ -8,6 +8,7 @@ local Interpolation = require("../src/shared/Net/Interpolation")
 local Melee = require("../src/shared/Sim/Melee")
 local Morale = require("../src/shared/Sim/Morale")
 local Fixtures = require("./lib/Fixtures")
+local Grid = require("../src/shared/Sim/Grid")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
@@ -338,6 +339,29 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(at[3] or 0).toBeGreaterThan(5)
 			t.expect(at[2] or 0).toBe(0)
+		end)
+		t.it("14. a move across a river with no ford is dropped, not walked straight through the water", function()
+			local g = Grid.new(40, 40, 10, -200, -200)
+			for i = 0, 39 do
+				Grid.setCell(g, i, 20, "river")
+			end
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				grid = g,
+				regiments = { line(1, 1, 0, -60, 0), line(2, 2, 0, 1900, 0) },
+			} :: any)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 100 })
+			local wet = 0
+			for _ = 1, 300 do
+				Battle.step(s)
+				local r = s.regiments[1]
+				if Grid.terrainAt(g, r.x, r.z) == "river" then
+					wet += 1
+				end
+			end
+			t.expect(wet).toBe(0)
+			t.expect(s.regiments[1].move).toBe(nil)
 		end)
 	end)
 end
