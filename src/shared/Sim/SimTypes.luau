@@ -7,12 +7,22 @@
 ]]
 
 export type Role = "Line" | "Light" | "Cavalry" | "Artillery"
-export type SimFormation = "Line" | "Column"
+export type SimFormation = "Line" | "Column" | "Square"
 export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle"
 
 export type MoveOrder = { x: number, z: number, facing: number? }
+
+export type ChargeState = {
+	targetId: number,
+	phase: "Run" | "Melee" | "Pursuit",
+	startedAt: number,
+	startX: number,
+	startZ: number,
+	contactAt: number?,
+	runup: number, -- studs run before contact (for the charge bonus)
+}
 
 export type Regiment = {
 	id: number,
@@ -39,6 +49,15 @@ export type Regiment = {
 	outOfArcSince: number?, -- target stickiness: dropped after 3 s out of the arc
 	charging: boolean, -- set by Charge (7B.10)
 	chargeTargetId: number?,
+	charge: ChargeState?,
+	disorderedUntil: number, -- 7B.9
+	braced: boolean, -- for the label ("BRACED")
+	autoCountercharge: boolean,
+	waypoints: { MoveOrder }, -- appended moves (7B.18), at most 3
+	following: boolean, -- Follow mode (8.7): the regiment follows its officer
+	followX: number?,
+	followZ: number?,
+	followPlannedAt: number,
 	holdFire: boolean,
 	holdFacing: boolean, -- 7B.1: no auto-face
 	lastFacingOrderAt: number,
@@ -78,6 +97,7 @@ export type Event =
 	| { kind: "Death", regiment: number, slot: number, cause: "volley" | "ball" | "shell" }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
+	| { kind: "Charge", regiment: number, target: number, what: string } -- what: start, impact, braced, bounce, faltered, pursuit, end, refused
 
 export type BattleState = {
 	time: number,
@@ -102,6 +122,7 @@ export type Balance = {
 	movement: {
 		speeds: { [Role]: number },
 		columnSpeedMult: number,
+		squareSpeedMult: number,
 		wheelThresholdDeg: number,
 		wheelDegPerSec: number,
 		columnTurnDegPerSec: number,
@@ -200,6 +221,54 @@ export type Balance = {
 		closeAim: number,
 		closeMorale: number,
 	},
+	charge: {
+		infantryRange: number,
+		infantrySpeed: number,
+		infantryMaxRun: number,
+		cavalryRange: number,
+		cavalrySpeed: number,
+		cavalryMaxRun: number,
+		cavalryMinRunup: number,
+		reactionAim: number,
+		shockMorale: number,
+		falterShort: number,
+		impactBase: number,
+		angleFlank: number,
+		angleRear: number,
+		defSquare: number,
+		defBraced: number,
+		defDisordered: number,
+		defArtillery: number,
+		braceStrength: number,
+		bounceDisorder: number,
+		bounceBack: number,
+		bonusSeconds: number,
+		bonusMult: number,
+		runupInfantry: number,
+		runupCavalry: number,
+		counterchargeRoom: number,
+		pursuitSeconds: number,
+		pursuitMult: number,
+		pursuitDisorder: number,
+		contactDisorder: number,
+		hitByCavalryDisorder: number,
+	},
+	melee: {
+		interval: number,
+		rate: number,
+		contact: number,
+		values: { [Role]: number },
+		cavalryCharging: number,
+		shaken: number,
+		flank: number,
+		rear: number,
+		squareVsCavalry: number,
+		wrapShare: number,
+		routedTaken: number,
+	},
+	disorder: { defense: number, fire: number, morale: number },
+	routing: { infantrySpeed: number, cavalrySpeed: number },
+	follow: { replanSeconds: number, minGap: number },
 	morale: {
 		start: number,
 		casualtyTotal: number,

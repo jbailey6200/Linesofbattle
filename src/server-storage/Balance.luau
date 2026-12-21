@@ -25,6 +25,7 @@ local Balance = {
 	movement = {
 		speeds = { Line = 8, Light = 10, Cavalry = 12, Artillery = 6 },
 		columnSpeedMult = 1.3,
+		squareSpeedMult = 0.3,
 		wheelThresholdDeg = 30,
 		wheelDegPerSec = 15,
 		columnTurnDegPerSec = 90,
@@ -174,6 +175,63 @@ local Balance = {
 		closeAim = 1.2,
 		closeMorale = 5,
 	},
+
+	charge = {
+		infantryRange = 60, -- target within this and visible (7B.10)
+		infantrySpeed = 14,
+		infantryMaxRun = 6,
+		cavalryRange = 120,
+		cavalrySpeed = 32,
+		cavalryMaxRun = 4,
+		cavalryMinRunup = 30,
+		reactionAim = 1.3, -- the target's point-blank reaction volley
+		shockMorale = 10, -- Steady charger arriving on a Shaken target
+		falterShort = 20,
+		impactBase = 0.08, -- share of the target's strength
+		angleFlank = 1.5,
+		angleRear = 2,
+		defSquare = 0.15,
+		defBraced = 0.7,
+		defDisordered = 1.3,
+		defArtillery = 1.5,
+		braceStrength = 0.8,
+		bounceDisorder = 8,
+		bounceBack = 40,
+		bonusSeconds = 3,
+		bonusMult = 2,
+		runupInfantry = 15,
+		runupCavalry = 30,
+		counterchargeRoom = 20,
+		pursuitSeconds = 6,
+		pursuitMult = 2,
+		pursuitDisorder = 5,
+		contactDisorder = 3,
+		hitByCavalryDisorder = 5,
+	},
+
+	melee = {
+		interval = 0.5,
+		rate = 0.012,
+		contact = 3,
+		values = { Line = 1.0, Light = 0.6, Cavalry = 0.8, Artillery = 0.3 },
+		cavalryCharging = 1.6,
+		shaken = 0.8,
+		flank = 1.5,
+		rear = 2,
+		squareVsCavalry = 0.25,
+		wrapShare = 0.25,
+		routedTaken = 1.5,
+	},
+
+	disorder = {
+		defense = 0.7, -- hits taken ÷ 0.7
+		fire = 0.7,
+		morale = 1.2,
+	},
+
+	routing = { infantrySpeed = 11, cavalrySpeed = 20 },
+
+	follow = { replanSeconds = 1, minGap = 5 },
 
 	morale = {
 		start = 100,

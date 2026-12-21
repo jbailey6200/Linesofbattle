@@ -25,6 +25,8 @@ end
 function Arcs.regimentHalfAngle(regiment: Regiment, balance: Balance): number
 	if regiment.formation == "Column" then
 		return rad(balance.arcs.columnHalfDeg)
+	elseif regiment.formation == "Square" then
+		return math.pi -- every face can fire
 	end
 	return rad(balance.arcs.regimentHalfDeg)
 end
@@ -37,6 +39,9 @@ end
 
 -- Which band of the target the attacker stands in.
 function Arcs.band(target: Regiment, ax: number, az: number, balance: Balance): SimTypes.Band
+	if target.formation == "Square" then
+		return "Front" -- squares have no flank or rear
+	end
 	local cx, cz = RegimentSim.center(target)
 	local heading = RegimentSim.headingTo(cx, cz, ax, az)
 	local off = math.abs(RegimentSim.angleDiff(heading, target.facing)) * 180 / math.pi
@@ -96,6 +101,53 @@ function Arcs.fileWeights(
 		weights[slot] = if best <= full then 1 elseif best <= oblique then balance.arcs.obliqueAim else 0
 	end
 	return weights
+end
+
+--[[
+	A Square fires from the face toward the target: returns that face's slots and its outward
+	facing. (tx, tz) is the target point in world space.
+]]
+function Arcs.squareFace(regiment: Regiment, tx: number, tz: number): ({ number }, number)
+	local layout = RegimentSim.layout(regiment)
+	-- Target in local formation space (x along the front, z toward the rear).
+	local fx, fz = RegimentSim.forward(regiment.facing)
+	local rx, rz = RegimentSim.right(regiment.facing)
+	local dx, dz = tx - regiment.x, tz - regiment.z
+	local lx, lz = dx * rx + dz * rz, -(dx * fx + dz * fz)
+	local half = 0
+	for i = 1, regiment.startingStrength do
+		local p = layout[i]
+		if p then
+			half = math.max(half, math.abs(p.x))
+		end
+	end
+	local cz = half -- the square's center sits half a side behind its front face
+	local ox, oz = lx, lz - cz
+	local face: string
+	if math.abs(ox) > math.abs(oz) then
+		face = if ox > 0 then "right" else "left"
+	else
+		face = if oz < 0 then "front" else "rear"
+	end
+	local out: { number } = {}
+	for i = 1, regiment.startingStrength do
+		local p = layout[i]
+		if p then
+			local on = (face == "front" and p.z < 1)
+				or (face == "rear" and p.z > 2 * half - 1)
+				or (face == "right" and p.x > half - 1)
+				or (face == "left" and p.x < -half + 1)
+			if on then
+				table.insert(out, i)
+			end
+		end
+	end
+	local turn = if face == "front"
+		then 0
+		elseif face == "right" then math.pi / 2
+		elseif face == "rear" then math.pi
+		else -math.pi / 2
+	return out, regiment.facing + turn
 end
 
 -- Slots allowed to fire by formation: the front `firingRanks` ranks of the current layout.

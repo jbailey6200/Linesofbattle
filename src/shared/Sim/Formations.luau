@@ -26,7 +26,7 @@ local Vec2 = require("./Vec2")
 local Formations = {}
 
 export type Vec2 = Vec2.Vec2
-export type FormationName = "Line" | "Column"
+export type FormationName = "Line" | "Column" | "Square"
 
 Formations.FILE_SPACING = 2.5
 Formations.RANK_SPACING = 2.5
@@ -34,7 +34,7 @@ Formations.BEARERS = 2
 -- Bearers stand this far either side of the center line.
 Formations.BEARER_HALF_GAP = 1.25
 
-local SUPPORTED: { [string]: boolean } = { Line = true, Column = true }
+local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true }
 
 --[[
 	Files a formation starts with for a given strength (bible 7.2):
@@ -44,6 +44,9 @@ local SUPPORTED: { [string]: boolean } = { Line = true, Column = true }
 function Formations.defaultFiles(formation: FormationName, strength: number): number
 	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
 	assert(strength >= 1, "Formations: strength must be at least 1")
+	if formation == "Square" then
+		return math.max(1, (strength - 4) // 4) -- men per face
+	end
 	if formation == "Line" then
 		return math.ceil(strength / 2)
 	end
@@ -71,6 +74,9 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 	local slots = #aliveMask
 	local strength = slots - Formations.BEARERS
 	assert(strength >= 1, "Formations: aliveMask needs at least one soldier and two bearers")
+	if formation == "Square" then
+		return Formations.squareLayout(aliveMask)
+	end
 	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
 
 	local fileSpacing = Formations.FILE_SPACING
@@ -118,6 +124,52 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 		positions[strength + 2] = Vec2.new(halfGap, bearerZ)
 	end
 
+	return positions
+end
+
+--[[
+	Square (bible 7.2): a hollow square of 4 faces plus 4 corner men (80 = 4 × 19 + 4), the bearers in
+	the middle. Its front face is at z = 0 and the square runs back from there. Men keep their own
+	spots (a square doesn't close ranks across faces); the dead just leave gaps. Slots go front face,
+	right face, rear face, left face, then the corners; any left over (strength not 4n + 4) join the
+	front face.
+]]
+function Formations.squareLayout(aliveMask: { boolean }): { [number]: Vec2 }
+	local strength = #aliveMask - Formations.BEARERS
+	local perFace = Formations.defaultFiles("Square", strength)
+	local frontCount = strength - 4 - perFace * 3
+	local step = Formations.FILE_SPACING
+	local half = (perFace + 1) * step / 2
+	local positions: { [number]: Vec2 } = {}
+	local slot = 0
+	local function place(x: number, z: number)
+		slot += 1
+		if aliveMask[slot] then
+			positions[slot] = Vec2.new(x, z)
+		end
+	end
+	for k = 1, frontCount do -- front face
+		place((k - (frontCount + 1) / 2) * step, 0)
+	end
+	for k = 1, perFace do -- right face, front to back
+		place(half, k * step)
+	end
+	for k = 1, perFace do -- rear face, right to left
+		place(((perFace + 1) / 2 - k) * step, 2 * half)
+	end
+	for k = 1, perFace do -- left face, back to front
+		place(-half, 2 * half - k * step)
+	end
+	place(-half, 0) -- corners
+	place(half, 0)
+	place(half, 2 * half)
+	place(-half, 2 * half)
+	if aliveMask[strength + 1] then
+		positions[strength + 1] = Vec2.new(-Formations.BEARER_HALF_GAP, half)
+	end
+	if aliveMask[strength + 2] then
+		positions[strength + 2] = Vec2.new(Formations.BEARER_HALF_GAP, half)
+	end
 	return positions
 end
 

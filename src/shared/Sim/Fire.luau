@@ -16,6 +16,7 @@
 
 local Combat = require("./Combat")
 local Cover = require("./Cover")
+local Disorder = require("./Disorder")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -85,8 +86,8 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	local smoke = Smoke.factor(state.clouds, r.x, r.z, cx, cz, balance)
 	local result = Combat.volley(r, target, state.rng, balance, {
 		cover = cover,
-		defense = partial * smoke,
-		offense = hill * (if close then balance.command.closeAim else 1),
+		defense = partial * smoke * Disorder.taken(target, state.time, balance),
+		offense = hill * (if close then balance.command.closeAim else 1) * Disorder.fire(r, state.time, balance),
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local kills = hooks.applyHits(state, r, target, result.victims, {

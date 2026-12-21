@@ -30,6 +30,8 @@ function Movement.speed(regiment: Regiment, balance: Balance): number
 	local speed = mv.speeds[regiment.role]
 	if regiment.formation == "Column" then
 		speed *= mv.columnSpeedMult
+	elseif regiment.formation == "Square" then
+		speed *= mv.squareSpeedMult
 	end
 	return speed
 end

@@ -106,9 +106,13 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	local pOblique = Combat.hitChance(base, offense * balance.arcs.obliqueAim, defense, balance)
 
 	local slots = Arcs.firingSlots(shooter, balance)
+	local fireFacing = shooter.facing
+	if shooter.formation == "Square" then
+		slots, fireFacing = Arcs.squareFace(shooter, cx, cz)
+	end
 	local enemies = RegimentSim.worldPositions(target)
 	local weights =
-		Arcs.fileWeights(RegimentSim.worldPositions(shooter), slots, shooter.facing, enemies, #target.alive, balance)
+		Arcs.fileWeights(RegimentSim.worldPositions(shooter), slots, fireFacing, enemies, #target.alive, balance)
 	local hits = 0
 	for _, slot in slots do
 		local w = weights[slot]

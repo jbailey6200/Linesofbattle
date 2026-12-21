@@ -196,7 +196,7 @@ return function(t: TestKit.Kit)
 
 		t.it("rejects unsupported formations and bad files", function()
 			t.expect(function()
-				Formations.layout("Square" :: any, 4, Formations.fullMask(80))
+				Formations.layout("Wedge" :: any, 4, Formations.fullMask(80))
 			end).toThrow()
 			t.expect(function()
 				Formations.layout("Line", 0, Formations.fullMask(80))

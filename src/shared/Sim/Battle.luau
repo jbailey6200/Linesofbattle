@@ -13,6 +13,7 @@
 local Artillery = require("./Artillery")
 local Collisions = require("./Collisions")
 local Cover = require("./Cover")
+local Disorder = require("./Disorder")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
 local Morale = require("./Morale")
@@ -156,6 +157,7 @@ local function applyHits(
 	state.tickets[target.side] = math.max(0, state.tickets[target.side] - kills)
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)
+		* Disorder.morale(target, state.time, state.balance)
 	Morale.apply(target, amount, state.time)
 	Morale.recordFire(target, attacker.id, dirX, dirZ, state.time, state.balance)
 	return kills
