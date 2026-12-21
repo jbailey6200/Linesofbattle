@@ -2,7 +2,7 @@
 --[[
 	EventCodec (bible 6.1 BattleEvent, 6.2): the reliable per-tick batch of battle events, as a buffer.
 	Header: battleId u8, tick u16, count u16. Then `count` records, each kind u8 + a fixed payload:
-	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell)
+	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister)
 	  2 Volley      from u8, to u8, hits u8
 	  3 RoundShot   from u8, to u8, hits u8, raking u8, gun x u16, z u16, graze x u16, z u16 (0.05-stud
 	                steps from the map origin), heading u8 (256 steps): enough to draw the ball's path
@@ -11,6 +11,7 @@
 	  6 Formation   regiment u8, formation u8 (index into SnapshotCodec.FORMATIONS), auto u8
 	  7 Tickets     side1 u16, side2 u16 (the exact numbers)
 	  8 Charge      regiment u8, target u8, what u8 (index into EventCodec.CHARGE_WHAT, 7B.10)
+	  9 Canister    from u8, to u8, hits u8, gun x u16, z u16, heading u8 (canister kills fall, no ragdoll)
 	decode() returns nil on an unknown kind or a length that doesn't match.
 ]]
 
@@ -38,13 +39,23 @@ export type Record =
 	| { kind: "Formation", regiment: number, formation: string, auto: boolean }
 	| { kind: "Tickets", side1: number, side2: number }
 	| { kind: "Charge", regiment: number, target: number, what: string }
+	| { kind: "Canister", from: number, to: number, hits: number, gx: number, gz: number, heading: number }
 
 export type Batch = { battleId: number, tick: number, records: { Record } }
 
-local KIND_IDS: { [string]: number } =
-	{ Death = 1, Volley = 2, RoundShot = 3, Shell = 4, MoraleState = 5, Formation = 6, Tickets = 7, Charge = 8 }
-local PAYLOAD: { number } = { 3, 3, 13, 3, 2, 3, 4, 3 } -- bytes after the kind byte, by kind id
-local CAUSES: { string } = { "volley", "ball", "shell" }
+local KIND_IDS: { [string]: number } = {
+	Death = 1,
+	Volley = 2,
+	RoundShot = 3,
+	Shell = 4,
+	MoraleState = 5,
+	Formation = 6,
+	Tickets = 7,
+	Charge = 8,
+	Canister = 9,
+}
+local PAYLOAD: { number } = { 3, 3, 13, 3, 2, 3, 4, 3, 8 } -- bytes after the kind byte, by kind id
+local CAUSES: { string } = { "volley", "ball", "shell", "canister" }
 -- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
 EventCodec.CHARGE_WHAT =
 	table.freeze({ "start", "impact", "braced", "bounce", "faltered", "pursuit", "end", "refused" })
@@ -105,6 +116,13 @@ function EventCodec.encode(batch: Batch): buffer
 			buffer.writeu8(b, o, r.regiment)
 			buffer.writeu8(b, o + 1, r.target)
 			buffer.writeu8(b, o + 2, indexOf(EventCodec.CHARGE_WHAT, r.what))
+		elseif r.kind == "Canister" then
+			buffer.writeu8(b, o, r.from)
+			buffer.writeu8(b, o + 1, r.to)
+			buffer.writeu8(b, o + 2, math.min(r.hits, 255))
+			buffer.writeu16(b, o + 3, pos(r.gx))
+			buffer.writeu16(b, o + 5, pos(r.gz))
+			buffer.writeu8(b, o + 7, math.round((r.heading % (2 * math.pi)) / (2 * math.pi) * 256) % 256)
 		end
 		o += PAYLOAD[KIND_IDS[r.kind]]
 	end
@@ -182,6 +200,16 @@ function EventCodec.decode(b: buffer): Batch?
 			}
 		elseif kind == 7 then
 			rec = { kind = "Tickets", side1 = buffer.readu16(b, o), side2 = buffer.readu16(b, o + 2) }
+		elseif kind == 9 then
+			rec = {
+				kind = "Canister",
+				from = buffer.readu8(b, o),
+				to = buffer.readu8(b, o + 1),
+				hits = buffer.readu8(b, o + 2),
+				gx = buffer.readu16(b, o + 3) * STEP,
+				gz = buffer.readu16(b, o + 5) * STEP,
+				heading = buffer.readu8(b, o + 7) / 256 * 2 * math.pi,
+			}
 		else
 			local what = EventCodec.CHARGE_WHAT[buffer.readu8(b, o + 2)]
 			if what == nil then

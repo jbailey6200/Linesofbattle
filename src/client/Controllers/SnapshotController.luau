@@ -165,6 +165,17 @@ local function onEvents(b: buffer)
 					t.z + meta.originZ
 				)
 			end
+		elseif rec.kind == "Canister" then
+			local t = lastPoses[rec.to]
+			if t then
+				-- A flash and a cone of smoke toward the target; canister kills fall, no ragdoll.
+				controllers.VfxController.cannon(
+					rec.gx + meta.originX,
+					rec.gz + meta.originZ,
+					t.x + meta.originX,
+					t.z + meta.originZ
+				)
+			end
 		elseif rec.kind == "Charge" then
 			controllers.LabelController.charge(rec)
 		elseif rec.kind == "MoraleState" then

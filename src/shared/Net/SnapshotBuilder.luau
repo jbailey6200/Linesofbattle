@@ -49,7 +49,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 	local balance = state.balance
 	local fired: { [number]: boolean } = {}
 	for _, e in state.events do
-		if e.kind == "Volley" or e.kind == "RoundShot" or e.kind == "Shell" then
+		if e.kind == "Volley" or e.kind == "RoundShot" or e.kind == "Shell" or e.kind == "Canister" then
 			fired[e.from] = true
 		end
 	end
@@ -122,6 +122,19 @@ function SnapshotBuilder.events(state: BattleState, opts: Options): EventCodec.B
 			table.insert(
 				records,
 				{ kind = "Formation", regiment = e.regiment, formation = e.formation, auto = e.auto } :: any
+			)
+		elseif e.kind == "Canister" then
+			table.insert(
+				records,
+				{
+					kind = "Canister",
+					from = e.from,
+					to = e.to,
+					hits = e.hits,
+					gx = e.gx - opts.originX,
+					gz = e.gz - opts.originZ,
+					heading = e.heading,
+				} :: any
 			)
 		elseif e.kind == "Charge" and e.what ~= "refused" then
 			table.insert(records, { kind = "Charge", regiment = e.regiment, target = e.target, what = e.what } :: any)

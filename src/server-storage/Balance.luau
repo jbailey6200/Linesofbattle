@@ -104,6 +104,16 @@ local Balance = {
 		minRange = 30,
 	},
 
+	canister = { -- 7.4, 7B.15: guns switch to it on their own inside 120 studs
+		range = 120,
+		coneDeg = 30, -- full cone
+		balls = 40, -- per gun: binomial(40, p × falloff)
+		p = 0.05,
+		nearRange = 20, -- full strength at or inside this
+		farFalloff = 0.25, -- at 120 studs
+		flank = 1.3, -- into the flank or rear
+	},
+
 	shell = {
 		radius = 6,
 		killChance = 0.25,

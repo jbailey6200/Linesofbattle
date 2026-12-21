@@ -1,7 +1,8 @@
 --!strict
 --[[
 	Artillery: step 6 of the tick (bible 7.4, 7B.5, 7B.15, 7B.23). Each crewed gun fires on its own:
-	round shot every 15 s (30 to 400 studs), howitzer shells every 20 s (80 to 400 studs), inside the
+	round shot every 15 s (30 to 400 studs), switching to canister inside 120 studs with a clear
+	line (a reverse slope stops canister: the ball still skips over), howitzer shells every 20 s (80 to 400 studs), inside the
 	gun's ±30° arc. Sight is checked from each gun.
 
 	- Round shot needs sight, except into a reverse slope (the target 10+ studs behind the crest that
@@ -125,6 +126,29 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 							local event: SimTypes.Event = { kind = "Shell", from = r.id, to = target.id, hits = kills }
 							table.insert(state.events, event)
 							r.gunReload[k] = balance.shell.reload
+						elseif d <= balance.canister.range and choice.killMult >= 1 then
+							-- Inside 120 studs with a clear line, the gun switches to canister (7B.15).
+							local blast = Combat.canister(gx, gz, target, state.rng, balance, extra)
+							local kills = 0
+							if blast then
+								kills = applyHits(state, r, target, blast.victims, {
+									kills = #blast.victims,
+									band = blast.band,
+									artillery = true,
+									cause = "canister",
+								}, dirX, dirZ)
+							end
+							local event: SimTypes.Event = {
+								kind = "Canister",
+								from = r.id,
+								to = target.id,
+								hits = kills,
+								gx = gx,
+								gz = gz,
+								heading = math.atan2(dirX, dirZ),
+							}
+							table.insert(state.events, event)
+							r.gunReload[k] = balance.roundShot.interval
 						else
 							local shot = Combat.roundShot(gx, gz, target, state.rng, balance, nil, extra)
 							if shot then

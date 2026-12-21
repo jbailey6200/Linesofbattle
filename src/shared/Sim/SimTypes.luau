@@ -94,7 +94,8 @@ export type Event =
 		heading: number, -- the ball's direction (facing convention)
 	}
 	| { kind: "Shell", from: number, to: number, hits: number }
-	| { kind: "Death", regiment: number, slot: number, cause: "volley" | "ball" | "shell" }
+	| { kind: "Death", regiment: number, slot: number, cause: "volley" | "ball" | "shell" | "canister" }
+	| { kind: "Canister", from: number, to: number, hits: number, gx: number, gz: number, heading: number }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
 	| { kind: "Charge", regiment: number, target: number, what: string } -- what: start, impact, braced, bounce, faltered, pursuit, end, refused
@@ -181,6 +182,15 @@ export type Balance = {
 		skipStart: number,
 		skipLength: number,
 		minRange: number,
+	},
+	canister: {
+		range: number,
+		coneDeg: number,
+		balls: number,
+		p: number,
+		nearRange: number,
+		farFalloff: number,
+		flank: number,
 	},
 	shell: { radius: number, killChance: number, maxKills: number, minRange: number, reload: number },
 	height: { hill: number, downhill: number, uphill: number, gunRange: number, gunAim: number },

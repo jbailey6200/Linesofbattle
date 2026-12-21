@@ -204,6 +204,66 @@ function Combat.roundShot(
 	}
 end
 
+-- Canister falloff by range (7.4): 1 at 20 studs or less, down to 0.25 at 120. Always deadlier closer.
+function Combat.canisterFalloff(range: number, balance: Balance): number
+	local c = balance.canister
+	if range <= c.nearRange then
+		return 1
+	end
+	local t = math.clamp((range - c.nearRange) / (c.range - c.nearRange), 0, 1)
+	return 1 + (c.farFalloff - 1) * t
+end
+
+export type CanisterResult = { victims: { number }, band: SimTypes.Band, range: number, expected: number }
+
+--[[
+	Canister (7.4, 7B.15): one gun's blast into a 30° cone, within 120 studs. It kills
+	binomial(40, 0.05 × falloff × killMult × flank) of the target's men inside the cone (×1.3 into a
+	flank or the rear), picked at random among them. Bearers are skipped while any soldier lives.
+	nil out of range.
+]]
+function Combat.canister(
+	gx: number,
+	gz: number,
+	target: Regiment,
+	rng: Rng,
+	balance: Balance,
+	extra: ShotExtra?
+): CanisterResult?
+	local c = balance.canister
+	local x: ShotExtra = extra or {}
+	local ax, az = RegimentSim.center(target)
+	local range = RegimentSim.distance(gx, gz, ax, az)
+	if range > c.range then
+		return nil
+	end
+	local band = Arcs.band(target, gx, gz, balance)
+	local heading = RegimentSim.headingTo(gx, gz, ax, az)
+	local half = math.rad(c.coneDeg / 2)
+	local positions = RegimentSim.worldPositions(target)
+	local inCone: { number } = {}
+	for _, slot in RegimentSim.hittableSlots(target) do -- bearers only once the soldiers are gone
+		local p = positions[slot]
+		if p and RegimentSim.distance(gx, gz, p.x, p.z) <= c.range then
+			local h = RegimentSim.headingTo(gx, gz, p.x, p.z)
+			if math.abs(RegimentSim.angleDiff(h, heading)) <= half then
+				table.insert(inCone, slot)
+			end
+		end
+	end
+	local p = c.p
+		* Combat.canisterFalloff(range, balance)
+		* (x.killMult or 1)
+		* (if band == "Front" then 1 else c.flank)
+	local n = 0
+	for _ = 1, c.balls do
+		if rng:next() < p then
+			n += 1
+		end
+	end
+	return { victims = pick(inCone, n, rng), band = band, range = range, expected = c.balls * p }
+end
+
 --[[
 	A howitzer shell (7B.15): lands at the aim point ± the aim error (sideways and in range), ignores
 	line of sight. Each living man within 6 studs of the burst dies with 0.25 (× killMult), nearest
