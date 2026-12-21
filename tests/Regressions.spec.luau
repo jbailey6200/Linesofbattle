@@ -201,5 +201,29 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(intoMelee).toBe(0)
 		end)
+		t.it("8. a spent regiment costs its tickets once and no longer pins the enemy in melee", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 2, math.pi), line(3, 2, 0, 120, math.pi) })
+			local r2 = s.regiments[2]
+			r2.breaks = 2
+			r2.morale = 5
+			s.regiments[3].holdFire = true
+			run(s, 1)
+			t.expect(r2.moraleState).toBe("Spent")
+			local afterSpent = s.tickets[2]
+			t.expect(afterSpent).toBe(500 - 40)
+			local volleys = 0
+			for _ = 1, 1200 do
+				for _, e in Battle.step(s) do
+					if e.kind == "Volley" and (e :: any).from == 1 then
+						volleys += 1
+					end
+				end
+			end
+			t.expect(s.inMelee[1]).toBe(nil)
+			t.expect(r2.strength).toBe(80) -- nobody kills the spent men
+			-- Every ticket lost since is a man of regiment 3, the one still fighting.
+			t.expect(afterSpent - s.tickets[2]).toBe(80 - s.regiments[3].strength)
+			t.expect(volleys).toBeGreaterThan(5)
+		end)
 	end)
 end

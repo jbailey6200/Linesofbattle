@@ -107,7 +107,9 @@ local function applyHits(
 			table.insert(state.events, event)
 		end
 	end
-	state.tickets[target.side] = math.max(0, state.tickets[target.side] - kills)
+	if not target.spentCounted then -- a spent regiment's men were already charged at half (7.6)
+		state.tickets[target.side] = math.max(0, state.tickets[target.side] - kills)
+	end
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)
 		* Disorder.morale(target, state.time, state.balance)
@@ -178,7 +180,9 @@ local function markContacts(state: BattleState)
 	for i = 1, #list do
 		for j = i + 1, #list do
 			local a, b = list[i], list[j]
-			if a.side ~= b.side and Melee.inContact(a, b, state.balance) then
+			-- A spent regiment is out of the fight: it neither holds nor is held in melee (7.5).
+			local fighting = a.moraleState ~= "Spent" and b.moraleState ~= "Spent"
+			if fighting and a.side ~= b.side and Melee.inContact(a, b, state.balance) then
 				inMelee[a.id] = true
 				inMelee[b.id] = true
 				sides[a.id] = sides[a.id] or {}

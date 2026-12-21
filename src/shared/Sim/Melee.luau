@@ -178,7 +178,8 @@ function Melee.step(state: BattleState, applyHits: ApplyHits)
 		local a = list[i]
 		for j = i + 1, #list do
 			local b = list[j]
-			if a.side ~= b.side and Melee.inContact(a, b, balance) then
+			local spent = a.moraleState == "Spent" or b.moraleState == "Spent" -- out of the fight
+			if not spent and a.side ~= b.side and Melee.inContact(a, b, balance) then
 				-- A pursuing cavalry regiment strikes in Charge.step instead (at ×2).
 				local function pursuing(r: Regiment): boolean
 					return r.charge ~= nil and (r.charge :: SimTypes.ChargeState).phase == "Pursuit"
