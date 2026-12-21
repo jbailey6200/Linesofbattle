@@ -7,6 +7,8 @@ local Disorder = require("../src/shared/Sim/Disorder")
 local InputMachine = require("../src/client/Input/InputMachine")
 local Interpolation = require("../src/shared/Net/Interpolation")
 local Melee = require("../src/shared/Sim/Melee")
+local SnapshotBuilder = require("../src/shared/Net/SnapshotBuilder")
+local SnapshotCodec = require("../src/shared/Net/SnapshotCodec")
 local Morale = require("../src/shared/Sim/Morale")
 local Fixtures = require("./lib/Fixtures")
 local Grid = require("../src/shared/Sim/Grid")
@@ -412,6 +414,24 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(#s.clouds).toBeGreaterThan(0)
 			t.expect(s.clouds[1].halfWidth * 2).toBeLessThan(8 * 2.5 + 0.01)
+		end)
+		t.it("G3g. snapshots carry Follow and Hold facing, so the bar shows the server's state", function()
+			local s = battle({ line(1, 1, 0, 0, 0) })
+			local opts = { battleId = 1, originX = -1600, originZ = -1600 }
+			local F = SnapshotCodec.FLAGS
+			local function flags(): number
+				local snap = SnapshotCodec.decode(SnapshotCodec.encode(SnapshotBuilder.snapshot(s, opts)), 1, false)
+				return (snap :: any).regiments[1].flags
+			end
+			t.expect(bit32.band(flags(), F.following)).toBe(0)
+			Battle.order(s, 1, { kind = "Follow", on = true })
+			Battle.order(s, 1, { kind = "HoldFacing", on = true })
+			run(s, 1)
+			t.expect(bit32.band(flags(), F.following) ~= 0).toBe(true)
+			t.expect(bit32.band(flags(), F.holdFacing) ~= 0).toBe(true)
+			Battle.order(s, 1, { kind = "Halt" }) -- the server ends Follow on its own: the flag follows
+			run(s, 1)
+			t.expect(bit32.band(flags(), F.following)).toBe(0)
 		end)
 	end)
 end

@@ -42,6 +42,15 @@ local function flagsOf(r: Regiment, firedThisTick: boolean, now: number): number
 	if r.braced then
 		flags = bit32.bor(flags, F.braced)
 	end
+	if r.following then
+		flags = bit32.bor(flags, F.following)
+	end
+	if r.holdFacing then
+		flags = bit32.bor(flags, F.holdFacing)
+	end
+	if r.formingTo ~= nil then
+		flags = bit32.bor(flags, F.changingFormation)
+	end
 	return flags
 end
 

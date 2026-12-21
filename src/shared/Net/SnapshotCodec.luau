@@ -42,6 +42,8 @@ SnapshotCodec.FLAGS = table.freeze({
 	garrisoned = 0x0400,
 	changingFormation = 0x0800,
 	autoColumn = 0x1000,
+	following = 0x2000, -- Follow mode (the context bar shows the server's state)
+	holdFacing = 0x4000,
 })
 
 export type RegimentSnap = {

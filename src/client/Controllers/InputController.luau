@@ -169,7 +169,9 @@ local function send(order: { [string]: any })
 	elseif kind == "FireMode" then
 		wire.arg = if order.holdFire then 1 else 0
 	elseif kind == "Follow" then
-		following = not following
+		local pose = ownPose()
+		local on = pose ~= nil and bit32.band(pose.flags, SnapshotCodec.FLAGS.following) ~= 0
+		following = not on -- toggle from the server's state
 		wire.arg = if following then 1 else 0
 	elseif kind == "Formation" then
 		if order.formation == nil then
@@ -239,8 +241,9 @@ function InputController.view(): ContextBar.View?
 		role = entry.role or "Line",
 		formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line",
 		holdFire = bit32.band(pose.flags, SnapshotCodec.FLAGS.holdFire) ~= 0,
-		following = following,
-		holdFacing = holdFacing,
+		-- The server's state, not a local toggle (a refused or overridden order showed wrongly).
+		following = bit32.band(pose.flags, SnapshotCodec.FLAGS.following) ~= 0,
+		holdFacing = bit32.band(pose.flags, SnapshotCodec.FLAGS.holdFacing) ~= 0,
 		chargeArmed = m.chargeArmed,
 		waypointArmed = m.waypointArmed,
 		canOrder = morale ~= "Broken" and morale ~= "Spent" and pose.strength > 0,
