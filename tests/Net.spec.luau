@@ -102,9 +102,20 @@ return function(t: TestKit.Kit)
 				battleId = 3,
 				tick = 1234,
 				records = {
-					{ kind = "Death", regiment = 4, slot = 81 },
+					{ kind = "Death", regiment = 4, slot = 81, cause = "ball" },
 					{ kind = "Volley", from = 1, to = 9, hits = 7 },
-					{ kind = "RoundShot", from = 2, to = 10, hits = 3, raking = true },
+					{
+						kind = "RoundShot",
+						from = 2,
+						to = 10,
+						hits = 3,
+						raking = true,
+						gx = 812.5,
+						gz = 1033.25,
+						sx = 1100,
+						sz = 1250,
+						heading = 64 / 256 * 2 * math.pi,
+					},
 					{ kind = "Shell", from = 2, to = 11, hits = 5 },
 					{ kind = "MoraleState", regiment = 9, state = "Broken" },
 					{ kind = "Formation", regiment = 5, formation = "Column", auto = true },
@@ -132,8 +143,11 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it("rejects truncated and unknown records", function()
-			local b =
-				EventCodec.encode({ battleId = 1, tick = 1, records = { { kind = "Death", regiment = 1, slot = 2 } } })
+			local b = EventCodec.encode({
+				battleId = 1,
+				tick = 1,
+				records = { { kind = "Death", regiment = 1, slot = 2, cause = "volley" } },
+			})
 			local cut = buffer.create(buffer.len(b) - 1)
 			buffer.copy(cut, 0, b, 0, buffer.len(cut))
 			t.expect(EventCodec.decode(cut)).toBe(nil)

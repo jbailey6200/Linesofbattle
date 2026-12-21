@@ -62,9 +62,20 @@ export type Regiment = {
 
 export type Event =
 	{ kind: "Volley", from: number, to: number, hits: number, shooters: number }
-	| { kind: "RoundShot", from: number, to: number, hits: number, raking: boolean }
+	| {
+		kind: "RoundShot",
+		from: number,
+		to: number,
+		hits: number,
+		raking: boolean,
+		gx: number, -- the gun
+		gz: number,
+		sx: number, -- where the ball first grazes
+		sz: number,
+		heading: number, -- the ball's direction (facing convention)
+	}
 	| { kind: "Shell", from: number, to: number, hits: number }
-	| { kind: "Death", regiment: number, slot: number }
+	| { kind: "Death", regiment: number, slot: number, cause: "volley" | "ball" | "shell" }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
 

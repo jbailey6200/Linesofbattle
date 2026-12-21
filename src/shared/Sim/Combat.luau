@@ -38,7 +38,16 @@ export type VolleyResult = {
 	range: number,
 }
 
-export type ShotResult = { victims: { number }, raking: boolean, band: SimTypes.Band }
+-- The ball's path (for clients that draw it): it grazes at (grazeX, grazeZ) and runs along (dirX, dirZ).
+export type ShotResult = {
+	victims: { number },
+	raking: boolean,
+	band: SimTypes.Band,
+	grazeX: number,
+	grazeZ: number,
+	dirX: number,
+	dirZ: number,
+}
 
 -- Extra round-shot and shell inputs: range (a gun on a hill reaches 20% further), aim error
 -- multiplier (a hill: ×0.7), kill chance multiplier (reverse slope ×0.3, dead ground shells ×0.7).
@@ -180,7 +189,15 @@ function Combat.roundShot(
 	local limit = math.cos(rs.rakingDeg * math.pi / 180)
 	local fx, fz = RegimentSim.forward(target.facing)
 	local raking = alongFront >= limit or (target.formation == "Column" and math.abs(dx * fx + dz * fz) >= limit)
-	return { victims = victims, raking = raking, band = Arcs.band(target, gx, gz, balance) }
+	return {
+		victims = victims,
+		raking = raking,
+		band = Arcs.band(target, gx, gz, balance),
+		grazeX = sx,
+		grazeZ = sz,
+		dirX = dx,
+		dirZ = dz,
+	}
 end
 
 --[[

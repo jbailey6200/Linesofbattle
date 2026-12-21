@@ -2,9 +2,10 @@
 --[[
 	EventCodec (bible 6.1 BattleEvent, 6.2): the reliable per-tick batch of battle events, as a buffer.
 	Header: battleId u8, tick u16, count u16. Then `count` records, each kind u8 + a fixed payload:
-	  1 Death       regiment u8, slot u8
+	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell)
 	  2 Volley      from u8, to u8, hits u8
-	  3 RoundShot   from u8, to u8, hits u8, raking u8
+	  3 RoundShot   from u8, to u8, hits u8, raking u8, gun x u16, z u16, graze x u16, z u16 (0.05-stud
+	                steps from the map origin), heading u8 (256 steps): enough to draw the ball's path
 	  4 Shell       from u8, to u8, hits u8
 	  5 MoraleState regiment u8, state u8 (index into SnapshotCodec.MORALE_STATES)
 	  6 Formation   regiment u8, formation u8 (index into SnapshotCodec.FORMATIONS), auto u8
@@ -17,9 +18,20 @@ local SnapshotCodec = require("./SnapshotCodec")
 local EventCodec = {}
 
 export type Record =
-	{ kind: "Death", regiment: number, slot: number }
+	{ kind: "Death", regiment: number, slot: number, cause: string }
 	| { kind: "Volley", from: number, to: number, hits: number }
-	| { kind: "RoundShot", from: number, to: number, hits: number, raking: boolean }
+	| {
+		kind: "RoundShot",
+		from: number,
+		to: number,
+		hits: number,
+		raking: boolean,
+		gx: number,
+		gz: number,
+		sx: number,
+		sz: number,
+		heading: number,
+	}
 	| { kind: "Shell", from: number, to: number, hits: number }
 	| { kind: "MoraleState", regiment: number, state: string }
 	| { kind: "Formation", regiment: number, formation: string, auto: boolean }
@@ -29,7 +41,13 @@ export type Batch = { battleId: number, tick: number, records: { Record } }
 
 local KIND_IDS: { [string]: number } =
 	{ Death = 1, Volley = 2, RoundShot = 3, Shell = 4, MoraleState = 5, Formation = 6, Tickets = 7 }
-local PAYLOAD: { number } = { 2, 3, 4, 3, 2, 3, 4 } -- bytes after the kind byte, by kind id
+local PAYLOAD: { number } = { 3, 3, 13, 3, 2, 3, 4 } -- bytes after the kind byte, by kind id
+local CAUSES: { string } = { "volley", "ball", "shell" }
+local STEP = SnapshotCodec.POSITION_STEP
+
+local function pos(v: number): number
+	return math.clamp(math.round(v / STEP), 0, 65535)
+end
 
 local HEADER = 5
 
@@ -53,6 +71,7 @@ function EventCodec.encode(batch: Batch): buffer
 		if r.kind == "Death" then
 			buffer.writeu8(b, o, r.regiment)
 			buffer.writeu8(b, o + 1, r.slot)
+			buffer.writeu8(b, o + 2, (table.find(CAUSES, r.cause) or 1) - 1)
 		elseif r.kind == "Volley" or r.kind == "Shell" then
 			buffer.writeu8(b, o, r.from)
 			buffer.writeu8(b, o + 1, r.to)
@@ -62,6 +81,11 @@ function EventCodec.encode(batch: Batch): buffer
 			buffer.writeu8(b, o + 1, r.to)
 			buffer.writeu8(b, o + 2, math.min(r.hits, 255))
 			buffer.writeu8(b, o + 3, if r.raking then 1 else 0)
+			buffer.writeu16(b, o + 4, pos(r.gx))
+			buffer.writeu16(b, o + 6, pos(r.gz))
+			buffer.writeu16(b, o + 8, pos(r.sx))
+			buffer.writeu16(b, o + 10, pos(r.sz))
+			buffer.writeu8(b, o + 12, math.round((r.heading % (2 * math.pi)) / (2 * math.pi) * 256) % 256)
 		elseif r.kind == "MoraleState" then
 			buffer.writeu8(b, o, r.regiment)
 			buffer.writeu8(b, o + 1, indexOf(SnapshotCodec.MORALE_STATES, r.state))
@@ -98,7 +122,11 @@ function EventCodec.decode(b: buffer): Batch?
 		o += 1
 		local rec: any
 		if kind == 1 then
-			rec = { kind = "Death", regiment = buffer.readu8(b, o), slot = buffer.readu8(b, o + 1) }
+			local cause = CAUSES[buffer.readu8(b, o + 2) + 1]
+			if cause == nil then
+				return nil
+			end
+			rec = { kind = "Death", regiment = buffer.readu8(b, o), slot = buffer.readu8(b, o + 1), cause = cause }
 		elseif kind == 2 then
 			rec = {
 				kind = "Volley",
@@ -113,6 +141,11 @@ function EventCodec.decode(b: buffer): Batch?
 				to = buffer.readu8(b, o + 1),
 				hits = buffer.readu8(b, o + 2),
 				raking = buffer.readu8(b, o + 3) == 1,
+				gx = buffer.readu16(b, o + 4) * STEP,
+				gz = buffer.readu16(b, o + 6) * STEP,
+				sx = buffer.readu16(b, o + 8) * STEP,
+				sz = buffer.readu16(b, o + 10) * STEP,
+				heading = buffer.readu8(b, o + 12) / 256 * 2 * math.pi,
 			}
 		elseif kind == 4 then
 			rec = {

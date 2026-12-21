@@ -120,6 +120,7 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 								kills = #victims,
 								band = band,
 								artillery = true,
+								cause = "shell",
 							}, dirX, dirZ)
 							local event: SimTypes.Event = { kind = "Shell", from = r.id, to = target.id, hits = kills }
 							table.insert(state.events, event)
@@ -132,6 +133,7 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 									band = shot.band,
 									artillery = true,
 									raking = shot.raking,
+									cause = "ball",
 								}, dirX, dirZ)
 								local event: SimTypes.Event = {
 									kind = "RoundShot",
@@ -139,6 +141,11 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 									to = target.id,
 									hits = kills,
 									raking = shot.raking,
+									gx = gx,
+									gz = gz,
+									sx = shot.grazeX,
+									sz = shot.grazeZ,
+									heading = math.atan2(shot.dirX, shot.dirZ),
 								}
 								table.insert(state.events, event)
 							end
