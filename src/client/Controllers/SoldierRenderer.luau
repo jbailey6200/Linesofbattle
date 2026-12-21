@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local Poses = require(script.Parent.Parent.Render.Poses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local SoldierFactory = require(script.Parent.SoldierFactory)
@@ -23,7 +24,7 @@ local SoldierRenderer = {}
 local NEAR, MID = 120, 350
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
-local STEP_HZ = 1.6
+local RELOAD_SECONDS = 20 -- musket reload (display copy of Balance.weapons.musket.reload)
 -- Cannonball ragdolls (cosmetic): near/mid LOD only, at most 16 at once on PC (8 on phones), frozen
 -- after 6 s or when a newer one needs the slot, oldest first.
 local RAGDOLL_CAP_PC, RAGDOLL_CAP_PHONE = 16, 8
@@ -160,7 +161,6 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	local camera = workspace.CurrentCamera
 	local camPos = camera.CFrame.Position
 	local nearLeft = nearBudget()
-	local swingAngle = math.sin(clock * STEP_HZ * math.pi) * 0.5
 	local moved = 0
 	for _, v in views do
 		local pose = poses[v.id]
@@ -187,10 +187,32 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			local interval = if dist < NEAR then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
 			if visible and clock >= v.nextUpdate then
 				v.nextUpdate = clock + interval
-				local marching = pose.speed > 0
-				local swing: number? = if dist < NEAR then (if marching then swingAngle else 0) else nil
+				local F = SnapshotCodec.FLAGS
+				if bit32.btest(pose.flags, F.firing) then
+					v.firedAt = clock
+				end
+				local poseName = Poses.choose({
+					charging = bit32.btest(pose.flags, F.charging),
+					firedAgo = clock - v.firedAt,
+					reloadPhase = pose.reloadPhase or 255,
+					marching = pose.speed > 0,
+					holdFire = bit32.btest(pose.flags, F.holdFire),
+					hasTarget = pose.targetId ~= 0,
+				})
+				local span = if poseName == "reload" then RELOAD_SECONDS else nil
 				local m
-				m, nearLeft = RegimentView.update(v, x, z, pose.facing, clock, swing, nearLeft, partsList, cframeList)
+				m, nearLeft = RegimentView.update(
+					v,
+					x,
+					z,
+					pose.facing,
+					clock,
+					if dist < NEAR then poseName else nil,
+					span,
+					nearLeft,
+					partsList,
+					cframeList
+				)
 				moved += m
 			end
 		end

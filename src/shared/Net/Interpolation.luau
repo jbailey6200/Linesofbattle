@@ -23,6 +23,7 @@ export type Pose = {
 	flags: number,
 	speed: number,
 	targetId: number,
+	reloadPhase: number,
 }
 
 local function lerpAngle(a: number, b: number, t: number): number
@@ -49,6 +50,7 @@ local function pose(r: SnapshotCodec.RegimentSnap, x: number, z: number, facing:
 		flags = r.flags,
 		speed = r.speed,
 		targetId = r.targetId,
+		reloadPhase = r.reloadPhase,
 	}
 end
 

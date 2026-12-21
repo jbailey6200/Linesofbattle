@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local Poses = require(script.Parent.Poses)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 
@@ -32,6 +33,7 @@ export type View = {
 	lastX: number,
 	lastZ: number,
 	lastFacing: number,
+	firedAt: number, -- client clock of the last volley seen in the snapshot flags
 	from: { Vector2 },
 	to: { Vector2 },
 	easeStart: number,
@@ -60,6 +62,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		lastX = 0,
 		lastZ = 0,
 		lastFacing = 0,
+		firedAt = -math.huge,
 		from = {},
 		to = {},
 		easeStart = -math.huge,
@@ -100,7 +103,8 @@ end
 
 --[[
 	Queues this regiment's soldiers for the frame's BulkMoveTo. (x, z) is the front center in world
-	studs. swing is the march angle for posed soldiers; nearLeft is how many more may be posed.
+	studs. pose names the pose for near soldiers (nil: not posed this frame), span stretches it (the
+	reload time); nearLeft is how many more may be posed.
 	Returns (rigs moved, nearLeft).
 ]]
 function RegimentView.update(
@@ -109,7 +113,8 @@ function RegimentView.update(
 	z: number,
 	facing: number,
 	now: number,
-	swing: number?,
+	pose: string?,
+	span: number?,
 	nearLeft: number,
 	parts: { BasePart },
 	cframes: { CFrame }
@@ -133,13 +138,13 @@ function RegimentView.update(
 			table.insert(parts, rig.root)
 			table.insert(cframes, cf)
 			moved += 1
-			if swing ~= nil and nearLeft > 0 then
+			if pose ~= nil and nearLeft > 0 then
 				nearLeft -= 1
-				local s = if i % 2 == 0 then swing else -swing
-				rig.joints[1].Transform = CFrame.Angles(0, 0, s * 0.6)
-				rig.joints[2].Transform = CFrame.Angles(0, 0, s * 0.6)
-				rig.joints[3].Transform = CFrame.Angles(0, 0, -s)
-				rig.joints[4].Transform = CFrame.Angles(0, 0, -s)
+				local a = Poses.sample(pose, now, i, span)
+				rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
+				rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
+				rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)
+				rig.joints[4].Transform = CFrame.Angles(0, 0, a.lh)
 			end
 		elseif not view.fallen[i] and not view.pending[i] then
 			view.fallen[i] = true
