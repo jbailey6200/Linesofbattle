@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    name: Lint, format, types, tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools (Rokit, pinned in rokit.toml)
+        uses: CompeyDev/setup-rokit@v0.2.2
+        with:
+          version: v1.2.0
+          cache: "true"
+
+      - name: Install packages
+        run: wally install
+
+      - name: Lint (Selene)
+        run: selene src tools/perftest
+
+      - name: Format check (StyLua)
+        run: stylua --check src tests tools
+
+      - name: Tests (Lune)
+        run: lune run tests/run
+
+      - name: Build game place
+        run: rojo build default.project.json -o build/game.rbxl
+
+      - name: Build perf test place
+        run: rojo build tools/perftest/default.project.json -o build/perftest.rbxl
+
+      - name: Type check (luau-lsp)
+        run: |
+          curl -sSLo globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+          rojo sourcemap default.project.json -o sourcemap.json
+          luau-lsp analyze --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src
+          cd tools/perftest
+          rojo sourcemap default.project.json -o sourcemap.json
+          luau-lsp analyze --sourcemap=sourcemap.json --definitions=../../globalTypes.d.luau src
+
+      - name: Upload places
+        uses: actions/upload-artifact@v4
+        with:
+          name: places
+          path: build/*.rbxl
+          retention-days: 7
