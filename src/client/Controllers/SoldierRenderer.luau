@@ -137,14 +137,24 @@ function SoldierRenderer.clear()
 	table.clear(byId)
 end
 
+-- Bumped on every start: warm() yields, and a second BattleStart (a join right at the start gets
+-- the broadcast and its own copy) must not let the first one add its views too.
+local generation = 0
+
 -- Builds the views for a new battle's roster ({ id, side, slots }).
 function SoldierRenderer.battleStarted(roster: { { id: number, side: number, slots: number } })
+	generation += 1
+	local mine = generation
 	SoldierRenderer.clear()
 	local total = 0
 	for _, r in roster do
 		total += r.slots
 	end
 	SoldierFactory.warm(total)
+	if mine ~= generation then
+		return -- a newer start took over while the rigs were warming
+	end
+	SoldierRenderer.clear()
 	for _, r in roster do
 		local v = RegimentView.new(r.id, r.side, r.slots)
 		table.insert(views, v)
