@@ -1,0 +1,27 @@
+# Wally packages (rebuilt by `wally install`)
+Packages/
+ServerPackages/
+DevPackages/
+
+# Studio and Rojo build output
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+sourcemap.json
+build/
+
+# Editors and OS
+.vs/
+.vscode/*.log
+.DS_Store
+Thumbs.db
+
+# Secrets (never commit)
+.env
+*.env
+.rokit/auth.toml
+
+# Selene's downloaded standard library
+roblox.yml
