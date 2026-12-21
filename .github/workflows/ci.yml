@@ -32,7 +32,9 @@ jobs:
         run: lune run tests/run
 
       - name: Build game place
-        run: rojo build default.project.json -o build/game.rbxl
+        run: |
+          mkdir -p build
+          rojo build default.project.json -o build/game.rbxl
 
       - name: Build perf test place
         run: rojo build tools/perftest/default.project.json -o build/perftest.rbxl
