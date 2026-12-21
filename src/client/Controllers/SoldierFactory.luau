@@ -25,7 +25,10 @@ local SoldierFactory = {}
 SoldierFactory.DETAIL = true
 local SIDE_HATS = { "hat_tricorne", "hat_shako_stovepipe" }
 local BEARER_HAT = "hat_bicorne_athwart"
-local COAT = "coat_borodino_line"
+-- Coat cuts from the uniform packs (docs/asset-intake-results.md). Until the customizer (9B) picks
+-- one per regiment, each side wears its own cut so the two read apart at a glance.
+SoldierFactory.COATS = table.freeze({ "coat_borodino_line", "coat_austrian_line", "coat_swiss_line", "coat_grenadier" })
+local SIDE_COATS = { "coat_borodino_line", "coat_austrian_line" }
 
 export type Look = { coat: Color3, trousers: Color3, facings: Color3 }
 export type Rig = {
@@ -236,7 +239,7 @@ local function clearDetail(rig: Rig)
 end
 
 -- Coat pieces and a hat on a rig (replaces any it already wears).
-function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string)
+function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coatName: string?)
 	clearDetail(rig)
 	local holder = Instance.new("Model")
 	holder.Name = "Detail"
@@ -245,7 +248,7 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string)
 	for _, p in rig.parts do
 		byName[p.Name] = p
 	end
-	local coat = asset("Coats", COAT)
+	local coat = asset("Coats", coatName or SIDE_COATS[1])
 	if coat then
 		local main = mainColour(coat)
 		for _, limb in coat:GetChildren() do
@@ -293,7 +296,12 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		end
 	end
 	if SoldierFactory.DETAIL then
-		SoldierFactory.attachDetail(rig, look, if bearer then BEARER_HAT else SIDE_HATS[side or 1] or SIDE_HATS[1])
+		SoldierFactory.attachDetail(
+			rig,
+			look,
+			if bearer then BEARER_HAT else SIDE_HATS[side or 1] or SIDE_HATS[1],
+			SIDE_COATS[side or 1] or SIDE_COATS[1]
+		)
 	end
 end
 

@@ -1,0 +1,15 @@
+{
+	"name": "Intake",
+	"tree": {
+		"$className": "DataModel",
+		"ServerStorage": {
+			"$className": "ServerStorage",
+			"IntakeInbox": { "$className": "Folder" },
+			"IntakeOut": { "$className": "Folder" }
+		},
+		"Workspace": {
+			"$className": "Workspace",
+			"$properties": { "StreamingEnabled": false }
+		}
+	}
+}

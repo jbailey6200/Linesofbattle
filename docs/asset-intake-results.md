@@ -70,3 +70,32 @@ Both files load in a Rojo build: `ReplicatedStorage.Assets.Horses.horse_basic` a
 **The EddieOff1c1al packs have no Shirt or Pants at all.** Each figure is an R6 rig with 3D mesh pieces (coat skirts, lapels, belts, cuffs, gaiters) and textured sub-models welded on its limbs: 5,756 MeshParts and 13,044 Textures for 191 figures, about 30 pieces a figure. So the bible's 9B.3 plan (tinted classic shirt templates) doesn't apply to them; see D26.
 
 Triangle counts can't be read in Studio for meshes we don't own (EditableMesh refuses them), so the hat numbers above are the store's.
+
+## Second intake, 2026-12-21 (Jeremy now owns the packs)
+
+`InsertService:LoadAsset` now loads 4 of the 48 candidates: the four EddieOff1c1al uniform packs
+(10949899913 as before, plus 11326199539, 12488727148, 11780670985). The horses, muskets and hats
+still refuse ("no permission"). The three new packs went through intake in a local place built from
+`tools/intake/place.project.json` (`build/intake.rbxl`), with `tools/intake/coatpieces.luau` and
+`tools/intake/extract.luau`.
+
+| Pack | Figures | Scripts | Looks (torso colour signature × count) |
+|---|---|---|---|
+| 11326199539 Irish & Swiss | 30 | 0 | 6 looks: white/maroon/black ×8, white/maroon/grey ×4, white/green/orange ×7, green/white/orange ×5, white/green ×3, white/maroon ×3 |
+| 12488727148 Austrian | 23 | 0 | 16 looks, 1-3 figures each (white coats with gold, bronze or green; black; brown) |
+| 11780670985 Grenadiers | 119 | 0 | 7 looks: white/black/bronze ×72, white/black/grey ×36, 4 others |
+
+The figures are anchored NPCs: their coat pieces sit under each limb part with no welds, so each
+coat is every part under the Torso, arms and legs (the head is left out; parts over 3.2 studs
+would be kit, none were found), stored relative to its limb like `coat_borodino_line`.
+
+| Saved | From | Pieces | Notes |
+|---|---|---|---|
+| `Assets/Coats/coat_swiss_line.rbxm` | 11326199539 | 19 (torso 7, arms 3+3, legs 3+3) | the first white/maroon/black figure |
+| `Assets/Coats/coat_austrian_line.rbxm` | 12488727148 | 32 (torso 16, arms 2+2, legs 6+6) | the first white/gold/bronze figure; worn by side 2 for now |
+| `Assets/Coats/coat_grenadier.rbxm` | 11780670985 | 39 (torso 17, arms 6+6, legs 5+5) | the most common figure (72 of 119); its grenadier cap is on the head and wasn't taken |
+
+Every saved MeshPart keeps its MeshId (checked with Lune), and every file has 0 scripts and the
+SourceAssetId, Creator and Licence attributes. The coat's main colour is re-tinted to the side's
+coat colour, as before (D26). Part cost: up to 39 more parts a soldier for the grenadier coat, so
+these stay on near soldiers only once the phone numbers say so.
