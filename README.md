@@ -7,7 +7,7 @@ Roblox line-infantry battles, 8 v 8 regiments with AI filling empty slots. Worki
 
 ## Setup
 
-1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit install` in this folder (Rojo, Wally, Selene, StyLua, Lune, luau-lsp).
+1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit install` in this folder (Rojo, Wally, Selene, StyLua, Lune, luau-lsp). Install the matching Studio plugin with `rojo plugin install`.
 2. `wally install` to fetch packages into `Packages/` and `ServerPackages/`.
 3. `rojo serve` and connect from Studio with the Rojo plugin. Rojo is the source of truth for code: never edit scripts in Studio.
 
