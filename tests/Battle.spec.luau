@@ -112,6 +112,17 @@ return function(t: TestKit.Kit)
 			t.expect(col.z).toBeNear(10.4, 1e-6)
 		end)
 
+		t.it("turns in place toward a point nearer than its frontage, and gets there (no orbiting)", function()
+			local line = Fixtures.regiment(1, 1, 0, 0, 0)
+			Movement.order(line, 40, 40)
+			for _ = 1, 300 do
+				Movement.step(line, B.tickSeconds, B)
+			end
+			t.expect(line.move).toBe(nil)
+			t.expect(line.x).toBeNear(40)
+			t.expect(line.z).toBeNear(40)
+		end)
+
 		t.it("wheels a Line about its inside end at 15°/s before a turn of more than 30°", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
 			Movement.order(line, 100, -40) -- well to the right: wheel on the right end

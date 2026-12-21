@@ -1,0 +1,264 @@
+--!strict
+local Battle = require("../src/shared/Sim/Battle")
+local Disorder = require("../src/shared/Sim/Disorder")
+local Fixtures = require("./lib/Fixtures")
+local Melee = require("../src/shared/Sim/Melee")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local TestKit = require("./lib/TestKit")
+
+local B = Fixtures.balance
+
+type Spec = RegimentSim.Spec
+
+local function battle(specs: { Spec }, seed: number?): any
+	return Battle.new({ seed = seed or 1, balance = B, regiments = specs })
+end
+
+-- Steps until `pred` holds (or `limit` ticks); returns the charge events seen.
+local function run(state: any, ticks: number, pred: ((any) -> boolean)?): { [string]: number }
+	local seen: { [string]: number } = {}
+	for _ = 1, ticks do
+		for _, e in Battle.step(state) do
+			if e.kind == "Charge" then
+				seen[e.what] = (seen[e.what] or 0) + 1
+			end
+		end
+		if pred and pred(state) then
+			break
+		end
+	end
+	return seen
+end
+
+local function cavalryAt(z: number, facing: number?): Spec
+	return { id = 1, side = 1, role = "Cavalry", strength = 40, x = 0, z = z, facing = facing or 0 }
+end
+
+local function lineAt(z: number, facing: number, extra: { [string]: any }?): Spec
+	local s: { [string]: any } = { id = 2, side = 2, strength = 80, x = 0, z = z, facing = facing }
+	for k, v in extra or {} do
+		s[k] = v
+	end
+	return s :: any
+end
+
+local function losses(state: any, id: number): number
+	local r = Battle.regiment(state, id) :: any
+	return r.startingStrength - r.strength
+end
+
+return function(t: TestKit.Kit)
+	t.describe("Cavalry charge (7B.10)", function()
+		t.it("hits a braced line frontally for about 8% × 0.7, then fights with the charge bonus", function()
+			local total = 0
+			for seed = 1, 20 do
+				local s = battle({ cavalryAt(0), lineAt(90, math.pi, { holdFire = true }) }, seed)
+				Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+				local seen = run(s, 60, function(st: any): boolean
+					return (Battle.regiment(st, 1) :: any).charge ~= nil
+						and (Battle.regiment(st, 1) :: any).charge.contactAt ~= nil
+				end)
+				t.expect(seen.start).toBe(1)
+				t.expect(seen.impact).toBe(1)
+				t.expect(seen.braced).toBe(1)
+				total += losses(s, 2)
+			end
+			-- 0.08 × 80 × 0.7 = 4.48 per charge on average.
+			t.expect(total / 20).toBeGreaterThan(3.4)
+			t.expect(total / 20).toBeLessThan(5.6)
+		end)
+
+		t.it("hits twice as hard from the rear, and an unbraced flank harder than a braced front", function()
+			local function avg(facing: number): number
+				local sum = 0
+				for seed = 1, 20 do
+					local s = battle({ cavalryAt(0), lineAt(90, facing, { holdFire = true }) }, seed)
+					Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+					run(s, 60, function(st: any): boolean
+						local c = (Battle.regiment(st, 1) :: any).charge
+						return c ~= nil and c.contactAt ~= nil
+					end)
+					sum += losses(s, 2)
+				end
+				return sum / 20
+			end
+			local front, rear = avg(math.pi), avg(0)
+			t.expect(rear).toBeGreaterThan(front * 2)
+			t.expect(rear).toBeGreaterThan(10) -- 0.08 × 80 × 2 = 12.8
+		end)
+
+		t.it("bounces off a square: volley and melee, disordered 8 s, back 40 studs", function()
+			local s = battle({ cavalryAt(0), lineAt(90, math.pi, { formation = "Square" }) })
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			local seen = run(s, 60, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).charge == nil and st.tick > 2
+			end)
+			t.expect(seen.bounce).toBe(1)
+			t.expect(seen.impact).toBe(nil)
+			local cav = Battle.regiment(s, 1) :: any
+			t.expect(Disorder.active(cav, s.time + 7)).toBe(true)
+			t.expect(cav.move ~= nil).toBe(true)
+			t.expect(losses(s, 1)).toBeGreaterThan(0)
+			t.expect(losses(s, 2)).toBeLessThan(4) -- the square barely suffers
+		end)
+
+		t.it("needs 30 studs of run-up and a target in range", function()
+			local close = battle({ cavalryAt(0), lineAt(20, math.pi) })
+			Battle.order(close, 1, { kind = "Charge", targetId = 2 })
+			t.expect(run(close, 2).refused).toBe(1)
+			local far = battle({ cavalryAt(0), lineAt(200, math.pi) })
+			Battle.order(far, 1, { kind = "Charge", targetId = 2 })
+			t.expect(run(far, 2).refused).toBe(1)
+		end)
+
+		t.it("is countercharged by cavalry with room, unless auto-countercharge is off", function()
+			local s = battle({
+				cavalryAt(0),
+				{ id = 2, side = 2, role = "Cavalry", strength = 40, x = 0, z = 100, facing = math.pi },
+			})
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 1)
+			t.expect((Battle.regiment(s, 2) :: any).charging).toBe(true)
+			local off = battle({
+				cavalryAt(0),
+				{ id = 2, side = 2, role = "Cavalry", strength = 40, x = 0, z = 100, facing = math.pi },
+			});
+			(Battle.regiment(off, 2) :: any).autoCountercharge = false
+			Battle.order(off, 1, { kind = "Charge", targetId = 2 })
+			run(off, 1)
+			t.expect((Battle.regiment(off, 2) :: any).charging).toBe(false)
+		end)
+
+		t.it("pursues a broken target for 6 s, then stops disordered 5 s; Halt recalls it early", function()
+			local s = battle({ cavalryAt(0), lineAt(90, math.pi, { holdFire = true }) })
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 60, function(st: any): boolean
+				local c = (Battle.regiment(st, 1) :: any).charge
+				return c ~= nil and c.contactAt ~= nil
+			end)
+			local target = Battle.regiment(s, 2) :: any
+			target.morale = 0
+			target.moraleState = "Broken"
+			local seen = run(s, 100, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).charge == nil
+			end)
+			t.expect(seen.pursuit).toBe(1)
+			t.expect(seen["end"]).toBe(1)
+			local cav = Battle.regiment(s, 1) :: any
+			t.expect(Disorder.active(cav, s.time + 4.5)).toBe(true)
+
+			local h = battle({ cavalryAt(0), lineAt(90, math.pi, { holdFire = true }) })
+			Battle.order(h, 1, { kind = "Charge", targetId = 2 })
+			run(h, 3)
+			Battle.order(h, 1, { kind = "Halt" })
+			run(h, 1)
+			t.expect((Battle.regiment(h, 1) :: any).charging).toBe(false)
+		end)
+	end)
+
+	t.describe("Infantry charge (7B.10)", function()
+		t.it("draws a reaction volley from a loaded target that isn't holding fire", function()
+			local function charger(): Spec
+				return { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0, holdFire = true } :: any
+			end
+			local open = battle({ charger(), lineAt(50, math.pi) });
+			(Battle.regiment(open, 2) :: any).reload = 0;
+			(Battle.regiment(open, 2) :: any).holdFire = false
+			Battle.order(open, 1, { kind = "Charge", targetId = 2 })
+			run(open, 1)
+			t.expect(losses(open, 1)).toBeGreaterThan(0)
+			local held = battle({ charger(), lineAt(50, math.pi) });
+			(Battle.regiment(held, 2) :: any).holdFire = true
+			Battle.order(held, 1, { kind = "Charge", targetId = 2 })
+			run(held, 1)
+			t.expect(losses(held, 1)).toBe(0)
+		end)
+
+		t.it("runs at 14 studs/s, needs the target within 60 studs, and falters 20 short if Shaken", function()
+			local s = battle({ { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 }, lineAt(55, math.pi) });
+			(Battle.regiment(s, 2) :: any).holdFire = true
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 11)
+			t.expect((Battle.regiment(s, 1) :: any).z).toBeNear(14, 1.5)
+			local far = battle({ { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 }, lineAt(80, math.pi) })
+			Battle.order(far, 1, { kind = "Charge", targetId = 2 })
+			t.expect(run(far, 2).refused).toBe(1)
+
+			local f = battle({ { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 }, lineAt(55, math.pi) });
+			(Battle.regiment(f, 2) :: any).holdFire = true
+			Battle.order(f, 1, { kind = "Charge", targetId = 2 })
+			run(f, 2)
+			local r = Battle.regiment(f, 1) :: any
+			r.morale = 45
+			r.moraleState = "Shaken"
+			t.expect(run(f, 1).faltered).toBe(1)
+			t.expect(r.move ~= nil).toBe(true)
+		end)
+	end)
+
+	t.describe("Melee (7B.11)", function()
+		t.it("trades engaged × melee × 0.012 every 0.5 s, ×1.5 on a flank, square ×0.25 against cavalry", function()
+			local a = Fixtures.regiment(1, 1, 0, 0, 0)
+			local b = Fixtures.regiment(2, 2, 0, 2, math.pi)
+			t.expect(Melee.inContact(a, b, B)).toBe(true)
+			local direct = Melee.engaged(a, b, B)
+			t.expect(direct).toBe(40)
+			t.expect(Melee.expected(a, b, 0, B)).toBeNear(40 * 0.012)
+			local flank = Fixtures.regiment(3, 2, 52, -2, -math.pi / 2)
+			local fd, fw = Melee.engaged(flank, a, B)
+			t.expect(fd).toBeGreaterThan(0)
+			t.expect(Melee.expected(flank, a, 0, B)).toBeNear((fd + fw) * 1.5 * 0.012)
+			local cav = Fixtures.regiment(4, 1, 0, 0, 0, { role = "Cavalry" })
+			local sq = Fixtures.regiment(5, 2, 0, 2, math.pi, { formation = "Square" })
+			local e = Melee.expected(cav, sq, 0, B)
+			local d = Melee.engaged(cav, sq, B)
+			t.expect(e).toBeNear((d + 0) * 0.8 * 0.012 * 0.25, 0.05)
+			b.moraleState = "Broken"
+			t.expect(Melee.expected(b, a, 0, B)).toBe(0)
+		end)
+	end)
+
+	t.describe("Waypoints, Follow and routing (7B.18, 8.7, 7B.12)", function()
+		t.it("queues up to 3 appended moves and walks them in order", function()
+			local s = battle({ { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 } })
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 20 })
+			run(s, 1)
+			for i = 1, 4 do
+				Battle.order(s, 1, { kind = "Move", x = 10 * i, z = 20, append = true })
+				run(s, 1)
+			end
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(#r.waypoints).toBe(3)
+			run(s, 400, function(): boolean
+				return r.move == nil and #r.waypoints == 0
+			end)
+			t.expect(r.x).toBeNear(30, 1)
+			t.expect(r.z).toBeNear(20, 1)
+		end)
+
+		t.it("follows the officer's point and stops following on any move order", function()
+			local s = battle({ { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 } })
+			Battle.order(s, 1, { kind = "Follow", on = true })
+			Battle.setFollowPoint(s, 1, 40, 40)
+			run(s, 200)
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(RegimentSim.distance(r.x, r.z, 40, 40)).toBeLessThan(6)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 0 })
+			run(s, 1)
+			t.expect(r.following).toBe(false)
+		end)
+
+		t.it("runs a broken regiment away from the enemy at 11 studs/s", function()
+			local s = battle({
+				{ id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 },
+				lineAt(200, math.pi, { holdFire = true }),
+			})
+			local r = Battle.regiment(s, 1) :: any
+			r.morale = 0
+			r.moraleState = "Broken"
+			r.lastUnderFireAt = 0
+			run(s, 10)
+			t.expect(r.z).toBeNear(-11, 1)
+		end)
+	end)
+end

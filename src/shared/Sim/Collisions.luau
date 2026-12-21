@@ -1,8 +1,8 @@
 --!strict
 --[[
-	Collisions (bible 7.3): regiments push apart when their footprint boxes overlap. Friendly regiments
-	are separated fully every tick, so they never pass through each other; enemy regiments are pushed
-	with a soft spring (melee contact, 7B.11, comes later). Boxes are the footprints from Targeting;
+	Collisions (bible 7.3): friendly regiments push apart when their footprint boxes overlap, fully
+	every tick, so they never pass through each other. Enemy regiments are not pushed apart: touching
+	enemies are in melee (Melee.luau, 7B.11) and hold each other there. Boxes are the footprints from Targeting;
 	overlap uses the separating-axis test on the two boxes' four axes and pushes along the shallowest.
 	Pairs are handled in id order, so the result is deterministic.
 ]]
@@ -65,7 +65,7 @@ function Collisions.resolve(state: BattleState, dt: number)
 		if active(a) then
 			for j = i + 1, #regiments do
 				local b = regiments[j]
-				if active(b) then
+				if active(b) and a.side == b.side then
 					local depth, nx, nz = Collisions.overlap(Targeting.footprint(a), Targeting.footprint(b))
 					if depth > 0 then
 						local friends = a.side == b.side

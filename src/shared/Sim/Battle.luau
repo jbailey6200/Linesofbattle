@@ -11,14 +11,16 @@
 ]]
 
 local Artillery = require("./Artillery")
+local Charge = require("./Charge")
 local Collisions = require("./Collisions")
-local Cover = require("./Cover")
 local Disorder = require("./Disorder")
 local Fire = require("./Fire")
-local Formations = require("./Formations")
 local Morale = require("./Morale")
+local Melee = require("./Melee")
 local Movement = require("./Movement")
+local Orders = require("./Orders")
 local RegimentSim = require("./RegimentSim")
+local Routing = require("./Routing")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
 local Smoke = require("./Smoke")
@@ -35,17 +37,11 @@ export type Config = {
 	regiments: { RegimentSim.Spec },
 	grid: any?, -- Grid.Grid; nil = flat open ground
 	weather: Smoke.Weather?,
+	spawns: { [number]: { x: number, z: number } }?,
 	ai: ((state: BattleState) -> ())?,
 }
 
-export type Order =
-	{ kind: "Move", x: number, z: number, facing: number? }
-	| { kind: "Halt" }
-	| { kind: "FireMode", holdFire: boolean }
-	| { kind: "FireNow" }
-	| { kind: "Target", targetId: number? }
-	| { kind: "Formation", formation: SimTypes.SimFormation }
-	| { kind: "HoldFacing", on: boolean }
+export type Order = Orders.Order
 
 function Battle.new(config: Config): BattleState
 	local regiments: { Regiment } = {}
@@ -69,6 +65,8 @@ function Battle.new(config: Config): BattleState
 		clouds = {},
 		weather = config.weather,
 		losCache = {},
+		inMelee = {},
+		spawns = config.spawns,
 		ai = config.ai,
 	}
 	return state
@@ -86,53 +84,6 @@ end
 -- Queues an order; it is applied at the start of the next tick.
 function Battle.order(state: BattleState, regimentId: number, order: Order)
 	table.insert(state.orders, { regimentId = regimentId, kind = order.kind, order = order })
-end
-
-local function applyOrder(state: BattleState, r: Regiment, order: Order)
-	if order.kind == "Move" then
-		local x, z, facing = order.x, order.z, order.facing
-		if facing ~= nil then
-			-- A move ending near a hedge or wall lines up on it (7B.4).
-			local sx, sz, sf = Cover.snap(state.grid, x, z, facing, state.balance)
-			x, z, facing = sx, sz, sf
-			r.lastFacingOrderAt = state.time
-		end
-		Movement.order(r, x, z, facing, state.grid, state.balance)
-	elseif order.kind == "Halt" then
-		Movement.halt(r)
-	elseif order.kind == "FireMode" then
-		r.holdFire = order.holdFire
-	elseif order.kind == "FireNow" then
-		-- Holding and loaded for 5 s: fire by command (7B.21). Otherwise fire at the next chance.
-		if not Fire.command(state, r) then
-			r.fireNow = true
-			r.holdFire = false
-		end
-	elseif order.kind == "HoldFacing" then
-		r.holdFacing = order.on
-	elseif order.kind == "Target" then
-		r.assignedTargetId = order.targetId
-	elseif order.kind == "Formation" then
-		r.formation = order.formation
-		r.files = Formations.defaultFiles(order.formation, r.startingStrength)
-		r.autoColumn = false
-	end
-end
-
-local function applyOrders(state: BattleState)
-	local seen: { [string]: boolean } = {}
-	local later = {}
-	for _, queued in state.orders do
-		local key = `{queued.regimentId}:{queued.kind}`
-		local r = Battle.regiment(state, queued.regimentId)
-		if seen[key] then
-			table.insert(later, queued)
-		elseif r and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" then
-			seen[key] = true
-			applyOrder(state, r, queued.order)
-		end
-	end
-	state.orders = later
 end
 
 -- Kills victims, charges tickets and applies the morale loss. Returns the kills made.
@@ -202,6 +153,30 @@ local function updateMorale(state: BattleState, dt: number)
 	end
 end
 
+-- Which regiments touch an enemy this tick (they fight in melee, and don't volley).
+local function markContacts(state: BattleState)
+	local inMelee: { [number]: boolean } = {}
+	local list = state.regiments
+	for i = 1, #list do
+		for j = i + 1, #list do
+			local a, b = list[i], list[j]
+			if a.side ~= b.side and Melee.inContact(a, b, state.balance) then
+				inMelee[a.id] = true
+				inMelee[b.id] = true
+			end
+		end
+	end
+	state.inMelee = inMelee
+end
+
+-- The officer's checked position for a regiment in Follow mode (8.7), from the server each tick.
+function Battle.setFollowPoint(state: BattleState, regimentId: number, x: number, z: number)
+	local r = Battle.regiment(state, regimentId)
+	if r then
+		r.followX, r.followZ = x, z
+	end
+end
+
 -- Advances the battle by one tick and returns this tick's events.
 function Battle.step(state: BattleState): { SimTypes.Event }
 	local dt = state.balance.tickSeconds
@@ -209,23 +184,29 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	state.tick += 1
 	state.time = state.tick * dt
 
-	applyOrders(state) -- 1
+	Orders.apply(state, applyHits) -- 1
 	Smoke.update(state.clouds, dt, state.time, state.weather, state.balance)
 	local ai = state.ai
 	if ai and state.tick % math.round(1 / dt) == 0 then
 		ai(state) -- 2
 	end
-	for _, r in state.regiments do
-		if r.moraleState ~= "Broken" and r.moraleState ~= "Spent" then
-			local event = Movement.step(r, dt, state.balance, state.grid) -- 3
+	for _, r in state.regiments do -- 3
+		if r.moraleState == "Broken" then
+			Routing.step(state, r, dt)
+		elseif r.moraleState ~= "Spent" and r.charge == nil then
+			local event = Movement.step(r, dt, state.balance, state.grid)
 			if event then
 				table.insert(state.events, event)
 			end
+			Orders.afterMovement(state, r)
 		end
 	end
+	Charge.step(state, dt, applyHits)
 	Collisions.resolve(state, dt)
+	markContacts(state) -- 4
 	Fire.infantry(state, dt, HOOKS) -- 5
 	Artillery.step(state, dt, applyHits) -- 6
+	Melee.step(state, applyHits) -- 7
 	updateMorale(state, dt) -- 8
 	return state.events -- 9 tickets are charged as deaths happen; 11 events
 end

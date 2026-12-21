@@ -1,0 +1,142 @@
+--!strict
+--[[
+	Orders: step 1 of the tick (bible 7.1, 7B.18, 8.7). At most one order of each kind per regiment
+	per tick; extras wait for the next tick. Broken and Spent regiments ignore orders.
+	- Move: with append (Shift / "+ waypoint") it joins the queue, up to 3 waypoints, which run one
+	  after another; without it, it replaces the queue. A move with a facing near a hedge or wall lines
+	  up on it (7B.4). Any new move or a charge ends Follow.
+	- Charge (7B.10): at the given target, or the nearest enemy in the arc.
+	- Follow (8.7): the regiment follows its officer's checked position, which the server feeds each
+	  tick with Battle.setFollowPoint; it re-plans at most once a second. Any other movement order
+	  ends it.
+	- Halt also recalls a charge or a pursuit and clears the waypoints.
+]]
+
+local Charge = require("./Charge")
+local Cover = require("./Cover")
+local Fire = require("./Fire")
+local Formations = require("./Formations")
+local Melee = require("./Melee")
+local Movement = require("./Movement")
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+
+type Regiment = SimTypes.Regiment
+type BattleState = SimTypes.BattleState
+
+local Orders = {}
+
+Orders.MAX_WAYPOINTS = 3
+
+export type Order =
+	{ kind: "Move", x: number, z: number, facing: number?, append: boolean? }
+	| { kind: "Halt" }
+	| { kind: "FireMode", holdFire: boolean }
+	| { kind: "FireNow" }
+	| { kind: "Target", targetId: number? }
+	| { kind: "Formation", formation: SimTypes.SimFormation }
+	| { kind: "HoldFacing", on: boolean }
+	| { kind: "Charge", targetId: number? }
+	| { kind: "Follow", on: boolean? }
+
+local function byId(state: BattleState, id: number): Regiment?
+	for _, r in state.regiments do
+		if r.id == id then
+			return r
+		end
+	end
+	return nil
+end
+
+local function startMove(state: BattleState, r: Regiment, x: number, z: number, facing: number?)
+	if facing ~= nil then
+		local sx, sz, sf = Cover.snap(state.grid, x, z, facing, state.balance)
+		x, z, facing = sx, sz, sf
+		r.lastFacingOrderAt = state.time
+	end
+	Movement.order(r, x, z, facing, state.grid, state.balance)
+end
+
+local function apply(state: BattleState, r: Regiment, order: Order, applyHits: Melee.ApplyHits)
+	if order.kind == "Move" then
+		r.following = false
+		if r.charge then
+			Charge.cancel(r)
+		end
+		if order.append and (r.move ~= nil or #r.waypoints > 0) then
+			if #r.waypoints < Orders.MAX_WAYPOINTS then
+				table.insert(r.waypoints, { x = order.x, z = order.z, facing = order.facing })
+			end
+		else
+			table.clear(r.waypoints)
+			startMove(state, r, order.x, order.z, order.facing)
+		end
+	elseif order.kind == "Halt" then
+		Movement.halt(r)
+		table.clear(r.waypoints)
+		r.following = false
+		if r.charge then
+			Charge.cancel(r)
+		end
+	elseif order.kind == "Charge" then
+		Charge.start(state, r, order.targetId, applyHits)
+	elseif order.kind == "Follow" then
+		r.following = if order.on == nil then not r.following else order.on
+		if r.following then
+			table.clear(r.waypoints)
+		else
+			Movement.halt(r)
+		end
+	elseif order.kind == "FireMode" then
+		r.holdFire = order.holdFire
+	elseif order.kind == "FireNow" then
+		-- Holding and loaded for 5 s: fire by command (7B.21). Otherwise fire at the next chance.
+		if not Fire.command(state, r) then
+			r.fireNow = true
+			r.holdFire = false
+		end
+	elseif order.kind == "HoldFacing" then
+		r.holdFacing = order.on
+	elseif order.kind == "Target" then
+		r.assignedTargetId = order.targetId
+	elseif order.kind == "Formation" then
+		r.formation = order.formation
+		r.files = Formations.defaultFiles(order.formation, r.startingStrength)
+		r.autoColumn = false
+	end
+end
+
+function Orders.apply(state: BattleState, applyHits: Melee.ApplyHits)
+	local seen: { [string]: boolean } = {}
+	local later = {}
+	for _, queued in state.orders do
+		local key = `{queued.regimentId}:{queued.kind}`
+		local r = byId(state, queued.regimentId)
+		if seen[key] then
+			table.insert(later, queued)
+		elseif r and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" then
+			seen[key] = true
+			apply(state, r, queued.order, applyHits)
+		end
+	end
+	state.orders = later
+end
+
+-- After movement: start the next waypoint, and keep a following regiment on its officer.
+function Orders.afterMovement(state: BattleState, r: Regiment)
+	if r.move == nil and #r.waypoints > 0 and r.charge == nil then
+		local nextMove = table.remove(r.waypoints, 1) :: SimTypes.MoveOrder
+		startMove(state, r, nextMove.x, nextMove.z, nextMove.facing)
+	end
+	if r.following and r.followX and r.followZ and r.charge == nil then
+		local f = state.balance.follow
+		local far = RegimentSim.distance(r.x, r.z, r.followX, r.followZ) > f.minGap
+		if far and state.time - r.followPlannedAt >= f.replanSeconds then
+			r.followPlannedAt = state.time
+			local h = RegimentSim.headingTo(r.x, r.z, r.followX, r.followZ)
+			Movement.order(r, r.followX, r.followZ, h, state.grid, state.balance)
+		end
+	end
+end
+
+return Orders

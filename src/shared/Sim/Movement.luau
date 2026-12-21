@@ -183,6 +183,13 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 		local event = autoColumn(regiment, heading, remaining, grid, balance)
 		local offDeg = math.abs(RegimentSim.angleDiff(heading, regiment.facing)) * 180 / math.pi
 		if regiment.formation ~= "Column" and offDeg > balance.movement.wheelThresholdDeg then
+			-- A point nearer than the frontage can't be reached by wheeling (the front center would
+			-- orbit it): turn about the center instead.
+			local width = Formations.width(RegimentSim.layout(regiment), #regiment.alive)
+			if dist < width then
+				turnToward(regiment, heading, rate)
+				return event
+			end
 			wheel(regiment, heading, rate)
 			regiment.needsRepath = path ~= nil
 			return event

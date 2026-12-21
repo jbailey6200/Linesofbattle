@@ -120,7 +120,7 @@ end
 function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	local balance = state.balance
 	for _, r in state.regiments do
-		if r.role ~= "Artillery" and canFire(r) then
+		if r.role ~= "Artillery" and canFire(r) and not state.inMelee[r.id] and r.charge == nil then
 			r.reload = math.max(0, r.reload - dt)
 			if r.reload <= 0 and r.holdFire then
 				r.loadedSince = r.loadedSince or state.time
