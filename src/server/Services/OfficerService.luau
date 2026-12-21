@@ -49,6 +49,8 @@ export type Officer = {
 local services: { [string]: any } = {}
 local officers: { [Player]: Officer } = {}
 local building: { [Player]: boolean } = {}
+local retryAt: { [Player]: number } = {} -- after a failed avatar load: wait before trying again
+local RETRY_SECONDS = 10
 local checked: { [Player]: OfficerRules.Checked } = {}
 local elapsed = 0
 
@@ -175,6 +177,9 @@ local function ensure(player: Player)
 	if state == nil or id == nil or officers[player] or building[player] then
 		return
 	end
+	if os.clock() < (retryAt[player] or 0) then
+		return
+	end
 	local r = Battle.regiment(state, id)
 	if r == nil then
 		return
@@ -183,7 +188,13 @@ local function ensure(player: Player)
 	task.spawn(function()
 		local officer = OfficerService.build(player.Name, r.role, CFrame.new(r.x, ROOT_UP, r.z))
 		building[player] = nil
-		if officer == nil or player.Parent == nil then
+		if officer == nil then
+			retryAt[player] = os.clock() + RETRY_SECONDS -- not every frame (the load may be down)
+			return
+		end
+		retryAt[player] = nil
+		if player.Parent == nil then
+			officer.model:Destroy()
 			return
 		end
 		officer.regimentId = id
@@ -279,7 +290,10 @@ end
 
 function OfficerService.start()
 	RunService.Heartbeat:Connect(step)
-	Players.PlayerRemoving:Connect(remove)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		retryAt[player] = nil
+		remove(player)
+	end)
 end
 
 return OfficerService
