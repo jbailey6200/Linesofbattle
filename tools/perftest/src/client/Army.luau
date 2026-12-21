@@ -3,7 +3,8 @@
 	Army (perf test): 16 regiments, 8 per side, facing each other across the field.
 	Every regiment marches 18 s forward, halts 2 s and fires, marches 18 s back, halts 2 s and fires:
 	a volley every 20 s, staggered so the field is never quiet. Each volley kills about 5% of the
-	regiment opposite; a regiment that falls under half strength stands up again.
+	regiment opposite; a regiment that falls under 80% strength stands up again, so the load
+	stays close to the full count for a whole 3-minute capture.
 
 	All soldiers are moved with one workspace:BulkMoveTo per frame.
 ]]
@@ -23,6 +24,7 @@ local CYCLE = 40
 local MARCH_SECONDS = 18
 local VOLLEY_AT = { 19, 39 }
 local KILL_SHARE = 0.05
+local RESET_SHARE = 0.8 -- stand everyone up again below this share alive
 local NEAR_BUDGET = 300 -- posed soldiers per frame (bible 8.2 PC budget)
 local STEP_HZ = 1.6 -- march steps per second
 
@@ -175,7 +177,7 @@ function Army.update(now: number, cameraPosition: Vector3)
 				Vfx.volley(unit.emitter, Regiment.frontCFrame(reg), reg.width, reg.files)
 				local target = opposite(unit)
 				local alive = Regiment.aliveCount(target.regiment)
-				if alive < target.regiment.strength / 2 then
+				if alive < target.regiment.strength * RESET_SHARE then
 					Regiment.reset(target.regiment)
 				else
 					Regiment.kill(target.regiment, rng, math.max(1, math.floor(alive * KILL_SHARE)), now)
