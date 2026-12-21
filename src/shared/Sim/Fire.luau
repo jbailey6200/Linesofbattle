@@ -108,20 +108,41 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 			moraleMult = Cover.moraleMult(coveredShare, balance),
 			extra = if close then balance.command.closeMorale else nil,
 		}, dirX, dirZ)
-		local event: SimTypes.Event = {
-			kind = "Volley",
-			from = r.id,
-			to = target.id,
-			hits = kills,
-			shooters = result.shooters,
-			band = result.band,
-			cover = coveredShare,
-		}
-		table.insert(state.events, event)
-
-		local width = math.ceil(r.strength / 2) * 2.5
-		Smoke.add(state.clouds, r.x, r.z, r.facing, width, state.time, state.weather, balance)
+		Fire.record(state, r, target, kills, result.shooters, result.band, coveredShare)
 	end
+end
+
+--[[
+	A volley's Volley event (sound, words, muzzle flash on clients) and its smoke bank, for every
+	volley: aimed ones, a charge's reaction volley and a square's volley at bouncing horse. The bank
+	is as wide as the files that fired: a column's 8, a square's face, a line's front.
+]]
+function Fire.record(
+	state: BattleState,
+	r: Regiment,
+	target: Regiment,
+	kills: number,
+	shooters: number,
+	band: SimTypes.Band,
+	coveredShare: number?
+)
+	local event: SimTypes.Event = {
+		kind = "Volley",
+		from = r.id,
+		to = target.id,
+		hits = kills,
+		shooters = shooters,
+		band = band,
+		cover = coveredShare or 0,
+	}
+	table.insert(state.events, event)
+	local files = math.min(r.files, math.ceil(r.strength / 2))
+	local facing = r.facing
+	if r.formation == "Square" then
+		local cx, cz = RegimentSim.center(target)
+		facing = RegimentSim.headingTo(r.x, r.z, cx, cz) -- the face toward the target
+	end
+	Smoke.add(state.clouds, r.x, r.z, facing, files * 2.5, state.time, state.weather, state.balance)
 end
 
 function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)

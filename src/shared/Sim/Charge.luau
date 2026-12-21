@@ -21,6 +21,7 @@
 local Arcs = require("./Arcs")
 local Combat = require("./Combat")
 local Disorder = require("./Disorder")
+local Fire = require("./Fire")
 local Melee = require("./Melee")
 local Morale = require("./Morale")
 local Movement = require("./Movement")
@@ -110,7 +111,9 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 	if canReact then
 		local result = Combat.volley(target, r, state.rng, balance, { offense = c.reactionAim })
 		local dx, dz = (r.x - cx) / math.max(d, 1e-6), (r.z - cz) / math.max(d, 1e-6)
-		applyHits(state, target, r, result.victims, { kills = #result.victims, band = result.band }, dx, dz)
+		local kills =
+			applyHits(state, target, r, result.victims, { kills = #result.victims, band = result.band }, dx, dz)
+		Fire.record(state, target, r, kills, result.shooters, result.band)
 		target.reload = balance.weapons[target.weapon].reload
 	end
 	-- Countercharge.
@@ -149,7 +152,16 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, speed: 
 		-- Bounce: the square's volley, one exchange, disorder, and back off 40 studs.
 		local result = Combat.volley(target, r, state.rng, balance)
 		local cx, cz = RegimentSim.center(target)
-		applyHits(state, target, r, result.victims, { kills = #result.victims, band = result.band }, r.x - cx, r.z - cz)
+		local kills = applyHits(
+			state,
+			target,
+			r,
+			result.victims,
+			{ kills = #result.victims, band = result.band },
+			r.x - cx,
+			r.z - cz
+		)
+		Fire.record(state, target, r, kills, result.shooters, result.band)
 		Melee.strike(state, target, r, applyHits)
 		Morale.charged(target, r.id, true, state.time, balance)
 		Disorder.set(r, state.time, c.bounceDisorder)

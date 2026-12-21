@@ -371,5 +371,47 @@ return function(t: TestKit.Kit)
 			local foot = Combat.volley(shooter, s.regiments[3], s.rng, B)
 			t.expect(horse.p).toBeGreaterThan(foot.p * 1.05)
 		end)
+		t.it("G3b. a charge's reaction volley and a square's volley send a Volley and leave smoke", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 50, math.pi) })
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			local volleys = 0
+			for _, e in Battle.step(s) do
+				if e.kind == "Volley" and (e :: any).from == 2 then
+					volleys += 1
+				end
+			end
+			t.expect(volleys).toBe(1)
+			t.expect(#s.clouds).toBeGreaterThan(0)
+
+			local q = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 90, math.pi) })
+			q.regiments[2].formation = "Square"
+			q.regiments[2].files = 19
+			q.regiments[2].holdFire = true
+			Battle.order(q, 1, { kind = "Charge", targetId = 2 })
+			local squareVolley = false
+			for _ = 1, 60 do
+				for _, e in Battle.step(q) do
+					if e.kind == "Volley" and (e :: any).from == 2 then
+						squareVolley = true
+					end
+				end
+			end
+			t.expect(squareVolley).toBe(true)
+		end)
+
+		t.it("G3b. a column's smoke is as wide as its 8 files, not a whole line", function()
+			local s = battle({ line(1, 1, 0, 0, 0, nil), line(2, 2, 0, 100, math.pi) })
+			local r = s.regiments[1]
+			r.formation = "Column"
+			r.files = 8
+			for _ = 1, 100 do
+				Battle.step(s)
+				if #s.clouds > 0 then
+					break
+				end
+			end
+			t.expect(#s.clouds).toBeGreaterThan(0)
+			t.expect(s.clouds[1].halfWidth * 2).toBeLessThan(8 * 2.5 + 0.01)
+		end)
 	end)
 end
