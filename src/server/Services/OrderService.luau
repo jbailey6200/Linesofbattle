@@ -72,11 +72,7 @@ local function count(player: Player, name: string)
 end
 
 local function onOrder(player: Player, payload: any)
-	local wire = OrderCodec.decode(payload)
-	if wire == nil then
-		count(player, "OrdersRejected")
-		return
-	end
+	-- The rate limit comes first, so badly formed payloads count against it too.
 	local allowed, kick = RateLimiter.check(limiter, player, os.clock())
 	if kick then
 		task.defer(function()
@@ -86,6 +82,11 @@ local function onOrder(player: Player, payload: any)
 	end
 	if not allowed then
 		count(player, "OrdersDropped")
+		return
+	end
+	local wire = OrderCodec.decode(payload)
+	if wire == nil then
+		count(player, "OrdersRejected")
 		return
 	end
 	local regimentId = owners[player]
