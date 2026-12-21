@@ -32,3 +32,15 @@ the bad formation was refused and the flood was capped.
 
 Last run: 2026-12-21, PASS (player 1: 3 accepted; player 2: 11 accepted, 20 dropped by the rate
 limiter, 1 refused as badEnum; both bars 8 buttons, 56 px, at 1096x660).
+
+## AI check (M1 task 1.6)
+
+```lua
+print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "AICheck"))
+```
+
+One player holds regiment 1 and gives no orders; the AI general plays regiment 2. Passes when, 60 s
+in, regiment 2 has closed to musket range and targets regiment 1.
+
+Last run: 2026-12-21, PASS (tick 603, regiment 2 at 77 studs, targeting regiment 1). OrderCheck
+rerun with the AI on: PASS.

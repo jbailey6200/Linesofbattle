@@ -14,7 +14,8 @@
 			"Server": { "$path": "../../src/server" },
 			"ServerPackages": { "$path": "../../ServerPackages" },
 			"NetCheckServer": { "$path": "server/NetCheckServer.server.luau" },
-			"OrderCheckServer": { "$path": "server/OrderCheckServer.server.luau" }
+			"OrderCheckServer": { "$path": "server/OrderCheckServer.server.luau" },
+			"AICheckServer": { "$path": "server/AICheckServer.server.luau" }
 		},
 		"ServerStorage": {
 			"$className": "ServerStorage",
