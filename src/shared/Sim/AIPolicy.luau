@@ -1,11 +1,172 @@
 --!strict
 --[[
-	AIPolicy
-	Utility scoring (AIService calls it). Pure Luau, no Roblox APIs (runs in Lune).
-
-	M0 stub.
+	AIPolicy (bible 7.8): the regiment utility scores. Pure: each action scores 0 to 1 from what the
+	regiment sees (no fog of war, the same rules as players), and AIPlanner multiplies by the
+	weights in Balance.ai and picks the best.
+	M1 actions: HoldPosition, AdvanceToSlot, EngageTarget, FormSquare, LeaveSquare, Charge
+	(cavalry), Withdraw. Refill, CounterBattery, Skirmish and HoldBehindCrest come with M2.
 ]]
 
+local Arcs = require("./Arcs")
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+
+type Regiment = SimTypes.Regiment
+type Balance = SimTypes.Balance
+
 local AIPolicy = {}
+
+export type Action =
+	"HoldPosition"
+	| "AdvanceToSlot"
+	| "EngageTarget"
+	| "FormSquare"
+	| "LeaveSquare"
+	| "Charge"
+	| "Withdraw"
+
+AIPolicy.ACTIONS = {
+	"HoldPosition",
+	"AdvanceToSlot",
+	"EngageTarget",
+	"FormSquare",
+	"LeaveSquare",
+	"Charge",
+	"Withdraw",
+} :: { Action }
+
+export type Slot = { x: number, z: number, facing: number }
+
+export type Context = {
+	r: Regiment,
+	now: number,
+	slot: Slot?,
+	enemies: { Regiment }, -- alive, not Spent, in id order
+	inMelee: boolean,
+	cavalryClearSince: number, -- last time an enemy horse was within the "leave square" range
+	balance: Balance,
+}
+
+local function dist(a: Regiment, b: Regiment): number
+	local ax, az = RegimentSim.center(a)
+	local bx, bz = RegimentSim.center(b)
+	return RegimentSim.distance(ax, az, bx, bz)
+end
+
+-- Is this enemy horse a threat: close, and charging us or facing us?
+function AIPolicy.cavalryThreat(r: Regiment, e: Regiment, balance: Balance): boolean
+	if e.role ~= "Cavalry" or e.moraleState == "Broken" then
+		return false
+	end
+	if dist(r, e) > balance.ai.squareRange then
+		return false
+	end
+	if e.charging and e.chargeTargetId == r.id then
+		return true
+	end
+	local h = RegimentSim.headingTo(e.x, e.z, r.x, r.z)
+	return math.abs(RegimentSim.angleDiff(h, e.facing)) <= math.rad(balance.ai.facingDeg)
+end
+
+-- The best target in reach: closest × weakest × not in cover. Returns it and its 0..1 value.
+function AIPolicy.bestTarget(ctx: Context): (Regiment?, number)
+	local r, balance = ctx.r, ctx.balance
+	local reach = if r.role == "Artillery"
+		then balance.roundShot.range
+		elseif r.role == "Cavalry" then balance.charge.cavalryRange
+		else balance.weapons[r.weapon].maxRange
+	local best: Regiment? = nil
+	local bestValue = 0
+	for _, e in ctx.enemies do
+		local d = dist(r, e)
+		if d <= reach and e.moraleState ~= "Broken" then
+			local close = 1 - d / reach
+			local weak = 1 - e.strength / math.max(e.startingStrength, 1)
+			local value = 0.5 + 0.35 * close + 0.15 * weak
+			if value > bestValue then
+				best, bestValue = e, value
+			end
+		end
+	end
+	return best, bestValue
+end
+
+local function slotDistance(ctx: Context): number
+	local s = ctx.slot
+	if s == nil then
+		return 0
+	end
+	return RegimentSim.distance(ctx.r.x, ctx.r.z, s.x, s.z)
+end
+
+function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
+	local r, ai = ctx.r, ctx.balance.ai
+	local foot = r.role == "Line" or r.role == "Light"
+	local strengthShare = r.strength / math.max(r.startingStrength, 1)
+	if action == "Withdraw" then
+		if strengthShare < ai.withdrawStrength and not ctx.inMelee then
+			return 1, nil
+		end
+		if r.role == "Artillery" then
+			for _, e in ctx.enemies do
+				if e.role == "Cavalry" and dist(r, e) <= ai.gunsFleeCavalry then
+					return 1, nil
+				end
+			end
+		end
+		return 0, nil
+	elseif action == "FormSquare" then
+		if not foot or r.formation == "Square" then
+			return 0, nil
+		end
+		for _, e in ctx.enemies do
+			if AIPolicy.cavalryThreat(r, e, ctx.balance) then
+				return 1, e
+			end
+		end
+		return 0, nil
+	elseif action == "LeaveSquare" then
+		if r.formation ~= "Square" then
+			return 0, nil
+		end
+		return if ctx.now - ctx.cavalryClearSince >= ai.leaveSquareSeconds then 0.9 else 0, nil
+	elseif action == "Charge" then
+		if r.role ~= "Cavalry" or r.charge ~= nil then
+			return 0, nil
+		end
+		local best: Regiment? = nil
+		local bestScore = 0
+		for _, e in ctx.enemies do
+			local d = dist(r, e)
+			if
+				e.formation ~= "Square"
+				and d >= ctx.balance.charge.cavalryMinRunup
+				and d <= ctx.balance.charge.cavalryRange
+			then
+				local band = Arcs.band(e, r.x, r.z, ctx.balance)
+				local shaken = e.moraleState == "Shaken" or e.moraleState == "Broken"
+				local exposed = band ~= "Front" or e.role == "Artillery"
+				local s = if shaken and exposed then 1 elseif shaken or exposed then 0.85 else 0
+				if s > bestScore then
+					best, bestScore = e, s
+				end
+			end
+		end
+		return bestScore, best
+	elseif action == "EngageTarget" then
+		if r.role == "Cavalry" then
+			return 0, nil
+		end
+		local target, value = AIPolicy.bestTarget(ctx)
+		return value, target
+	elseif r.formation == "Square" then
+		return 0, nil -- a square stays put until LeaveSquare
+	elseif action == "AdvanceToSlot" then
+		return math.clamp((slotDistance(ctx) - ai.atSlot) / ai.advanceFull, 0, 1), nil
+	elseif action == "HoldPosition" then
+		return if slotDistance(ctx) <= ai.atSlot then 0.45 else 0.1, nil
+	end
+	return 0, nil
+end
 
 return AIPolicy

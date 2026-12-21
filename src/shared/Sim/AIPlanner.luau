@@ -1,11 +1,324 @@
 --!strict
 --[[
-	AIPlanner
-	Side planner and utility AI (7.8). Pure Luau, no Roblox APIs (runs in Lune).
-
-	M0 stub.
+	AIPlanner (bible 7.8): the AI general for one side. It plays by the same rules as players: it
+	only queues orders (Battle.order), sees what clients see, and has a reaction delay.
+	- Side planner (every 5 s): a line of foot regiments facing the enemy at about 0.8 × effective
+	  musket range from the enemy's center, 15 studs apart; cavalry in reserve off the right flank,
+	  guns behind the center. (Sectors, objectives and high ground come with M2 maps.)
+	- Regiment utility (every 1 s, staggered): AIPolicy scores × Balance.ai weights; it switches
+	  only when a new action beats the current one by 0.15, at most once per 3 s, and acts after a
+	  0.5 to 1.5 s reaction delay. Positioning runs alongside: a regiment that isn't charging,
+	  withdrawing or in square keeps walking to its slot.
+	Deterministic: its own Rng seeded from the battle seed and the side; regiments in id order.
 ]]
 
+local AIPolicy = require("./AIPolicy")
+local Battle = require("./Battle")
+local Formations = require("./Formations")
+local Rng = require("./Rng")
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+
+type Regiment = SimTypes.Regiment
+type BattleState = SimTypes.BattleState
+
 local AIPlanner = {}
+
+type Memory = {
+	action: AIPolicy.Action?,
+	targetId: number?,
+	lastSwitchAt: number,
+	nextThinkAt: number,
+	pending: { action: AIPolicy.Action, targetId: number?, at: number }?,
+	cavalryClearSince: number,
+	issuedSlot: AIPolicy.Slot?,
+	issuedTargetId: number?,
+}
+
+export type Planner = {
+	side: number,
+	rng: Rng.Rng,
+	nextPlanAt: number,
+	slots: { [number]: AIPolicy.Slot },
+	memory: { [number]: Memory },
+	log: { string }?, -- set to a table to record decisions (specs, battlesim)
+	skip: ((regimentId: number) -> boolean)?, -- regiments a player commands (left alone)
+}
+
+function AIPlanner.new(side: number, seed: number): Planner
+	return {
+		side = side,
+		rng = Rng.new((seed * 31 + side * 7919) % 4294967296),
+		nextPlanAt = 0,
+		slots = {},
+		memory = {},
+		log = nil,
+		skip = nil,
+	}
+end
+
+local function active(r: Regiment): boolean
+	return RegimentSim.isAlive(r) and r.moraleState ~= "Spent"
+end
+
+local function centroid(list: { Regiment }): (number, number)
+	local sx, sz = 0, 0
+	for _, r in list do
+		local cx, cz = RegimentSim.center(r)
+		sx += cx
+		sz += cz
+	end
+	return sx / #list, sz / #list
+end
+
+local function lineWidth(r: Regiment): number
+	local files = Formations.defaultFiles("Line", r.startingStrength)
+	return Formations.width(Formations.layout("Line", files, Formations.fullMask(r.startingStrength)), #r.alive)
+end
+
+-- The side plan: a slot for every regiment of the side.
+function AIPlanner.plan(p: Planner, state: BattleState)
+	local own: { Regiment }, enemies: { Regiment } = {}, {}
+	for _, r in state.regiments do
+		if active(r) then
+			table.insert(if r.side == p.side then own else enemies, r)
+		end
+	end
+	if #own == 0 or #enemies == 0 then
+		return
+	end
+	local ex, ez = centroid(enemies)
+	local ox, oz = centroid(own)
+	local f = RegimentSim.headingTo(ox, oz, ex, ez)
+	local fx, fz = RegimentSim.forward(f)
+	local rx, rz = RegimentSim.right(f)
+	local ai = state.balance.ai
+	local foot: { Regiment }, horse: { Regiment }, guns: { Regiment } = {}, {}, {}
+	local standoff = 0
+	for _, r in own do
+		if r.role == "Cavalry" then
+			table.insert(horse, r)
+		elseif r.role == "Artillery" then
+			table.insert(guns, r)
+		else
+			table.insert(foot, r)
+			standoff = math.max(standoff, state.balance.weapons[r.weapon].effectiveRange * ai.standoffShare)
+		end
+	end
+	if standoff == 0 then
+		standoff = state.balance.weapons.musket.effectiveRange * ai.standoffShare
+	end
+	-- Keep the line's left-to-right order as it stands, so regiments don't cross each other.
+	table.sort(foot, function(a: Regiment, b: Regiment): boolean
+		local la, lb = a.x * rx + a.z * rz, b.x * rx + b.z * rz
+		if la == lb then
+			return a.id < b.id
+		end
+		return la < lb
+	end)
+	local total = 0
+	for i, r in foot do
+		total += lineWidth(r) + (if i > 1 then ai.lineGap else 0)
+	end
+	local px, pz = ex - fx * standoff, ez - fz * standoff
+	local lat = -total / 2
+	for _, r in foot do
+		local w = lineWidth(r)
+		local l = lat + w / 2
+		p.slots[r.id] = { x = px + rx * l, z = pz + rz * l, facing = f }
+		lat += w + ai.lineGap
+	end
+	for k, r in horse do
+		local l = total / 2 + ai.cavalryOut + (k - 1) * ai.cavalryOut
+		p.slots[r.id] = { x = px + rx * l - fx * ai.reserveBack, z = pz + rz * l - fz * ai.reserveBack, facing = f }
+	end
+	for k, r in guns do
+		local l = (k - (#guns + 1) / 2) * ai.gunSpread
+		p.slots[r.id] = { x = px + rx * l - fx * ai.gunsBack, z = pz + rz * l - fz * ai.gunsBack, facing = f }
+	end
+end
+
+local function note(p: Planner, state: BattleState, text: string)
+	local log = p.log
+	if log then
+		table.insert(log, string.format("%.1f %s", state.time, text))
+	end
+end
+
+local function retreatPoint(state: BattleState, r: Regiment, enemies: { Regiment }): (number, number, number)
+	local spawn = state.spawns and state.spawns[r.side]
+	local ex, ez = centroid(enemies)
+	if spawn then
+		return spawn.x, spawn.z, RegimentSim.headingTo(spawn.x, spawn.z, ex, ez)
+	end
+	local away = RegimentSim.headingTo(ex, ez, r.x, r.z)
+	local fx, fz = RegimentSim.forward(away)
+	local d = state.balance.ai.withdrawDistance
+	return r.x + fx * d, r.z + fz * d, away + math.pi
+end
+
+local function act(
+	p: Planner,
+	state: BattleState,
+	r: Regiment,
+	m: Memory,
+	action: AIPolicy.Action,
+	targetId: number?,
+	enemies: { Regiment }
+)
+	m.action = action
+	m.targetId = targetId
+	note(p, state, `r{r.id} {action}{if targetId then " " .. targetId else ""}`)
+	if action == "FormSquare" then
+		Battle.order(state, r.id, { kind = "Formation", formation = "Square" })
+	elseif action == "LeaveSquare" then
+		Battle.order(state, r.id, { kind = "Formation", formation = "Line" })
+		m.issuedSlot = nil
+	elseif action == "Charge" then
+		Battle.order(state, r.id, { kind = "Charge", targetId = targetId })
+	elseif action == "Withdraw" then
+		local x, z, facing = retreatPoint(state, r, enemies)
+		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
+	elseif action == "EngageTarget" and targetId ~= m.issuedTargetId then
+		m.issuedTargetId = targetId
+		Battle.order(state, r.id, { kind = "Target", targetId = targetId })
+	end
+end
+
+local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, enemies: { Regiment })
+	local balance = state.balance
+	local ai = balance.ai
+	for _, e in enemies do
+		if e.role == "Cavalry" then
+			local cx, cz = RegimentSim.center(r)
+			local ecx, ecz = RegimentSim.center(e)
+			if RegimentSim.distance(cx, cz, ecx, ecz) <= ai.leaveSquareRange then
+				m.cavalryClearSince = state.time
+			end
+		end
+	end
+	local ctx: AIPolicy.Context = {
+		r = r,
+		now = state.time,
+		slot = p.slots[r.id],
+		enemies = enemies,
+		inMelee = state.inMelee[r.id] == true,
+		cavalryClearSince = m.cavalryClearSince,
+		balance = balance,
+	}
+	local bestAction: AIPolicy.Action? = nil
+	local bestScore, bestTarget = 0, nil :: Regiment?
+	local currentScore = 0
+	for _, action in AIPolicy.ACTIONS do
+		local s, target = AIPolicy.score(action, ctx)
+		s *= ai.weights[action] or 1
+		if action == m.action then
+			currentScore = s
+			if target and m.targetId and target.id ~= m.targetId and action == "EngageTarget" then
+				-- Same action, a better target: retarget without counting a switch.
+				act(p, state, r, m, action, target.id, enemies)
+			end
+		end
+		if s > bestScore then
+			bestAction, bestScore, bestTarget = action, s, target
+		end
+	end
+	if bestAction == nil or bestAction == m.action or m.pending then
+		return
+	end
+	local fresh = m.action == nil
+	if not fresh and bestScore < currentScore + ai.switchMargin then
+		return
+	end
+	if not fresh and state.time - m.lastSwitchAt < ai.switchSeconds then
+		return
+	end
+	m.pending = {
+		action = bestAction,
+		targetId = if bestTarget then bestTarget.id else nil,
+		at = state.time + p.rng:range(ai.reactionMin, ai.reactionMax),
+	}
+end
+
+-- Keep walking to the slot (unless charging, withdrawing or in square).
+local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPolicy.Slot?)
+	if slot == nil or r.charge ~= nil or r.formation == "Square" then
+		return
+	end
+	if m.action == "Withdraw" or m.action == "Charge" or m.action == "FormSquare" then
+		return
+	end
+	local ai = state.balance.ai
+	local issued = m.issuedSlot
+	local moved = issued == nil or RegimentSim.distance(issued.x, issued.z, slot.x, slot.z) > ai.atSlot
+	if moved and RegimentSim.distance(r.x, r.z, slot.x, slot.z) > ai.atSlot then
+		m.issuedSlot = slot
+		Battle.order(state, r.id, { kind = "Move", x = slot.x, z = slot.z, facing = slot.facing })
+	end
+end
+
+-- Called every tick (Battle's ai hook).
+function AIPlanner.step(p: Planner, state: BattleState)
+	local ai = state.balance.ai
+	if state.time >= p.nextPlanAt then
+		p.nextPlanAt = state.time + ai.planSeconds
+		AIPlanner.plan(p, state)
+	end
+	local enemies: { Regiment } = {}
+	for _, r in state.regiments do
+		if r.side ~= p.side and active(r) then
+			table.insert(enemies, r)
+		end
+	end
+	local k = 0
+	for _, r in state.regiments do
+		local skip = p.skip
+		if r.side == p.side and active(r) and r.moraleState ~= "Broken" and not (skip and skip(r.id)) then
+			k += 1
+			local m = p.memory[r.id]
+			if m == nil then
+				local fresh: Memory = {
+					action = nil,
+					targetId = nil,
+					lastSwitchAt = -math.huge,
+					nextThinkAt = state.time + (k - 1) * ai.stagger,
+					pending = nil,
+					cavalryClearSince = -math.huge,
+					issuedSlot = nil,
+					issuedTargetId = nil,
+				}
+				p.memory[r.id] = fresh
+				m = fresh
+			end
+			local mem = m :: Memory
+			local pending = mem.pending
+			if pending and state.time >= pending.at then
+				mem.pending = nil
+				mem.lastSwitchAt = state.time
+				act(p, state, r, mem, pending.action, pending.targetId, enemies)
+			end
+			if #enemies > 0 and state.time >= mem.nextThinkAt then
+				mem.nextThinkAt = state.time + ai.thinkSeconds
+				think(p, state, r, mem, enemies)
+				position(state, r, mem, p.slots[r.id])
+			end
+		end
+	end
+end
+
+-- A Battle ai hook that runs a planner for each listed side.
+function AIPlanner.hook(planners: { Planner }): (state: BattleState) -> ()
+	return function(state: BattleState)
+		for _, p in planners do
+			AIPlanner.step(p, state)
+		end
+	end
+end
+
+-- The action a regiment is on (for specs and the debug overlay).
+function AIPlanner.actionOf(p: Planner, regimentId: number): AIPolicy.Action?
+	local m = p.memory[regimentId]
+	return if m then m.action else nil
+end
 
 return AIPlanner

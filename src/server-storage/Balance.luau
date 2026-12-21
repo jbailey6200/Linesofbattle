@@ -233,6 +233,40 @@ local Balance = {
 
 	follow = { replanSeconds = 1, minGap = 5 },
 
+	ai = { -- 7.8
+		planSeconds = 5,
+		thinkSeconds = 1,
+		stagger = 0.1,
+		reactionMin = 0.5,
+		reactionMax = 1.5,
+		switchMargin = 0.15,
+		switchSeconds = 3,
+		standoffShare = 0.8, -- of effective range, from the enemy's center
+		lineGap = 15,
+		cavalryOut = 40,
+		reserveBack = 60,
+		gunsBack = 60,
+		gunSpread = 30,
+		atSlot = 10,
+		advanceFull = 100,
+		squareRange = 80,
+		facingDeg = 30,
+		leaveSquareRange = 150,
+		leaveSquareSeconds = 6,
+		withdrawStrength = 0.35,
+		withdrawDistance = 150,
+		gunsFleeCavalry = 100,
+		weights = {
+			HoldPosition = 1,
+			AdvanceToSlot = 0.9,
+			EngageTarget = 0.8,
+			FormSquare = 1.3,
+			LeaveSquare = 1.0,
+			Charge = 1.0,
+			Withdraw = 1.4,
+		},
+	},
+
 	morale = {
 		start = 100,
 		casualtyTotal = 60,

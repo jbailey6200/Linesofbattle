@@ -1,0 +1,148 @@
+--!strict
+local AIPlanner = require("../src/shared/Sim/AIPlanner")
+local Battle = require("../src/shared/Sim/Battle")
+local Fixtures = require("./lib/Fixtures")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local TestKit = require("./lib/TestKit")
+
+local B = Fixtures.balance
+
+-- A battle where the listed sides are AI generals. Returns the state and the planners by side.
+local function battle(specs: { any }, aiSides: { number }, seed: number?): (any, { [number]: AIPlanner.Planner })
+	local planners: { AIPlanner.Planner } = {}
+	local bySide: { [number]: AIPlanner.Planner } = {}
+	for _, side in aiSides do
+		local p = AIPlanner.new(side, seed or 1)
+		p.log = {}
+		table.insert(planners, p)
+		bySide[side] = p
+	end
+	local state = Battle.new({ seed = seed or 1, balance = B, regiments = specs, ai = AIPlanner.hook(planners) })
+	return state, bySide
+end
+
+local function run(state: any, seconds: number, until_: ((any) -> boolean)?)
+	for _ = 1, math.round(seconds / B.tickSeconds) do
+		Battle.step(state)
+		if until_ and until_(state) then
+			return
+		end
+	end
+end
+
+local function line(id: number, side: number, x: number, z: number, facing: number, extra: { [string]: any }?): any
+	local s: { [string]: any } = { id = id, side = side, strength = 80, x = x, z = z, facing = facing }
+	for k, v in extra or {} do
+		s[k] = v
+	end
+	return s
+end
+
+return function(t: TestKit.Kit)
+	t.describe("AI general (7.8)", function()
+		t.it("advances on the enemy, stops at about 0.8 × effective range and engages it", function()
+			local state, ai = battle({ line(1, 1, 0, 0, 0, { holdFire = true }), line(2, 2, 0, 500, math.pi) }, { 2 })
+			run(state, 90)
+			local r = Battle.regiment(state, 2) :: any
+			local enemy = Battle.regiment(state, 1) :: any
+			local d = RegimentSim.distance(r.x, r.z, enemy.x, enemy.z)
+			t.expect(d).toBeLessThan(150)
+			t.expect(d).toBeGreaterThan(90)
+			t.expect(r.assignedTargetId).toBe(1)
+			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("EngageTarget")
+		end)
+
+		t.it("forms square when cavalry comes within 80 studs facing it, and leaves after 6 s clear", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0, { role = "Cavalry", strength = 40 }),
+				line(2, 2, 0, 150, math.pi, { holdFire = true }),
+			}, { 2 })
+			run(state, 2)
+			Battle.order(state, 1, { kind = "Move", x = 0, z = 60, facing = 0 })
+			run(state, 20, function(s: any): boolean
+				return (Battle.regiment(s, 2) :: any).formation == "Square"
+			end)
+			local r = Battle.regiment(state, 2) :: any
+			t.expect(r.formation).toBe("Square")
+			local horse = Battle.regiment(state, 1) :: any
+			t.expect(RegimentSim.distance(horse.x, horse.z, r.x, r.z)).toBeLessThan(85)
+			-- The horse rides off 300 studs: the square opens up again.
+			Battle.order(state, 1, { kind = "Move", x = 0, z = -250, facing = math.pi })
+			run(state, 60, function(s: any): boolean
+				return (Battle.regiment(s, 2) :: any).formation == "Line"
+			end)
+			t.expect(r.formation).toBe("Line")
+		end)
+
+		t.it("withdraws below 35% strength (when not in melee)", function()
+			local state, ai = battle({ line(1, 1, 0, 0, 0, { holdFire = true }), line(2, 2, 0, 140, math.pi) }, { 2 })
+			local r = Battle.regiment(state, 2) :: any
+			for slot = 1, 56 do
+				RegimentSim.kill(r, slot)
+			end
+			run(state, 8)
+			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("Withdraw")
+			run(state, 10)
+			t.expect(r.z).toBeGreaterThan(160) -- going away from the enemy at z 0
+		end)
+
+		t.it("charges a shaken enemy's flank with cavalry, never a square", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0, { holdFire = true }),
+				line(2, 2, 90, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }),
+			}, { 2 })
+			local target = Battle.regiment(state, 1) :: any
+			target.morale = 40
+			target.moraleState = "Shaken"
+			run(state, 6)
+			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("Charge")
+			local logged = false
+			for _, entry in ai[2].log :: { string } do
+				logged = logged or string.find(entry, "r2 Charge 1", 1, true) ~= nil
+			end
+			t.expect(logged).toBe(true)
+			run(state, 6)
+			t.expect(target.strength).toBeLessThan(80) -- it hit home
+
+			local sq, ai2 = battle({
+				line(1, 1, 0, 0, 0, { holdFire = true, formation = "Square" }),
+				line(2, 2, 90, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }),
+			}, { 2 })
+			local t2 = Battle.regiment(sq, 1) :: any
+			t2.morale = 40
+			t2.moraleState = "Shaken"
+			run(sq, 6)
+			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
+		end)
+
+		t.it("switches at most once per 3 s, after a 0.5 to 1.5 s reaction delay", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0),
+				line(2, 2, 0, 400, math.pi),
+				line(3, 1, 200, 0, 0, { role = "Cavalry", strength = 40 }),
+			}, { 1, 2 }, 9)
+			run(state, 240)
+			for side = 1, 2 do
+				local last: { [string]: number } = {}
+				for _, line_ in ai[side].log :: { string } do
+					local time, id = string.match(line_, "^([%d%.]+) r(%d+) ")
+					local now = tonumber(time) :: number
+					if last[id :: string] then
+						t.expect(now - last[id :: string] >= 2.95).toBe(true)
+					end
+					last[id :: string] = now
+				end
+			end
+		end)
+
+		t.it("is deterministic: AI vs AI with the same seed gives the same battle", function()
+			local function go(seed: number): string
+				local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 400, math.pi) }, { 1, 2 }, seed)
+				run(s, 120)
+				return Battle.fingerprint(s)
+			end
+			t.expect(go(5)).toBe(go(5))
+			t.expect(go(5) ~= go(6)).toBe(true)
+		end)
+	end)
+end

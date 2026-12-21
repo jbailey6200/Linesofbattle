@@ -107,6 +107,16 @@ local function onOrder(player: Player, payload: any)
 	end
 end
 
+-- Does a player command this regiment? (AIService leaves those alone.)
+function OrderService.isOwned(regimentId: number): boolean
+	for _, owned in owners do
+		if owned == regimentId then
+			return true
+		end
+	end
+	return false
+end
+
 function OrderService.init(s: { [string]: any })
 	services = s
 end

@@ -5,8 +5,8 @@
 	ServerStorage. Each tick hands the state to ReplicationService for snapshots and events.
 
 	M1: until MatchService exists (M3), start() opens a prototype battle on flat ground: 1 v 1 line
-	infantry ordered forward, plus a red battery off the blue line's flank, so clients have something
-	to watch (volleys, raking round shot, ragdolls).
+	infantry plus a battery off the blue line's flank. AIService generals play every regiment no
+	player commands (OrderService), so a lone player fights the AI and an empty server is AI v AI.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -47,7 +47,9 @@ end
 function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	BattleService.stopBattle()
 	battleId = (battleId + 1) % 256
-	state = Battle.new({ seed = seed or os.time(), balance = Balance :: any, regiments = regiments :: any })
+	local battleSeed = seed or os.time()
+	local ai = services.AIService.hookFor(battleSeed, { 1, 2 }, services.OrderService.isOwned)
+	state = Battle.new({ seed = battleSeed, balance = Balance :: any, regiments = regiments :: any, ai = ai })
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)
 	local dt = Balance.tickSeconds
@@ -91,8 +93,6 @@ local function prototype()
 			facing = -math.pi / 2,
 		},
 	} :: any)
-	Battle.order(state, 1, { kind = "Move", x = 0, z = -60 })
-	Battle.order(state, 2, { kind = "Move", x = 0, z = 60 })
 end
 
 function BattleService.init(s: { [string]: any })

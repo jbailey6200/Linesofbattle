@@ -72,7 +72,9 @@ function Fire.heightMult(state: BattleState, shooter: Regiment, target: Regiment
 	return if drop >= h.hill then h.downhill elseif drop <= -h.hill then h.uphill else 1
 end
 
-local function volley(state: BattleState, r: Regiment, target: Regiment, commanded: boolean, hooks: Hooks)
+-- Aims a volley now and returns how to land it. Fire.infantry lands every volley of the tick after
+-- all of them are aimed, so volleys in the same tick are simultaneous (no edge to the lower id).
+local function volley(state: BattleState, r: Regiment, target: Regiment, commanded: boolean, hooks: Hooks): () -> ()
 	local balance = state.balance
 	local cx, cz = RegimentSim.center(target)
 	local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
@@ -90,24 +92,7 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 		offense = hill * (if close then balance.command.closeAim else 1) * Disorder.fire(r, state.time, balance),
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
-	local kills = hooks.applyHits(state, r, target, result.victims, {
-		kills = #result.victims,
-		band = result.band,
-		crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance),
-		moraleMult = Cover.moraleMult(coveredShare, balance),
-		extra = if close then balance.command.closeMorale else nil,
-	}, dirX, dirZ)
-	local event: SimTypes.Event = {
-		kind = "Volley",
-		from = r.id,
-		to = target.id,
-		hits = kills,
-		shooters = result.shooters,
-	}
-	table.insert(state.events, event)
-
-	local width = math.ceil(r.strength / 2) * 2.5
-	Smoke.add(state.clouds, r.x, r.z, r.facing, width, state.time, state.weather, balance)
+	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
 	local reload = balance.weapons[r.weapon].reload
 	if r.moraleState == "Shaken" then
 		reload *= balance.volley.shakenReload
@@ -115,10 +100,31 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	r.reload = reload
 	r.fireNow = false
 	r.loadedSince = nil
+	return function()
+		local kills = hooks.applyHits(state, r, target, result.victims, {
+			kills = #result.victims,
+			band = result.band,
+			crossfire = crossfire,
+			moraleMult = Cover.moraleMult(coveredShare, balance),
+			extra = if close then balance.command.closeMorale else nil,
+		}, dirX, dirZ)
+		local event: SimTypes.Event = {
+			kind = "Volley",
+			from = r.id,
+			to = target.id,
+			hits = kills,
+			shooters = result.shooters,
+		}
+		table.insert(state.events, event)
+
+		local width = math.ceil(r.strength / 2) * 2.5
+		Smoke.add(state.clouds, r.x, r.z, r.facing, width, state.time, state.weather, balance)
+	end
 end
 
 function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	local balance = state.balance
+	local landing: { () -> () } = {}
 	for _, r in state.regiments do
 		if r.role ~= "Artillery" and canFire(r) and not state.inMelee[r.id] and r.charge == nil then
 			r.reload = math.max(0, r.reload - dt)
@@ -138,15 +144,18 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 			if r.commandFireAt ~= nil and state.time >= (r.commandFireAt :: number) then
 				r.commandFireAt = nil
 				if target then
-					volley(state, r, target, true, hooks)
+					table.insert(landing, volley(state, r, target, true, hooks))
 				end
 			elseif target and r.reload <= 0 and not r.holdFire and not r.marching then
 				local cx, cz = RegimentSim.center(target)
 				if RegimentSim.distance(r.x, r.z, cx, cz) <= weapon.effectiveRange or r.fireNow then
-					volley(state, r, target, false, hooks)
+					table.insert(landing, volley(state, r, target, false, hooks))
 				end
 			end
 		end
+	end
+	for _, land in landing do
+		land()
 	end
 end
 

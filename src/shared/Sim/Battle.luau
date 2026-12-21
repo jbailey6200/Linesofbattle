@@ -187,8 +187,8 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	Orders.apply(state, applyHits) -- 1
 	Smoke.update(state.clouds, dt, state.time, state.weather, state.balance)
 	local ai = state.ai
-	if ai and state.tick % math.round(1 / dt) == 0 then
-		ai(state) -- 2
+	if ai then
+		ai(state) -- 2 (the AI keeps its own 1 s and 5 s cadence)
 	end
 	for _, r in state.regiments do -- 3
 		if r.moraleState == "Broken" then
