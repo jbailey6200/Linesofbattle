@@ -104,6 +104,7 @@ local function onSnapshot(b: buffer, full: boolean)
 	end
 	stats.snapshots += 1
 	applyMasks(snap)
+	controllers.LabelController.snapshot(snap)
 	table.insert(history, snap)
 	while #history > KEEP do
 		table.remove(history, 1)
@@ -164,6 +165,10 @@ local function onEvents(b: buffer)
 					t.z + meta.originZ
 				)
 			end
+		elseif rec.kind == "Charge" then
+			controllers.LabelController.charge(rec)
+		elseif rec.kind == "MoraleState" then
+			controllers.LabelController.morale(rec.regiment, rec.state)
 		end
 	end
 end
@@ -198,6 +203,7 @@ function SnapshotController.start()
 			return if pose then Vector2.new(pose.x + p.originX, pose.z + p.originZ) else nil
 		end)
 		task.spawn(controllers.SoldierRenderer.battleStarted, p.regiments)
+		controllers.LabelController.battleStarted(p.regiments)
 	end)
 	Remotes.event("FullState").OnClientEvent:Connect(function(b: buffer)
 		onSnapshot(b, true)
@@ -216,6 +222,7 @@ function SnapshotController.start()
 			if poses then
 				lastPoses = poses
 				controllers.SoldierRenderer.update(dt, poses, masks, info)
+				controllers.LabelController.update(poses, info)
 			end
 		end
 		controllers.InputController.update(dt)

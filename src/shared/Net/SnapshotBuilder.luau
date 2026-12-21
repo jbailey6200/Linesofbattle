@@ -123,6 +123,8 @@ function SnapshotBuilder.events(state: BattleState, opts: Options): EventCodec.B
 				records,
 				{ kind = "Formation", regiment = e.regiment, formation = e.formation, auto = e.auto } :: any
 			)
+		elseif e.kind == "Charge" and e.what ~= "refused" then
+			table.insert(records, { kind = "Charge", regiment = e.regiment, target = e.target, what = e.what } :: any)
 		end
 	end
 	if deaths then

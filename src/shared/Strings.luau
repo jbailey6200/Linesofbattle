@@ -56,6 +56,16 @@ local Strings = {
 		Garrison = "Garrison",
 	},
 
+	-- Combat words floating over regiments (7B.20).
+	Words = {
+		Charge = "CHARGE!",
+		Braced = "BRACED",
+		Faltered = "FALTERED",
+		Disordered = "DISORDERED",
+		Routing = "ROUTING",
+		Rallied = "RALLIED",
+	},
+
 	Morale = {
 		Steady = "Steady",
 		Shaken = "Shaken",
@@ -145,6 +155,7 @@ return table.freeze({
 	Common = Strings.Common,
 	Roles = Strings.Roles,
 	Formations = Strings.Formations,
+	Words = Strings.Words,
 	Morale = Strings.Morale,
 	Orders = Strings.Orders,
 	Match = Strings.Match,

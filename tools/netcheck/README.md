@@ -44,3 +44,15 @@ in, regiment 2 has closed to musket range and targets regiment 1.
 
 Last run: 2026-12-21, PASS (tick 603, regiment 2 at 77 studs, targeting regiment 1). OrderCheck
 rerun with the AI on: PASS.
+
+## Word check (7B.20)
+
+```lua
+print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "WordCheck"))
+```
+
+At tick 100 the server disorders regiment 2 and breaks regiment 1; passes when the client floated
+DISORDERED over 2 and ROUTING over 1 (it reports every word it saw, with its label count).
+
+Last run: 2026-12-21, PASS ("1:Routing 2:Disordered 1:Rallied", 3 labels). The first run that day
+reported no words and no stats line from an older build; the rerun on the current build passed.

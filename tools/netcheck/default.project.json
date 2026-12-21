@@ -15,7 +15,8 @@
 			"ServerPackages": { "$path": "../../ServerPackages" },
 			"NetCheckServer": { "$path": "server/NetCheckServer.server.luau" },
 			"OrderCheckServer": { "$path": "server/OrderCheckServer.server.luau" },
-			"AICheckServer": { "$path": "server/AICheckServer.server.luau" }
+			"AICheckServer": { "$path": "server/AICheckServer.server.luau" },
+			"WordCheckServer": { "$path": "server/WordCheckServer.server.luau" }
 		},
 		"ServerStorage": {
 			"$className": "ServerStorage",
@@ -27,7 +28,8 @@
 				"$className": "StarterPlayerScripts",
 				"Client": { "$path": "../../src/client" },
 				"NetCheckClient": { "$path": "client/NetCheckClient.client.luau" },
-				"OrderCheckClient": { "$path": "client/OrderCheckClient.client.luau" }
+				"OrderCheckClient": { "$path": "client/OrderCheckClient.client.luau" },
+				"WordCheckClient": { "$path": "client/WordCheckClient.client.luau" }
 			}
 		},
 		"Workspace": {

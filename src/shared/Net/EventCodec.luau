@@ -10,6 +10,7 @@
 	  5 MoraleState regiment u8, state u8 (index into SnapshotCodec.MORALE_STATES)
 	  6 Formation   regiment u8, formation u8 (index into SnapshotCodec.FORMATIONS), auto u8
 	  7 Tickets     side1 u16, side2 u16 (the exact numbers)
+	  8 Charge      regiment u8, target u8, what u8 (index into EventCodec.CHARGE_WHAT, 7B.10)
 	decode() returns nil on an unknown kind or a length that doesn't match.
 ]]
 
@@ -36,13 +37,17 @@ export type Record =
 	| { kind: "MoraleState", regiment: number, state: string }
 	| { kind: "Formation", regiment: number, formation: string, auto: boolean }
 	| { kind: "Tickets", side1: number, side2: number }
+	| { kind: "Charge", regiment: number, target: number, what: string }
 
 export type Batch = { battleId: number, tick: number, records: { Record } }
 
 local KIND_IDS: { [string]: number } =
-	{ Death = 1, Volley = 2, RoundShot = 3, Shell = 4, MoraleState = 5, Formation = 6, Tickets = 7 }
-local PAYLOAD: { number } = { 3, 3, 13, 3, 2, 3, 4 } -- bytes after the kind byte, by kind id
+	{ Death = 1, Volley = 2, RoundShot = 3, Shell = 4, MoraleState = 5, Formation = 6, Tickets = 7, Charge = 8 }
+local PAYLOAD: { number } = { 3, 3, 13, 3, 2, 3, 4, 3 } -- bytes after the kind byte, by kind id
 local CAUSES: { string } = { "volley", "ball", "shell" }
+-- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
+EventCodec.CHARGE_WHAT =
+	table.freeze({ "start", "impact", "braced", "bounce", "faltered", "pursuit", "end", "refused" })
 local STEP = SnapshotCodec.POSITION_STEP
 
 local function pos(v: number): number
@@ -96,6 +101,10 @@ function EventCodec.encode(batch: Batch): buffer
 		elseif r.kind == "Tickets" then
 			buffer.writeu16(b, o, math.clamp(r.side1, 0, 65535))
 			buffer.writeu16(b, o + 2, math.clamp(r.side2, 0, 65535))
+		elseif r.kind == "Charge" then
+			buffer.writeu8(b, o, r.regiment)
+			buffer.writeu8(b, o + 1, r.target)
+			buffer.writeu8(b, o + 2, indexOf(EventCodec.CHARGE_WHAT, r.what))
 		end
 		o += PAYLOAD[KIND_IDS[r.kind]]
 	end
@@ -171,8 +180,14 @@ function EventCodec.decode(b: buffer): Batch?
 				formation = f,
 				auto = buffer.readu8(b, o + 2) == 1,
 			}
-		else
+		elseif kind == 7 then
 			rec = { kind = "Tickets", side1 = buffer.readu16(b, o), side2 = buffer.readu16(b, o + 2) }
+		else
+			local what = EventCodec.CHARGE_WHAT[buffer.readu8(b, o + 2)]
+			if what == nil then
+				return nil
+			end
+			rec = { kind = "Charge", regiment = buffer.readu8(b, o), target = buffer.readu8(b, o + 1), what = what }
 		end
 		table.insert(batch.records, rec)
 		o += payload
