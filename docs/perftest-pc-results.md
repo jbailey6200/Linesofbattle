@@ -55,3 +55,9 @@
 - Publish the test place privately (Jeremy).
 - Run the 3 options × 3 counts on the low-end Android, the iPhone and the PC as a real client, and take memory from those runs.
 - Add the 154 horses (the horse is now in `src/replicated-assets/Assets/Horses/horse_basic.rbxm`) and real Shirt/Pants templates, then measure again.
+
+## Ragdolls (added 2026-12-21)
+
+The perf test has a **Rag** button: with it on, each volley's dead ragdoll (the game's cannonball ragdoll, src/client/Render/Ragdoll.luau) under the same budget as the game, 16 at once on PC and 8 on phones, frozen after 6 s. The overlay shows "ragdolls N/cap active, M so far".
+
+Option A × 1,000, ragdolls on, 40 s on this PC: 59.8 to 60.1 fps, p95 18.5 to 19.0 ms, 10 to 15 active at a time, 77 started. No measurable cost on PC; the phone run will tell.

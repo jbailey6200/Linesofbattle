@@ -14,6 +14,7 @@ export type Callbacks = {
 	onCount: (count: number) -> (),
 	onCamera: () -> (),
 	onSmoke: () -> (),
+	onRagdolls: () -> (),
 	onCapture: () -> (),
 }
 
@@ -111,17 +112,19 @@ function Overlay.build(callbacks: Callbacks)
 	end
 	button(bar, "Camera", "Cam", nextOrder(), callbacks.onCamera)
 	button(bar, "Smoke", "Smoke", nextOrder(), callbacks.onSmoke)
+	button(bar, "Ragdolls", "Rag", nextOrder(), callbacks.onRagdolls)
 	button(bar, "Capture", "Rec 3m", nextOrder(), callbacks.onCapture)
 
 	gui.Parent = playerGui
 end
 
 -- Highlight the active option, count and toggles.
-function Overlay.setActive(option: string, count: number, smokeOn: boolean, capturing: boolean)
+function Overlay.setActive(option: string, count: number, smokeOn: boolean, capturing: boolean, ragdollsOn: boolean?)
 	for key, b in buttons do
 		local active = key == "Option" .. option
 			or key == "Count" .. count
 			or (key == "Smoke" and smokeOn)
+			or (key == "Ragdolls" and ragdollsOn == true)
 			or (key == "Capture" and capturing)
 		b.BackgroundColor3 = if active then ACTIVE_COLOR else IDLE_COLOR
 	end

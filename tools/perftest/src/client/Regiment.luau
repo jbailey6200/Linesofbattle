@@ -7,6 +7,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Ragdolls = require(script.Parent.Ragdolls)
 local Rigs = require(script.Parent.Rigs)
 ReplicatedStorage:WaitForChild("Sim", 10)
 local Formations = require(ReplicatedStorage.Sim.Formations)
@@ -136,6 +137,7 @@ end
 function Regiment.reset(regiment: Regiment)
 	for i = 1, #regiment.mask do
 		regiment.mask[i] = true
+		Ragdolls.restore(regiment.soldiers[i])
 	end
 	regiment.to = slotVectors(regiment)
 	regiment.from = table.clone(regiment.to)
@@ -171,9 +173,13 @@ function Regiment.update(
 
 	for _, slot in regiment.justFell do
 		local soldier = regiment.soldiers[slot]
-		local local3 = regiment.from[slot]
-		Rigs.queue(option, soldier, regiment.cframe * CFrame.new(local3) * FALL_OFFSET, nil, partsOut, cframesOut)
-		moved += perSoldier
+		-- Flung back, away from the enemy (as if hit by a ball from the front).
+		local ragdolled = option ~= "C" and Ragdolls.start(soldier, -regiment.facing.X, -regiment.facing.Z, slot, now)
+		if not ragdolled then
+			local local3 = regiment.from[slot]
+			Rigs.queue(option, soldier, regiment.cframe * CFrame.new(local3) * FALL_OFFSET, nil, partsOut, cframesOut)
+			moved += perSoldier
+		end
 	end
 	table.clear(regiment.justFell)
 

@@ -19,7 +19,10 @@
 			"StarterPlayerScripts": {
 				"$className": "StarterPlayerScripts",
 				"PerfClient": {
-					"$path": "src/client"
+					"$path": "src/client",
+					"Ragdoll": {
+						"$path": "../../src/client/Render/Ragdoll.luau"
+					}
 				}
 			}
 		},

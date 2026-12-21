@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Army = require(script.Army)
 local FrameStats = require(script.FrameStats)
 local Overlay = require(script.Overlay)
+local Ragdolls = require(script.Ragdolls)
 local Rigs = require(script.Rigs)
 local Vfx = require(script.Vfx)
 
@@ -45,7 +46,7 @@ local function applyView()
 end
 
 local function refreshButtons()
-	Overlay.setActive(option, count, Vfx.enabled, FrameStats.isCapturing())
+	Overlay.setActive(option, count, Vfx.enabled, FrameStats.isCapturing(), Ragdolls.enabled)
 end
 
 -- Seconds since the test started (sum of frame dts).
@@ -82,6 +83,10 @@ Overlay.build({
 		Vfx.enabled = not Vfx.enabled
 		refreshButtons()
 	end,
+	onRagdolls = function()
+		Ragdolls.enabled = not Ragdolls.enabled
+		refreshButtons()
+	end,
 	onCapture = function()
 		if FrameStats.isCapturing() then
 			return
@@ -106,6 +111,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		applyView()
 	end
 	Army.update(now, camera.CFrame.Position)
+	Ragdolls.step(now)
 
 	sinceStats += dt
 	if sinceStats < STATS_INTERVAL then
@@ -117,7 +123,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local soldiers = Army.soldierCount()
 	Overlay.setStats(
 		string.format(
-			"%s | %d soldiers | %.1f fps | p95 %.1f ms | mem %.0f MB\nmoving parts %d (%d per soldier) | view %s | smoke %s",
+			"%s | %d soldiers | %.1f fps | p95 %.1f ms | mem %.0f MB\nmoving parts %d (%d per soldier) | view %s | smoke %s | ragdolls %s",
 			Army.option(),
 			soldiers,
 			fps,
@@ -126,7 +132,10 @@ RunService.RenderStepped:Connect(function(dt: number)
 			Army.movingParts(),
 			Rigs.MOVING_PARTS[Army.option()],
 			VIEWS[viewIndex].name,
-			if Vfx.enabled then "on" else "off"
+			if Vfx.enabled then "on" else "off",
+			if Ragdolls.enabled
+				then string.format("%d/%d active, %d so far", Ragdolls.active(), Ragdolls.cap(), Ragdolls.started())
+				else "off"
 		)
 	)
 
