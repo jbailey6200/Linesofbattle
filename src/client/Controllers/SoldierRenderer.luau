@@ -196,6 +196,14 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			local center = Vector3.new(x, 3, z)
 			local dist = (center - camPos).Magnitude
 			local _, onScreen = camera:WorldToViewportPoint(center)
+			if not onScreen then
+				-- A line is wide: count it on screen when either end is, not only its center.
+				local half = v.slots * 1.25 -- about half the frontage of a line of slots / 2 files
+				local rx, rz = math.cos(pose.facing), -math.sin(pose.facing)
+				local _, leftOn = camera:WorldToViewportPoint(center - Vector3.new(rx, 0, rz) * half)
+				local _, rightOn = camera:WorldToViewportPoint(center + Vector3.new(rx, 0, rz) * half)
+				onScreen = leftOn or rightOn
+			end
 			local visible = onScreen or dist < NEAR
 			local interval = if dist < NEAR then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
 			local far = dist >= MID
