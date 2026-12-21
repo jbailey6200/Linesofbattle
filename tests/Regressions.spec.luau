@@ -78,5 +78,18 @@ return function(t: TestKit.Kit)
 			-- At most a 4 s run per 10 s cooldown over 30 s: 3 runs, about 12 s.
 			t.expect(charging * B.tickSeconds).toBeLessThan(13)
 		end)
+		t.it("2. a charger that breaks on the way drops its charge and never lands it", function()
+			local s = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 60, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 12)
+			t.expect(s.regiments[1].charge ~= nil).toBe(true)
+			s.regiments[1].morale = 10
+			local seen = run(s, 40)
+			t.expect(s.regiments[1].moraleState).toBe("Broken")
+			t.expect(s.regiments[1].charge).toBe(nil)
+			t.expect(seen.impact).toBe(nil)
+			t.expect(s.regiments[2].strength).toBe(80)
+		end)
 	end)
 end

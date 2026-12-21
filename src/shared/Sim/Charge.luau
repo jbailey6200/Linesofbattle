@@ -213,6 +213,12 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				finish(r)
 				continue
 			end
+			-- A charger that breaks (or is spent) gives up the charge: it doesn't land it while routing.
+			if r.moraleState == "Broken" or r.moraleState == "Spent" then
+				finish(r)
+				event(state, r, target.id, "end")
+				continue
+			end
 			local cavalry = r.role == "Cavalry"
 			local speed = if cavalry then c.cavalrySpeed else c.infantrySpeed
 			local cx, cz = RegimentSim.center(target)
