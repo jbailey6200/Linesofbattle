@@ -127,3 +127,14 @@ The triangle counts are for whole packs of figures, hats and gear included. What
 ## Re-running the lookup
 
 `python tools/intake/lookup.py out.json` re-runs it (public endpoints only, no login, no cookie).
+
+## Faces (Jeremy Dec 21, one-scene build)
+
+Free Creator Store moustaches used by SoldierFactory (SpecialMesh ids in code; no scripts inside either; one part per man):
+
+| Name | Asset id | Creator | Used as |
+|---|---|---|---|
+| Large Mustache | 15372617280 (mesh 15372482767, texture 15372482823) | TheCactusOverlord | walrus style |
+| Mustache | 15059784032 (mesh 15059729581) | The_ChickenMan08 | curled style |
+
+Looked at and not used: "Walrus Mustache" / "Handlebar Mustache" by The Gottwald Family (described as copies of avatar-shop items), "Mustache_BrushAccessory" (looks like an exported catalog item). Thin and sideburn styles are simple parts (no free piece fitted). Faces are the built-in classic Roblox face (rbxasset://textures/face.png). Triangle counts not measured yet.

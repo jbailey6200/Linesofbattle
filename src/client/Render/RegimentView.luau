@@ -117,6 +117,7 @@ function RegimentView.relayout(view: View, formation: string, mask: { boolean },
 end
 
 local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: number, y: number): CFrame
+	lx, lz = Formations.drawn(lx, lz)
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
 	local wx, wz = x + rx * lx - fx * lz, z + rz * lx - fz * lz

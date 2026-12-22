@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local EventCodec = require(ReplicatedStorage.Shared.Net.EventCodec)
+local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local Interpolation = require(ReplicatedStorage.Shared.Net.Interpolation)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
@@ -140,7 +141,13 @@ local function onEvents(b: buffer)
 			local p = lastPoses[rec.from]
 			if p then
 				local files = math.ceil(p.strength / 2)
-				controllers.VfxController.volley(p.x + meta.originX, p.z + meta.originZ, p.facing, files * 2.5, files)
+				controllers.VfxController.volley(
+					p.x + meta.originX,
+					p.z + meta.originZ,
+					p.facing,
+					files * Formations.FILE_SPACING * Formations.DRAW_SPREAD, -- as drawn
+					files
+				)
 			end
 		elseif rec.kind == "RoundShot" then
 			controllers.LabelController.fire(rec.from, rec.to, nil, nil, rec.raking)

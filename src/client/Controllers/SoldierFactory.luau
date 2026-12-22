@@ -25,7 +25,7 @@ local SoldierFactory = {}
 SoldierFactory.DETAIL = true
 -- Drawn soldiers are a little smaller than a Roblox character, so files 2.5 studs apart (the Sim's
 -- spacing) show clear gaps between the men instead of a wall of bodies (Jeremy Dec 21).
-SoldierFactory.SCALE = 0.8
+SoldierFactory.SCALE = 1
 local SIDE_HATS = { "hat_shako_stovepipe", "hat_shako_stovepipe" } -- line infantry: shakos (Jeremy Dec 21)
 local BEARER_HAT = "hat_bicorne_athwart"
 -- Coat cuts from the uniform packs (docs/asset-intake-results.md). Until the customizer (9B) picks
@@ -128,6 +128,13 @@ local function newPart(name: string, size: Vector3): Part
 	return p
 end
 
+local function asset(folder: string, name: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local f = assets and assets:FindFirstChild(folder)
+	local m = f and f:FindFirstChild(name)
+	return if m and m:IsA("Model") then m else nil
+end
+
 local function build(): Rig
 	local model = Instance.new("Model")
 	model.Name = "Soldier"
@@ -147,6 +154,11 @@ local function build(): Rig
 	mesh.MeshType = Enum.MeshType.Head
 	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
 	mesh.Parent = byName.Head
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Face = Enum.NormalId.Front
+	face.Texture = "rbxasset://textures/face.png" -- the classic Roblox face
+	face.Parent = byName.Head
 	local parts: { BasePart } = {}
 	for _, p in byName do
 		p.Parent = model
@@ -163,26 +175,65 @@ local function build(): Rig
 			table.insert(joints, m)
 		end
 	end
-	local musket = newPart("Musket", Vector3.new(0.2, 0.2, 4.5))
-	musket.Color = MUSKET_COLOR
-	-- The musket hangs on its own joint at the right hand (posed with the arms, 8.3): at
-	-- Transform = identity it is shouldered, muzzle up, along a hanging arm.
+	-- The musket: the asset intake's flintlock (wpn_musket_early, its stock and barrel meshes only, 2
+	-- parts a man), or a plain stick if the asset is missing. Either way its muzzle is the -Z end and
+	-- it hangs on its own joint at the right hand (posed with the arms, 8.3): at Transform = identity
+	-- it is shouldered, muzzle up, along a hanging arm.
+	local source = asset("Weapons", "wpn_musket_early")
+	local body = source and source:FindFirstChild("Body") :: BasePart?
+	local metal = source and source:FindFirstChild("Metal") :: BasePart?
+	local gripAt = body and body:FindFirstChild("RightGripAttachment") :: Attachment?
+	local musket: BasePart
+	local muzzleZ: number
+	local gripC1: CFrame
+	if body and gripAt then
+		musket = body:Clone()
+		for _, c in musket:GetChildren() do
+			c:Destroy()
+		end
+		musket.Name = "Musket"
+		musket.Anchored = false
+		musket.CanCollide, musket.CanTouch, musket.CanQuery, musket.Massless = false, false, false, true
+		gripC1 = gripAt.CFrame
+		muzzleZ = -body.Size.Z / 2
+		if metal then
+			local m = metal:Clone()
+			for _, c in m:GetChildren() do
+				c:Destroy()
+			end
+			m.Name = "MusketMetal"
+			m.Anchored = false
+			m.CanCollide, m.CanTouch, m.CanQuery, m.Massless = false, false, false, true
+			local hold = Instance.new("Weld")
+			hold.Part0, hold.Part1 = musket, m
+			hold.C0 = body.CFrame:ToObjectSpace(metal.CFrame)
+			hold.Parent = m
+			m.Parent = model
+			table.insert(parts, m)
+			muzzleZ = math.min(muzzleZ, (body.CFrame:ToObjectSpace(metal.CFrame)).Position.Z - metal.Size.Z / 2)
+		end
+	else
+		musket = newPart("Musket", Vector3.new(0.2, 0.2, 4.5))
+		musket.Color = MUSKET_COLOR
+		gripC1 = CFrame.new(0, 0, 1.2)
+		muzzleZ = -2.25
+	end
 	local grip = Instance.new("Motor6D")
 	grip.Name = "Musket Grip"
 	grip.Part0, grip.Part1 = byName["Right Arm"], musket
 	grip.C0 = CFrame.new(0, -1, -0.55) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
-	grip.C1 = CFrame.new(0, 0, 1.2)
+	grip.C1 = gripC1
 	grip.Parent = byName["Right Arm"]
 	table.insert(joints, grip)
 	musket.Parent = model
 	table.insert(parts, musket)
-	-- A fixed bayonet past the muzzle (the -Z end: the hand holds it 1.2 studs toward +Z).
+	-- A fixed bayonet past the muzzle.
 	local bayonet = newPart("Bayonet", Vector3.new(0.08, 0.08, 1.5))
 	bayonet.Color = Color3.fromRGB(190, 194, 200)
 	bayonet.Material = Enum.Material.Metal
 	local fix = Instance.new("Weld")
 	fix.Part0, fix.Part1 = musket, bayonet
-	fix.C0 = CFrame.new(0, 0.12, -2.25 - 0.7)
+	fix.C0 = CFrame.new(0, 0.12, muzzleZ - 0.7)
 	fix.Parent = bayonet
 	bayonet.Parent = model
 	table.insert(parts, bayonet)
@@ -212,12 +263,6 @@ function SoldierFactory.sideLook(side: number): Look
 end
 
 -- Colours a rig for its regiment and slot (skin from the slot number, so all clients agree).
-local function asset(folder: string, name: string): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local f = assets and assets:FindFirstChild(folder)
-	local m = f and f:FindFirstChild(name)
-	return if m and m:IsA("Model") then m else nil
-end
 
 local function weld(part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame)
 	local w = Instance.new("Weld")
@@ -271,7 +316,9 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 	if coat then
 		local main = mainColour(coat)
 		for _, limb in coat:GetChildren() do
-			local target = byName[limb.Name]
+			-- Only the coat's body (lapels, turnbacks, buttons): the arm and leg pieces bulked the man
+			-- into a box, so arms and legs stay the plain Roblox body in the coat colour.
+			local target = if limb.Name == "Torso" then byName[limb.Name] else nil
 			if target then
 				for _, piece in limb:GetChildren() do
 					if piece:IsA("BasePart") then
@@ -296,9 +343,86 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 			for _, part in h:GetChildren() do
 				part.Parent = holder
 			end
-			weld(head, handle, CFrame.new(0, 0.6, 0), att.CFrame)
+			weld(head, handle, CFrame.new(0, 0.85, 0), att.CFrame) -- sits above the brow: the face shows
 		end
 		h:Destroy()
+	end
+end
+
+--[[
+	Faces (Jeremy Dec 21): every man keeps the classic Roblox face, and most wear a moustache from a
+	small set (handlebar, walrus, thin, with sideburns, or clean-shaven) in one of a few hair colours.
+	Picked from the slot with a different stride than the skin tone, so the two never repeat in step
+	along the line and every client sees the same men. One to three tiny parts per man, on the head's
+	front below the hat brim.
+]]
+local HAIR = {
+	Color3.fromRGB(40, 28, 20),
+	Color3.fromRGB(78, 52, 32),
+	Color3.fromRGB(120, 84, 48),
+	Color3.fromRGB(160, 118, 66),
+	Color3.fromRGB(110, 104, 98),
+	Color3.fromRGB(150, 64, 36),
+}
+type Piece = { size: Vector3, at: Vector3 }
+-- Free Creator Store moustaches (scripts: none; logged in docs/asset-candidates.md), drawn as a
+-- SpecialMesh on one small part placed by the asset's FaceCenterAttachment, tinted per man.
+type MeshStyle = { mesh: string, texture: string, attach: Vector3 }
+local MESH_LARGE: MeshStyle = { -- "Large Mustache" by TheCactusOverlord (15372617280)
+	mesh = "rbxassetid://15372482767",
+	texture = "rbxassetid://15372482823",
+	attach = Vector3.new(0.011, 0.109, 0.599),
+}
+local MESH_FANCY: MeshStyle = { -- "Mustache" by The_ChickenMan08 (15059784032)
+	mesh = "rbxassetid://15059729581",
+	texture = "",
+	attach = Vector3.new(-0.015, 0.059, -0.624),
+}
+type Style = { pieces: { Piece }, mesh: MeshStyle? }
+local MOUSTACHES: { Style } = {
+	{ pieces = {} }, -- clean-shaven
+	{ pieces = {}, mesh = MESH_LARGE }, -- big walrus
+	{ pieces = { { size = Vector3.new(0.7, 0.12, 0.08), at = Vector3.new(0, -0.18, -0.6) } } }, -- thin
+	{ pieces = {}, mesh = MESH_FANCY }, -- curled
+	{ -- with sideburns (no free piece fitted: simple parts)
+		pieces = {
+			{ size = Vector3.new(0.7, 0.16, 0.08), at = Vector3.new(0, -0.18, -0.6) },
+			{ size = Vector3.new(0.12, 0.5, 0.3), at = Vector3.new(0.58, 0.05, -0.3) },
+			{ size = Vector3.new(0.12, 0.5, 0.3), at = Vector3.new(-0.58, 0.05, -0.3) },
+		},
+	},
+	{ pieces = {} }, -- clean-shaven
+	{ pieces = {}, mesh = MESH_LARGE },
+}
+
+local function attachMoustache(rig: Rig, slot: number)
+	local holder = rig.model:FindFirstChild("Detail")
+	local head = rig.model:FindFirstChild("Head") :: BasePart?
+	if holder == nil or head == nil then
+		return
+	end
+	local style = MOUSTACHES[(slot * 5 + 3) % #MOUSTACHES + 1]
+	local hair = HAIR[(slot * 7 + 2) % #HAIR + 1]
+	for _, piece in style.pieces do
+		local p = newPart("Moustache", piece.size)
+		p.Color = hair
+		p.CastShadow = false
+		p.Parent = holder
+		weld(head, p, CFrame.new(piece.at), CFrame.identity)
+	end
+	local m = style.mesh
+	if m then
+		local p = newPart("Moustache", Vector3.new(1, 1, 1))
+		p.Color = hair
+		p.CastShadow = false
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.FileMesh
+		mesh.MeshId = m.mesh
+		mesh.TextureId = m.texture
+		mesh.VertexColor = Vector3.new(hair.R, hair.G, hair.B) * 2.2 -- tint a textured one too
+		mesh.Parent = p
+		p.Parent = holder
+		weld(head, p, CFrame.new(-m.attach), CFrame.identity)
 	end
 end
 
@@ -365,6 +489,7 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 	else
 		table.clear(rig.flagJoints)
 	end
+	attachMoustache(rig, slot)
 	rig.model:ScaleTo(SoldierFactory.SCALE)
 end
 

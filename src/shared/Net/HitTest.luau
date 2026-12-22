@@ -33,8 +33,9 @@ function HitTest.box(formation: string, slots: number): Box
 	for i = 1, slots do
 		local p = layout[i]
 		if p then
-			b.minX, b.maxX = math.min(b.minX, p.x), math.max(b.maxX, p.x)
-			b.minZ, b.maxZ = math.min(b.minZ, p.z), math.max(b.maxZ, p.z)
+			local x, z = Formations.drawn(p.x, p.z) -- the men as drawn, so a click on one hits
+			b.minX, b.maxX = math.min(b.minX, x), math.max(b.maxX, x)
+			b.minZ, b.maxZ = math.min(b.minZ, z), math.max(b.maxZ, z)
 		end
 	end
 	if b.minX > b.maxX then

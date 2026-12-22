@@ -17,6 +17,7 @@
 local Combat = require("./Combat")
 local Cover = require("./Cover")
 local Disorder = require("./Disorder")
+local Formations = require("./Formations")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -142,7 +143,7 @@ function Fire.record(
 		local cx, cz = RegimentSim.center(target)
 		facing = RegimentSim.headingTo(r.x, r.z, cx, cz) -- the face toward the target
 	end
-	Smoke.add(state.clouds, r.x, r.z, facing, files * 2.5, state.time, state.weather, state.balance)
+	Smoke.add(state.clouds, r.x, r.z, facing, files * Formations.FILE_SPACING, state.time, state.weather, state.balance)
 end
 
 function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)

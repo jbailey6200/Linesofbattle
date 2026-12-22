@@ -22,7 +22,7 @@ local SoldierFactory = require(script.Parent.SoldierFactory)
 
 local SoldierRenderer = {}
 
-local NEAR, MID = 120, 350
+local NEAR, MID = 120, 1400 -- one regiment a side in this scene: no far blocks within sight
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
 -- Faction colours for the far band (until sides pick theirs, 9B.2).
 local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }

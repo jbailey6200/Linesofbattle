@@ -31,6 +31,21 @@ export type FormationName = "Line" | "Column" | "Square"
 Formations.FILE_SPACING = 2.5
 Formations.RANK_SPACING = 2.5
 Formations.BEARERS = 2
+--[[
+	Drawing spread (Jeremy Dec 21): the Sim keeps files 2.5 studs apart, but a full-size R6 soldier is
+	4 studs across the arms, so clients draw the men this much further apart along the front (and
+	DRAW_DEPTH between ranks), keeping the front rank on the Sim's front line. Formations.drawn is the
+	one slot-to-local function every drawing uses (soldiers, order preview, flashes, smoke, hit areas).
+	The drawn footprint is wider than the Sim's: flanks and cover near the ends won't line up exactly.
+	The real spacing is to be settled once the look is approved (it would shift cannon balance).
+]]
+Formations.DRAW_SPREAD = 2
+Formations.DRAW_DEPTH = 1.6
+
+-- A slot's local position as drawn (x along the front, z toward the rear).
+function Formations.drawn(x: number, z: number): (number, number)
+	return x * Formations.DRAW_SPREAD, z * Formations.DRAW_DEPTH
+end
 -- Bearers stand this far either side of the center line.
 Formations.BEARER_HALF_GAP = 1.25
 

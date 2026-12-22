@@ -198,7 +198,7 @@ local function footprintSlots(): ({ [number]: any }, number)
 			half = math.max(half, math.abs(p.x))
 		end
 	end
-	return layout, half + Formations.FILE_SPACING / 2
+	return layout, (half + Formations.FILE_SPACING / 2) * Formations.DRAW_SPREAD
 end
 
 local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, facing: number, place: boolean)
@@ -209,8 +209,9 @@ local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, fac
 	local layout, half = footprintSlots()
 	-- One dash per man: across his file, at his spot.
 	for _, p in layout do
-		local x = to.x + rx * p.x - fx * p.z
-		local z = to.z + rz * p.x - fz * p.z
+		local dx, dz = Formations.drawn(p.x, p.z)
+		local x = to.x + rx * dx - fx * dz
+		local z = to.z + rz * dx - fz * dz
 		local at = Vector3.new(x, groundY(x, z) + 0.2, z)
 		lay(ghostPart(), Vector3.new(0.35, 0.12, 1.6), at, at + Vector3.new(rx, 0, rz), 0.1)
 	end
