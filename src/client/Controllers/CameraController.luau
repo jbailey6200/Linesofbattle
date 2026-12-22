@@ -27,6 +27,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Pinch = require(script.Parent.Parent.Input.Pinch)
+
 local CameraController = {}
 CameraController.wheelLocked = false -- set by InputController while a line is being dragged out
 
@@ -207,6 +209,16 @@ local function chaseDistance(): number?
 		return nil
 	end
 	return (camera.CFrame.Position - head.Position).Magnitude
+end
+
+local CHASE_MIN = 6 -- studs: the closest a pinch brings the chase camera
+
+-- Holds Roblox's chase camera at `d` studs from the officer (touch zoom, item 20).
+local function setChaseZoom(d: number)
+	local player = Players.LocalPlayer
+	player.CameraMinZoomDistance = 0.5
+	player.CameraMaxZoomDistance = d
+	player.CameraMinZoomDistance = d
 end
 
 -- One wheel notch (or pinch step): out > 0. Hands over between the cameras at their limits.
@@ -415,25 +427,38 @@ function CameraController.start()
 			panBy(-delta.X * studsPerPixel, delta.Y * studsPerPixel)
 		end
 	)
-	local lastScale = 1
+	-- Item 20: one continuous two-finger zoom, from close behind the officer to the eagle view and
+	-- back. The gesture's whole spread counts (Pinch); behind the officer we hold Roblox's chase
+	-- camera at the distance the pinch asks for (its own pinch isn't reliable with our touch
+	-- catchers), and past CHASE_MAX it hands over to the overhead camera, as the wheel does.
+	local gesture = Pinch.begin()
 	UserInputService.TouchPinch:Connect(
 		function(_t: { Vector2 }, scale: number, _v: number, state: Enum.UserInputState, processed: boolean)
 			if processed then
 				return
 			end
 			if state == Enum.UserInputState.Begin then
-				lastScale = 1
+				gesture = Pinch.begin()
 			end
-			local step = lastScale / math.max(scale, 0.01)
-			lastScale = scale
+			local m = Pinch.update(gesture, scale)
+			if m == 1 then
+				return
+			end
 			if following then
-				if step > 1.02 then
-					zoomNotch(1) -- pinching out at Roblox's limit hands over to the eagle view
+				local d = chaseDistance() or CHASE_MAX / 2
+				local want = d * m
+				if want >= CHASE_MAX and m > 1 and d >= CHASE_MAX - 1 then
+					enterOverhead()
+				else
+					setChaseZoom(math.clamp(want, CHASE_MIN, CHASE_MAX))
 				end
-			elseif overhead and not returning and step < 1 and height <= MIN_H + 0.5 then
-				leaveOverhead()
-			else
-				zoomBy(step)
+			elseif overhead and not returning then
+				if m < 1 and height <= MIN_H + 0.5 then
+					leaveOverhead()
+					setChaseZoom(CHASE_MAX - 1)
+				else
+					zoomBy(m)
+				end
 			end
 		end
 	)
@@ -445,6 +470,13 @@ function CameraController.start()
 			end
 			if state == Enum.UserInputState.Begin then
 				lastRot = 0
+			end
+			-- A small twist deadzone so a pinch's wobble doesn't turn the view (item 20).
+			if math.abs(rotation) < 6 then
+				return
+			end
+			if lastRot == 0 then
+				lastRot = rotation -- past the deadzone: turn from here, no jump
 			end
 			yaw += math.rad(rotation - lastRot)
 			lastRot = rotation
