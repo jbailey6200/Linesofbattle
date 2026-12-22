@@ -462,6 +462,7 @@ Logged now, built later:
 - **The player's own kit:** a telescope, a pistol and a sword, each usable in first or third person.
 - **The player can be hurt.** He is not a target for ranged fire, but a ball can still hit him if he stands in the wrong spot. That needs life points and a hitbox. In melee he can be hit if he gets close to a unit.
 - **A minimap,** at some point (look-only, as above).
+- **When the officer is down (respawn):** he goes back to the rally point (camp), and his regiment makes an orderly retreat towards him. It doesn't rout and it doesn't stand where it was. This is part of the respawn work, which is on hold until after cavalry.
 
 ---
 
