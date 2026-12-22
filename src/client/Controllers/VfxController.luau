@@ -259,7 +259,7 @@ function VfxController.march(at: Vector3?)
 		m = { part = part, drum = loop(DRUM), feet = loop(FEET) }
 		march = m
 	end
-	assert(m)
+	assert(m, "march sound not built")
 	if at then
 		m.part.CFrame = CFrame.new(at)
 		if not m.drum.IsPlaying then
