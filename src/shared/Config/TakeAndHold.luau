@@ -11,7 +11,7 @@
 
 local TakeAndHold = {
 	tickSeconds = 5, -- points are counted this often
-	pointsToWin = 260, -- computer matches average about 15 minutes (tools/holdtest)
+	pointsToWin = 250, -- Jeremy, Dec 22; computer matches average a little under 15 minutes (tools/holdtest)
 	battleSeconds = 25 * 60, -- then the side with more points wins
 
 	primaryWorth = 2,

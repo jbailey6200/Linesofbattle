@@ -14,7 +14,8 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 | One regiment raises a banner in 10 s and lowers an enemy's in 10 s | Jeremy |
 | Both sides in the circle: the banner stands still and the node scores for neither | Jeremy |
 | A regiment comes back only when every man is down, at a camp or at a held node with no enemy near | Jeremy |
-| Points every 5 s; 260 points to win; 25:00 limit, then more points wins; 200 studs clear to come back at a node; 20 s to come back | proposed |
+| 250 points to win; 25:00 limit, then more points wins | Jeremy, Dec 22 |
+| Points every 5 s; 200 studs clear to come back at a node; 20 s to come back | proposed |
 | Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one | implementation plan 7.6, 7B.17 |
 | A banner left half way goes back to how it was, slowly: 30 s for a whole pole | ours |
 
@@ -66,7 +67,7 @@ Free packs chosen for those models, both published by Roblox in the Creator Stor
 ## Checks
 
 - `lune run tests/run`: `Objectives.spec`, `Millfield.spec`.
-- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the rolling ground with its new trees, to 260 points: average 15:08 (middle 14:50, from 6:50 to 25:00), south won 45 and north 51, 2 went to the clock; the loser ended on 105 on average; 19.1 banners raised a match. To 240 points the same matches averaged 14:09. With another roster the points to win need tuning again.
+- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the rolling ground with its new trees, to 260 points: average 15:08 (middle 14:50, from 6:50 to 25:00), south won 45 and north 51, 2 went to the clock; the loser ended on 105 on average; 19.1 banners raised a match. To 240 points the same matches averaged 14:09. Jeremy then set 250 points, which lies between the two (not run on its own). With another roster the points to win need tuning again.
 - Studio check, Dec 22, on the flat ground before the hills (local build, PC and the iPhone 14 emulator; pictures in `docs/pics/take-and-hold/`): the village stands on the ground, banners glide (3 s sampled: no jumps back, largest step 0.08 studs a frame) in the right colour, badges, arrows, crosses, the words under the ribbons, the line about my node, far-pole badges and the map marks all show. 0 men inside a footprint over 20 s of sampling. Coming back: the panel replaces the plates, dimmed cards don't react, a picked open node (the windmill) brought the regiment back at it, the camp too, and the plates came back. On the phone the panel covered the thumbstick and jump button: fixed, it keeps to the plates' lane. Frame time with the camera over the village: PC 17.1 ms average (vsync-capped at 60), p99 23 ms; iPhone 14 emulator 18.8 ms, p99 32 ms (the emulator runs on the PC's GPU, so this is not a phone's number). No script errors in either mode.
 - When a regiment comes back more than 60 studs from its officer, he is moved behind it (both modes).
 - Not seen in Studio yet: the hills, and how the trees (about 1,280 parts) and plants (about 1,670) run on a phone.
