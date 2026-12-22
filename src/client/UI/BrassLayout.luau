@@ -171,7 +171,15 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			arg = not v.following,
 		},
 		{ id = "Halt", label = s.Halt, icon = "halt", key = "X", dim = not can, tip = s.HaltTip },
-		{ id = "FireNow", label = s.Fire, icon = "fire", key = "F", dim = not muskets or loaded < 1, tip = s.FireTip },
+		{
+			id = "FireNow",
+			-- On the march with empty muskets: it says what gets them loaded.
+			label = if muskets and loaded < 1 and v.marching then s.HaltToLoad else s.Fire,
+			icon = "fire",
+			key = "F",
+			dim = not muskets or loaded < 1,
+			tip = s.FireTip,
+		},
 		{
 			id = "HoldFire",
 			label = s.HoldFire,

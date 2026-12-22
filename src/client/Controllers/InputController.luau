@@ -748,7 +748,7 @@ local function press(id: string, arg: any?)
 		return
 	elseif id == "FireNow" and pose then
 		if (pose.reloadPhase or 255) < 255 then
-			hint((Strings.Belt :: any).Reloading, 1.5)
+			hint((Strings.Belt :: any)[if (pose.speed or 0) > 0 then "ReloadingHalt" else "Reloading"], 1.5)
 		else
 			local _, d = nearestByGap()
 			if d > fireRange() then

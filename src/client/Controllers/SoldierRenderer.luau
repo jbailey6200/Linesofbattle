@@ -560,8 +560,13 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					hasTarget = pose.targetId ~= 0,
 				})
 				local span = if poseName == "reload" then RELOAD_SECONDS else nil
-				-- The reload runs from the volley, not the game clock (audit fix 16).
-				local poseTime = if poseName == "reload" then clock - v.firedAt else clock
+				-- The loading drill goes by how far the regiment has really loaded (the server's reload
+				-- phase, kept smooth between snapshots): it waits while they march (Dec 22).
+				local loadedTo = (pose.reloadPhase or 255) / 255 * RELOAD_SECONDS
+				local step = if pose.speed > 0 then 0 else math.clamp(clock - v.loadAt, 0, 1)
+				v.loadAt = clock
+				v.loadTime = math.clamp(v.loadTime + step, loadedTo - 0.3, loadedTo + 0.3)
+				local poseTime = if poseName == "reload" then math.max(v.loadTime, 0) else clock
 				local m
 				m, nearLeft = RegimentView.update(
 					v,

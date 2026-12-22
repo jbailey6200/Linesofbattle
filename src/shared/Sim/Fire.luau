@@ -47,6 +47,11 @@ local function canFire(r: Regiment): boolean
 	return r.role ~= "Cavalry" and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" and r.strength > 0
 end
 
+-- Marching, or still turning or wheeling on a move order: nobody loads.
+function Fire.onTheMove(r: Regiment): boolean
+	return r.marching or r.move ~= nil
+end
+
 -- Is the regiment ready for fire by command right now?
 function Fire.canCommand(state: BattleState, r: Regiment): boolean
 	return r.holdFire
@@ -172,7 +177,11 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	local landing: { () -> () } = {}
 	for _, r in state.regiments do
 		if r.role ~= "Artillery" and canFire(r) and not state.inMelee[r.id] and r.charge == nil then
-			r.reload = math.max(0, r.reload - dt)
+			-- They only load standing still (Jeremy Dec 22: "run and shoot, run and shoot" was the best
+			-- way to fight). On the move the reload waits where it was and goes on at the halt.
+			if not Fire.onTheMove(r) then
+				r.reload = math.max(0, r.reload - dt)
+			end
 			if r.reload <= 0 and r.holdFire then
 				r.loadedSince = r.loadedSince or state.time
 			elseif not r.holdFire then

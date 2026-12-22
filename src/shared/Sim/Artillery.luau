@@ -119,7 +119,9 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 				end
 			end
 			for k = 1, #r.gunReload do
-				r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
+				if not (r.marching or r.move ~= nil) then -- guns load standing, like muskets (Fire.luau)
+					r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
+				end
 				if r.gunReload[k] <= 0 and gunCrewed(r, k) and not r.holdFire and not r.marching then
 					local gx, gz = Artillery.gunPosition(r, k)
 					local choice = choose(state, r, k, gx, gz)

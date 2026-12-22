@@ -47,6 +47,8 @@ export type View = {
 	lastZ: number,
 	lastFacing: number,
 	firedAt: number, -- client clock of the last volley seen in the snapshot flags
+	loadTime: number, -- seconds into the loading drill, and the clock when that was worked out
+	loadAt: number,
 	far: boolean, -- drawn as simple blocks (8.2 far LOD)
 	strip: { body: { Part }, band: { Part }, shown: { boolean } }?, -- one block and cap per slot
 	from: { Vector2 },
@@ -110,6 +112,8 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		lastZ = 0,
 		lastFacing = 0,
 		firedAt = -math.huge,
+		loadTime = 0,
+		loadAt = 0,
 		far = false,
 		strip = nil,
 		from = {},
