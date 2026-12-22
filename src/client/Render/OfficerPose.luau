@@ -151,29 +151,28 @@ local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN = 62, 108, -80, 28
 local LOOK_R6 = 112
 
 local function look(j: Joints)
-	local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6 =
-		LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6
+	local upper, elbow, wrist, inward, straight = LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6
 	-- Studio tuning only: workspace DevLook = "shoulder,elbow,wrist,in,r6".
 	if isStudio then
 		local dev = workspace:GetAttribute("DevLook")
 		if type(dev) == "string" then
 			local v = string.split(dev, ",")
 			if #v == 5 then
-				LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6 =
-					tonumber(v[1]) or LOOK_SHOULDER,
-					tonumber(v[2]) or LOOK_ELBOW,
-					tonumber(v[3]) or LOOK_WRIST,
-					tonumber(v[4]) or LOOK_IN,
-					tonumber(v[5]) or LOOK_R6
+				upper, elbow, wrist, inward, straight =
+					tonumber(v[1]) or upper,
+					tonumber(v[2]) or elbow,
+					tonumber(v[3]) or wrist,
+					tonumber(v[4]) or inward,
+					tonumber(v[5]) or straight
 			end
 		end
 	end
 	if j.r6 then
-		j.shoulder.Transform = CFrame.Angles(0, 0, math.rad(LOOK_R6))
+		j.shoulder.Transform = CFrame.Angles(0, 0, math.rad(straight))
 	elseif j.elbow and j.wrist then
-		j.shoulder.Transform = CFrame.Angles(math.rad(LOOK_SHOULDER), 0, 0) * CFrame.Angles(0, 0, math.rad(-LOOK_IN))
-		j.elbow.Transform = CFrame.Angles(math.rad(LOOK_ELBOW), 0, 0)
-		j.wrist.Transform = CFrame.Angles(math.rad(LOOK_WRIST), 0, 0)
+		j.shoulder.Transform = CFrame.Angles(math.rad(upper), 0, 0) * CFrame.Angles(0, 0, math.rad(-inward))
+		j.elbow.Transform = CFrame.Angles(math.rad(elbow), 0, 0)
+		j.wrist.Transform = CFrame.Angles(math.rad(wrist), 0, 0)
 	end
 end
 
