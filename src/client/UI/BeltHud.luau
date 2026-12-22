@@ -12,15 +12,21 @@
 	Plates are built from UI shapes and gradients until the plate pictures are uploaded (ImageId).
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Dial = require(script.Parent.Dial)
+local DialHud = require(script.Parent.DialHud)
+local Icons = require(script.Parent.Icons)
 local PhoneLayout = require(script.Parent.PhoneLayout)
 local Theme = require(script.Parent.Theme)
+local UIConfig = require(script.Parent.UIConfig)
 
 local BeltHud = {}
+local hideJump: (on: boolean) -> ()
 
 local C = Theme.Belt
 local TITLE = Theme.Belt.TitleFont
@@ -37,61 +43,8 @@ local PLATES: { PlateSpec } = {
 	{ id = "Charge", key = "C" },
 }
 
--- One stroke of an icon: a bar centred at (x, y) in the plate's 0..1 space, w × h of it, turned.
-local function stroke1(parent: Instance, x: number, y: number, w: number, h: number, deg: number, color: Color3?)
-	local f = Instance.new("Frame")
-	f.BorderSizePixel = 0
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Position = UDim2.fromScale(x, y)
-	f.Size = UDim2.fromScale(w, h)
-	f.Rotation = deg
-	f.BackgroundColor3 = color or Color3.fromHex("ECE5D3")
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.5, 0)
-	c.Parent = f
-	f.Parent = parent
-end
-
--- The plate icons, drawn from simple strokes (until the approved plate pictures are uploaded).
-local ICONS: { [string]: (Instance) -> () } = {
-	Follow = function(p) -- two chevrons: march on
-		for _, x in { 0.36, 0.58 } do
-			stroke1(p, x, 0.4, 0.26, 0.07, 45)
-			stroke1(p, x, 0.6, 0.26, 0.07, -45)
-		end
-	end,
-	Halt = function(p) -- an open hand
-		stroke1(p, 0.5, 0.62, 0.34, 0.3, 0)
-		for k, x in { 0.36, 0.45, 0.55, 0.64 } do
-			stroke1(p, x, 0.38 + (k == 1 and 0.04 or 0), 0.07, 0.3, 0)
-		end
-		stroke1(p, 0.28, 0.56, 0.07, 0.2, -35)
-	end,
-	FireNow = function(p) -- a levelled musket with a burst at the muzzle
-		stroke1(p, 0.44, 0.56, 0.6, 0.07, -20)
-		for _, d in { 0, 60, 120 } do
-			stroke1(p, 0.76, 0.42, 0.2, 0.05, d, Color3.fromHex("F2D58A"))
-		end
-	end,
-	HoldFire = function(p) -- the musket, struck through
-		stroke1(p, 0.5, 0.55, 0.62, 0.07, -20)
-		stroke1(p, 0.5, 0.5, 0.62, 0.06, 45, Color3.fromHex("C8433B"))
-	end,
-	Position = function(p) -- a dashed front with an arrow out of it: lay out the line
-		for _, x in { 0.3, 0.5, 0.7 } do
-			stroke1(p, x, 0.66, 0.14, 0.07, 0)
-		end
-		stroke1(p, 0.5, 0.42, 0.07, 0.3, 0)
-		stroke1(p, 0.44, 0.33, 0.07, 0.16, -40)
-		stroke1(p, 0.56, 0.33, 0.07, 0.16, 40)
-	end,
-	Charge = function(p) -- three bayonets forward
-		for _, y in { 0.34, 0.5, 0.66 } do
-			stroke1(p, 0.48, y, 0.48, 0.06, -30)
-			stroke1(p, 0.74, y - 0.07, 0.14, 0.05, -30, Color3.fromHex("B9BDC4"))
-		end
-	end,
-}
+local ICONS = Icons.ICONS
+local stroke1 = Icons.stroke
 local FORMATIONS = { "Line", "Column", "Square" }
 
 export type Handles = {
@@ -110,6 +63,7 @@ export type Handles = {
 	top: { frame: Frame, left: Frame, right: Frame, leftText: TextLabel, rightText: TextLabel, clock: TextLabel },
 	hint: TextLabel,
 	open: Frame, -- item 10: the phone's spacing − and + over the Position plate, while it is lit
+	dial: DialState, -- the phone dial (touch screens), and what it shows
 }
 
 local function label(parent: Instance, text: string, font: Enum.Font, size: number, color: Color3): TextLabel
@@ -229,6 +183,104 @@ local function plate(parent: Instance, spec: any, size: number, onPress: (string
 		onPress(spec.id)
 	end)
 	return { button = button, fill = fill, glyph = glyph, name = name }
+end
+
+export type DialState = {
+	dial: DialHud.Handles?,
+	formationUntil: number, -- the formation choice is open until (os.clock)
+	view: any?, -- the last bar view (InputController.view)
+	men: number,
+	full: number,
+	reload: number, -- 0..1
+	shown: { [string]: boolean }, -- hints already shown once
+}
+
+-- Roblox's touch jump button: hidden while the dial has its corner (its thumbstick stays).
+local jumpConn: RBXScriptConnection? = nil
+hideJump = function(on: boolean)
+	local gui = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if gui == nil then
+		return
+	end
+	local function apply(d: Instance)
+		if d.Name == "JumpButton" and d:IsA("GuiObject") then
+			d.Visible = not on
+		end
+	end
+	for _, d in gui:GetDescendants() do
+		apply(d)
+	end
+	if jumpConn then
+		jumpConn:Disconnect()
+		jumpConn = nil
+	end
+	if on then
+		jumpConn = gui.DescendantAdded:Connect(apply) -- Roblox rebuilds TouchGui on respawn
+	end
+end
+
+-- The dial's view from the bar view and the card's numbers.
+local function dialView(st: DialState): Dial.View
+	local v = st.view or {}
+	local mode: Dial.Mode = "Orders"
+	if v.locked then
+		mode = "Locked"
+	elseif v.positionArmed then
+		mode = "Position"
+	elseif os.clock() < st.formationUntil then
+		mode = "Formation"
+	end
+	return {
+		mode = mode,
+		formation = v.formation or "Line",
+		following = v.following == true,
+		marching = v.marching == true,
+		holdFire = v.holdFire == true,
+		chargeReady = v.chargeReady ~= false,
+		inRange = v.inRange ~= false,
+		fallBack = v.fallBack == true,
+	}
+end
+
+function BeltHud.redrawDial(st: DialState)
+	local d = st.dial
+	if d == nil then
+		return
+	end
+	local v = dialView(st)
+	local reloadSeconds = 20 -- about a musket's; the heart shows whole seconds left
+	local action, word, dim = Dial.heart(v, st.reload, (1 - st.reload) * reloadSeconds)
+	DialHud.update(
+		d,
+		Dial.items(v),
+		{ action = action, word = word, dim = dim, mode = v.mode },
+		st.reload,
+		st.men,
+		st.full
+	)
+end
+
+-- A dial segment or the heart was pressed.
+function BeltHud.dialAction(st: DialState, id: string, onPress: (id: string, arg: any?) -> ())
+	local v = st.view or {}
+	if id == "Formation" then
+		st.formationUntil = os.clock() + Dial.FORMATION_SECONDS
+		task.delay(Dial.FORMATION_SECONDS + 0.05, function()
+			BeltHud.redrawDial(st)
+		end)
+	elseif string.sub(id, 1, 10) == "Formation:" then
+		st.formationUntil = 0
+		onPress("Formation", string.sub(id, 11))
+	elseif id == "HoldFire" then
+		onPress("HoldFire", not v.holdFire)
+	elseif id == "Follow" then
+		onPress("Follow", not v.following)
+	elseif id == "Position" or id == "Halt" or id == "Charge" or id == "FireNow" then
+		onPress(id, nil)
+	else
+		onPress("Dial:" .. id, nil) -- Place, Cancel, Closer, Wider, FallBack (InputController)
+	end
+	BeltHud.redrawDial(st)
 end
 
 function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ()): Handles
@@ -567,7 +619,64 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		frame.Parent = screen
 		table.insert(devFrames, frame)
 	end
-	local function applyPhone(w: number, h: number)
+	-- The phone dial (Dec 22 design): on a touch screen the old plates, card, formation strip and
+	-- hint are taken out of the GUI (not hidden behind the dial) and the dial takes the corner.
+	local dialState: DialState =
+		{ dial = nil, formationUntil = 0, view = nil, men = 0, full = 0, reload = 1, shown = {} }
+	local removed: { GuiObject } = { belt, cardFrame, strip, hintLabel, open }
+	for _, spec in PLATES do
+		table.insert(removed, plates[spec.id].button.Parent :: Frame)
+	end
+	DialHud.connectRelease(function(): DialHud.Handles?
+		return dialState.dial
+	end)
+	-- The formation choice closes on a tap anywhere off the dial.
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if
+			not processed
+			and input.UserInputType == Enum.UserInputType.Touch
+			and os.clock() < dialState.formationUntil
+		then
+			dialState.formationUntil = 0
+			BeltHud.redrawDial(dialState)
+		end
+	end)
+	local function applyDial(w: number, h: number)
+		scale.Scale = 1
+		for _, e in removed do
+			e.Parent = nil
+		end
+		-- Tickets and clock: one strip hanging from the top edge, 304 x 34.
+		place(top, { x = (w - 304) / 2, y = 0, w = 304, h = 34 }, 420, 47)
+		local old = dialState.dial
+		if old then
+			DialHud.destroy(old)
+		end
+		dialState.dial = DialHud.build(screen, w, h, function(id: string)
+			BeltHud.dialAction(dialState, id, onPress)
+		end)
+		BeltHud.redrawDial(dialState)
+		for _, f in devFrames do
+			f:Destroy()
+		end
+		table.clear(devFrames)
+		if workspace:GetAttribute("DevTouchLayout") then
+			local l = PhoneLayout.compute(w, h)
+			devOutline("DevStick", l.stick)
+		end
+		hideJump(true)
+	end
+	-- The old phone layout (UIConfig.PHONE_DIAL = false): plates by Roblox's jump button.
+	local function applyPhoneOld(w: number, h: number)
+		local d = dialState.dial
+		if d then
+			DialHud.destroy(d)
+			dialState.dial = nil
+		end
+		hideJump(false)
+		for e, v in saved do
+			e.Parent = v.parent
+		end
 		scale.Scale = 1
 		local l = PhoneLayout.compute(w, h)
 		belt.Visible = false
@@ -616,7 +725,20 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 			devOutline("DevStick", l.stick)
 		end
 	end
+	local function applyPhone(w: number, h: number)
+		if UIConfig.PHONE_DIAL then
+			applyDial(w, h)
+		else
+			applyPhoneOld(w, h)
+		end
+	end
 	local function applyPC()
+		local d = dialState.dial
+		if d then
+			DialHud.destroy(d)
+			dialState.dial = nil
+		end
+		hideJump(false)
 		for e, v in saved do
 			e.Parent = v.parent
 			e.AnchorPoint = v.anchor
@@ -697,11 +819,14 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		top = { frame = top, left = left, right = right, leftText = leftText, rightText = rightText, clock = clock },
 		hint = hintLabel,
 		open = open,
+		dial = dialState,
 	}
 end
 
 -- Plate and formation states from the context bar model (InputController.view()).
 function BeltHud.refresh(h: Handles, view: any, loaded: boolean)
+	h.dial.view = view
+	BeltHud.redrawDial(h.dial)
 	local function set(id: string, on: boolean, enabled: boolean)
 		local p = h.plates[id]
 		if p then
@@ -746,6 +871,11 @@ function BeltHud.card(
 	reload: number
 )
 	local _ = mask
+	local st = h.dial
+	if st.men ~= men or st.full ~= full or math.abs(st.reload - reload) > 0.01 then
+		st.men, st.full, st.reload = men, full, reload
+		BeltHud.redrawDial(st)
+	end
 	local count = h.card.men
 	local before = count:GetAttribute("Men")
 	count.Text = Strings.format((Strings.Belt :: any).OfMen, { n = men, full = full })
@@ -777,6 +907,17 @@ local function rest(): string
 end
 
 function BeltHud.hint(h: Handles, text: string?)
+	local d = h.dial.dial
+	if d then
+		-- On the dial: each hint shows the first time only, as one line above the men tab.
+		if text and not h.dial.shown[text] then
+			h.dial.shown[text] = true
+			DialHud.hint(d, text)
+		else
+			DialHud.hint(d, nil)
+		end
+		return
+	end
 	h.hint.Text = text or rest()
 end
 

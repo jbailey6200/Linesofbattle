@@ -547,17 +547,38 @@ local function lockWheel(on: boolean)
 	end
 end
 
+-- The phone dial's Position mode (Dec 22): a line laid out by dragging waits on the grass until
+-- Place (Cancel drops it), and can be dragged again before then.
+local dialHold = false
+local heldMove: { [string]: any }? = nil
+local heldGhost: { from: any, to: any, facing: number, files: number?, open: number? }? = nil
+
 local function run(intents: { InputMachine.Intent })
 	for _, intent in intents do
 		if intent.kind == "Order" and intent.order then
-			send(intent.order)
+			if dialHold and intent.order.kind == "Move" then
+				heldMove = table.clone(intent.order)
+			else
+				send(intent.order)
+			end
 		elseif intent.kind == "Ghost" and intent.from and intent.to then
 			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true, intent.files, intent.open)
+			if dialHold then
+				heldGhost = {
+					from = intent.from,
+					to = intent.to,
+					facing = intent.facing or 0,
+					files = intent.files,
+					open = intent.open,
+				}
+			end
 			if intent.files then
 				lockWheel(true) -- a line is being dragged out: the wheel sets its spacing, not the zoom
 			end
 		elseif intent.kind == "GhostClear" then
-			clearGhost()
+			if not (dialHold and heldMove) then
+				clearGhost()
+			end
 			lockWheel(false)
 		elseif intent.kind == "Open" and intent.open then
 			local n = string.format("%.2f", intent.open):gsub("0+$", ""):gsub("%.$", "")
@@ -610,6 +631,45 @@ local function press(id: string, arg: any?)
 	end
 	if id == "Position" then
 		run(InputMachine.togglePosition(m))
+		-- From the phone dial the laid-out line waits for Place.
+		dialHold = m.positionArmed and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		heldMove, heldGhost = nil, nil
+		return
+	end
+	if string.sub(id, 1, 5) == "Dial:" then
+		local what = string.sub(id, 6)
+		if what == "Place" or what == "Cancel" then
+			local order = heldMove
+			dialHold, heldMove, heldGhost = false, nil, nil
+			clearGhost()
+			run(InputMachine.togglePosition(m, false))
+			if what == "Place" and order then
+				send(order)
+			end
+		elseif what == "Closer" or what == "Wider" then
+			local step = if what == "Wider" then 1 else -1
+			run(InputMachine.open(m, step)) -- the next drag's spacing
+			local order, ghost = heldMove, heldGhost
+			if order and ghost then
+				local open = math.clamp((order.spacing or 1) + step * InputMachine.OPEN_STEP, 1, Formations.MAX_SPACING)
+				order.spacing = open
+				ghost.open = open
+				showGhost(ghost.from, ghost.to, ghost.facing, true, ghost.files, open)
+			end
+		elseif what == "FallBack" then
+			-- Out of a locked fight (after 3 s of it): 40 studs straight back, facing the enemy.
+			local pose = ownPose()
+			local info = battleInfo()
+			if pose and info then
+				local fx, fz = math.sin(pose.facing), math.cos(pose.facing)
+				send({
+					kind = "Move",
+					x = pose.x + info.originX - fx * 40,
+					z = pose.z + info.originZ - fz * 40,
+					facing = pose.facing,
+				})
+			end
+		end
 		return
 	end
 	if id == "OpenPlus" or id == "OpenMinus" then
@@ -678,6 +738,7 @@ InputController.send = send
 
 -- Charge button state and the lines on the grass, refreshed a few times a second (item 19).
 local chargeReady = false
+local lastGap = math.huge -- the nearest enemy man's gap from my front (updateCharge)
 local chargeAt = 0
 local engagedSince: number? = nil
 
@@ -697,6 +758,7 @@ local function updateCharge(now: number)
 	local reach, lockAt = chargeDistances()
 	local _, gap = nearestByGap()
 	chargeReady = gap <= reach
+	lastGap = gap
 	local charging = bit32.band(own.flags, SnapshotCodec.FLAGS.charging) ~= 0
 	local locked = bit32.band(own.flags, SnapshotCodec.FLAGS.locked) ~= 0
 	local inMelee = bit32.band(own.flags, SnapshotCodec.FLAGS.inMelee) ~= 0
@@ -747,6 +809,9 @@ function InputController.view(): ContextBar.View?
 		positionArmed = m.positionArmed,
 		chargeReady = chargeReady,
 		locked = bit32.band(pose.flags, SnapshotCodec.FLAGS.locked) ~= 0,
+		marching = (pose.speed or 0) > 0,
+		inRange = lastGap <= fireRange(),
+		fallBack = engagedSince ~= nil and os.clock() - engagedSince >= 3,
 	}
 end
 
@@ -987,7 +1052,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}`
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}`
 	if key ~= barKey then
 		barKey = key
 		hud.refresh(view)
