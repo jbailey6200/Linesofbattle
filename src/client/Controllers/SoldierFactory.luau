@@ -631,8 +631,11 @@ end
 
 -- Kept for tools and the test scene: one frame of a clip, written at once.
 function SoldierFactory.applyClip(rig: Rig, name: string, u: number)
-	SoldierFactory.playClip(rig, name, u, math.huge, false)
+	-- No blend for a single frame: play once to set up, mark the change long past, play again.
+	SoldierFactory.playClip(rig, name, u, os.clock(), false)
 	local state = rig.clip
+	state.changedAt = -math.huge
+	SoldierFactory.playClip(rig, name, u, os.clock(), false)
 	for j, m in state.motors do
 		local cf = state.out[j]
 		if m and cf then
