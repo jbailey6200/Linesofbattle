@@ -30,6 +30,7 @@ local UserInputService = game:GetService("UserInputService")
 local Pinch = require(script.Parent.Parent.Input.Pinch)
 
 local CameraController = {}
+local wheel: (z: number) -> ()
 CameraController.wheelLocked = false -- set by InputController while a line is being dragged out
 
 local MIN_H, MAX_H = 40, 280
@@ -310,8 +311,25 @@ local function chase(): boolean
 	return following
 end
 
+local isStudio = game:GetService("RunService"):IsStudio()
+
+-- Studio checks read how high the camera is above the officer (studs) and the mode (CameraMode).
+local function reportHeight()
+	if not isStudio then
+		return
+	end
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		Players.LocalPlayer:SetAttribute(
+			"CameraHeight",
+			math.round(workspace.CurrentCamera.CFrame.Position.Y - root.Position.Y)
+		)
+	end
+end
+
 function CameraController.update(dt: number)
 	if chase() then
+		reportHeight()
 		return
 	end
 	if pan then
@@ -353,6 +371,7 @@ function CameraController.update(dt: number)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = frame
+	reportHeight()
 end
 
 function CameraController.init(_controllers: { [string]: any }) end
@@ -370,8 +389,33 @@ function CameraController.isOverhead(): boolean
 	return overhead
 end
 
+-- One wheel notch: z > 0 is toward the screen (zoom in), as MouseWheel reports it.
+wheel = function(z: number)
+	if CameraController.wheelLocked then
+		return -- a drag is laying out a line: the wheel sets its spacing (InputController)
+	end
+	zoomNotch(-z)
+end
+
 function CameraController.start()
 	buildInputs()
+	-- Studio checks only: a script sets the LocalPlayer's TestWheel attribute to a notch (+1 in,
+	-- -1 out) to drive the same wheel handler, and reads CameraMode / CameraHeight back.
+	if game:GetService("RunService"):IsStudio() then
+		local player = Players.LocalPlayer
+		player:GetAttributeChangedSignal("TestWheel"):Connect(function()
+			local z = player:GetAttribute("TestWheel")
+			if type(z) == "number" and z ~= 0 then
+				wheel(z)
+				player:SetAttribute("TestWheel", 0)
+			end
+		end)
+		-- ... and TestWheelLocked to stand in for a line being dragged out (InputController sets
+		-- wheelLocked then, and its own wheel handler opens the spacing: InputMachine spec).
+		player:GetAttributeChangedSignal("TestWheelLocked"):Connect(function()
+			CameraController.wheelLocked = player:GetAttribute("TestWheelLocked") == true
+		end)
+	end
 	-- Item 21: the officer never climbs (soldiers' parts collide with nothing anyway, Soldiers group).
 	local function noClimb(character: Model)
 		local humanoid = character:WaitForChild("Humanoid", 10)
@@ -418,10 +462,7 @@ function CameraController.start()
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
-			if CameraController.wheelLocked then
-				return -- a drag is laying out a line: the wheel sets its spacing (InputController)
-			end
-			zoomNotch(-input.Position.Z)
+			wheel(input.Position.Z)
 		elseif input.UserInputType == Enum.UserInputType.MouseMovement and turning and overhead then
 			yaw -= input.Delta.X * 0.005
 		end
