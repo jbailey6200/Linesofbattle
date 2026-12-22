@@ -24,7 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local OfficerRules = require(ReplicatedStorage.Shared.Net.OfficerRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Kit = require(script.Parent.Parent.Util.Kit)
@@ -205,8 +205,8 @@ end
 
 local function commandCFrame(r: any, officer: Officer): CFrame
 	local x, z, facing = OfficerRules.commandPoint(r)
-	-- Stand on the drawn ground (HillField), a little above it so he never starts inside the hill.
-	local pos = Vector3.new(x, HillField.height(x, z) + ROOT_UP + officer.hipHeight + 1, z)
+	-- Stand on the drawn ground (Maps/Current), a little above it so he never starts inside the hill.
+	local pos = Vector3.new(x, Current.height(x, z) + ROOT_UP + officer.hipHeight + 1, z)
 	return CFrame.lookAt(pos, pos + Vector3.new(math.sin(facing), 0, math.cos(facing)))
 end
 
@@ -309,7 +309,7 @@ local function step(frameDt: number)
 				-- Rescue: under the ground (more than a few studs below the grass) puts him back on it
 				-- behind his regiment at once.
 				local p = officer.root.Position
-				if p.Y < HillField.height(p.X, p.Z) - 6 then
+				if p.Y < Current.height(p.X, p.Z) - 6 then
 					officer.root.AssemblyLinearVelocity = Vector3.zero
 					officer.root.CFrame = commandCFrame(r, officer)
 					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }

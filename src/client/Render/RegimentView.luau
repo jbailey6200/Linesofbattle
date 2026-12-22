@@ -11,7 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local Horses = require(script.Parent.Horses)
 
 local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD blocks)
@@ -24,9 +24,10 @@ local Poses = require(script.Parent.Poses)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 
--- What the drawn men walk round: the field's tree trunks, as the server's Sim has them.
-local TREES = HillField.obstacles()
-local WORLD = Steer.world(table.clone(TREES))
+-- What the drawn men walk round: the field's tree trunks and
+-- houses, as the server's Sim has them.
+local TREES = Current.obstacles()
+local WORLD = Steer.world(table.clone(TREES), if Current.grid ~= nil then (Current :: any).grid() else nil)
 
 local RegimentView = {}
 
@@ -161,7 +162,7 @@ local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: 
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
 	local wx, wz = x + rx * lx - fx * lz, z + rz * lx - fz * lz
-	local pos = Vector3.new(wx, y + HillField.height(wx, wz), wz) -- stand on the drawn ground
+	local pos = Vector3.new(wx, y + Current.height(wx, wz), wz) -- stand on the drawn ground
 	return CFrame.lookAt(pos, pos + Vector3.new(fx, 0, fz))
 end
 
@@ -409,7 +410,7 @@ function RegimentView.update(
 				-- Round trees the same way the Sim's men go (Steer, item 11).
 				speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, cap, delay)
 			end
-			local pos = Vector3.new(st.x, TORSO_Y + HillField.height(st.x, st.z), st.z)
+			local pos = Vector3.new(st.x, TORSO_Y + Current.height(st.x, st.z), st.z)
 			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(st.yaw), 0, math.cos(st.yaw)))
 			view.drawn[i] = cf
 			if view.fallen[i] then

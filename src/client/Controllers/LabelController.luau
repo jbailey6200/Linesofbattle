@@ -16,7 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -272,7 +272,7 @@ function LabelController.update(poses: { [number]: any }, info: any)
 		local pose = poses[id]
 		if pose then
 			local x, z = pose.x + info.originX, pose.z + info.originZ
-			p.attachment.Position = Vector3.new(x, HillField.height(x, z), z)
+			p.attachment.Position = Vector3.new(x, Current.height(x, z), z)
 			p.fill.Size = UDim2.fromScale(math.clamp(pose.strength / p.full, 0, 1), 1)
 			p.gui.Enabled = pose.strength > 0
 		end

@@ -9,7 +9,7 @@
 	  darker bay, brown, reddish chestnut, near-black. Matte. Sizes vary by about 4%.
 	- A saddle cloth in the regiment's colour piped in its facings, and a dark saddle, for the rider.
 	- Placed on the ground with its hooves on the slope: the body pitches between the height under
-	  the fore hooves and under the hind hooves (HillField), and rolls a little across.
+	  the fore hooves and under the hind hooves (Maps/Current), and rolls a little across.
 	- Cheap at distance: past FAR studs from the camera a horse is parked out of sight (the far
 	  LOD's blocks stand in for the whole regiment, RegimentView.setFar).
 	Moving a horse moves only its root (BulkMoveTo); the welded rig follows.
@@ -17,7 +17,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local HorseFall = require(script.Parent.Anim.HorseFall)
 local HorseGaits = require(script.Parent.Anim.HorseGaits)
 
@@ -311,11 +311,11 @@ function Horses.stand(h: Horse, x: number, z: number, yaw: number): CFrame
 	local fx, fz = math.sin(yaw), math.cos(yaw)
 	-- The rig faces its own -Z: the fore hooves sit at foreZ (negative), the hind at hindZ.
 	local fore, hind = -h.foreZ, -h.hindZ -- distances ahead of the root (fore positive)
-	local yf = HillField.height(x + fx * fore, z + fz * fore)
-	local yh = HillField.height(x + fx * hind, z + fz * hind)
+	local yf = Current.height(x + fx * fore, z + fz * fore)
+	local yh = Current.height(x + fx * hind, z + fz * hind)
 	local rx, rz = fz, -fx
-	local yr = HillField.height(x + rx * 0.6, z + rz * 0.6)
-	local yl = HillField.height(x - rx * 0.6, z - rz * 0.6)
+	local yr = Current.height(x + rx * 0.6, z + rz * 0.6)
+	local yl = Current.height(x - rx * 0.6, z - rz * 0.6)
 	local pitch = math.atan2(yf - yh, fore - hind)
 	local roll = math.clamp(math.atan2(yr - yl, 1.2), -0.2, 0.2) * 0.5
 	local ground = (yf + yh) / 2

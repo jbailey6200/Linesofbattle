@@ -426,15 +426,24 @@ function HudController.update()
 	}, Strings)
 	-- In battle the belt's top bar (tickets and clock) replaces the banner, except while my regiment is down.
 	local inBattle = state == "Battle"
-	b.frame.Visible = state ~= nil and (not inBattle or (backIn ~= nil and backIn > 0))
-	if belt then
+	local hold: any = nil
+	if UIConfig.HUD == "brass" and (controllers.HoldController :: any).on() then
+		hold = controllers.HoldController
+	end
+	-- (Take and Hold asks where it comes back on a panel of its own.)
+	b.frame.Visible = state ~= nil and (not inBattle or (hold == nil and backIn ~= nil and backIn > 0))
+	local clock = if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0
+	if belt and hold then
+		local points, goal, under = hold.score()
+		BrassHud.top(belt, inBattle, points[1], points[2], goal, clock, under)
+	elseif belt then
 		BeltHud.top(
 			belt,
 			inBattle,
 			(Workspace:GetAttribute("Tickets1") :: number?) or 0,
 			(Workspace:GetAttribute("Tickets2") :: number?) or 0,
 			(Workspace:GetAttribute("TicketsFull") :: number?) or 500,
-			if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0
+			clock
 		)
 	end
 	if belt and UIConfig.HUD == "brass" and info then
@@ -446,14 +455,25 @@ function HudController.update()
 		local look = if cam then cam.CFrame.LookVector else Vector3.zAxis
 		local poses = controllers.SnapshotController.poses()
 		local dots: { BrassHud.Dot } = {}
+		local mineAt: Vector3? = nil
 		for _, r in info.regiments do
 			local p = poses[r.id]
 			if p and p.strength > 0 then
+				if r.id == own then
+					mineAt = Vector3.new(p.x + info.originX, 0, p.z + info.originZ)
+				end
 				table.insert(
 					dots,
 					{ id = r.id, x = p.x + info.originX, z = p.z + info.originZ, side = r.side, mine = r.id == own }
 				)
 			end
+		end
+		if hold then
+			for k, n in hold.marks() do
+				table.insert(dots, { id = -k, x = n.x, z = n.z, side = n.side, mine = false, node = true })
+			end
+			local eye = if cam then cam.CFrame.Position else at
+			BrassHud.showPlates(belt, not hold.update(inBattle, ownSide or 1, mineAt, backIn, eye))
 		end
 		BrassHud.map(belt, dots, at.X, at.Z, look.X, look.Z)
 	end

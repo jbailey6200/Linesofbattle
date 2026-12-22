@@ -99,6 +99,7 @@ export type Handles = {
 	men: number,
 	full: number,
 	topShown: boolean,
+	platesShown: boolean,
 	top: {
 		left: ImageLabel,
 		right: ImageLabel,
@@ -537,6 +538,7 @@ local function rebuild(h: Handles)
 		BrassHud.men(h)
 	end
 	for k, it in list do
+		h.plates[k].frame.Visible = h.platesShown
 		setPlate(h.plates[k], it, h.loaded)
 	end
 end
@@ -566,6 +568,7 @@ function BrassHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ()
 		men = 0,
 		full = 0,
 		topShown = false,
+		platesShown = true,
 		top = nil,
 		myMen = nil,
 		hint = nil,
@@ -624,7 +627,34 @@ function BrassHud.hint(h: Handles, words: string?)
 	end
 end
 
-function BrassHud.top(h: Handles, visible: boolean, t1: number, t2: number, full: number, secondsLeft: number)
+-- Away while something else stands in their place (Take and Hold's respawn panel).
+function BrassHud.showPlates(h: Handles, visible: boolean)
+	if visible == h.platesShown then
+		return
+	end
+	h.platesShown = visible
+	for _, p in h.plates do
+		p.frame.Visible = visible
+	end
+	local rail = h.root:FindFirstChild("Rail") :: Frame?
+	if rail then
+		rail.Visible = visible
+	end
+	if not visible then
+		hideTip(h)
+	end
+end
+
+-- under: words for the two plates below the ribbons in place of the men left.
+function BrassHud.top(
+	h: Handles,
+	visible: boolean,
+	t1: number,
+	t2: number,
+	full: number,
+	secondsLeft: number,
+	under: { string }?
+)
 	local t = h.top
 	if visible ~= h.topShown then
 		h.topShown = visible
@@ -649,13 +679,14 @@ function BrassHud.top(h: Handles, visible: boolean, t1: number, t2: number, full
 		end
 	end
 	local men = (Strings.Hud :: any).Men
-	t.leftText.Text = Strings.format(men, { n = math.floor(t1) })
-	t.rightText.Text = Strings.format(men, { n = math.floor(t2) })
+	t.leftText.Text = if under then under[1] else Strings.format(men, { n = math.floor(t1) })
+	t.rightText.Text = if under then under[2] else Strings.format(men, { n = math.floor(t2) })
 	local s = math.max(0, math.floor(secondsLeft))
 	t.clock.Text = string.format("%d:%02d", s // 60, s % 60)
 end
 
-export type Dot = { id: number, x: number, z: number, side: number, mine: boolean }
+-- node: a place to hold instead of a regiment, a round mark (side 0: nobody's).
+export type Dot = { id: number, x: number, z: number, side: number, mine: boolean, node: boolean? }
 
 -- The map: a bar for each regiment still standing, me in the middle, north (+z) up.
 function BrassHud.map(h: Handles, dots: { Dot }, atX: number, atZ: number, lookX: number, lookZ: number)
@@ -676,11 +707,21 @@ function BrassHud.map(h: Handles, dots: { Dot }, atX: number, atZ: number, lookX
 			local s = Instance.new("UIStroke")
 			s.Color = Color3.fromHex("120C07")
 			s.Parent = f
+			if d.node then
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0.5, 0)
+				c.Parent = f
+				s.Color = CREAM
+				f.ZIndex = 1 -- the regiments go over it
+			end
 			f.Parent = m.face
 			m.dots[d.id] = f
 		end
-		f.Size = UDim2.fromScale(if d.mine then 0.17 else 0.12, 0.045)
-		f.BackgroundColor3 = if d.side == 1 then Color3.fromHex("D33A2C") else Color3.fromHex("2E5BE0")
+		f.Size = if d.node then UDim2.fromScale(0.1, 0.1) else UDim2.fromScale(if d.mine then 0.17 else 0.12, 0.045)
+		f.BackgroundColor3 = if d.side == 1
+			then Color3.fromHex("D33A2C")
+			elseif d.side == 2 then Color3.fromHex("2E5BE0")
+			else Color3.fromHex("241C15")
 		local x, y = BrassLayout.onMap(d.x, d.z, atX, atZ, MAP_RANGE)
 		f.Position = UDim2.fromScale(x, y)
 	end

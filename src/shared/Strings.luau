@@ -162,6 +162,7 @@ local Strings = {
 		ReasonTickets = "{side} lost too many soldiers",
 		ReasonRouted = "{side} broke and ran",
 		ReasonTime = "Time ran out",
+		ReasonPoints = "{side} won on points",
 		YourSide = "Your side",
 		EnemySide = "The enemy",
 		Losses = "Losses: {own} of yours, {enemy} of theirs",
@@ -212,6 +213,25 @@ local Strings = {
 		Spyglass = "Spyglass",
 		SpyglassKey = "Hold Shift: spyglass",
 		SpyglassGround = "The spyglass works beside your officer. Press V to come down first.",
+	},
+
+	-- Take and Hold (docs/take-and-hold.md).
+	Hold = {
+		Gain = "+{n} every {t} s",
+		GainShort = "+{n}",
+		ToPoints = "first to {n}",
+		ToPointsShort = "to {n}",
+		Raising = "Raising your banner  {n} s",
+		Lowering = "Lowering their banner  {n} s",
+		Contested = "Both sides are here. The banner waits",
+		Held = "Held. Your men can march on",
+		BackIn = "Your regiment is back in {n} s",
+		ChooseBack = "Choose where it comes back",
+		Camp = "Camp",
+		CampNote = "always open",
+		NodeOpen = "no enemy near",
+		EnemyNear = "enemy near",
+		NotOurs = "not ours",
 	},
 
 	Camp = {
@@ -267,6 +287,7 @@ return table.freeze({
 	Orders = Strings.Orders,
 	Match = Strings.Match,
 	Hud = Strings.Hud,
+	Hold = Strings.Hold,
 	Camp = Strings.Camp,
 	Settings = Strings.Settings,
 	format = format,

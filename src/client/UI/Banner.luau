@@ -57,6 +57,8 @@ function Banner.view(i: Input, strings: any): View
 			table.insert(lines, fmt(m.ReasonRouted, { side = who }))
 		elseif i.reason == "time" then
 			table.insert(lines, m.ReasonTime)
+		elseif i.reason == "points" then
+			table.insert(lines, fmt(m.ReasonPoints, { side = if i.winner == own then m.YourSide else m.EnemySide }))
 		end
 		table.insert(lines, fmt(m.Losses, { own = i.losses[own] or 0, enemy = i.losses[enemy] or 0 }))
 		if i.lasted then

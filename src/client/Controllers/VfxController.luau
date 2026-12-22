@@ -19,7 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local ShotTrails = require(script.Parent.Parent.Render.ShotTrails)
 
 local VfxController = {}
@@ -371,7 +371,7 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	end
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
-	local y0 = HillField.height(x, z)
+	local y0 = Current.height(x, z)
 	local front = CFrame.lookAt(Vector3.new(x, y0 + 3.5, z), Vector3.new(x + fx, y0 + 3.5, z + fz))
 	-- The shots themselves come from each man as he fires (RegimentView -> VfxController.shot); here
 	-- only a few layered cracks spread over the ripple's second.
@@ -379,7 +379,7 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	for n = 1, 4 do
 		local off = (math.random() - 0.5) * 2 * half
 		local px, pz = x + rx * off, z + rz * off
-		local pos = Vector3.new(px, HillField.height(px, pz) + 4, pz)
+		local pos = Vector3.new(px, Current.height(px, pz) + 4, pz)
 		table.insert(pending, {
 			at = clock + (n - 1) * 0.22 + math.random() * 0.1,
 			pos = pos,
@@ -418,7 +418,7 @@ end
 local function dust(at: Vector3, amount: number)
 	if burst then
 		burst.part.Size = Vector3.new(2, 1, 2)
-		burst.part.CFrame = CFrame.new(at.X, HillField.height(at.X, at.Z) + 0.5, at.Z)
+		burst.part.CFrame = CFrame.new(at.X, Current.height(at.X, at.Z) + 0.5, at.Z)
 		burst.smoke:Emit(math.ceil(amount * particleScale()))
 	end
 end
@@ -527,7 +527,7 @@ function VfxController.streak(fromId: number, pos: Vector3, facing: number)
 		then math.max(20, (Vector3.new(target.X, 0, target.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude)
 		else 100
 	local x, z = ShotTrails.miss(a.rng, pos.X, pos.Z, facing, a.spread, range)
-	launch(muzzle, Vector3.new(x, HillField.height(x, z) + 0.2, z), true)
+	launch(muzzle, Vector3.new(x, Current.height(x, z) + 0.2, z), true)
 end
 
 local function stepStreaks(dt: number)

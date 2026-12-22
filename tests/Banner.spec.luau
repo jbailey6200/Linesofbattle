@@ -64,6 +64,8 @@ return function(t: TestKit.Kit)
 			t.expect(loss.lines[2]).toBe("Losses: 9 of yours, 5 of theirs")
 			t.expect(Banner.view(input({ state = "Results", winner = 0, reason = "time" }), Strings).title)
 				.toBe(Strings.Match.Draw)
+			local points = Banner.view(input({ state = "Results", winner = 2, reason = "points" }), Strings)
+			t.expect(points.lines[1]).toBe("The enemy won on points")
 		end)
 	end)
 end

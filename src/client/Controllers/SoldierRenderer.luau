@@ -14,7 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Poses = require(script.Parent.Parent.Render.Poses)
 local Horses = require(script.Parent.Parent.Render.Horses)
@@ -496,7 +496,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				local d = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
 				if d < marchDist then
 					marchDist = d
-					marchAt = Vector3.new(x, HillField.height(x, z) + 3, z)
+					marchAt = Vector3.new(x, Current.height(x, z) + 3, z)
 				end
 			end
 			local mask = masks[v.id]
@@ -619,7 +619,7 @@ function SoldierRenderer.start()
 	-- Light infantry's stakes, as the server lists them.
 	local function row(key: string)
 		if string.match(key, "^Stakes%d+$") then
-			StakeRows.set(key, workspace:GetAttribute(key), HillField.height)
+			StakeRows.set(key, workspace:GetAttribute(key), Current.height)
 		end
 	end
 	workspace.AttributeChanged:Connect(row)

@@ -41,6 +41,8 @@ Names, places and which node is the main one: `Maps.Current.NODES` (id 1 to 5). 
 
 ## Hooking it up (client and OfficerService)
 
+Done Dec 22: `Controllers/HoldController` reads the attributes, `Render/NodeBanners` hangs the cloths, `UI/HoldModel` has the words and places (`HoldModel.spec`), `UI/HoldHud` shows them. The respawn panel always shows the camp and all five nodes in the same places; the ones that can't be picked are dimmed.
+
 1. **The map.** Replace `require(...Maps.HillField)` by `require(...Maps.Current)` in `RegimentView`, `Horses`, `LabelController`, `SoldierRenderer`, `VfxController` and `OfficerService`. Same interface; in Standard mode it is HillField. `RegimentView` should also give `Steer.world` the map's grid (`Current.grid and Current.grid()`), so shown men walk round houses the way the Sim's do.
 2. **The banners.** Each node has a part `Workspace.Village.Node<id>.Flagpole<id>`, standing at the node's centre. The client hangs one cloth on it in the colour of `banner` (none at 0), its middle at `ground + BANNER_LOW + (BANNER_HIGH - BANNER_LOW) * up` (both in BuildingKit, 7 and 29 studs). Between updates carry on with `up + rate * seconds since the update`, clamped to 0..1, so it glides. When `banner` changes, swap the cloth: that only happens at the bottom.
 3. **The HUD.** Mock-ups were made for PC and phone: the score on the ribbons instead of the men left, a row of five node badges that fill from below with `up`, an arrow while one moves, crossed lines while it is contested, a marker over each pole, and the nodes on the compass map.
