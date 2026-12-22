@@ -94,7 +94,10 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
-	local reload = balance.weapons[r.weapon].reload * r.stats.reload
+	-- A little spread in every reload (Balance volley.reloadJitter): two lines don't stay locked in
+	-- step, so a regiment that reloads 1% faster doesn't simply fire first every time.
+	local jitter = balance.volley.reloadJitter
+	local reload = balance.weapons[r.weapon].reload * r.stats.reload * (1 + state.rng:range(-jitter, jitter))
 	if r.moraleState == "Shaken" then
 		reload *= balance.volley.shakenReload
 	end

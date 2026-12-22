@@ -35,8 +35,9 @@ return function(t: TestKit.Kit)
 			end)
 
 			-- Item 7: a ball per shooter. The strike chance was calibrated so two 80-man lines at 80
-			-- studs lose men at the old rate (tools/firetest); 100 studs is now about 7.3 a volley.
-			t.it("78 balls at 100 studs average about 7.3 hits over 2,000 seeded volleys", function()
+			-- studs lose men at the old rate (tools/firetest); 100 studs is about 7 a volley (balls
+			-- can carry on through a man since the flank-fire change).
+			t.it("78 balls at 100 studs average about 7 hits over 2,000 seeded volleys", function()
 				local rng = Rng.new(2026)
 				local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
 				local target = Fixtures.regiment(2, 2, 0, 98.75, math.pi)
@@ -47,7 +48,7 @@ return function(t: TestKit.Kit)
 					shooters = r.shooters
 				end
 				t.expect(shooters).toBe(78) -- two men stand behind the colours in a third rank (Dec 21)
-				t.expect(total / 2000).toBeNear(7.3, 0.3)
+				t.expect(total / 2000).toBeNear(7.0, 0.3)
 			end)
 
 			t.it("caps hits at the target's strength and never hits bearers while soldiers live", function()
@@ -56,7 +57,8 @@ return function(t: TestKit.Kit)
 				local target = Fixtures.regiment(2, 2, 0, 20, math.pi, { strength = 6 })
 				-- Every ball that passes a man strikes him.
 				local sure = table.clone(B.volley) :: any
-				sure.ball = { errorDeg = 2, bodyRadius = 1, strike = 1000, strikeMax = 1, minDeg = 0.5, maxDeg = 30 }
+				sure.ball = table.clone(B.volley.ball)
+				sure.ball.errorDeg, sure.ball.strike, sure.ball.strikeMax = 2, 1000, 1
 				local hi = Fixtures.balanceWith({ volley = sure })
 				local r = Combat.volley(shooter, target, rng, hi)
 				t.expect(r.hits).toBe(6)

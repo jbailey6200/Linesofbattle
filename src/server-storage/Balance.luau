@@ -68,9 +68,23 @@ local Balance = {
 		shakenReload = 1.25,
 		rainReload = 1.15,
 		firingRanks = { Line = 2, Column = 1 },
+		reloadJitter = 0.15, -- each reload is up to 15% shorter or longer
 		-- A ball per shooter (stage 2 item 7): angle error, body radius, and the chance a ball
 		-- that passes within the radius strikes (going high or low), times base(range).
-		ball = { errorDeg = 8, bodyRadius = 1, strike = 1.55, strikeMax = 0.9, minDeg = 0.5, maxDeg = 30 },
+		ball = {
+			errorDeg = 8,
+			bodyRadius = 1,
+			strike = 1.42,
+			strikeMax = 0.9,
+			minDeg = 0.5,
+			maxDeg = 30,
+			-- Carrying on through a struck man: carryNear at carryNearRange studs or less, falling to
+			-- carryFar at carryFarRange.
+			carryNear = 0.9,
+			carryFar = 0.6,
+			carryNearRange = 30,
+			carryFarRange = 200,
+		},
 	},
 
 	arcs = {

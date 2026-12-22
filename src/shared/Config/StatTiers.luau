@@ -19,7 +19,7 @@
 export type Tier = { number } -- index 1..5
 
 local LINE = {
-	Aim = { 1, 1.08, 1.16, 1.24, 1.32 },
+	Aim = { 1, 1.06, 1.12, 1.18, 1.24 },
 	Reload = { 1, 0.97, 0.94, 0.91, 0.88 },
 	Discipline = { 1, 0.9, 0.8, 0.7, 0.6 },
 	Stamina = { 1, 0.9, 0.8, 0.7, 0.6 },
