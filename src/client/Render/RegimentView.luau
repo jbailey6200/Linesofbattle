@@ -59,6 +59,7 @@ export type View = {
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
 	curled: { [number]: boolean }, -- in melee, past the enemy's end and gone round to fight its flank
+	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	curl: Curl?, -- the enemy this regiment is in hand to hand with (SoldierRenderer sets it)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
@@ -120,6 +121,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		angles = {},
 		aimSince = {},
 		curled = {},
+		smokeFade = 0,
 		dieAt = {},
 		lastNow = 0,
 		loco = {},
@@ -146,6 +148,9 @@ export type Curl = {
 	since: number, -- when the fight began (client clock)
 }
 
+RegimentView.SMOKE_LIFE = 12 -- seconds a volley's smoke bank lasts (VfxController CLOUD_LIFE)
+RegimentView.SMOKE_AHEAD = 20 -- the camera this far in front of the regiment: the bank is between
+RegimentView.SMOKE_FAR = 90 -- and this far away
 RegimentView.MELEE_GAP = 3.6 -- studs between the two front ranks in hand to hand (a bayonet's reach)
 RegimentView.CURL_FIRST = 0.8 -- seconds before the first man goes round
 RegimentView.CURL_EACH = 0.6 -- and between one file and the next
@@ -367,6 +372,32 @@ function RegimentView.update(
 		end
 	end
 	local since = now - volleyAt
+	-- Its own smoke bank hides its far muskets and bayonets (Dec 22: thin dark lines showed through
+	-- it). Seen from in front of the regiment and far off, they fade while the bank lasts.
+	do
+		local fx, fz = math.sin(facing), math.cos(facing)
+		local ahead = (camPos.X - x) * fx + (camPos.Z - z) * fz
+		local far = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
+		local fade = 0
+		if ahead > RegimentView.SMOKE_AHEAD and far > RegimentView.SMOKE_FAR and since < RegimentView.SMOKE_LIFE then
+			fade = math.clamp((RegimentView.SMOKE_LIFE - since) / 3, 0, 1) * 0.9
+		end
+		fade = math.round(fade * 10) / 10
+		if fade ~= view.smokeFade then
+			view.smokeFade = fade
+			for _, rig in view.rigs do
+				for _, part in rig.model:GetChildren() do
+					local n = part.Name
+					if
+						part:IsA("BasePart")
+						and (n == "Musket" or n == "MusketMetal" or n == "Bayonet" or n == "Ramrod")
+					then
+						part.LocalTransparencyModifier = fade
+					end
+				end
+			end
+		end
+	end
 	local dt = math.clamp(now - view.lastNow, 0, 0.5)
 	view.lastNow = now
 	local cap = Locomotion.cap(regimentSpeed or 0)
