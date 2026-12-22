@@ -17,20 +17,13 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Theme = require(script.Parent.Theme)
 
 local BeltHud = {}
 
-local C = {
-	Pipeclay = Color3.fromHex("ECE5D3"),
-	Brass = Color3.fromHex("CFA24A"),
-	DarkBrass = Color3.fromHex("6B4C1A"),
-	Lacquer = Color3.fromHex("15171A"),
-	Red = Color3.fromHex("97302B"),
-	Blue = Color3.fromHex("2B4476"),
-	Enamel = Color3.fromHex("1C2433"),
-}
-local TITLE = Enum.Font.Bodoni
-local LABEL = Enum.Font.Garamond
+local C = Theme.Belt
+local TITLE = Theme.Belt.TitleFont
+local LABEL = Theme.Belt.LabelFont
 
 -- Plates in belt order: the order id (as InputController knows it), its key and its glyph.
 local PLATES = {
@@ -225,6 +218,19 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	gui.DisplayOrder = 11
 	gui.Enabled = false
 	local phone = isPhone()
+	-- One scale for the whole HUD from the screen's height, kept within limits so it stays
+	-- readable on a phone and doesn't balloon on a big monitor (gui-systems: scale, with limits).
+	local scale = Instance.new("UIScale")
+	local function rescale()
+		local camera = workspace.CurrentCamera
+		local h = if camera then camera.ViewportSize.Y else Theme.Belt.DesignHeight
+		scale.Scale = math.clamp(h / Theme.Belt.DesignHeight, 0.7, 1.35)
+	end
+	rescale()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	end
+	scale.Parent = gui
 
 	-- Order belt.
 	local belt = Instance.new("Frame")

@@ -25,6 +25,19 @@ local Theme = table.freeze({
 	Padding = 6,
 	DisplayOrder = table.freeze({ Hud = 10, Toast = 50, Modal = 100 }),
 	SmallScreen = 600,
+	-- The battle HUD's "belt plate" look (docs/ui-concept/SPEC.md).
+	Belt = table.freeze({
+		Pipeclay = Color3.fromHex("ECE5D3"),
+		Brass = Color3.fromHex("CFA24A"),
+		DarkBrass = Color3.fromHex("6B4C1A"),
+		Lacquer = Color3.fromHex("15171A"),
+		Red = Color3.fromHex("97302B"),
+		Blue = Color3.fromHex("2B4476"),
+		Enamel = Color3.fromHex("1C2433"),
+		TitleFont = Enum.Font.Bodoni,
+		LabelFont = Enum.Font.Garamond,
+		DesignHeight = 900, -- the HUD is laid out for a 900 px tall screen and scaled from there
+	}),
 })
 
 return Theme
