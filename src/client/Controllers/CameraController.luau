@@ -225,7 +225,9 @@ end
 local function zoomNotch(out: number)
 	if following then
 		local d = chaseDistance()
-		if out > 0 and d and d >= CHASE_MAX - 3 then
+		-- At (or near) Roblox's zoom limit the next notch out hands over to the eagle view. Roblox's
+		-- camera may stop a little short of the limit (it measures from the body, this from the head).
+		if out > 0 and d and d >= CHASE_MAX * 0.85 then
 			enterOverhead()
 		end
 		return -- otherwise Roblox's own camera zooms
@@ -398,7 +400,21 @@ function CameraController.start()
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
-		if processed then
+		-- Roblox's own camera takes the wheel for its zoom, which marks wheel events as processed:
+		-- counting only unprocessed ones meant the chase camera never handed over to the eagle view
+		-- (Jeremy Dec 22). A wheel over a scrolling GUI still stays the GUI's.
+		local overGui = false
+		if input.UserInputType == Enum.UserInputType.MouseWheel and processed then
+			local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if gui then
+				for _, o in gui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y) do
+					if o:IsA("ScrollingFrame") then
+						overGui = true
+					end
+				end
+			end
+		end
+		if (processed and input.UserInputType ~= Enum.UserInputType.MouseWheel) or overGui then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
