@@ -64,6 +64,7 @@ export type Regiment = {
 	followX: number?,
 	followZ: number?,
 	followPlannedAt: number,
+	followMarching: boolean?, -- Follow: turned round and marching after the officer (item 6)
 	holdFire: boolean,
 	holdFacing: boolean, -- 7B.1: no auto-face
 	lastFacingOrderAt: number,
@@ -296,7 +297,7 @@ export type Balance = {
 	},
 	disorder: { defense: number, fire: number, morale: number },
 	routing: { infantrySpeed: number, cavalrySpeed: number },
-	follow: { replanSeconds: number, minGap: number, slide: number },
+	follow: { replanSeconds: number, minGap: number, slide: number, turnDistance: number, turnAngleDeg: number },
 	ai: {
 		planSeconds: number,
 		thinkSeconds: number,

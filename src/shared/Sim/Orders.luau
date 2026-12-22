@@ -247,6 +247,9 @@ function Orders.afterMovement(state: BattleState, r: Regiment)
 		local nextMove = table.remove(r.waypoints, 1) :: SimTypes.MoveOrder
 		startMove(state, r, nextMove.x, nextMove.z, nextMove.facing)
 	end
+	if not r.following then
+		r.followMarching = nil
+	end
 	if r.following and r.followX and r.followZ and r.charge == nil then
 		local f = state.balance.follow
 		-- The officer walks at the rear (OfficerRules.commandPoint: 4 studs behind the ranks), so
@@ -256,12 +259,33 @@ function Orders.afterMovement(state: BattleState, r: Regiment)
 		local back = box.halfDepth + 4
 		local tx = r.followX + (r.x - (box.cx - fx * back))
 		local tz = r.followZ + (r.z - (box.cz - fz * back))
+		-- Far off and behind or beside the line (Jeremy: "if I run off the other direction, they
+		-- should turn their backs"): it turns and marches after him, front rank stopping a few studs
+		-- short of him, until it has caught up. Near, it drifts after him keeping its facing.
+		local toOfficer = RegimentSim.distance(r.x, r.z, r.followX, r.followZ)
+		local heading = RegimentSim.headingTo(r.x, r.z, r.followX, r.followZ)
+		local off = math.abs(RegimentSim.angleDiff(heading, r.facing))
+		if toOfficer > f.turnDistance and off > math.rad(f.turnAngleDeg) then
+			r.followMarching = true
+		elseif toOfficer <= box.halfDepth + 4 + f.minGap then
+			r.followMarching = nil
+		end
+		if r.followMarching then
+			local hx, hz = RegimentSim.forward(heading)
+			tx = r.followX - hx * (box.halfDepth + 4)
+			tz = r.followZ - hz * (box.halfDepth + 4)
+		end
 		local far = RegimentSim.distance(r.x, r.z, tx, tz) > f.minGap
 		if far and state.time - r.followPlannedAt >= f.replanSeconds then
 			r.followPlannedAt = state.time
 			Movement.order(r, tx, tz, nil, state.grid, state.balance)
 			if r.move then
-				r.move.slide = true
+				if r.followMarching then
+					r.move.marchForward = true
+				else
+					r.move.slide = true
+					r.move.marchForward = nil
+				end
 			end
 		end
 	end

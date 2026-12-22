@@ -250,7 +250,9 @@ local Balance = {
 
 	routing = { infantrySpeed = 11, cavalrySpeed = 20 },
 
-	follow = { replanSeconds = 1, minGap = 5, slide = 0.8 }, -- slide: speed share when drifting after the officer
+	-- slide: speed share when drifting after the officer. An officer further than turnDistance and
+	-- more than turnAngleDeg off the regiment's front: it turns round and marches after him (Dec 22).
+	follow = { replanSeconds = 1, minGap = 5, slide = 0.8, turnDistance = 20, turnAngleDeg = 100 },
 
 	ai = { -- 7.8
 		planSeconds = 5,
