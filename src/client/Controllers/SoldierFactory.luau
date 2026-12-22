@@ -1079,7 +1079,8 @@ local function settleCloth(rig: Rig)
 	local onPart: { [BasePart]: { BasePart } } = {}
 	for _, piece in detail:GetChildren() do
 		local w = piece:FindFirstChildOfClass("Weld")
-		if piece:IsA("BasePart") and w and w.Part0 then
+		-- Only pieces worn on the body itself (not the flag's border on its cloth, say).
+		if piece:IsA("BasePart") and w and w.Part0 and (w.Part0 :: Instance).Parent == model then
 			local part = w.Part0 :: BasePart
 			onPart[part] = onPart[part] or {}
 			table.insert(onPart[part], piece)
