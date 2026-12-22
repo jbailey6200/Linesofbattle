@@ -305,7 +305,8 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, applyHi
 	end
 	-- Horse only comes this far against a square (anyone else it meets man to man, BrawlSim).
 	if target.formation == "Square" then
-		-- Bounce: the square's volley, one exchange, disorder, and back off 40 studs.
+		-- Bounce: the square's volley, one exchange, disorder, and back off out of musket range
+		-- (Dec 22: they re-formed under the square's guns and were shot down standing there).
 		local result = Combat.volley(target, r, state.rng, balance)
 		local cx, cz = RegimentSim.center(target)
 		local kills = applyHits(
@@ -323,8 +324,10 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, applyHi
 		Disorder.set(r, state.time, c.bounceDisorder)
 		local away = RegimentSim.headingTo(cx, cz, r.x, r.z)
 		local fx, fz = RegimentSim.forward(away)
+		local clear = balance.weapons[target.weapon].effectiveRange + 40 - RegimentSim.distance(cx, cz, r.x, r.z)
+		local back = math.max(c.bounceBack, clear)
 		finish(r)
-		Movement.order(r, r.x + fx * c.bounceBack, r.z + fz * c.bounceBack, away)
+		Movement.order(r, r.x + fx * back, r.z + fz * back, away)
 		r.withdrawing = true -- pulling back is part of the bounce: contact doesn't stop it
 		event(state, r, target.id, "bounce")
 		return

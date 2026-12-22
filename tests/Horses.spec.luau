@@ -113,6 +113,57 @@ return function(t: TestKit.Kit)
 			t.expect(farthest).toBeLessThan(70)
 		end)
 
+		t.it("mobs the last few men: the fight ends soon after a side is down to three", function()
+			local tails = {}
+			for seed = 1, 12 do
+				local s = Battle.new({
+					seed = seed,
+					balance = B,
+					regiments = {
+						{ id = 1, side = 1, role = "Cavalry", strength = 30, x = 138, z = 92, facing = -math.pi / 2 },
+						{ id = 2, side = 2, strength = 40, x = 0, z = 90, facing = math.pi, holdFire = true },
+						{ id = 3, side = 1, strength = 40, x = 0, z = 0, facing = 0, holdFire = true },
+					},
+				})
+				Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+				Battle.order(s, 3, { kind = "Charge", targetId = 2 })
+				local low: number? = nil
+				for _ = 1, 900 do
+					Battle.step(s)
+					local left = (Battle.regiment(s, 2) :: any).strength
+					if left <= 3 then
+						low = low or s.time
+					end
+					if left == 0 then
+						break
+					end
+				end
+				if low then
+					table.insert(tails, s.time - low)
+				end
+			end
+			table.sort(tails)
+			t.expect(#tails > 8).toBe(true)
+			t.expect(tails[math.floor(#tails * 0.9)]).toBeLessThan(10) -- was about 40 s
+		end)
+
+		t.it("thrown back by a square, rides clear of its muskets before it re-forms", function()
+			local s = Battle.new({
+				seed = 2,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, role = "Cavalry", strength = 30, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 90, facing = math.pi, formation = "Square" },
+				},
+			})
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			for _ = 1, 400 do
+				Battle.step(s)
+			end
+			local r, q = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
+			t.expect(RegimentSim.distance(r.x, r.z, q.x, q.z) > B.weapons.musket.effectiveRange).toBe(true)
+		end)
+
 		t.it("marches, wheels about and lines up again, no horse inside another", function()
 			local s = Battle.new({
 				seed = 1,

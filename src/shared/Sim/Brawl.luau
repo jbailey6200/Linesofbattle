@@ -32,6 +32,7 @@ Brawl.SPACE = 3.3 -- studs: men who aren't fighting each other keep this far apa
 Brawl.PAIR = 1.9 -- studs: a man and the one he fights may come this close
 Brawl.EDGE = 4.4 -- studs: a man with no free enemy waits this far off the nearest, round the edge
 Brawl.MAX_ON = 3 -- attackers on one man before others look for another
+Brawl.MOP_UP = 8 -- the most on one man when a side is down to its last few (outnumbered over 3 to 1)
 Brawl.PICK_MIN, Brawl.PICK_MAX = 0.3, 0.5 -- seconds between re-picks (each man his own)
 Brawl.BLOW_EVERY = 1.1 -- seconds between a man's moves (about one a second)
 Brawl.CONTACT = 0.47 -- seconds into a blow that it lands (FightKeys thrust and butt)
@@ -151,6 +152,15 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 			m.n += 1
 		end
 	end
+	-- The last few men of a side are mobbed: more than MAX_ON each once they are outnumbered past it.
+	local count: { [number]: number } = {}
+	for _, f in fighters do
+		count[f.side] = (count[f.side] or 0) + 1
+	end
+	local function maxOn(e: Fighter): number
+		local share = math.ceil((#fighters - count[e.side]) / count[e.side])
+		return math.clamp(share, Brawl.MAX_ON, Brawl.MOP_UP)
+	end
 	-- Coarse cells for nearest-enemy picking and spacing.
 	local CELL = 6
 	local cells: { [number]: { Fighter } } = {}
@@ -177,7 +187,7 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 						local list = cells[ix * 100003 + iz]
 						if list then
 							for _, e in list do
-								if e.side ~= f.side and (e.key == f.target or (on[e.key] or 0) < Brawl.MAX_ON) then
+								if e.side ~= f.side and (e.key == f.target or (on[e.key] or 0) < maxOn(e)) then
 									local d = (e.pos.x - f.pos.x) ^ 2 + (e.pos.z - f.pos.z) ^ 2
 									if d < bestD then
 										best, bestD = e, d

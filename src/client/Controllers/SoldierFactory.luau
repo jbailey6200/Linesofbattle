@@ -816,6 +816,23 @@ local function wearPiece(part: BasePart, piece: BasePart, holder: Instance, c0: 
 	return copy
 end
 
+--[[
+	Room between the layers of a sleeve (Dec 22: arms flickered). R15's upper and lower arm overlap at
+	the elbow, and the pack's cloth sat 0.01 to 0.03 studs apart there and under the cuffs and
+	epaulettes: too little for the depth buffer from 40 studs. So the upper sleeve is a little wider
+	than the lower, and the short pieces worn over a sleeve wider still. Across the limb only.
+]]
+local LAYER_UPPER, LAYER_OVER = 1.04, 1.075
+local OVER_LENGTH = 0.6 -- studs along the limb: shorter than this is a cuff or an epaulette
+local function widen(size: Vector3, rel: CFrame, by: number): Vector3
+	local axis = rel.Rotation:VectorToObjectSpace(Vector3.new(0, 1, 0)) -- the limb, as the piece sees it
+	return Vector3.new(
+		size.X * (1 + (by - 1) * (1 - math.abs(axis.X))),
+		size.Y * (1 + (by - 1) * (1 - math.abs(axis.Y))),
+		size.Z * (1 + (by - 1) * (1 - math.abs(axis.Z)))
+	)
+end
+
 -- How tall a piece is along its limb (it may be turned).
 local function alongLimb(rel: CFrame, size: Vector3): number
 	local r = rel.Rotation
@@ -867,7 +884,13 @@ local function fitUniform(rig: Rig, figure: Model, holder: Instance)
 					local pos = rel.Position
 					local h = alongLimb(rel, piece.Size)
 					if pos.Y > 0.95 or pos.Y + h / 2 > 1.15 then
-						wearPiece(parts[1], piece, holder, CFrame.new(0, lengths[1] / 2 - 1, 0) * rel)
+						wearPiece(
+							parts[1],
+							piece,
+							holder,
+							CFrame.new(0, lengths[1] / 2 - 1, 0) * rel,
+							if h < OVER_LENGTH then widen(piece.Size, rel, LAYER_OVER) else nil
+						)
 					else
 						local d0, d1 = down(math.min(1, pos.Y + h / 2)), down(math.max(-1, pos.Y - h / 2))
 						local start = 0
@@ -884,6 +907,11 @@ local function fitUniform(rig: Rig, figure: Model, holder: Instance)
 									piece.Size.Y * (1 + (sy - 1) * math.abs(axis.Y)),
 									piece.Size.Z * (1 + (sy - 1) * math.abs(axis.Z))
 								)
+								if h < OVER_LENGTH then
+									size = widen(size, rel, LAYER_OVER)
+								elseif k == 1 then
+									size = widen(size, rel, LAYER_UPPER)
+								end
 								local y = (s0 + s1) / 2 - (o0 + o1) / 2
 								wearPiece(part, piece, holder, CFrame.new(pos.X, y, pos.Z) * rel.Rotation, size)
 							end
