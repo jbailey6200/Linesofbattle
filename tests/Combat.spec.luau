@@ -56,7 +56,7 @@ return function(t: TestKit.Kit)
 				local target = Fixtures.regiment(2, 2, 0, 20, math.pi, { strength = 6 })
 				-- Every ball that passes a man strikes him.
 				local sure = table.clone(B.volley) :: any
-				sure.ball = { errorDeg = 2, bodyRadius = 1, strike = 1000, strikeMax = 1 }
+				sure.ball = { errorDeg = 2, bodyRadius = 1, strike = 1000, strikeMax = 1, minDeg = 0.5, maxDeg = 30 }
 				local hi = Fixtures.balanceWith({ volley = sure })
 				local r = Combat.volley(shooter, target, rng, hi)
 				t.expect(r.hits).toBe(6)
