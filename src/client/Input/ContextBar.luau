@@ -28,6 +28,9 @@ export type View = {
 	positionArmed: boolean?, -- touch: the Position button is lit
 	chargeReady: boolean?, -- an enemy man within charge reach (item 19)
 	locked: boolean?, -- locked into a charge: orders wait
+	marching: boolean?, -- moving (the phone dial's Follow becomes Halt)
+	inRange: boolean?, -- an enemy man within musket range (the dial's Fire lit)
+	fallBack: boolean?, -- locked and 3 s into the fight: falling back works
 }
 
 ContextBar.ORDER = { "FireNow", "HoldFire", "Halt", "Charge", "Formation", "Follow", "Waypoint", "HoldFacing" }
