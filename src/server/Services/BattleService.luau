@@ -145,6 +145,37 @@ function BattleService.startPrototype(seed: number?, size: number?, tiers: { num
 		table.insert(specs, { id = 3, side = 1, role = "Cavalry", strength = horse, x = -90, z = -120, facing = 0 })
 		table.insert(specs, { id = 4, side = 2, role = "Cavalry", strength = horse, x = 90, z = 120, facing = math.pi })
 	end
+	-- Studio scenes for the cavalry checks (Dec 22): workspace DevScene = "hack" (8 horse at the end
+	-- of a 10-man line), "flank" (30 horse beside a 40-man line), "square" (30 horse facing a square).
+	-- Regiment 3 is the horse (DevCommand = 3 hands it to the player); 1 stands well back.
+	local scene = workspace:GetAttribute("DevScene")
+	if game:GetService("RunService"):IsStudio() and type(scene) == "string" then
+		local horseCount = if scene == "hack" then 8 else 30
+		local footCount = if scene == "hack" then 10 else 40
+		specs = {
+			{ id = 1, side = 1, strength = 25, x = 0, z = -220, facing = 0 },
+			{
+				id = 2,
+				side = 2,
+				strength = footCount,
+				x = 0,
+				z = 60,
+				facing = math.pi,
+				formation = if scene == "square" then "Square" else nil,
+			},
+		}
+		if scene == "square" then
+			table.insert(
+				specs,
+				{ id = 3, side = 1, role = "Cavalry", strength = horseCount, x = 0, z = -40, facing = 0 }
+			)
+		else
+			table.insert(
+				specs,
+				{ id = 3, side = 1, role = "Cavalry", strength = horseCount, x = -95, z = 62, facing = math.pi / 2 }
+			)
+		end
+	end
 	BattleService.startBattle(specs :: any, seed)
 end
 
@@ -152,6 +183,57 @@ function BattleService.init(s: { [string]: any })
 	services = s
 end
 
-function BattleService.start() end
+-- Studio checks only: setting workspace DevDump writes the live regiments (brawl, fighters' targets,
+-- charge, orders) to workspace DevDumpOut as text.
+local function dump(): string
+	local st = state
+	if st == nil then
+		return "no battle"
+	end
+	local lines = {}
+	for _, r in st.regiments do
+		local c = r.charge
+		table.insert(
+			lines,
+			string.format(
+				"r%d side %d %s n%d at %.0f,%.0f brawl %s charge %s move %s withdrawing %s formation %s",
+				r.id,
+				r.side,
+				tostring(r.role),
+				r.strength,
+				r.x,
+				r.z,
+				tostring(r.brawl),
+				if c then string.format("%s->%s", tostring(c.phase), tostring(c.targetId)) else "nil",
+				if r.move then string.format("%.0f,%.0f", r.move.x, r.move.z) else "nil",
+				tostring(r.withdrawing),
+				tostring(r.formation)
+			)
+		)
+		for slot, f in r.fighters or {} do
+			table.insert(
+				lines,
+				string.format(
+					"  slot %d target %s through %s colours %s pos %.0f,%.0f",
+					slot,
+					tostring(f.target),
+					tostring(f.through),
+					tostring(f.colours),
+					f.pos.x,
+					f.pos.z
+				)
+			)
+		end
+	end
+	return table.concat(lines, "\n")
+end
+
+function BattleService.start()
+	if game:GetService("RunService"):IsStudio() then
+		workspace:GetAttributeChangedSignal("DevDump"):Connect(function()
+			workspace:SetAttribute("DevDumpOut", dump())
+		end)
+	end
+end
 
 return BattleService
