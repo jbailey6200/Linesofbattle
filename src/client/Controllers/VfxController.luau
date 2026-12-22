@@ -117,9 +117,11 @@ local function smokeEmitter(parent: Instance, rate: number): ParticleEmitter
 	e.Speed = NumberRange.new(0.5, 1.5)
 	e.Acceleration = Vector3.new(0, 0.5, 0)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 14) })
+	-- Thin enough that a line behind one volley's smoke still reads as men (Dec 22: it was a solid
+	-- white wall at 150 studs, with only the fallen on the ground below it showing).
 	e.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.4),
-		NumberSequenceKeypoint.new(0.7, 0.75),
+		NumberSequenceKeypoint.new(0, 0.68),
+		NumberSequenceKeypoint.new(0.7, 0.86),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Color = ColorSequence.new(Color3.fromRGB(225, 225, 220))
