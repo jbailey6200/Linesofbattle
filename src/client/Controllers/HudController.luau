@@ -667,7 +667,8 @@ function HudController.card(view: Card.View)
 		if type(id) == "number" and snapshots ~= nil then
 			mask = snapshots.alive(id)
 		end
-		local full = if view.strength > 0 then math.round(view.men / view.strength) else view.men
+		-- From the deployed strength, not men / share: wiped out, that gave "0 of 0 men" (Dec 22).
+		local full = if view.full > 0 then view.full else view.men
 		BeltHud.card(h, view.men, full, mask, view.morale, view.stance or view.moraleState, view.reload)
 		if (view.reload >= 1) ~= (lastReload >= 1) and lastView then
 			BeltHud.refresh(h, lastView, view.reload >= 1)

@@ -20,6 +20,7 @@ export type Icon = { key: string, on: boolean }
 export type View = {
 	strength: number, -- 0..1
 	men: number,
+	full: number, -- the men it deployed with (kept while it is down)
 	morale: number, -- 0..1
 	moraleValue: number,
 	moraleState: string,
@@ -58,6 +59,7 @@ function Card.view(i: Input, status: Status, now: number): View
 	return {
 		strength = if i.full > 0 then math.clamp(i.strength / i.full, 0, 1) else 0,
 		men = i.strength,
+		full = i.full,
 		morale = math.clamp(i.morale / 100, 0, 1),
 		moraleValue = math.round(i.morale),
 		moraleState = i.moraleState,
