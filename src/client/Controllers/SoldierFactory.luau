@@ -34,7 +34,7 @@ local BEARER_HAT = "hat_bicorne_athwart"
 SoldierFactory.COATS = table.freeze({ "coat_borodino_line", "coat_austrian_line", "coat_swiss_line", "coat_grenadier" })
 local SIDE_COATS = { "coat_borodino_line", "coat_austrian_line" }
 -- Cuts whose body already carries white crossbelts: no code-built belts on top of them.
-local COAT_HAS_BELTS = { coat_swiss_line = true, coat_grenadier = true }
+local COAT_HAS_BELTS = { coat_swiss_line = true, coat_grenadier = true, coat_austrian_line = true }
 -- R4 part budget: at most this many coat pieces (the biggest; buttons and tiny trim go), and the
 -- shako's two tiniest bits (the battalion dot and the raised chinstrap) are left off.
 local COAT_PIECES = 6
@@ -399,21 +399,10 @@ local function build(): Rig
 				table.insert(elbows, j)
 			end
 		end
-		readAnims()
 		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 		animator.Parent = humanoid
-		for name, id in ANIMS do
-			local anim = Instance.new("Animation")
-			anim.AnimationId = id
-			local ok, track = pcall(function()
-				return animator:LoadAnimation(anim)
-			end)
-			if ok and track then
-				track.Looped = true
-				track.Priority = Enum.AnimationPriority.Core
-				tracks[name] = track
-			end
-		end
+		-- Tracks load on first use (SoldierFactory.gait): an Animator can only load once the rig
+		-- is in the game, and a new rig isn't yet.
 	end
 	return {
 		model = model,
@@ -430,9 +419,33 @@ local function build(): Rig
 end
 
 -- Plays one of the man's Roblox animations ("idle", "walk", "run", or "" for none) at `rate`.
+local function loadTracks(rig: Rig)
+	readAnims()
+	local humanoid = rig.model:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if animator == nil or not rig.model:IsDescendantOf(game) then
+		return
+	end
+	for name, id in ANIMS do
+		local anim = Instance.new("Animation")
+		anim.AnimationId = id
+		local ok, track = pcall(function()
+			return animator:LoadAnimation(anim)
+		end)
+		if ok and track then
+			track.Looped = true
+			track.Priority = Enum.AnimationPriority.Core
+			rig.tracks[name] = track
+		end
+	end
+end
+
 function SoldierFactory.gait(rig: Rig, name: string, rate: number)
 	if not rig.r15 then
 		return
+	end
+	if name ~= "" and next(rig.tracks) == nil then
+		loadTracks(rig)
 	end
 	if rig.gait ~= name then
 		local old = rig.tracks[rig.gait]
@@ -528,6 +541,92 @@ local function mainColour(template: Model): Color3?
 	return if best then best.c else nil
 end
 
+--[[
+	Fitting the pack uniform to R15 (Jeremy Dec 21: the whole pack figure, fitted, not a few pieces).
+	Each pack piece is laid out on an R6 limb box (Torso 2 x 2 x 1, arms and legs 1 x 2 x 1, centred
+	on the origin). On R15 that limb is a chain of parts top to bottom (UpperTorso, LowerTorso;
+	UpperArm, LowerArm, Hand; UpperLeg, LowerLeg, Foot). A piece's height on the R6 box maps to a
+	distance down the R15 chain (the sleeve part of an arm to the upper and lower arm, its last bit to
+	the hand; likewise trouser and shoe), and the piece goes on each part it covers enough of, cut to
+	that part's share and scaled to its width and depth, so elbows and knees bend with the cloth.
+]]
+type Chain = { names: { string }, split: number? } -- split: R6 height where the last part begins
+local CHAINS: { [string]: (string) -> Chain } = {
+	Torso = function(_side: string): Chain
+		return { names = { "UpperTorso", "LowerTorso" } }
+	end,
+	Arm = function(side: string): Chain
+		return { names = { side .. "UpperArm", side .. "LowerArm", side .. "Hand" }, split = -0.85 }
+	end,
+	Leg = function(side: string): Chain
+		return { names = { side .. "UpperLeg", side .. "LowerLeg", side .. "Foot" }, split = -0.7 }
+	end,
+}
+
+local function fitR15(rig: Rig, limbName: string, piece: BasePart, holder: Instance, colour: Color3?): number
+	local side = if string.find(limbName, "Right") then "Right" elseif string.find(limbName, "Left") then "Left" else ""
+	local kind = if limbName == "Torso" then "Torso" elseif string.find(limbName, "Arm") then "Arm" else "Leg"
+	local chain = CHAINS[kind](side)
+	local parts: { BasePart } = {}
+	for _, name in chain.names do
+		local p = rig.model:FindFirstChild(name) :: BasePart?
+		if p == nil then
+			return 0
+		end
+		table.insert(parts, p)
+	end
+	local r6Width = if kind == "Torso" then 2 else 1
+	-- Distance down the chain for an R6 height y (1 at the top of the box, -1 at the bottom).
+	local lengths: { number } = {}
+	local total = 0
+	for _, p in parts do
+		table.insert(lengths, p.Size.Y)
+		total += p.Size.Y
+	end
+	local split = chain.split
+	local function down(y: number): number
+		if split == nil then
+			return (1 - y) / 2 * total
+		end
+		local upper = total - lengths[#lengths]
+		if y >= split then
+			return (1 - y) / (1 - split) * upper
+		end
+		return upper + (split - y) / (split + 1) * lengths[#lengths]
+	end
+	local pos = piece.CFrame.Position
+	local d0, d1 = down(pos.Y + piece.Size.Y / 2), down(pos.Y - piece.Size.Y / 2)
+	local made = 0
+	local start = 0
+	for k, part in parts do
+		local s0, s1 = start, start + lengths[k]
+		start = s1
+		local o0, o1 = math.max(d0, s0), math.min(d1, s1)
+		local share = o1 - o0
+		if share > 0.05 and (share >= 0.5 * (s1 - s0) or share >= 0.5 * (d1 - d0)) then
+			local wx, wz = part.Size.X / r6Width, part.Size.Z
+			local copy = piece:Clone()
+			for _, c in copy:GetChildren() do
+				if not c:IsA("SpecialMesh") then
+					c:Destroy()
+				end
+			end
+			copy.Anchored = false
+			copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.Massless = false, false, false, true
+			copy.Size = Vector3.new(piece.Size.X * wx, share, piece.Size.Z * wz)
+			if colour then
+				copy.Color = colour
+			end
+			local y = (s0 + s1) / 2 - (o0 + o1) / 2
+			local at = CFrame.new(pos.X * wx, y, pos.Z * wz) * piece.CFrame.Rotation
+			copy.Parent = holder
+			weld(part, copy, at, CFrame.identity)
+			made += 1
+		end
+	end
+	return made
+end
+
 -- The body part the uniform hangs on, and where the R6-shaped pieces' centre sits on it: R6 has one
 -- 2-stud Torso; R15 splits it into UpperTorso over LowerTorso, so their middle is a little lower.
 local function torsoOf(rig: Rig): (BasePart?, CFrame)
@@ -562,8 +661,20 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 	if coat then
 		local main = mainColour(coat)
 		for _, limb in coat:GetChildren() do
-			-- Only the coat's body (lapels, turnbacks, buttons): the arm and leg pieces bulked the man
-			-- into a box, so arms and legs stay the plain Roblox body in the coat colour.
+			if rig.r15 then
+				-- The whole pack figure, fitted part by part (fitR15).
+				for _, piece in limb:GetChildren() do
+					if piece:IsA("BasePart") then
+						local recolour = if main and piece.BrickColor.Name == BrickColor.new(main).Name
+							then look.coat
+							else nil
+						fitR15(rig, limb.Name, piece, holder, recolour)
+					end
+				end
+				continue
+			end
+			-- R6: only the coat's body (lapels, turnbacks, buttons): the arm and leg pieces bulked the
+			-- man into a box, so arms and legs stay the plain Roblox body in the coat colour.
 			local target, shift = nil, CFrame.identity
 			if limb.Name == "Torso" then
 				target, shift = torsoOf(rig)
@@ -718,9 +829,10 @@ local function attachMoustache(rig: Rig, slot: number)
 		mesh.VertexColor = Vector3.new(hair.R, hair.G, hair.B) * 2.2 -- tint a textured one too
 		mesh.Parent = p
 		p.Parent = holder
-		local place = if m.turn
-			then CFrame.new(-m.attach.X, -m.attach.Y, -math.abs(m.attach.Z)) * CFrame.Angles(0, math.pi, 0)
-			else CFrame.new(-m.attach)
+		-- Always on the face side (-Z): the curled one used to be welded at +0.62, behind the head
+		-- (Jeremy saw it, Dec 21). `turn` only says which way the mesh itself is built.
+		local at = CFrame.new(-m.attach.X, -m.attach.Y, -math.abs(m.attach.Z))
+		local place = if m.turn then at * CFrame.Angles(0, math.pi, 0) else at
 		weld(head, p, place, CFrame.identity)
 	end
 end
@@ -745,11 +857,15 @@ local function attachHandsAndShoes(rig: Rig, skin: Color3, look: Look)
 			weld(torso, belt, shift * CFrame.Angles(0, 0, side * math.rad(45)), CFrame.identity)
 		end
 	end
-	if torso then
-		local collar = newPart("Collar", Vector3.new(1.3, 0.22, 1.36))
+	if torso and not rig.r15 then
+		-- A stand-up collar round the top of the coat, under the chin (R15 wears the pack's own).
+		local collar = if rig.r15
+			then newPart("Collar", Vector3.new(1.0, 0.24, torso.Size.Z + 0.08))
+			else newPart("Collar", Vector3.new(1.3, 0.22, 1.36))
 		collar.Color = look.facings
 		collar.Parent = holder
-		weld(torso, collar, shift * CFrame.new(0, 0.9, 0), CFrame.identity)
+		local at = if rig.r15 then CFrame.new(0, torso.Size.Y / 2 - 0.06, 0) else shift * CFrame.new(0, 0.9, 0)
+		weld(torso, collar, at, CFrame.identity)
 	end
 	if rig.r15 then
 		-- R15 has its own hands and feet: skin-coloured hands, dark shoes, and a facing-coloured cuff
@@ -766,16 +882,7 @@ local function attachHandsAndShoes(rig: Rig, skin: Color3, look: Look)
 				p.Color = SHOES
 			end
 		end
-		for _, name in { "RightLowerArm", "LeftLowerArm" } do
-			local arm = rig.model:FindFirstChild(name) :: BasePart?
-			if arm then
-				local cuff = newPart("Cuff", Vector3.new(arm.Size.X + 0.06, 0.24, arm.Size.Z + 0.06))
-				cuff.Color = look.facings
-				cuff.Parent = holder
-				weld(arm, cuff, CFrame.new(0, -arm.Size.Y / 2 + 0.14, 0), CFrame.identity)
-			end
-		end
-		return
+		return -- cuffs and collar come with the pack uniform
 	end
 	for _, name in { "Right Arm", "Left Arm" } do
 		local arm = rig.model:FindFirstChild(name) :: BasePart?
