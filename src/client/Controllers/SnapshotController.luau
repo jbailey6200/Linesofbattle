@@ -260,7 +260,15 @@ function SnapshotController.start()
 	Remotes.event("BattleEvent").OnClientEvent:Connect(onEvents)
 	Remotes.event("RequestFullState"):FireServer()
 
-	RunService.PreSimulation:Connect(OfficerPose.step) -- over the frame's animations
+	RunService.PreSimulation:Connect(function() -- over the frame's animations
+		local officers: { Model } = {}
+		for _, player in Players:GetPlayers() do
+			if player.Character then
+				table.insert(officers, player.Character)
+			end
+		end
+		OfficerPose.step(officers)
+	end)
 	RunService.RenderStepped:Connect(function(dt: number)
 		controllers.SpyglassController.update()
 		controllers.CameraController.update(dt)

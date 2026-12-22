@@ -67,8 +67,39 @@ function OfficerPose.point(character: Model)
 	}
 end
 
--- After the animations of each frame (RunService.PreSimulation).
-function OfficerPose.step()
+-- Looking through the spyglass, as the others see it: the glass at his right eye, level. Degrees
+-- forward for shoulder and elbow, back for the wrist; R6 has one straight arm, so it holds it out.
+local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN = 62, 108, -80, 16
+local LOOK_R6 = 112
+
+local function look(character: Model)
+	local function joint(part: string, name: string): Motor6D?
+		local p = character:FindFirstChild(part)
+		local j = p and p:FindFirstChild(name)
+		return if j and j:IsA("Motor6D") then j else nil
+	end
+	local r6 = joint("Torso", "Right Shoulder")
+	if r6 then
+		r6.Transform = CFrame.Angles(0, 0, math.rad(LOOK_R6))
+		return
+	end
+	local shoulder = joint("RightUpperArm", "RightShoulder")
+	local elbow = joint("RightLowerArm", "RightElbow")
+	local wrist = joint("RightHand", "RightWrist")
+	if shoulder and elbow and wrist then
+		shoulder.Transform = CFrame.Angles(math.rad(LOOK_SHOULDER), 0, 0) * CFrame.Angles(0, 0, math.rad(-LOOK_IN))
+		elbow.Transform = CFrame.Angles(math.rad(LOOK_ELBOW), 0, 0)
+		wrist.Transform = CFrame.Angles(math.rad(LOOK_WRIST), 0, 0)
+	end
+end
+
+-- After the animations of each frame (RunService.PreSimulation), for the officers on the field.
+function OfficerPose.step(officers: { Model })
+	for _, character in officers do
+		if character:FindFirstChild("Spyglass") then
+			look(character)
+		end
+	end
 	for character, p in playing do
 		local t = os.clock() - p.startedAt
 		if t >= OfficerPose.SECONDS or p.shoulder.Parent == nil then

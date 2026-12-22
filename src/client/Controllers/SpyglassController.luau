@@ -64,12 +64,12 @@ local function overlay(): ScreenGui
 		f.Parent = new
 		return s
 	end
-	local dark = ring("Dark", 0.86, 1000, black, 1)
-	ring("Rim", 0.86, 7, BRASS, 3)
+	local dark = ring("Dark", 0.94, 1000, black, 1)
+	ring("Rim", 0.94, 7, BRASS, 3)
 	-- The lens darkens toward its edge: thin rings inside the rim, each fainter than the last.
 	local fade: { UIStroke } = {}
 	for k = 1, FADE_RINGS do
-		local s = ring("Fade", 0.86 - 2 * FADE_WIDTH * k, 1, black, 2)
+		local s = ring("Fade", 0.94 - 2 * FADE_WIDTH * k, 1, black, 2)
 		s.Transparency = 0.12 + 0.88 * (k / (FADE_RINGS + 1)) ^ 0.7
 		table.insert(fade, s)
 	end
@@ -77,7 +77,7 @@ local function overlay(): ScreenGui
 		local size = new.AbsoluteSize
 		dark.Thickness = math.max(size.X, size.Y) -- past every corner
 		for _, s in fade do
-			s.Thickness = size.Y * FADE_WIDTH + 0.5
+			s.Thickness = size.Y * FADE_WIDTH
 		end
 	end
 	new:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -108,6 +108,15 @@ local function field(degrees: number, seconds: number)
 	UserInputService.MouseDeltaSensitivity = math.clamp(degrees / 70, 0.1, 1)
 end
 
+-- With a mouse the whole screen is the glass (the keys still give orders); touch keeps its buttons.
+local function showBar(on: boolean)
+	local hud = (Players.LocalPlayer:FindFirstChild("PlayerGui") :: any):FindFirstChild("BrassHud")
+	local root = hud and hud:FindFirstChild("Root")
+	if root then
+		root.Visible = on or UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	end
+end
+
 function SpyglassController.lower()
 	local s = saved
 	if not up or s == nil then
@@ -116,6 +125,7 @@ function SpyglassController.lower()
 	up, saved = false, nil
 	Remotes.event("Spyglass"):FireServer(false)
 	overlay().Enabled = false
+	showBar(true)
 	controllers.CameraController.wheelLocked = false
 	local player = Players.LocalPlayer
 	player.CameraMinZoomDistance = s.min
@@ -159,6 +169,7 @@ function SpyglassController.raise(): boolean
 	controllers.CameraController.wheelLocked = true
 	Remotes.event("Spyglass"):FireServer(true)
 	overlay().Enabled = true
+	showBar(false)
 	field(FIELDS[step], 0.25)
 	return true
 end
