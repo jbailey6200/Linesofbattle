@@ -26,7 +26,9 @@ local TITLE = Theme.Belt.TitleFont
 local LABEL = Theme.Belt.LabelFont
 
 -- Plates in belt order: the order id (as InputController knows it), its key and its glyph.
-local PLATES = {
+type PlateSpec = { id: string, key: string, touchOnly: boolean? }
+local PLATES: { PlateSpec } = {
+	{ id = "Position", key = "", touchOnly = true }, -- phones: arm laying out the line
 	{ id = "Follow", key = "Z" },
 	{ id = "Halt", key = "X" },
 	{ id = "FireNow", key = "F" },
@@ -73,6 +75,14 @@ local ICONS: { [string]: (Instance) -> () } = {
 	HoldFire = function(p) -- the musket, struck through
 		stroke1(p, 0.5, 0.55, 0.62, 0.07, -20)
 		stroke1(p, 0.5, 0.5, 0.62, 0.06, 45, Color3.fromHex("C8433B"))
+	end,
+	Position = function(p) -- a dashed front with an arrow out of it: lay out the line
+		for _, x in { 0.3, 0.5, 0.7 } do
+			stroke1(p, x, 0.66, 0.14, 0.07, 0)
+		end
+		stroke1(p, 0.5, 0.42, 0.07, 0.3, 0)
+		stroke1(p, 0.44, 0.33, 0.07, 0.16, -40)
+		stroke1(p, 0.56, 0.33, 0.07, 0.16, 40)
 	end,
 	Charge = function(p) -- three bayonets forward
 		for _, y in { 0.34, 0.5, 0.66 } do
@@ -182,7 +192,7 @@ local function plate(parent: Instance, spec: any, size: number, onPress: (string
 	if draw then
 		draw(icon)
 	end
-	if not isPhone() then
+	if not isPhone() and spec.key ~= "" then
 		local key = label(holder, spec.key, TITLE, 15, C.Pipeclay)
 		key.BackgroundTransparency = 0
 		key.BackgroundColor3 = C.Lacquer
@@ -259,16 +269,42 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	end
 	belt.Parent = gui
 	local plates = {}
+	local touchOnly: { Frame } = {}
 	for i, spec in PLATES do
 		local p = plate(belt, spec, plateSize, function(id: string)
 			onPress(id, nil)
-		end);
-		(p.button.Parent :: Frame).LayoutOrder = i
+		end)
+		local holder = p.button.Parent :: Frame
+		holder.LayoutOrder = i
+		if spec.touchOnly then
+			table.insert(touchOnly, holder)
+		end
 		plates[spec.id] = p
 	end
+	-- Touch-only plates show while the player's preferred input is touch, and follow a switch mid-game
+	-- (a tablet with a keyboard plugged in, say). The belt resizes to the plates showing.
+	local function fit()
+		local touch = isPhone()
+		local shown = 0
+		for _, spec in PLATES do
+			if touch or not spec.touchOnly then
+				shown += 1
+			end
+		end
+		for _, h in touchOnly do
+			h.Visible = touch
+		end
+		local width = shown * (plateSize + 28)
+		belt.Size = if phone
+			then UDim2.fromOffset(width, plateSize + 46)
+			else UDim2.fromOffset(width + 24, plateSize + 56)
+	end
+	fit()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 
 	-- The one hint line above the plates (what to do, or why a key did nothing).
-	local hintLabel = label(gui, (Strings.Belt :: any).Rest, LABEL, 18, C.Pipeclay)
+	local hintLabel =
+		label(gui, if phone then (Strings.Belt :: any).RestTouch else (Strings.Belt :: any).Rest, LABEL, 18, C.Pipeclay)
 	hintLabel.Name = "Hint"
 	hintLabel.AnchorPoint = Vector2.new(0.5, 1)
 	hintLabel.Position = UDim2.new(0.5, 0, 1, -(plateSize + 70))
@@ -435,6 +471,7 @@ function BeltHud.refresh(h: Handles, view: any, loaded: boolean)
 	set("FireNow", loaded and not view.holdFire, view.canOrder and not cavalry)
 	set("HoldFire", view.holdFire, view.canOrder and not cavalry)
 	set("Charge", view.chargeArmed, view.canOrder and view.formation ~= "Square")
+	set("Position", view.positionArmed == true, view.canOrder)
 	for name, b in h.formations do
 		local current = name == view.formation
 		b.BackgroundTransparency = if current then 0 else 1
@@ -462,8 +499,14 @@ function BeltHud.card(
 end
 
 -- The hint line's text (nil: the resting hint).
+-- The resting hint for the current input: mouse and keys, or touch.
+local function rest(): string
+	local belt = Strings.Belt :: any
+	return if isPhone() then belt.RestTouch else belt.Rest
+end
+
 function BeltHud.hint(h: Handles, text: string?)
-	h.hint.Text = text or (Strings.Belt :: any).Rest
+	h.hint.Text = text or rest()
 end
 
 -- Tickets for each side and the clock (shown in battle only).

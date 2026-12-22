@@ -123,6 +123,79 @@ return function(t: TestKit.Kit)
 			t.expect(order.facing).toBeNear(0, 1e-6)
 		end)
 
+		t.it("touch: a finger on the ground turns the camera and draws nothing until Position is armed", function()
+			local m = InputMachine.new(1)
+			m.selected = 1
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5)
+			local out = InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 1, true)
+			t.expect(#out).toBe(1)
+			t.expect((out[1] :: any).kind).toBe("Camera")
+			InputMachine.pointerMove(m, { x = 90, y = 0 }, { x = -60, z = 40 })
+			out = InputMachine.pointerUp(m, { x = -60, z = 40 }, GROUND, false, 1.5)
+			for _, i in out do
+				t.expect((i :: any).kind ~= "Order").toBe(true)
+			end
+			-- The mouse is unchanged: the same press with a mouse is a Placing press.
+			out = InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 2, false)
+			t.expect((out[1] :: any).kind).toBe("Ghost")
+		end)
+
+		t.it("touch: Position arms; the next drag lays out the line, release orders and disarms", function()
+			local m = InputMachine.new(1)
+			m.selected = 1
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5)
+			local out = InputMachine.togglePosition(m)
+			t.expect((out[1] :: any).kind).toBe("Armed")
+			t.expect((out[1] :: any).active).toBe(true)
+			out = InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 1, true)
+			t.expect((out[1] :: any).kind).toBe("Ghost")
+			local ghost = InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
+			t.expect((ghost[1] :: any).files).toBe(21)
+			out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, 1.5)
+			local order, disarmed = nil, false
+			for _, i in out do
+				if (i :: any).kind == "Order" then
+					order = (i :: any).order
+				elseif (i :: any).kind == "Armed" and (i :: any).active == false then
+					disarmed = true
+				end
+			end
+			t.expect(order.files).toBe(21)
+			t.expect(disarmed).toBe(true)
+			t.expect(m.positionArmed).toBe(false)
+			-- Disarmed again: the next finger turns the camera.
+			out = InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 2, true)
+			t.expect((out[1] :: any).kind).toBe("Camera")
+		end)
+
+		t.it("touch: a tap while armed places the line as it stands; Position again cancels mid-drag", function()
+			local m = InputMachine.new(1)
+			m.selected = 1
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0.5, 80, 5)
+			InputMachine.togglePosition(m)
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 10, z = 30 }, GROUND, 1, true)
+			local out = InputMachine.pointerUp(m, { x = 10, z = 30 }, GROUND, false, 1.2)
+			local order = nil
+			for _, i in out do
+				if (i :: any).kind == "Order" then
+					order = (i :: any).order
+				end
+			end
+			t.expect(order.x).toBe(10)
+			t.expect(order.facing).toBeNear(0.5, 1e-6)
+			t.expect(order.files).toBe(nil)
+			-- Arm, press, then cancel with the button: the ghost clears and nothing is sent on release.
+			InputMachine.togglePosition(m)
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 3, true)
+			out = InputMachine.togglePosition(m)
+			t.expect((out[1] :: any).kind).toBe("GhostClear")
+			t.expect(m.positionArmed).toBe(false)
+			out = InputMachine.pointerUp(m, { x = 0, z = 40 }, GROUND, false, 3.5)
+			for _, i in out do
+				t.expect((i :: any).kind ~= "Order").toBe(true)
+			end
+		end)
+
 		t.it("B5: near the horizon a drag shorter than a file on the ground keeps a steady facing", function()
 			local m = InputMachine.new(1)
 			m.selected = 1

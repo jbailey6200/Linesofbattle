@@ -17,6 +17,11 @@
 	perpendicular to it (dragging left to right faces away from the camera), and a short press moves
 	the line there as it is. Release sends the Move with x, z, facing and files.
 	Taps closer than 150 ms to the last one are dropped (6.3). Orders go out once, on release.
+
+	Touch (Jeremy Dec 21): a finger on the ground turns the camera and never draws a line. The
+	"Position" button arms placing (intent "Armed"); the next one-finger press on the ground is the
+	Placing press above (drag lays out the line, a tap places it as it stands), and its release sends
+	the order and disarms. Position again, or a second finger, cancels. Mouse is unchanged.
 ]]
 
 local InputMachine = {}
@@ -28,7 +33,8 @@ InputMachine.MAX_WAYPOINTS = 3
 export type State = "Idle" | "PendingDrag" | "Dragging" | "Selected" | "Camera" | "Placing"
 export type Hit = { kind: "own" | "enemy" | "ground", regimentId: number? }
 export type Ground = { x: number, z: number }
--- kind: "Order" (order), "Select" (regimentId), "Camera" (active), "Ghost" (from, to, facing), "GhostClear".
+-- kind: "Order" (order), "Select" (regimentId), "Camera" (active), "Ghost" (from, to, facing), "GhostClear",
+-- "Armed" (active: the touch Position button lit or not).
 export type Intent = {
 	kind: string,
 	order: { [string]: any }?,
@@ -58,6 +64,8 @@ export type Machine = {
 	waypointArmed: boolean, -- phone "+ waypoint" button
 	chargeArmed: boolean,
 	lastTapAt: number,
+	positionArmed: boolean, -- touch: Position pressed, the next drag lays out the line
+	touchPress: boolean, -- the current press is a finger
 }
 
 export type Vector2Like = { x: number, y: number }
@@ -104,6 +112,8 @@ function InputMachine.new(ownRegimentId: number): Machine
 		waypointArmed = false,
 		chargeArmed = false,
 		lastTapAt = -math.huge,
+		positionArmed = false,
+		touchPress = false,
 	}
 end
 
@@ -128,9 +138,47 @@ local function dist(a: Vector2Like, b: Vector2Like): number
 	return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
 end
 
-function InputMachine.pointerDown(m: Machine, at: Vector2Like, ground: Ground, hit: Hit, now: number): { Intent }
+-- Touch: the Position button. Toggles placing on; pressing it again (or cancel) turns it off.
+function InputMachine.togglePosition(m: Machine, on: boolean?): { Intent }
+	local want = if on == nil then not m.positionArmed else on
+	local out: { Intent } = {}
+	if not want and (m.state == "Placing") then
+		table.insert(out, { kind = "GhostClear" })
+		m.state = if m.selected then "Selected" else "Idle"
+		m.dragged = false
+		m.front = nil
+		m.downAt = nil
+	end
+	m.positionArmed = want
+	table.insert(out, { kind = "Armed", active = want })
+	return out
+end
+
+function InputMachine.pointerDown(
+	m: Machine,
+	at: Vector2Like,
+	ground: Ground,
+	hit: Hit,
+	now: number,
+	touch: boolean?
+): { Intent }
 	if now - m.lastTapAt < InputMachine.DEBOUNCE then
 		return {}
+	end
+	m.touchPress = touch == true
+	if touch then
+		if not m.positionArmed then
+			-- A finger on the ground turns the camera (Roblox's own touch camera); nothing drawn.
+			m.state = "Camera"
+			return { { kind = "Camera", active = true } }
+		end
+		m.downAt = at
+		m.downGround = ground
+		m.state = "Placing"
+		m.placeFacing = nil
+		m.dragged = false
+		m.front = nil
+		return { { kind = "Ghost", from = ground, to = ground, facing = keptFacing(m, ground), place = true } }
 	end
 	m.downAt = at
 	m.downGround = ground
@@ -231,6 +279,10 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 		m.dragged = false
 		m.front = nil
 		m.state = "Selected"
+		if m.touchPress and m.positionArmed then
+			m.positionArmed = false
+			table.insert(out, { kind = "Armed", active = false })
+		end
 	elseif state == "PendingDrag" then
 		m.selected = m.own
 		m.state = "Selected"

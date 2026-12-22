@@ -395,6 +395,46 @@ local function send(order: { [string]: any })
 	barKey = "" -- redraw the bar
 end
 
+--[[
+	Touch placing (Jeremy Dec 21): while Position is armed, clear frames cover the screen so a finger
+	on the ground goes to us and not to Roblox's touch camera. They leave the thumbstick corner
+	(bottom left) and the jump button (bottom right) uncovered, and sit under the belt, whose buttons
+	take their own touches. A touch on a frame starts the press (UserInputService marks it processed).
+]]
+local catcherBegan: ((InputObject) -> ())? = nil
+local catcher: ScreenGui? = nil
+local function setCatcher(on: boolean)
+	if catcher == nil and on then
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "PositionCatcher"
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 5
+		local function area(name: string, pos: UDim2, size: UDim2)
+			local f = Instance.new("Frame")
+			f.Name = name
+			f.BackgroundTransparency = 1
+			f.Active = true
+			f.Position = pos
+			f.Size = size
+			f.InputBegan:Connect(function(input: InputObject)
+				local began = catcherBegan
+				if began and input.UserInputType == Enum.UserInputType.Touch then
+					began(input)
+				end
+			end)
+			f.Parent = gui
+		end
+		area("Top", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.55))
+		area("Middle", UDim2.fromScale(0.36, 0.55), UDim2.fromScale(0.34, 0.45))
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		catcher = gui
+	end
+	if catcher then
+		catcher.Enabled = on
+	end
+end
+
 local function run(intents: { InputMachine.Intent })
 	for _, intent in intents do
 		if intent.kind == "Order" and intent.order then
@@ -403,6 +443,9 @@ local function run(intents: { InputMachine.Intent })
 			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true, intent.files)
 		elseif intent.kind == "GhostClear" then
 			clearGhost()
+		elseif intent.kind == "Armed" then
+			setCatcher(intent.active == true)
+			hint(if intent.active then (Strings.Belt :: any).PositionArmed else nil)
 		end
 	end
 	barKey = ""
@@ -439,6 +482,10 @@ local FIRE_RANGE = 150 -- about where muskets stop reaching
 local function press(id: string, arg: any?)
 	local m = machine
 	if m == nil then
+		return
+	end
+	if id == "Position" then
+		run(InputMachine.togglePosition(m))
 		return
 	end
 	local pose = ownPose()
@@ -519,6 +566,7 @@ function InputController.view(): ContextBar.View?
 		chargeArmed = m.chargeArmed,
 		waypointArmed = m.waypointArmed,
 		canOrder = morale ~= "Broken" and morale ~= "Spent" and pose.strength > 0,
+		positionArmed = m.positionArmed,
 	}
 end
 
@@ -531,12 +579,12 @@ local function shiftDown(): boolean
 end
 
 local function onBegan(input: InputObject, processed: boolean)
-	if input.UserInputType == Enum.UserInputType.Touch then
-		activeTouches[input] = true
-	end
 	local m = machine
 	if processed or m == nil or not isPointer(input) then
-		return
+		return -- a touch on the thumbstick, jump or a button is not ours and is never counted
+	end
+	if input.UserInputType == Enum.UserInputType.Touch then
+		activeTouches[input] = true
 	end
 	local count = 0
 	for _ in activeTouches do
@@ -549,6 +597,9 @@ local function onBegan(input: InputObject, processed: boolean)
 			clearGhost()
 			pointer = nil
 		end
+		if m.positionArmed then
+			run(InputMachine.togglePosition(m, false))
+		end
 		return
 	end
 	local screen = Vector2.new(input.Position.X, input.Position.Y)
@@ -558,7 +609,12 @@ local function onBegan(input: InputObject, processed: boolean)
 	end
 	pointer = input
 	lastPointerPos = screen
-	run(InputMachine.pointerDown(m, { x = screen.X, y = screen.Y }, ground, hitAt(ground), os.clock()))
+	local touch = input.UserInputType == Enum.UserInputType.Touch
+	run(InputMachine.pointerDown(m, { x = screen.X, y = screen.Y }, ground, hitAt(ground), os.clock(), touch))
+end
+
+catcherBegan = function(input: InputObject)
+	onBegan(input, false)
 end
 
 local function onChanged(input: InputObject, _processed: boolean)
@@ -684,6 +740,7 @@ local function resetMachine()
 	following = false
 	holdFacing = false
 	clearGhost()
+	setCatcher(false)
 	barKey = ""
 end
 
@@ -757,6 +814,13 @@ function InputController.start()
 	UserInputService.InputBegan:Connect(onBegan)
 	UserInputService.InputChanged:Connect(onChanged)
 	UserInputService.InputEnded:Connect(onEnded)
+	-- Switching away from touch mid-game (a keyboard plugged into a tablet): drop a lit Position.
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		local m = machine
+		if m and m.positionArmed and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+			run(InputMachine.togglePosition(m, false))
+		end
+	end)
 end
 
 return InputController
