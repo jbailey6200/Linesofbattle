@@ -620,9 +620,7 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 				sabre.Transform = if k >= 1 then sampled[j] else state.sabreFrom:Lerp(sampled[j], k)
 			end
 			state.out[j] = nil
-		elseif not ride and j == last and rig.sabreGrip then
-			state.out[j] = nil
-		elseif upperOnly and LEG_JOINTS[jointName] then
+		elseif (j == last and rig.sabreGrip) or (upperOnly and LEG_JOINTS[jointName]) then
 			state.out[j] = nil
 		else
 			local from: CFrame = state.from[j] or CFrame.identity

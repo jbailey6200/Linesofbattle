@@ -380,7 +380,7 @@ function Horses.animate(h: Horse, speed: number, dt: number, seed: number)
 			a = b:Lerp(a or CFrame.identity, HorseGaits.ease(h.blend))
 		end
 		if name == "tail" and a then
-			a = CFrame.identity:Lerp(a, TAIL_SWING)
+			a = CFrame.new():Lerp(a, TAIL_SWING)
 		end
 		joint.Transform = a or CFrame.identity
 	end
