@@ -16,6 +16,7 @@ local Collisions = require("./Collisions")
 local Fire = require("./Fire")
 local Morale = require("./Morale")
 local Melee = require("./Melee")
+local Men = require("./Men")
 local Movement = require("./Movement")
 local Orders = require("./Orders")
 local RegimentSim = require("./RegimentSim")
@@ -214,6 +215,15 @@ function Battle.setFollowPoint(state: BattleState, regimentId: number, x: number
 end
 
 -- Advances the battle by one tick and returns this tick's events.
+local function stepMen(state: BattleState, dt: number)
+	if not Men.enabled then
+		return
+	end
+	for _, r in state.regiments do
+		Men.step(r, dt, Movement.speed(r, state.balance))
+	end
+end
+
 function Battle.step(state: BattleState): { SimTypes.Event }
 	local dt = state.balance.tickSeconds
 	state.events = {}
@@ -238,6 +248,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 			end
 		end
 		Collisions.resolve(state, dt)
+		stepMen(state, dt)
 		return state.events
 	end
 	if ai then
@@ -256,6 +267,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	end
 	Charge.step(state, dt, applyHits)
 	Collisions.resolve(state, dt)
+	stepMen(state, dt) -- item 11: each man walks to his spot; balls and melee use where he is
 	markContacts(state) -- 4
 	Fire.infantry(state, dt, HOOKS) -- 5
 	Artillery.step(state, dt, applyHits) -- 6

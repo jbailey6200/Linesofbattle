@@ -1,5 +1,5 @@
 --!strict
-local Locomotion = require("../src/client/Render/Locomotion")
+local Locomotion = require("../src/shared/Sim/Locomotion")
 local TestKit = require("./lib/TestKit")
 
 local DT = 1 / 60

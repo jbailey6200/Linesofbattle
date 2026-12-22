@@ -13,6 +13,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Men = require("./Men")
 local RegimentSim = require("./RegimentSim")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
@@ -112,9 +113,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	if shooter.formation == "Square" then
 		slots, fireFacing = Arcs.squareFace(shooter, cx, cz)
 	end
-	local enemies = RegimentSim.worldPositions(target)
-	local weights =
-		Arcs.fileWeights(RegimentSim.worldPositions(shooter), slots, fireFacing, enemies, #target.alive, balance)
+	local enemies = Men.positions(target)
+	local weights = Arcs.fileWeights(Men.positions(shooter), slots, fireFacing, enemies, #target.alive, balance)
 	local hits = 0
 	for _, slot in slots do
 		local w = weights[slot]
@@ -160,7 +160,7 @@ function Combat.roundShot(
 	local sz = gz + dz * (range - rs.grazeShort)
 
 	-- Candidates in path order.
-	local positions = RegimentSim.worldPositions(target)
+	local positions = Men.positions(target)
 	type Candidate = { slot: number, t: number }
 	local candidates: { Candidate } = {}
 	for _, slot in RegimentSim.hittableSlots(target) do
@@ -242,7 +242,7 @@ function Combat.canister(
 	local band = Arcs.band(target, gx, gz, balance)
 	local heading = RegimentSim.headingTo(gx, gz, ax, az)
 	local half = math.rad(c.coneDeg / 2)
-	local positions = RegimentSim.worldPositions(target)
+	local positions = Men.positions(target)
 	local inCone: { number } = {}
 	for _, slot in RegimentSim.hittableSlots(target) do -- bearers only once the soldiers are gone
 		local p = positions[slot]
@@ -294,7 +294,7 @@ function Combat.shell(
 	local bx, bz = ax + rx * side + fx * long, az + rz * side + fz * long
 
 	type Candidate = { slot: number, d: number }
-	local positions = RegimentSim.worldPositions(target)
+	local positions = Men.positions(target)
 	local candidates: { Candidate } = {}
 	for _, slot in RegimentSim.hittableSlots(target) do
 		local p = positions[slot]

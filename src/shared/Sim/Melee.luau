@@ -17,6 +17,7 @@ local Disorder = require("./Disorder")
 local Formations = require("./Formations")
 local LineOfSight = require("./LineOfSight")
 local Morale = require("./Morale")
+local Men = require("./Men")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 local Visibility = require("./Visibility")
@@ -74,7 +75,7 @@ end
 -- A's front-rank men facing B (direct), and how many more wrap round the flank.
 function Melee.engaged(a: Regiment, b: Regiment, balance: Balance): (number, number)
 	local layout = RegimentSim.layout(a)
-	local positions = RegimentSim.worldPositions(a)
+	local positions = Men.positions(a)
 	local box = grown(Visibility.footprint(b), balance.melee.contact + 1)
 	local front, direct = 0, 0
 	for i = 1, a.startingStrength do

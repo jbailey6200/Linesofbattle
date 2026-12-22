@@ -1,0 +1,170 @@
+--!strict
+--[[
+	Men (stage 2 item 11, "each man finds his own way"): where every man of a regiment really is.
+
+	The regiment's block (x, z, facing, formation, files, spacing) still says where each man's spot
+	is (RegimentSim.worldPositions), and the regiment itself steers by its A* path (Movement, Path).
+	Each man walks to his spot with the same Locomotion the clients draw with: accelerating and
+	braking, at most CATCH_UP times the regiment's pace, after a short start delay of his own, so a
+	line steps off and closes its gaps as men rather than as one block. Men keep a little room
+	between them (MIN_GAP, pushed apart in slot order). Balls (Combat) and melee contact use these
+	positions (Men.positions).
+
+	Pure and deterministic: the start delays come from a hash of (regiment, slot), never
+	from the battle's Rng, so adding men changes no other random draw.
+]]
+
+local Formations = require("./Formations")
+local Locomotion = require("./Locomotion")
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+
+type Regiment = SimTypes.Regiment
+type Vec2 = Formations.Vec2
+
+local Men = {}
+
+Men.MIN_GAP = 1.1 -- studs: men closer than this are pushed apart (a man is about 2 wide, 1 deep)
+Men.MAX_DELAY = 0.4 -- seconds: the longest start delay a man takes on a new order
+Men.SNAP = 25
+Men.PASSES = 2 -- relaxation passes of the keep-room push
+Men.enabled = true -- tools/mentime turns it off to time the Sim without the men -- studs: a man further than this from his spot (a teleport, a respawn) jumps to it
+
+-- A small deterministic hash in [0, 1) (no Rng: it must not change the battle's random stream).
+function Men.hash01(a: number, b: number, c: number): number
+	local h = 2166136261 % 2147483647
+	for _, v in { a, b, c } do
+		h = (h * 31 + (math.floor(v) % 65536)) % 2147483647
+		h = (h * 16807) % 2147483647
+	end
+	return (h % 100003) / 100003
+end
+
+-- The regiment's speed now (studs/s), for the men's cap.
+local function pace(r: Regiment, speed: number): number
+	return if r.marching then speed else 0
+end
+
+--[[
+	Steps every living man of `r` by dt toward his spot. `speed` is the regiment's own marching speed
+	(Movement.speed). Men of the dead are dropped.
+]]
+function Men.step(r: Regiment, dt: number, speed: number)
+	local spots = RegimentSim.worldPositions(r)
+	local men = r.men
+	if men == nil then
+		local fresh: { [number]: Locomotion.State } = {}
+		for slot, p in spots do
+			fresh[slot] = Locomotion.new(p.x, p.z, r.facing)
+		end
+		r.men = fresh
+		return
+	end
+	local cap = Locomotion.cap(pace(r, speed))
+	for slot = 1, #r.alive do
+		local p = spots[slot]
+		local s = men[slot]
+		if p == nil then
+			men[slot] = nil
+		elseif s == nil or math.abs(s.x - p.x) + math.abs(s.z - p.z) > Men.SNAP * 2 then
+			men[slot] = Locomotion.new(p.x, p.z, r.facing)
+		else
+			local delay = Men.hash01(r.id, slot, 0) * Men.MAX_DELAY
+			Locomotion.step(s, p.x, p.z, r.facing, dt, cap, delay)
+		end
+	end
+	for _ = 1, Men.PASSES do
+		-- Keep a little room between men: a pair closer than MIN_GAP is pushed apart, half each, in
+		-- slot order (deterministic). Neighbours only, through a coarse grid.
+		local cell = 2
+		local grid: { [number]: { number } } = {}
+		local function key(x: number, z: number): number
+			return math.floor(x / cell) * 100003 + math.floor(z / cell)
+		end
+		for slot = 1, #r.alive do
+			local s = men[slot]
+			if s then
+				local k = key(s.x, s.z)
+				local list = grid[k]
+				if list == nil then
+					list = {}
+					grid[k] = list
+				end
+				table.insert(list, slot)
+			end
+		end
+		local gap2 = Men.MIN_GAP * Men.MIN_GAP
+		for slot = 1, #r.alive do
+			local a = men[slot]
+			if a then
+				local cx, cz = math.floor(a.x / cell), math.floor(a.z / cell)
+				for ix = cx - 1, cx + 1 do
+					for iz = cz - 1, cz + 1 do
+						local list = grid[ix * 100003 + iz]
+						if list then
+							for _, other in list do
+								if other > slot then
+									local b = men[other] :: Locomotion.State
+									local dx, dz = b.x - a.x, b.z - a.z
+									local d2 = dx * dx + dz * dz
+									if d2 < gap2 then
+										local d = math.sqrt(d2)
+										if d < 1e-6 then
+											-- On top of each other: part them each a different way.
+											local angle = (slot * 7 + other * 13) * 0.61803
+											dx, dz, d = math.cos(angle), math.sin(angle), 1
+										end
+										local push = (Men.MIN_GAP - math.min(d, Men.MIN_GAP)) / 2
+										local ux, uz = dx / d, dz / d
+										a.x -= ux * push
+										a.z -= uz * push
+										b.x += ux * push
+										b.z += uz * push
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Where each living man is (keyed by slot): his own position, or his spot before the first step.
+function Men.positions(r: Regiment): { [number]: Vec2 }
+	local men = r.men
+	if men == nil then
+		return RegimentSim.worldPositions(r)
+	end
+	local out = RegimentSim.worldPositions(r) -- a man not stepped yet stands on his spot
+	for slot, p in out do
+		local s = men[slot]
+		if s then
+			p.x, p.z = s.x, s.z
+		end
+	end
+	return out
+end
+
+-- How far the men are from their spots: the mean and the largest (for reports and specs).
+function Men.drift(r: Regiment): (number, number)
+	local men = r.men
+	if men == nil then
+		return 0, 0
+	end
+	local spots = RegimentSim.worldPositions(r)
+	local sum, n, most = 0, 0, 0
+	for slot, p in spots do
+		local s = men[slot]
+		if s then
+			local d = math.sqrt((s.x - p.x) ^ 2 + (s.z - p.z) ^ 2)
+			sum += d
+			n += 1
+			most = math.max(most, d)
+		end
+	end
+	return if n > 0 then sum / n else 0, most
+end
+
+return Men
