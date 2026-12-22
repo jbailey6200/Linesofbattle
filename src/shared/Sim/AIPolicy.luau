@@ -110,13 +110,14 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 	local foot = r.role == "Line" or r.role == "Light"
 	local strengthShare = r.strength / math.max(r.startingStrength, 1)
 	if action == "Withdraw" then
-		if strengthShare < ai.withdrawStrength and not ctx.inMelee then
+		if ai.withdrawOnLosses and strengthShare < ai.withdrawStrength and not ctx.inMelee then
 			return 1, nil
 		end
 		-- In hand to hand (Dec 22): it stays in the fight unless clearly losing (under half the
 		-- enemy's men in the fight), and then only after its own 6-10 s.
 		if
-			ctx.inMelee
+			ai.withdrawOnLosses
+			and ctx.inMelee
 			and (ctx.meleeSeconds or 0) >= (ctx.meleeHoldSeconds or 8)
 			and r.strength < ai.meleeLosing * (ctx.contactStrength or 0)
 		then

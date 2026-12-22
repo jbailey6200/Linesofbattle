@@ -393,6 +393,7 @@ export type Balance = {
 		facingDeg: number,
 		leaveSquareRange: number,
 		leaveSquareSeconds: number,
+		withdrawOnLosses: boolean,
 		withdrawStrength: number,
 		meleeLosing: number,
 		meleeHoldMin: number,

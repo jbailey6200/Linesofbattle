@@ -8,7 +8,12 @@ local TestKit = require("./lib/TestKit")
 local B = Fixtures.balance
 
 -- A battle where the listed sides are AI generals. Returns the state and the planners by side.
-local function battle(specs: { any }, aiSides: { number }, seed: number?): (any, { [number]: AIPlanner.Planner })
+local function battle(
+	specs: { any },
+	aiSides: { number },
+	seed: number?,
+	balance: any?
+): (any, { [number]: AIPlanner.Planner })
 	local planners: { AIPlanner.Planner } = {}
 	local bySide: { [number]: AIPlanner.Planner } = {}
 	for _, side in aiSides do
@@ -17,7 +22,8 @@ local function battle(specs: { any }, aiSides: { number }, seed: number?): (any,
 		table.insert(planners, p)
 		bySide[side] = p
 	end
-	local state = Battle.new({ seed = seed or 1, balance = B, regiments = specs, ai = AIPlanner.hook(planners) })
+	local state =
+		Battle.new({ seed = seed or 1, balance = balance or B, regiments = specs, ai = AIPlanner.hook(planners) })
 	return state, bySide
 end
 
@@ -74,8 +80,25 @@ return function(t: TestKit.Kit)
 			t.expect(r.formation).toBe("Line")
 		end)
 
-		t.it("withdraws below 35% strength (when not in melee)", function()
+		t.it("stays below 35% strength (troops stay till they're gone, Dec 22)", function()
 			local state, ai = battle({ line(1, 1, 0, 0, 0, { holdFire = true }), line(2, 2, 0, 140, math.pi) }, { 2 })
+			local r = Battle.regiment(state, 2) :: any
+			for slot = 1, 56 do
+				RegimentSim.kill(r, slot)
+			end
+			run(state, 30)
+			t.expect(AIPlanner.actionOf(ai[2], 2) ~= "Withdraw").toBe(true)
+			t.expect(r.z).toBeLessThan(150)
+		end)
+
+		t.it("withdraws below 35% strength (when not in melee) with ai.withdrawOnLosses on", function()
+			local on = Fixtures.balanceWith({ ai = { withdrawOnLosses = true } })
+			local state, ai = battle(
+				{ line(1, 1, 0, 0, 0, { holdFire = true }), line(2, 2, 0, 140, math.pi) },
+				{ 2 },
+				nil,
+				on
+			)
 			local r = Battle.regiment(state, 2) :: any
 			for slot = 1, 56 do
 				RegimentSim.kill(r, slot)
@@ -125,12 +148,25 @@ return function(t: TestKit.Kit)
 			end
 		)
 
-		t.it("stays in hand to hand unless clearly losing, and then not before 6 s (Dec 22)", function()
+		t.it("stays in a losing brawl to the last man (Dec 22)", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0, { holdFire = true }),
+				line(2, 2, 0, 40, math.pi, { holdFire = true, strength = 40 }),
+			}, { 2 })
+			Battle.order(state, 1, { kind = "Charge", targetId = 2 })
+			for _ = 1, 40 do
+				run(state, 1)
+				t.expect(AIPlanner.actionOf(ai[2], 2) ~= "Withdraw").toBe(true)
+			end
+		end)
+
+		t.it("with ai.withdrawOnLosses on: stays in hand to hand unless clearly losing, not before 6 s", function()
+			local on = Fixtures.balanceWith({ ai = { withdrawOnLosses = true } })
 			local function charged(strength: number): (any, any)
 				local state, ai = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true }),
 					line(2, 2, 0, 40, math.pi, { holdFire = true, strength = strength }),
-				}, { 2 })
+				}, { 2 }, nil, on)
 				Battle.order(state, 1, { kind = "Charge", targetId = 2 })
 				run(state, 3, function(st: any): boolean
 					return st.inMelee[2] == true

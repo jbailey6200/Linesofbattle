@@ -329,6 +329,9 @@ local Balance = {
 		facingDeg = 30,
 		leaveSquareRange = 150,
 		leaveSquareSeconds = 6,
+		-- Jeremy Dec 22: troops stay till they're gone. Off: the AI never pulls a regiment out for its
+		-- losses (nor out of a losing brawl); true brings back the withdrawal below.
+		withdrawOnLosses = false,
 		withdrawStrength = 0.35,
 		meleeLosing = 0.5, -- in melee: gives up only under this share of the enemy's men in the fight
 		meleeHoldMin = 6, -- ... and not before 6-10 s of fighting (each regiment its own)
