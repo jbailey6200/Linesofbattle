@@ -4,7 +4,7 @@
 	- Pointer (mouse button 1 or one finger): UserInputService begin / move / end, turned into a
 	  ground point (a ray from the camera onto y = 0) and a hit (own regiment, enemy, ground) with
 	  HitTest, then fed to InputMachine. Drags from the own regiment draw a ghost line and send a
-	  Move with its facing on release (Shift or "+ Waypoint" appends). Drags on open ground pan the
+	  Move with its facing on release (Ctrl or "+ Waypoint" appends). Drags on open ground pan the
 	  camera; a second finger hands over to the camera's pan and pinch.
 	- Keys and the gamepad use the Input Action System (OrdersContext in ReplicatedStorage.Inputs):
 	  F fire now, H hold fire, C charge, Z follow, X halt, G formation, 1 to 8 the bar's buttons;
@@ -655,24 +655,15 @@ local function press(id: string, arg: any?)
 	if m == nil then
 		return
 	end
-	if id == "Item" then
-		-- What the officer carries: the spyglass works; the sword and pistol don't yet (Dec 22).
-		local h = Strings.Hud :: any
-		if arg == 3 then
-			if m.positionArmed then
-				stopPlacing()
-			end
-			if not controllers.SpyglassController.toggle() then
-				hint(h.SpyglassGround, 2.5)
-			elseif
-				controllers.SpyglassController.isUp()
-				and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
-			then
-				hint(h.SpyglassUp, 4)
-			end
-			return
+	if id == "Spyglass" then
+		-- Shift down or up (arg true or false); the phone's button turns it over.
+		local glass = controllers.SpyglassController
+		local want = if arg == nil then not glass.isUp() else arg == true
+		if not want then
+			glass.lower()
+		elseif not m.positionArmed and m.state ~= "Placing" and not glass.raise() then
+			hint((Strings.Hud :: any).SpyglassGround, 2.5)
 		end
-		hint(Strings.format(h.ItemLater, { item = ({ h.Sword, h.Pistol, h.Spyglass })[arg :: number] }), 2)
 		return
 	end
 	if id == "Position" then
@@ -876,8 +867,9 @@ local function isPointer(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function shiftDown(): boolean
-	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+-- Ctrl adds the move to the march's end (Shift is the spyglass).
+local function appendDown(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
 end
 
 local function onBegan(input: InputObject, processed: boolean)
@@ -972,7 +964,7 @@ local function onEnded(input: InputObject, _processed: boolean)
 		m.state = if m.selected then "Selected" else "Idle"
 		return
 	end
-	run(InputMachine.pointerUp(m, ground, hitAt(ground), shiftDown(), os.clock()))
+	run(InputMachine.pointerUp(m, ground, hitAt(ground), appendDown(), os.clock()))
 end
 
 -- Gamepad A: move to the ground at the camera's center, facing away from where we stand.
@@ -989,7 +981,7 @@ local function moveToFocus()
 		x = focus.X,
 		z = focus.Y,
 		facing = math.atan2(focus.X - fx, focus.Y - fz),
-		append = shiftDown(),
+		append = appendDown(),
 	})
 end
 
@@ -1029,10 +1021,20 @@ local function buildInputs()
 			end)
 		end
 	end
-	-- 1 to 3: what the officer carries (Jeremy Dec 22); the orders have their own letters.
-	for k, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three } do
-		bind(`Item{k}`, { key }, function()
-			press("Item", k)
+	-- Shift, held: the spyglass (Jeremy Dec 22).
+	for _, key in { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift } do
+		local a = Instance.new("InputAction")
+		a.Name = `Spyglass{key.Name}`
+		a.Type = Enum.InputActionType.Bool
+		a.Parent = context
+		local b = Instance.new("InputBinding")
+		b.KeyCode = key
+		b.Parent = a
+		a.Pressed:Connect(function()
+			press("Spyglass", true)
+		end)
+		a.Released:Connect(function()
+			press("Spyglass", false)
 		end)
 	end
 	-- Position, and Enter to place the line (the wheel is Closer and Wider meanwhile).
@@ -1143,6 +1145,22 @@ function InputController.start()
 	UserInputService.InputBegan:Connect(onBegan)
 	UserInputService.InputChanged:Connect(onChanged)
 	UserInputService.InputEnded:Connect(onEnded)
+	-- The key players won't guess, once, when the first battle starts.
+	local told = false
+	Workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
+		if
+			not told
+			and Workspace:GetAttribute("MatchState") == "Battle"
+			and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		then
+			told = true
+			hint((Strings.Hud :: any).SpyglassKey, 6)
+		end
+	end)
+	-- The sword and spyglass are Roblox Tools: no backpack bar for them.
+	pcall(function()
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	end)
 	-- Switching to a gamepad mid-game, which has no menu for it: drop a lit Position.
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		local m = machine

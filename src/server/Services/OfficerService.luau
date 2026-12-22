@@ -26,6 +26,9 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local OfficerRules = require(ReplicatedStorage.Shared.Net.OfficerRules)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Kit = require(script.Parent.Parent.Util.Kit)
+local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
 
 local OfficerService = {}
 
@@ -50,6 +53,7 @@ local retryAt: { [Player]: number } = {} -- after a failed avatar load: wait bef
 local RETRY_SECONDS = 10
 local checked: { [Player]: OfficerRules.Checked } = {}
 local elapsed = 0
+local glassLimiter = RateLimiter.new({ maxRequests = 6, windowSeconds = 1 })
 
 local function setControls(player: Player, on: boolean)
 	player.DevComputerMovementMode = if on
@@ -58,6 +62,7 @@ local function setControls(player: Player, on: boolean)
 	player.DevTouchMovementMode = if on
 		then Enum.DevTouchMovementMode.UserChoice
 		else Enum.DevTouchMovementMode.Scriptable
+	player.DevEnableMouseLock = false -- Shift is the spyglass
 end
 
 local function quiet(part: BasePart)
@@ -176,6 +181,28 @@ function OfficerService.build(name: string, role: string, at: CFrame, userId: nu
 	}
 end
 
+-- The sword in his hand, or the spyglass while he looks through it.
+local function carry(officer: Officer, glass: boolean)
+	local tool = Kit.make(glass)
+	for _, d in officer.model:GetChildren() do
+		if d:IsA("Tool") then
+			d:Destroy()
+		end
+	end
+	if tool then
+		tool.Parent = officer.model
+	end
+end
+
+local function onSpyglass(player: Player, up: any)
+	local allowed = RateLimiter.check(glassLimiter, player, os.clock())
+	local officer = officers[player]
+	if not allowed or officer == nil or type(up) ~= "boolean" then
+		return
+	end
+	carry(officer, up)
+end
+
 local function commandCFrame(r: any, officer: Officer): CFrame
 	local x, z, facing = OfficerRules.commandPoint(r)
 	-- Stand on the drawn ground (HillField), a little above it so he never starts inside the hill.
@@ -223,6 +250,7 @@ local function ensure(player: Player)
 		player:SetAttribute("OfficerMode", "Free")
 		checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
 		officers[player] = officer
+		carry(officer, false)
 	end)
 end
 
@@ -313,8 +341,10 @@ end
 
 function OfficerService.start()
 	RunService.Heartbeat:Connect(step)
+	Remotes.event("Spyglass").OnServerEvent:Connect(onSpyglass)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		retryAt[player] = nil
+		RateLimiter.forget(glassLimiter, player)
 		remove(player)
 	end)
 end

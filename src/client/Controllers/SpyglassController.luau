@@ -1,20 +1,25 @@
 --!strict
 --[[
-	SpyglassController (Jeremy's UI concept, Dec 22: item 3). Raising it puts Roblox's camera at the
-	officer's eye, narrows the view and draws the round field with its brass rim; the wheel (or a
-	second press of a phone's button) draws the tube out or in or lowers it. Looking only: orders by
-	letter key still work, dragging lines out doesn't until it is lowered.
-	Lowered by its key, V, the officer going, or the battle ending.
+	SpyglassController (Jeremy Dec 22): the officer has his sword in hand; holding Shift takes out the
+	spyglass and looks through it at once, letting go puts it away. A phone has one button for it.
+	Up, Roblox's camera is at the officer's eye with a narrow view and a round field with its brass
+	rim; the wheel draws the tube out or in. Orders by letter key still work; dragging lines out
+	doesn't until it is down. V, the officer going and the end of the battle put it away too.
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
 local SpyglassController = {}
 
 local FIELDS = { 22, 14, 9 } -- degrees of view: about 3x, 5x and 8x
+local FADE_RINGS, FADE_WIDTH = 14, 0.008 -- the dark edge of the lens; width as a share of the height
 local BRASS = Color3.fromHex("C08C4E")
 
 local controllers: { [string]: any } = {}
@@ -39,6 +44,7 @@ local function overlay(): ScreenGui
 	new.ResetOnSpawn = false
 	new.IgnoreGuiInset = true
 	new.DisplayOrder = 8 -- under the bar
+	local black = Color3.fromHex("0B0907")
 	local function ring(name: string, size: number, thickness: number, colour: Color3, order: number): UIStroke
 		local f = Instance.new("Frame")
 		f.Name = name
@@ -58,11 +64,21 @@ local function overlay(): ScreenGui
 		f.Parent = new
 		return s
 	end
-	local dark = ring("Dark", 0.86, 1000, Color3.fromHex("0B0907"), 1)
-	ring("Rim", 0.86, 7, BRASS, 2)
+	local dark = ring("Dark", 0.86, 1000, black, 1)
+	ring("Rim", 0.86, 7, BRASS, 3)
+	-- The lens darkens toward its edge: thin rings inside the rim, each fainter than the last.
+	local fade: { UIStroke } = {}
+	for k = 1, FADE_RINGS do
+		local s = ring("Fade", 0.86 - 2 * FADE_WIDTH * k, 1, black, 2)
+		s.Transparency = 0.12 + 0.88 * (k / (FADE_RINGS + 1)) ^ 0.7
+		table.insert(fade, s)
+	end
 	local function fit()
 		local size = new.AbsoluteSize
 		dark.Thickness = math.max(size.X, size.Y) -- past every corner
+		for _, s in fade do
+			s.Thickness = size.Y * FADE_WIDTH + 0.5
+		end
 	end
 	new:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	new.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -85,6 +101,7 @@ function SpyglassController.lower()
 		return
 	end
 	up, saved = false, nil
+	Remotes.event("Spyglass"):FireServer(false)
 	overlay().Enabled = false
 	controllers.CameraController.wheelLocked = false
 	local player = Players.LocalPlayer
@@ -101,10 +118,9 @@ function SpyglassController.lower()
 	end)
 end
 
--- Raises or lowers it. False when it can't be used now (the eagle view, no officer).
-function SpyglassController.toggle(): boolean
+-- Raises it to the eye. False when it can't be used now (the eagle view, no officer).
+function SpyglassController.raise(): boolean
 	if up then
-		SpyglassController.lower()
 		return true
 	end
 	local player = Players.LocalPlayer
@@ -112,7 +128,7 @@ function SpyglassController.toggle(): boolean
 	if controllers.CameraController.isOverhead() or character == nil or character:FindFirstChild("Head") == nil then
 		return false
 	end
-	up, step = true, 1
+	up = true
 	saved = {
 		field = Workspace.CurrentCamera.FieldOfView,
 		min = player.CameraMinZoomDistance,
@@ -122,9 +138,22 @@ function SpyglassController.toggle(): boolean
 	player.CameraMinZoomDistance = 0.5
 	player.CameraMaxZoomDistance = 0.5
 	controllers.CameraController.wheelLocked = true
+	Remotes.event("Spyglass"):FireServer(true)
 	overlay().Enabled = true
 	field(FIELDS[step], 0.25)
 	return true
+end
+
+-- Each frame: what he holds is at his eye, so it is out of his own view (the server swaps the sword
+-- for the spyglass meanwhile, for everyone else).
+function SpyglassController.update()
+	local character = Players.LocalPlayer.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	for _, d in if tool then tool:GetDescendants() else {} do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = if up then 1 else 0
+		end
+	end
 end
 
 function SpyglassController.init(c: { [string]: any })

@@ -71,12 +71,13 @@ return function(t: TestKit.Kit)
 			local function check(w: number, h: number, touch: boolean, n: number)
 				local l = BrassLayout.new(w, h, touch, n)
 				local all: { any } = { l.map, l.men, l.clock }
-				for _, list in { l.plates, l.slots } do
+				for _, list in { l.plates } do
 					for _, r in list :: { any } do
 						table.insert(all, r)
 					end
 				end
 				if touch then
+					table.insert(all, l.glass)
 					local tablet = math.min(w, h) >= 600
 					local jump = if tablet
 						then { x = w - 170, y = h - 210, w = 120, h = 120 }

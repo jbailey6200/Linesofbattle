@@ -2,7 +2,7 @@
 --[[
 	Orders: step 1 of the tick (bible 7.1, 7B.18, 8.7). At most one order of each kind per regiment
 	per tick; extras wait for the next tick. Broken and Spent regiments ignore orders.
-	- Move: with append (Shift / "+ waypoint") it joins the queue, up to 3 waypoints, which run one
+	- Move: with append (Ctrl / "+ waypoint") it joins the queue, up to 3 waypoints, which run one
 	  after another; without it, it replaces the queue. A move with a facing near a hedge or wall lines
 	  up on it (7B.4). Any new move or a charge ends Follow.
 	- Charge (7B.10): at the given target, or the nearest enemy in the arc.

@@ -21,6 +21,7 @@ local EventCodec = require(ReplicatedStorage.Shared.Net.EventCodec)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local Interpolation = require(ReplicatedStorage.Shared.Net.Interpolation)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local OfficerPose = require(script.Parent.Parent.Render.OfficerPose)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 
 local SnapshotController = {}
@@ -204,6 +205,13 @@ local function onEvents(b: buffer)
 			end
 		elseif rec.kind == "Charge" then
 			controllers.LabelController.charge(rec)
+			if rec.what == "start" then
+				for _, player in Players:GetPlayers() do
+					if player.Character and player:GetAttribute("RegimentId") == rec.regiment then
+						OfficerPose.point(player.Character)
+					end
+				end
+			end
 		elseif rec.kind == "MoraleState" then
 			controllers.LabelController.morale(rec.regiment, rec.state)
 		end
@@ -252,7 +260,9 @@ function SnapshotController.start()
 	Remotes.event("BattleEvent").OnClientEvent:Connect(onEvents)
 	Remotes.event("RequestFullState"):FireServer()
 
+	RunService.PreSimulation:Connect(OfficerPose.step) -- over the frame's animations
 	RunService.RenderStepped:Connect(function(dt: number)
+		controllers.SpyglassController.update()
 		controllers.CameraController.update(dt)
 		local offset = clockOffset
 		if info ~= nil and #history > 0 and offset ~= nil then

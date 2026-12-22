@@ -7,7 +7,7 @@
 	Idle
 	 ├─ down on own regiment (or its label) → PendingDrag
 	 │     ├─ moved > 12 px → Dragging (ghost line + facing arrow)
-	 │     │     └─ release → Move(x, z, facing) → Idle      (Shift / "+ waypoint": append; the server keeps 3)
+	 │     │     └─ release → Move(x, z, facing) → Idle      (Ctrl / "+ waypoint": append; the server keeps 3)
 	 │     └─ release without moving → Selected
 	 ├─ down elsewhere → Camera (pan / pinch, handled by CameraController) → back on release
 	 └─ context button → order (Charge arms: the next enemy tapped is the target; else the nearest)
@@ -317,7 +317,7 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 	local state = m.state
 	if state == "Dragging" then
 		local from = m.regimentPos or m.downGround or ground
-		-- Always append on Shift / "+ waypoint": the server keeps at most 3 and drops the rest. The
+		-- Always append on Ctrl / "+ waypoint": the server keeps at most 3 and drops the rest. The
 		-- client can't count them (finished waypoints leave the queue), and a 4th sent as a plain move
 		-- wiped the whole route (audit fix 12).
 		local append = shift or m.waypointArmed

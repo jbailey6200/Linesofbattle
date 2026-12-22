@@ -5,7 +5,7 @@
 	  Charge C, and one formation plate G set by the kind of unit. While a line is laid out the row
 	  is Cancel, Closer, Wider, Place; with a mouse, Closer and Wider wear a mouse with its wheel
 	  turning instead of a key, so players learn the wheel (Jeremy Dec 22).
-	- The three things the officer carries, 1 to 3, above it; ribbons and clock top centre; the map
+	- Touch: one button for the spyglass over the jump button (keys: hold Shift). Ribbons and clock top centre; the map
 	  top right; "32 of 40 men" bottom left (touch: under the clock).
 	Rects are in pixels of the safe area. BrassHud draws them.
 ]]
@@ -31,7 +31,7 @@ export type Layout = {
 	keys: { Rect }, -- empty on touch
 	wheels: { Rect }, -- the mouse picture over a plate; empty on touch
 	rail: Rect?,
-	slots: { Rect },
+	glass: Rect?, -- touch: the spyglass button, over Roblox's jump button
 	clock: Rect,
 	ribbons: { Rect },
 	counts: { Rect },
@@ -40,11 +40,10 @@ export type Layout = {
 	hint: Rect,
 }
 
--- The concept's own measures (units): a plate, a key tab, an item slot.
+-- The concept's own measures (units): a plate, a key tab, the mouse.
 local PLATE_W, PLATE_H, PLATE_GAP = 83, 74, 6
 local KEY_W, KEY_H = 22, 20
 local WHEEL_W, WHEEL_H = 24, 34
-local SLOT_W, SLOT_H, SLOT_GAP = 57, 44, 5
 
 function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): Layout
 	local tablet = touch and math.min(w, h) >= 600
@@ -73,7 +72,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		keys = {},
 		wheels = {},
 		rail = nil,
-		slots = {},
+		glass = nil,
 		clock = { x = 0, y = 0, w = 0, h = 0 },
 		ribbons = {},
 		counts = {},
@@ -95,16 +94,6 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 	if not touch then
 		out.rail = { x = x0, y = y0 - 7 * u, w = width + 14 * u, h = 3 * u }
 	end
-	local sw, sh = SLOT_W * u, SLOT_H * u
-	local sgap = SLOT_GAP * u
-	if touch then
-		sw, sh, sgap = pw * 0.75, pw * 0.58, 5
-	end
-	local sx = (left + right - 3 * sw - 2 * sgap) / 2
-	local sy = y0 - sh - (if touch then 6 else 17 * u)
-	for i = 1, 3 do
-		table.insert(out.slots, { x = sx + (i - 1) * (sw + sgap), y = sy, w = sw, h = sh })
-	end
 	-- Top centre, hung from the edge.
 	local v = if touch then (if tablet then 1 else 0.72) else u * 0.957
 	local cx, ty = w / 2, if touch then 4 else 9 * u
@@ -123,7 +112,13 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		then { x = cx - 60, y = ty + 48 * v, w = 120, h = 16 }
 		else { x = 11 * u, y = h - 35 * u, w = 117 * u, h = 26 * u }
 	local hh = if touch then 18 else 15 * u
-	out.hint = { x = (left + right) / 2 - 220, y = sy - hh - (if touch then 4 else 6 * u), w = 440, h = hh }
+	out.hint = { x = (left + right) / 2 - 220, y = y0 - hh - (if touch then 8 else 30 * u), w = 440, h = hh }
+	if touch then
+		-- Roblox's jump button is 70 px on a phone, 120 on a tablet, in the bottom right corner.
+		local s = if tablet then 84 else 62
+		local mid, top = w - (if tablet then 110 else 60), h - (if tablet then 210 else 90)
+		out.glass = { x = mid - s / 2, y = top - s - 10, w = s, h = s }
+	end
 	return out
 end
 

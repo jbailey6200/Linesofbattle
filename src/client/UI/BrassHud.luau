@@ -56,7 +56,6 @@ local INK = Color3.fromHex("3A2412")
 local FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local MAP_RANGE = 320 -- studs from the middle of the map to its rim
 local TIP_AFTER = 0.35 -- seconds the mouse rests on a plate before its parchment shows
-local ITEMS = { { "sabre", "Sword" }, { "pistol", "Pistol" }, { "telescope", "Spyglass" } }
 -- Stand-ins while there is no sheet.
 local GLYPHS: { [string]: string } = {
 	follow = "Follow",
@@ -194,11 +193,7 @@ local function showTip(h: Handles, p: Plate, r: Rect)
 	holder.BackgroundTransparency = 1
 	holder.ZIndex = 20
 	local x = math.clamp(r.x + r.w / 2 - w / 2, 8, h.root.AbsoluteSize.X - w - 8)
-	-- Over the outer plates it stands on the rail; over the middle ones it clears the items.
-	local slot = l.slots[1]
-	local last = l.slots[3]
-	local clash = x < last.x + last.w + 4 and x + w > slot.x - 4
-	place(holder, { x = x, y = (if clash then slot.y - 4 * u else r.y - 16 * u) - ht, w = w, h = ht })
+	place(holder, { x = x, y = r.y - 16 * u - ht, w = w, h = ht })
 	picture(holder, "parchment", { x = 0, y = 0, w = w, h = ht }, Color3.fromHex("D9BE8E"))
 	text(holder, it.label, { x = 0, y = ht * 0.1, w = w, h = ht * 0.28 }, 11 * u, INK)
 	local body = text(holder, it.tip, { x = w * 0.08, y = ht * 0.46, w = w * 0.84, h = ht * 0.44 }, 8.2 * u, INK)
@@ -507,34 +502,22 @@ local function rebuild(h: Handles)
 		for k = 1, #list do
 			h.plates[k] = buildPlate(h, k, l)
 		end
-		if #list ~= 4 then -- laying out a line: the items make room
-			for k, it in ITEMS do
-				local r = l.slots[k]
-				local b = Instance.new("ImageButton")
-				b.Name = it[2]
-				b.BackgroundTransparency = 1
-				b.AutoButtonColor = false
-				place(b, r)
-				picture(b, "slot", { x = 0, y = 0, w = r.w, h = r.h }, Theme.Belt.Enamel)
-				local pic = picture(b, it[1], { x = r.w * 0.05, y = r.h * 0.05, w = r.w * 0.9, h = r.h * 0.9 }, nil)
-				pic.ZIndex = 2
-				if not touch then
-					local n = text(
-						b,
-						tostring(k),
-						{ x = r.w * 0.04, y = r.h * 0.05, w = r.w * 0.16, h = r.h * 0.24 },
-						8.5 * l.unit
-					)
-					n.ZIndex = 3
-				end
-				if UIConfig.HUD_SHEET == "" then
-					text(b, it[2], { x = 0, y = 0, w = r.w, h = r.h }, r.h * 0.26).ZIndex = 3
-				end
-				b.Activated:Connect(function()
-					h.onPress("Item", k)
-				end)
-				b.Parent = h.root
+		if l.glass and #list ~= 4 then
+			local r = l.glass :: Rect
+			local b = Instance.new("ImageButton")
+			b.Name = "Spyglass"
+			b.BackgroundTransparency = 1
+			b.AutoButtonColor = false
+			place(b, r)
+			picture(b, "slot", { x = 0, y = 0, w = r.w, h = r.h }, Theme.Belt.Enamel)
+			picture(b, "telescope", { x = r.w * 0.05, y = r.h * 0.15, w = r.w * 0.9, h = r.h * 0.7 }, nil).ZIndex = 2
+			if UIConfig.HUD_SHEET == "" then
+				text(b, (Strings.Hud :: any).Spyglass, { x = 0, y = 0, w = r.w, h = r.h }, r.h * 0.2).ZIndex = 3
 			end
+			b.Activated:Connect(function()
+				h.onPress("Spyglass")
+			end)
+			b.Parent = h.root
 		end
 		buildTop(h, l)
 		buildMap(h, l)

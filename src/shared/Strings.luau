@@ -207,12 +207,9 @@ local Strings = {
 		FormColumnTip = "Narrow and quick on the move.",
 		Men = "{n} Men",
 		MyMen = "{n} of {full} men",
-		ItemLater = "{item}: not ready yet",
-		Sword = "Sword",
-		Pistol = "Pistol",
 		Spyglass = "Spyglass",
-		SpyglassUp = "Mouse wheel: closer or farther. 3 to put it away.",
-		SpyglassGround = "The spyglass works on foot. Press V to come down first.",
+		SpyglassKey = "Hold Shift: spyglass",
+		SpyglassGround = "The spyglass works beside your officer. Press V to come down first.",
 	},
 
 	Camp = {
