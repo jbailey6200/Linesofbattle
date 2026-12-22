@@ -69,6 +69,12 @@
 					"BottomSurface": "Smooth"
 				}
 			}
+		},
+		"Lighting": {
+			"$className": "Lighting",
+			"$properties": {
+				"Technology": { "Enum": 1 }
+			}
 		}
 	}
 }

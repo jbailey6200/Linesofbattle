@@ -21,7 +21,9 @@
 local Brawl = {}
 
 Brawl.REACH = 2.2 -- studs: a man fights the one he is on from here
-Brawl.SPACE = 2.2 -- studs: bodies push apart closer than this
+Brawl.SPACE = 3.3 -- studs: men who aren't fighting each other keep this far apart (pairs spread out)
+Brawl.PAIR = 1.9 -- studs: a man and the one he fights may come this close
+Brawl.EDGE = 4.4 -- studs: a man with no free enemy waits this far off the nearest, round the edge
 Brawl.MAX_ON = 3 -- attackers on one man before others look for another
 Brawl.PICK_MIN, Brawl.PICK_MAX = 0.3, 0.5 -- seconds between re-picks (each man his own)
 Brawl.BLOW_EVERY = 1.1 -- seconds between a man's moves (about one a second)
@@ -39,6 +41,7 @@ export type Fighter = {
 	speed: number, -- studs/s, his own
 	colours: boolean, -- bearer or guard: hangs back, joins last
 	target: number?, -- the key of the man he is on
+	waitOn: number?, -- no free enemy: the key of the one he circles, waiting his turn
 	nextPick: number,
 	blowStart: number?, -- when his current blow began
 	nextBlow: number,
@@ -72,6 +75,7 @@ function Brawl.newFighter(
 		speed = speed * (0.85 + 0.3 * u),
 		colours = colours,
 		target = nil,
+		waitOn = nil,
 		nextPick = now + u * Brawl.PICK_MIN,
 		blowStart = nil,
 		nextBlow = now + u * Brawl.BLOW_EVERY,
@@ -133,7 +137,7 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 		end
 		table.insert(list, f)
 	end
-	local function nearestEnemy(f: Fighter): Fighter?
+	local function nearestEnemy(f: Fighter): (Fighter?, boolean)
 		local cx, cz = math.floor(f.pos.x / CELL), math.floor(f.pos.z / CELL)
 		local best: Fighter? = nil
 		local bestD = math.huge
@@ -156,10 +160,10 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 				end
 			end
 			if best and ring >= 1 then
-				return best -- a ring beyond the one the nearest was found in can't hold a nearer one
+				return best, true -- a ring beyond the one the nearest was found in can't hold a nearer one
 			end
 		end
-		-- Everyone has enough on him: the nearest enemy at all.
+		-- Everyone has enough on him (colour party included): the nearest enemy, to wait by.
 		for _, e in fighters do
 			if e.side ~= f.side then
 				local d = (e.pos.x - f.pos.x) ^ 2 + (e.pos.z - f.pos.z) ^ 2
@@ -168,7 +172,7 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 				end
 			end
 		end
-		return best
+		return best, false
 	end
 
 	local blows: { Blow } = {}
@@ -176,10 +180,11 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 		local p = f.pos
 		local cur = if f.target then byKey[f.target] else nil
 		local hang = f.colours and not joinColours[f.group]
-		if not hang and (cur == nil or now >= f.nextPick) then
+		if not hang and ((cur == nil and (f.waitOn == nil or now >= f.nextPick)) or now >= f.nextPick) then
 			local old = f.target
-			local e = nearestEnemy(f)
-			f.target = if e then e.key else nil
+			local e, free = nearestEnemy(f)
+			f.target = if e and free then e.key else nil
+			f.waitOn = if e and not free then e.key else nil
 			if old and on[old] and f.target ~= old then
 				on[old] -= 1
 			end
@@ -222,6 +227,14 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 				gz = mz + dz / d * Brawl.HANG_BACK + (dx / d) * side
 				face = math.atan2(-dx, -dz)
 			end
+		elseif cur == nil and f.waitOn and byKey[f.waitOn] then
+			-- Waiting his turn: round the edge, a few studs off, not pushing in.
+			local e = byKey[f.waitOn] :: Fighter
+			local dx, dz = p.x - e.pos.x, p.z - e.pos.z
+			local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
+			gx, gz = e.pos.x + dx / d * Brawl.EDGE, e.pos.z + dz / d * Brawl.EDGE
+			face = math.atan2(-dx, -dz)
+			f.blowStart = nil
 		elseif cur then
 			local dx, dz = cur.pos.x - p.x, cur.pos.z - p.z
 			local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
@@ -271,6 +284,7 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 	end
 	-- Bodies push apart (both sides), half each, in order: nobody inside anybody.
 	local space2 = Brawl.SPACE * Brawl.SPACE
+	local pairSpace2 = Brawl.PAIR * Brawl.PAIR
 	for _ = 1, 2 do
 		table.clear(cells)
 		for _, f in fighters do
@@ -292,13 +306,15 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 							if b.key > a.key then
 								local dx, dz = b.pos.x - a.pos.x, b.pos.z - a.pos.z
 								local d2 = dx * dx + dz * dz
-								if d2 < space2 then
+								local pair = a.target == b.key or b.target == a.key
+								local keep = if pair then Brawl.PAIR else Brawl.SPACE
+								if d2 < (if pair then pairSpace2 else space2) then
 									local d = math.sqrt(d2)
 									if d < 1e-6 then
 										local angle = (i * 7 + b.key * 13) * 0.61803
 										dx, dz, d = math.cos(angle), math.sin(angle), 1
 									end
-									local push = (Brawl.SPACE - math.min(d, Brawl.SPACE)) / 2
+									local push = (keep - math.min(d, keep)) / 2 * 0.6
 									a.pos.x -= dx / d * push
 									a.pos.z -= dz / d * push
 									b.pos.x += dx / d * push
