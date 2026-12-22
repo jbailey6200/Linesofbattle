@@ -72,6 +72,45 @@ for _, spacing in { 1, 1.5, 2.5 } do
 		)
 	)
 end
+-- By shape: the same line fires for 60 s at a target that holds its fire, in each formation.
+for _, shape in { "Line", "Column", "Square" } do
+	local volleyLoss = mean(function(seed: number): number
+		local s = run(
+			{
+				{ id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 },
+				{ id = 2, side = 2, strength = 80, x = 0, z = 80, facing = math.pi, formation = shape },
+			},
+			60,
+			seed,
+			function(st: any)
+				st.regiments[2].holdFire = true
+			end
+		)
+		return lost(s, 2)
+	end)
+	local gunLoss = mean(function(seed: number): number
+		local s = run(
+			{
+				{ id = 1, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = 0, facing = 0 },
+				{ id = 2, side = 2, strength = 80, x = 0, z = 300, facing = math.pi, formation = shape },
+			},
+			60,
+			seed,
+			function(st: any)
+				st.regiments[2].holdFire = true
+			end
+		)
+		return lost(s, 2)
+	end)
+	print(
+		string.format(
+			"%s target, holding fire: lost %.1f to a line's fire at 80 studs, %.1f to 5 guns at 300 (60 s)",
+			shape,
+			volleyLoss,
+			gunLoss
+		)
+	)
+end
 local roundShot = mean(function(seed: number): number
 	local s = run({
 		{ id = 1, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = 0, facing = 0 },

@@ -211,7 +211,16 @@ function Combat.roundShot(
 	extra: ShotExtra?
 ): ShotResult?
 	local rs = balance.roundShot
+	-- Laid on the target's middle; a square is laid on its near face (R7: a square is ~100 across,
+	-- and a ball laid on its hollow middle grazed past the near face and fell short of the far one).
 	local ax, az = RegimentSim.center(target)
+	local nearest = if target.formation == "Square" then math.huge else -math.huge
+	for _, p in (if target.formation == "Square" then Men.positions(target) else {}) :: { any } do
+		local d = RegimentSim.distance(gx, gz, p.x, p.z)
+		if d < nearest then
+			nearest, ax, az = d, p.x, p.z
+		end
+	end
 	local range = RegimentSim.distance(gx, gz, ax, az)
 	local x: ShotExtra = extra or {}
 	if range > (x.range or rs.range) or range < rs.minRange then
