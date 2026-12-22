@@ -146,6 +146,7 @@ export type Curl = {
 	since: number, -- when the fight began (client clock)
 }
 
+RegimentView.MELEE_GAP = 3.6 -- studs between the two front ranks in hand to hand (a bayonet's reach)
 RegimentView.CURL_FIRST = 0.8 -- seconds before the first man goes round
 RegimentView.CURL_EACH = 0.6 -- and between one file and the next
 RegimentView.CURL_STEP = 2.4 -- studs between men down the enemy's flank
@@ -326,6 +327,17 @@ function RegimentView.update(
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
+	local c0 = view.curl
+	if c0 then
+		-- In hand to hand the two front ranks stand a bayonet's reach apart (the sim lets the
+		-- fronts meet): each side steps back half of what is missing. (lastX keeps the sim's
+		-- spot, so the other side measures from it, not from this shifted one.)
+		local efx, efz = math.sin(c0.facing), math.cos(c0.facing)
+		local ahead = (x - c0.x) * efx + (z - c0.z) * efz
+		local shift = math.max(0, (RegimentView.MELEE_GAP - ahead) / 2)
+		x -= math.sin(facing) * shift
+		z -= math.cos(facing) * shift
+	end
 	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil then
 		-- An about-face: everyone turns where he stands and takes the nearest spot in the new front.
 		remap(view, function(slot: number): Vector3?
