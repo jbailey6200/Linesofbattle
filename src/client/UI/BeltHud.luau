@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local PhoneLayout = require(script.Parent.PhoneLayout)
 local Theme = require(script.Parent.Theme)
 
 local BeltHud = {}
@@ -480,7 +481,153 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	local clock = label(clockPanel, "", TITLE, 32, C.Pipeclay)
 	clock.Size = UDim2.fromScale(1, 1)
 
+	--[[
+		Item 20: touch screens get their own layout in real pixels (PhoneLayout): the plates in two
+		short rows by the jump button, card top left, tickets top centre, formations top right. It is
+		redone when the screen size or the preferred input changes; the PC layout is the one above,
+		kept as built and put back when a touch device switches to mouse and keyboard.
+		Dev only (Studio): workspace attribute DevTouchLayout = "844x390" lays out a touch screen of
+		that size in the top left corner, with the jump button and thumbstick zones outlined.
+	]]
+	local screen = Instance.new("Frame")
+	screen.Name = "Screen"
+	screen.BackgroundTransparency = 1
+	screen.Size = UDim2.fromScale(1, 1)
+	screen.Parent = gui
+	type Saved = { parent: Instance?, anchor: Vector2, position: UDim2, size: UDim2 }
+	local saved: { [GuiObject]: Saved } = {}
+	local movable: { GuiObject } = { belt, cardFrame, top, strip, hintLabel, open }
+	for _, spec in PLATES do
+		table.insert(movable, plates[spec.id].button.Parent :: Frame)
+	end
+	for _, e in movable do
+		saved[e] = { parent = e.Parent, anchor = e.AnchorPoint, position = e.Position, size = e.Size }
+		if e.Parent == gui then
+			e.Parent = screen
+			saved[e].parent = screen
+		end
+	end
+	local function phoneScale(e: GuiObject, s: number)
+		local u = e:FindFirstChild("PhoneScale") :: UIScale?
+		if u == nil then
+			local made = Instance.new("UIScale")
+			made.Name = "PhoneScale"
+			made.Parent = e
+			u = made
+		end
+		(u :: UIScale).Scale = s
+	end
+	local function place(e: GuiObject, r: PhoneLayout.Rect, designW: number?, designH: number?)
+		e.Parent = screen
+		e.AnchorPoint = Vector2.zero
+		e.Position = UDim2.fromOffset(r.x, r.y)
+		if designW then
+			-- Built at a design size; scaled to its rect (keeps the inside layout as designed).
+			local s = math.min(r.w / designW, r.h / (designH or r.h))
+			e.Size = UDim2.fromOffset(designW, designH or r.h / s)
+			phoneScale(e, s)
+		else
+			e.Size = UDim2.fromOffset(r.w, r.h)
+			phoneScale(e, 1)
+		end
+	end
+	local devFrames: { Frame } = {}
+	local function devOutline(name: string, r: PhoneLayout.Rect?)
+		if r == nil then
+			return
+		end
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.BackgroundTransparency = 0.8
+		frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		frame.Position = UDim2.fromOffset(r.x, r.y)
+		frame.Size = UDim2.fromOffset(r.w, r.h)
+		frame.Parent = screen
+		table.insert(devFrames, frame)
+	end
+	local function applyPhone(w: number, h: number)
+		scale.Scale = 1
+		local l = PhoneLayout.compute(w, h)
+		belt.Visible = false
+		for _, spec in PLATES do
+			local pl = plates[spec.id]
+			local holder = pl.button.Parent :: Frame
+			local r = l.plates[spec.id]
+			if r then
+				holder.Visible = true
+				place(holder, r)
+				local size = l.plateSize[spec.id]
+				pl.button.AnchorPoint = Vector2.new(0.5, 0)
+				pl.button.Position = UDim2.new(0.5, 0, 0, 0)
+				pl.button.Size = UDim2.fromOffset(size, size)
+				pl.name.TextSize = 12
+				pl.name.Size = UDim2.new(1, 16, 0, PhoneLayout.LABEL)
+			end
+		end
+		place(cardFrame, l.card, 300, 112)
+		place(top, l.top, 420, 52)
+		place(strip, l.strip, 330, 44)
+		place(hintLabel, l.hint)
+		hintLabel.TextSize = 15
+		place(open, l.spacing)
+		for _, f in devFrames do
+			f:Destroy()
+		end
+		table.clear(devFrames)
+		if workspace:GetAttribute("DevTouchLayout") then
+			devOutline("DevJump", l.jump)
+			devOutline("DevStick", l.stick)
+		end
+	end
+	local function applyPC()
+		for e, v in saved do
+			e.Parent = v.parent
+			e.AnchorPoint = v.anchor
+			e.Position = v.position
+			e.Size = v.size
+			phoneScale(e, 1)
+		end
+		belt.Visible = true
+		for _, spec in PLATES do
+			local pl = plates[spec.id]
+			pl.button.AnchorPoint = Vector2.new(0.5, 0)
+			pl.button.Position = UDim2.new(0.5, 0, 0, 16)
+			pl.button.Size = UDim2.fromOffset(plateSize, plateSize * 1.08)
+			pl.name.TextSize = 18
+			pl.name.Size = UDim2.new(1, 8, 0, 18)
+		end
+		hintLabel.TextSize = 18
+		for _, f in devFrames do
+			f:Destroy()
+		end
+		table.clear(devFrames)
+		rescale()
+		fit()
+	end
+	local function relayout()
+		local override = game:GetService("RunService"):IsStudio() and workspace:GetAttribute("DevTouchLayout")
+		if typeof(override) == "string" then
+			local w, h = string.match(override, "^(%d+)x(%d+)$")
+			if w and h then
+				screen.Size = UDim2.fromOffset(tonumber(w) :: number, tonumber(h) :: number)
+				applyPhone(tonumber(w) :: number, tonumber(h) :: number)
+				return
+			end
+		end
+		screen.Size = UDim2.fromScale(1, 1)
+		if isPhone() then
+			local size = gui.AbsoluteSize
+			applyPhone(size.X, size.Y)
+		else
+			applyPC()
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(relayout)
+	workspace:GetAttributeChangedSignal("DevTouchLayout"):Connect(relayout)
+
 	gui.Parent = parent
+	task.defer(relayout)
 	return {
 		gui = gui,
 		plates = plates :: any,
