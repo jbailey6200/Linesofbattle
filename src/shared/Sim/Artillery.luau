@@ -105,6 +105,19 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 			and r.moraleState ~= "Broken"
 			and r.moraleState ~= "Spent"
 		if active then
+			-- A standing battery with no enemy in its arc slowly traverses toward the nearest one in
+			-- range (Dec 22: the AI's guns stood facing the gap between the lines and never fired).
+			if not r.holdFacing and not r.marching and r.move == nil then
+				local enemy = Targeting.nearest(state, r, balance.roundShot.range, nil)
+				if enemy then
+					local cx, cz = RegimentSim.center(enemy)
+					local diff = RegimentSim.angleDiff(RegimentSim.headingTo(r.x, r.z, cx, cz), r.facing)
+					if math.abs(diff) > balance.arcs.gunHalfDeg * math.pi / 180 * 0.5 then
+						local stepMax = balance.roundShot.traverseDegPerSec * math.pi / 180 * dt
+						r.facing = (r.facing + math.clamp(diff, -stepMax, stepMax)) % (2 * math.pi)
+					end
+				end
+			end
 			for k = 1, #r.gunReload do
 				r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
 				if r.gunReload[k] <= 0 and gunCrewed(r, k) and not r.holdFire and not r.marching then

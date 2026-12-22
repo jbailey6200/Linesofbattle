@@ -113,6 +113,7 @@ local Balance = {
 
 	roundShot = {
 		range = 400,
+		traverseDegPerSec = 12, -- a standing battery turns toward an enemy outside its arc
 		interval = 15,
 		grazeShort = 30,
 		pathLength = 60,

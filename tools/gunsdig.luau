@@ -3,7 +3,7 @@
 	gunsdig: why "line+guns v line+horse" swings. Runs the battlesim scenario and, per battle,
 	records who killed whom (by cause), every charge (who at whom, and how it ended), and how each
 	regiment ended. Prints totals and the split between battles side 1 won and lost.
-	  lune run tools/gunsdig [seeds = 40]
+	  lune run tools/gunsdig [seeds = 40] [flank]
 ]]
 
 local process = require("@lune/process")
@@ -14,13 +14,16 @@ local Battle = require("../src/shared/Sim/Battle")
 
 local B = Balance :: any
 local SEEDS = tonumber(process.args[1]) or 40
+local GUNS_ON_FLANK = process.args[2] == "flank" -- the battery beside the line, not behind it
 
 local NAMES = { "line1", "line2", "guns1", "horse2" }
 local function regiments(): { any }
 	return {
 		{ id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 },
 		{ id = 2, side = 2, strength = 80, x = 0, z = 500, facing = math.pi },
-		{ id = 3, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = -60, facing = 0 },
+		if GUNS_ON_FLANK
+			then { id = 3, side = 1, role = "Artillery", strength = 20, guns = 5, x = 140, z = 0, facing = 0 }
+			else { id = 3, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = -60, facing = 0 },
 		{ id = 4, side = 2, role = "Cavalry", strength = 40, x = -120, z = 540, facing = math.pi },
 	}
 end

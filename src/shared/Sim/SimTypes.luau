@@ -207,6 +207,7 @@ export type Balance = {
 	clamps: { offenseMax: number, defenseMin: number, pMin: number, pMax: number, volleyMoraleMax: number },
 	roundShot: {
 		range: number,
+		traverseDegPerSec: number,
 		interval: number,
 		grazeShort: number,
 		pathLength: number,

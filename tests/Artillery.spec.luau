@@ -63,6 +63,23 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Artillery", function()
+		t.it("a standing battery turns toward an enemy outside its arc, and then fires on it (Dec 22)", function()
+			local s = Battle.new({
+				seed = 2,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, role = "Artillery", strength = 20, guns = 5, x = 0, z = 0, facing = -1.2 },
+					{ id = 2, side = 2, strength = 80, x = 0, z = 250, facing = math.pi, holdFire = true },
+				},
+			})
+			for _ = 1, math.floor(40 / B.tickSeconds) do
+				Battle.step(s)
+			end
+			local guns = Battle.regiment(s, 1) :: any
+			t.expect(math.abs(RegimentSim.angleDiff(guns.facing, 0)) < math.rad(25)).toBe(true)
+			t.expect((Battle.regiment(s, 2) :: any).strength).toBeLessThan(80)
+		end)
+
 		t.it("fires round shot into a reverse slope at ×0.3 kills, and not into dead ground", function()
 			local _, _, open = bombard(nil, 100, 600)
 			-- Crest at z = 60; the line 20+ studs behind it, on the far side.
