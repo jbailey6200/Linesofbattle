@@ -9,10 +9,10 @@ MP={
  'aim':  mk((.56,.98,-.86),G,(0,0,-1),(0,1,0)),
  'kick': mk((.56,1.04,-.64),G,(0,.10,-1),(0,1,.1)),
  'prime':mk((.66,-.10,-.85),G,(-.50,.20,-.85),(0,1,0)),            # level at the waist, lock up
- 'cast': mk((.42,1.20,-1.22),FULL,(.50,.86,.02),(0,.1,1)),         # butt grounded by the left foot, muzzle at the chest
+ 'cast': mk((.42,1.32,-1.22),FULL,(.60,.80,.02),(0,.1,1)),         # butt grounded by the left foot, muzzle at the chest
 }
 MP['mid']=mk((.05,.05,-1.15),F,(.12,.97,-.15),(0,.1,1))
-MP['cast_seat']=mk((.42,1.17,-1.22),FULL,(.50,.86,.02),(0,.1,1))
+MP['cast_seat']=mk((.42,1.29,-1.22),FULL,(.60,.80,.02),(0,.1,1))
 S0=dict(root=(0,0,0),yaw=0,waist=(0,0,0),head=(0,0),footR=(.5,-3,0),footL=(-.5,-3,0),footYawR=0,footYawL=0,poleR=(.7,-1,.3),poleL=(-.7,-1,.2))
 def st(**k): d=dict(S0); d.update(k); return d
 ST={
