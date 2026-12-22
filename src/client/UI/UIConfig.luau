@@ -11,6 +11,6 @@ UIConfig.PHONE_LAYOUT = "small" :: "small" | "dial" | "old"
 -- with PHONE_LAYOUT on touch).
 UIConfig.HUD = "brass" :: "brass" | "belt"
 -- The brass HUD's picture sheet (docs/ui/brass/hud_sheet.png) once it is uploaded: "rbxassetid://...".
-UIConfig.HUD_SHEET = ""
+UIConfig.HUD_SHEET = "rbxassetid://75484770753765" -- docs/ui/brass/hud_sheet.png, uploaded private (Jeremy Dec 22)
 
 return UIConfig
