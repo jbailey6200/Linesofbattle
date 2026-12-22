@@ -289,7 +289,7 @@ local function braces(target: Regiment, band: SimTypes.Band, state: BattleState)
 		and target.moraleState == "Steady"
 end
 
-local function impact(state: BattleState, r: Regiment, target: Regiment, speed: number, applyHits: Melee.ApplyHits)
+local function impact(state: BattleState, r: Regiment, target: Regiment, applyHits: Melee.ApplyHits)
 	local balance, c = state.balance, state.balance.charge
 	local charge = r.charge :: SimTypes.ChargeState
 	charge.contactAt = state.time
@@ -406,7 +406,7 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					Movement.order(r, cx + fx * c.falterShort, cz + fz * c.falterShort, h + math.pi)
 					event(state, r, target.id, "faltered")
 				elseif Melee.inContact(r, target, balance) then
-					impact(state, r, target, speed, applyHits)
+					impact(state, r, target, applyHits)
 				elseif not charge.locked and (charge.runup >= maxStuds or ranFor > maxRun) then
 					-- Missed: the target kept out of reach. It stops and re-forms.
 					finish(r)

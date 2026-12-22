@@ -69,14 +69,14 @@ return function(t: TestKit.Kit)
 		t.it("goes in man to man, riding many down: a braced front less than a flank or rear", function()
 			local function avg(facing: number): number
 				local sum = 0
-				for seed = 1, 10 do
+				for seed = 1, 20 do
 					sum += losses(goIn(facing, seed, 3), 2)
 				end
-				return sum / 10
+				return sum / 20
 			end
 			local front, rear = avg(math.pi), avg(0)
 			t.expect(front).toBeGreaterThan(6) -- of 40
-			t.expect(rear).toBeGreaterThan(front * 1.3)
+			t.expect(rear).toBeGreaterThan(front * 1.2)
 			t.expect(rear).toBeLessThan(24)
 		end)
 

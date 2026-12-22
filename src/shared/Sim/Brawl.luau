@@ -36,12 +36,14 @@ Brawl.PICK_MIN, Brawl.PICK_MAX = 0.3, 0.5 -- seconds between re-picks (each man 
 Brawl.BLOW_EVERY = 1.1 -- seconds between a man's moves (about one a second)
 Brawl.CONTACT = 0.47 -- seconds into a blow that it lands (FightKeys thrust and butt)
 Brawl.HANG_BACK = 8 -- studs the colour party keeps behind its own mass
+Brawl.HORSE_HANG = 18 -- ... a mounted one
+Brawl.HORSE_SETTLED = 9 -- studs: a horse this near its place behind doesn't wheel about for it
 Brawl.JOIN_LATE = 12 -- seconds before the colour party goes in anyway
 Brawl.GUARD = 4 -- soldiers who stay by the colours
 Brawl.HORSE_REACH = 3.4 -- studs: a horseman and a man on foot reach each other from here
-Brawl.HORSE_ON_HORSE = 5.4 -- studs: two horsemen reach each other from here, side by side
+Brawl.HORSE_ON_HORSE = 6.2 -- studs: two horsemen reach each other from here, side by side
 Brawl.HORSE_PAIR = 2.6 -- studs: ... and may come this close
-Brawl.HORSE_SPACE = 4.6 -- studs: two horses keep this far apart
+Brawl.HORSE_SPACE = 5.4 -- studs: two horses keep this far apart
 Brawl.HORSE_YIELD = 0.12 -- the share of a push the horse takes (the man on foot takes the rest)
 Brawl.THROUGH = 22 -- studs a horseman rides on past the man he struck
 Brawl.THROUGH_SECONDS = 2.5 -- ... for at most this long
@@ -310,9 +312,10 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 				ex, ez = ex / en, ez / en
 				local dx, dz = mx - ex, mz - ez
 				local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
-				local side = (Brawl.hash01(f.key, 7) - 0.5) * 6
-				gx = mx + dx / d * Brawl.HANG_BACK + (-dz / d) * side
-				gz = mz + dz / d * Brawl.HANG_BACK + (dx / d) * side
+				local side = (Brawl.hash01(f.key, 7) - 0.5) * (if f.mounted then 24 else 6)
+				local back = if f.mounted then Brawl.HORSE_HANG else Brawl.HANG_BACK
+				gx = mx + dx / d * back + (-dz / d) * side
+				gz = mz + dz / d * back + (dx / d) * side
 				face = math.atan2(-dx, -dz)
 			end
 		elseif cur == nil and f.waitOn and byKey[f.waitOn] then
@@ -372,11 +375,29 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 			end
 		end
 		if f.mounted then
-			if gx and gz and (gx - p.x) ^ 2 + (gz - p.z) ^ 2 > 0.25 then
+			local near = if hang then Brawl.HORSE_SETTLED else 0.5
+			if hang and gx and gz and (gx - p.x) * math.sin(p.yaw) + (gz - p.z) * math.cos(p.yaw) < 0 then
+				gx, gz = nil, nil -- overshot: he pulls up and lets his own go on ahead, no wheeling back
+			end
+			if gx and gz and (gx - p.x) ^ 2 + (gz - p.z) ^ 2 > near * near then
 				-- At a man he rides flat out; to a place behind his own he pulls up there.
 				Locomotion.ride(p :: any, gx, gz, if cur then nil else face, dt, f.speed)
 			elseif face then
-				Locomotion.ride(p :: any, p.x, p.z, face, dt, f.speed) -- stands, turning to his man
+				-- Pulls up, then stands turning to face his man.
+				local v = math.sqrt((p :: any).vx ^ 2 + (p :: any).vz ^ 2)
+				if v > Locomotion.HORSE_SHUFFLE_SPEED then
+					local stop = v * v / (2 * Locomotion.HORSE_BRAKE)
+					Locomotion.ride(
+						p :: any,
+						p.x + math.sin(p.yaw) * stop,
+						p.z + math.cos(p.yaw) * stop,
+						face,
+						dt,
+						f.speed
+					)
+				else
+					Locomotion.ride(p :: any, p.x, p.z, face, dt, f.speed)
+				end
 			end
 			continue
 		end

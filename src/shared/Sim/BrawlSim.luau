@@ -305,9 +305,9 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 				else
 					-- A move a second: Bayonet mostly decides; a man struck from behind does worse.
 					p = balance.melee.brawlKill * ar.stats.bayonet / math.max(dr.stats.bayonet, 0.1)
-					if b.attacker.mounted and not b.defender.mounted then
+					if b.attacker.mounted then
 						p *= balance.melee.brawlHorse
-					elseif b.defender.mounted and not b.attacker.mounted then
+					elseif b.defender.mounted then
 						p *= balance.melee.brawlAtHorse
 					end
 					if b.behind then
