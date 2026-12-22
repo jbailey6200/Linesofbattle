@@ -17,6 +17,7 @@ local BOOT_ORDER: { string } = {
 	"ModerationService",
 	"TelemetryService",
 	"ReplicationService",
+	"MapService",
 	"AIService",
 	"OfficerService",
 	"OrderService",

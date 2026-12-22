@@ -1,0 +1,147 @@
+--!strict
+--[[
+	MapService (Jeremy Dec 21, the one-scene build): builds the HillField ground once at server start.
+	- Terrain from HillField.height with WriteVoxels in 64 × 64-cell chunks (a yield between chunks),
+	  grass with worn-earth patches and a track; grass blades on (Terrain.Decoration).
+	- A few simple trees (trunk and leaf balls, built from parts: no store assets).
+	- Daylight under a gray, clouded sky: Atmosphere haze, Clouds, soft shadows.
+	Removes the old flat Ground part if the place still has one.
+]]
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+
+local MapService = {}
+
+local RES = 4
+local Y_MIN, Y_MAX = -12, 24 -- terrain cells from here to here (heights stay inside)
+local CHUNK = 64
+
+local function buildTerrain()
+	local terrain = Workspace.Terrain
+	pcall(function()
+		(terrain :: any).Decoration = true -- grass blades
+	end)
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 128, 62))
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(104, 84, 62))
+	local cells = math.floor(HillField.HALF * 2 / RES)
+	local ny = (Y_MAX - Y_MIN) // RES
+	for ci = 0, cells - 1, CHUNK do
+		for ck = 0, cells - 1, CHUNK do
+			local nx = math.min(CHUNK, cells - ci)
+			local nz = math.min(CHUNK, cells - ck)
+			local materials, occupancy = {}, {}
+			for i = 1, nx do
+				local mx, ox = {}, {}
+				materials[i], occupancy[i] = mx, ox
+				local x = -HillField.HALF + (ci + i - 0.5) * RES
+				for j = 1, ny do
+					mx[j], ox[j] = {}, {}
+				end
+				for k = 1, nz do
+					local z = -HillField.HALF + (ck + k - 0.5) * RES
+					local h = HillField.height(x, z)
+					local top = if HillField.dirt(x, z) > 0.5 then Enum.Material.Ground else Enum.Material.Grass
+					for j = 1, ny do
+						local bottom = Y_MIN + (j - 1) * RES
+						local occ = math.clamp((h - bottom) / RES, 0, 1)
+						mx[j][k] = if occ > 0
+							then (if h - bottom < RES * 1.5 then top else Enum.Material.Ground)
+							else Enum.Material.Air
+						ox[j][k] = occ
+					end
+				end
+			end
+			local lo = Vector3.new(-HillField.HALF + ci * RES, Y_MIN, -HillField.HALF + ck * RES)
+			local region = Region3.new(lo, lo + Vector3.new(nx * RES, ny * RES, nz * RES)):ExpandToGrid(RES)
+			terrain:WriteVoxels(region, RES, materials, occupancy)
+			task.wait()
+		end
+	end
+end
+
+local function part(name: string, size: Vector3, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	return p
+end
+
+local function buildTrees()
+	local folder = Instance.new("Folder")
+	folder.Name = "Trees"
+	for n, t in HillField.TREES do
+		local s = t.s
+		local y = HillField.height(t.x, t.z)
+		local tree = Instance.new("Model")
+		tree.Name = `Tree{n}`
+		local trunk =
+			part("Trunk", Vector3.new(2.2 * s, 16 * s, 2.2 * s), Color3.fromRGB(88, 66, 46), Enum.Material.Wood)
+		trunk.CFrame = CFrame.new(t.x, y + 8 * s - 1, t.z)
+		trunk.Parent = tree
+		local leaves = Color3.fromRGB(58 + n % 3 * 6, 86 + n % 4 * 5, 44)
+		for b, off in
+			{ Vector3.new(0, 18, 0), Vector3.new(4, 15, 2), Vector3.new(-3.5, 15.5, -2.5), Vector3.new(1, 21, -1) }
+		do
+			local r = (if b == 1 then 13 else 9) * s
+			local ball = part("Leaves", Vector3.new(r, r, r), leaves, Enum.Material.Grass, Enum.PartType.Ball)
+			ball.CFrame = CFrame.new(t.x + off.X * s, y + off.Y * s, t.z + off.Z * s)
+			ball.Parent = tree
+		end
+		tree.Parent = folder
+	end
+	folder.Parent = Workspace
+end
+
+local function setLighting()
+	Lighting.ClockTime = 14.2
+	Lighting.Brightness = 2.2
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.3
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 132, 140)
+	Lighting.GlobalShadows = true
+	pcall(function()
+		Lighting.ShadowSoftness = 0.6
+	end)
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.36
+	atmosphere.Offset = 0.15
+	atmosphere.Haze = 2.2
+	atmosphere.Glare = 0.2
+	atmosphere.Color = Color3.fromRGB(196, 202, 210)
+	atmosphere.Decay = Color3.fromRGB(120, 126, 136)
+	atmosphere.Parent = Lighting
+	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.78
+	clouds.Density = 0.6
+	clouds.Color = Color3.fromRGB(214, 216, 220)
+	clouds.Parent = Workspace.Terrain
+end
+
+function MapService.init(_services: { [string]: any }) end
+
+function MapService.start()
+	setLighting()
+	buildTrees()
+	task.spawn(function()
+		buildTerrain()
+		local old = Workspace:FindFirstChild("Ground") -- the flat stand-in, once the terrain is down
+		if old then
+			old:Destroy()
+		end
+	end)
+end
+
+return MapService

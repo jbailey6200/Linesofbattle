@@ -27,6 +27,7 @@ local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local HitTest = require(ReplicatedStorage.Shared.Net.HitTest)
 local InputMachine = require(script.Parent.Parent.Input.InputMachine)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
+local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
@@ -126,13 +127,16 @@ local function hitAt(ground: InputMachine.Ground): InputMachine.Hit
 	) :: any
 end
 
--- Order ghost (Jeremy Dec 21): glowing lines lying on the grass. The new front (as wide as the
--- regiment) where the line will stand, its field of fire (±35° out to 100 studs, the musket's
--- effective reach), and, for a drag from the regiment, a line from where it stands.
+-- Order preview (Jeremy Dec 21): while dragging, a pale gold footprint lies on the grass, one dash
+-- per man where he will stand (from the same Formations slots the Sim uses, so preview and result
+-- match), turning live with the drag; plus the field of fire (±35° out to 100 studs, the musket's
+-- effective reach) and, for a drag from the regiment, a faint line from where it stands. On release
+-- it fades out within a second.
 local GHOST_ARC = math.rad(35)
 local GHOST_RANGE = 100
 local ghostParts: { Part } = {}
 local ghostUsed = 0
+local fadeToken = 0
 
 local function ghostPart(): Part
 	ghostUsed += 1
@@ -149,68 +153,111 @@ local function ghostPart(): Part
 		p.Color = Theme.Colors.Ghost
 		ghostParts[ghostUsed] = p
 	end
+	p:SetAttribute("Base", nil)
 	return p
+end
+
+local function lay(p: Part, size: Vector3, at: Vector3, toward: Vector3, transparency: number)
+	p.Size = size
+	p.CFrame = CFrame.lookAt(at, toward)
+	p.Transparency = transparency
+	p:SetAttribute("Base", transparency)
+	p.Parent = Workspace
 end
 
 -- One glowing strip on the ground from a to b (x, z), following the ground's height.
 local function strip(ax: number, az: number, bx: number, bz: number, width: number, transparency: number)
 	local steps = math.max(1, math.ceil(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / 12))
-	local prev = Vector3.new(ax, groundY(ax, az) + 0.25, az)
+	local prev = Vector3.new(ax, groundY(ax, az) + 0.2, az)
 	for i = 1, steps do
 		local t = i / steps
 		local x, z = ax + (bx - ax) * t, az + (bz - az) * t
-		local cur = Vector3.new(x, groundY(x, z) + 0.25, z)
+		local cur = Vector3.new(x, groundY(x, z) + 0.2, z)
 		local len = (cur - prev).Magnitude
 		if len > 0.05 then
-			local p = ghostPart()
-			p.Size = Vector3.new(width, 0.15, len)
-			p.CFrame = CFrame.lookAt((prev + cur) / 2, cur)
-			p.Transparency = transparency
-			p.Parent = Workspace
+			lay(ghostPart(), Vector3.new(width, 0.12, len), (prev + cur) / 2, cur, transparency)
 		end
 		prev = cur
 	end
 end
 
-local function frontage(): number
+-- The own regiment's slots as they will stand (local x along the front, z toward the rear).
+local function footprintSlots(): ({ [number]: any }, number)
+	local id = ownId()
+	local entry = rosterEntry(id)
 	local pose = ownPose()
-	local strength = if pose then pose.strength else 80
-	return math.max(10, math.ceil(strength / 2) * 2.5)
+	local slots = if entry and entry.slots then entry.slots else 82
+	local mask = (id and controllers.SnapshotController.alive(id)) or Formations.fullMask(slots - Formations.BEARERS)
+	local name: any = if pose then SnapshotCodec.FORMATIONS[pose.formation] or "Line" else "Line"
+	local files = Formations.defaultFiles(name, slots - Formations.BEARERS)
+	local layout = Formations.layout(name, files, mask)
+	local half = 0
+	for i = 1, slots - Formations.BEARERS do
+		local p = layout[i]
+		if p then
+			half = math.max(half, math.abs(p.x))
+		end
+	end
+	return layout, half + Formations.FILE_SPACING / 2
 end
 
 local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, facing: number, place: boolean)
+	fadeToken += 1
 	ghostUsed = 0
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
-	local half = frontage() / 2
+	local layout, half = footprintSlots()
+	-- One dash per man: across his file, at his spot.
+	for _, p in layout do
+		local x = to.x + rx * p.x - fx * p.z
+		local z = to.z + rz * p.x - fz * p.z
+		local at = Vector3.new(x, groundY(x, z) + 0.2, z)
+		lay(ghostPart(), Vector3.new(0.35, 0.12, 1.6), at, at + Vector3.new(rx, 0, rz), 0.1)
+	end
+	-- Field of fire from each end of the front, and its far edge.
 	local lx, lz = to.x - rx * half, to.z - rz * half
 	local ex, ez = to.x + rx * half, to.z + rz * half
-	strip(lx, lz, ex, ez, 1.2, 0.15) -- the new front
-	-- Field of fire: out from each end of the front, ±35°, and the far edge.
 	local function out(x: number, z: number, angle: number): (number, number)
 		local h = facing + angle
 		return x + math.sin(h) * GHOST_RANGE, z + math.cos(h) * GHOST_RANGE
 	end
 	local olx, olz = out(lx, lz, -GHOST_ARC)
 	local orx, orz = out(ex, ez, GHOST_ARC)
-	strip(lx, lz, olx, olz, 0.4, 0.55)
-	strip(ex, ez, orx, orz, 0.4, 0.55)
-	strip(olx, olz, orx, orz, 0.4, 0.55)
-	-- The facing tick in the middle of the front.
-	strip(to.x, to.z, to.x + fx * 6, to.z + fz * 6, 0.6, 0.15)
+	strip(lx, lz, olx, olz, 0.35, 0.6)
+	strip(ex, ez, orx, orz, 0.35, 0.6)
+	strip(olx, olz, orx, orz, 0.35, 0.6)
 	if not place then
-		strip(from.x, from.z, to.x, to.z, 0.5, 0.35)
+		strip(from.x, from.z, to.x, to.z, 0.4, 0.5)
 	end
 	for i = ghostUsed + 1, #ghostParts do
 		ghostParts[i].Parent = nil
 	end
 end
 
+-- Fades the preview out over about a second (a new drag cancels the fade).
 local function clearGhost()
+	fadeToken += 1
+	local token = fadeToken
+	local used = ghostUsed
 	ghostUsed = 0
-	for _, p in ghostParts do
-		p.Parent = nil
-	end
+	task.spawn(function()
+		for step = 1, 10 do
+			task.wait(0.08)
+			if token ~= fadeToken then
+				return
+			end
+			for i = 1, used do
+				local p = ghostParts[i]
+				local base = (p:GetAttribute("Base") :: number?) or 0
+				p.Transparency = base + (1 - base) * step / 10
+			end
+		end
+		if token == fadeToken then
+			for _, p in ghostParts do
+				p.Parent = nil
+			end
+		end
+	end)
 end
 
 local function send(order: { [string]: any })
