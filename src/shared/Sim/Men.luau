@@ -26,6 +26,7 @@ type Vec2 = Formations.Vec2
 local Men = {}
 
 Men.MIN_GAP = 1.1 -- studs: men closer than this are pushed apart (a man is about 2 wide, 1 deep)
+Men.HORSE_GAP = 3.4 -- studs: horses keep this far apart (0.75 scale: about 2 wide, 7 long)
 Men.MAX_DELAY = 0.4 -- seconds: the longest start delay a man takes on a new order
 Men.SNAP = 25
 Men.PASSES = 2 -- relaxation passes of the keep-room push
@@ -55,12 +56,14 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 		return -- in a brawl every man is his own fighter (Brawl moves him); nobody refills anything
 	end
 	local spots = RegimentSim.worldPositions(r)
+	local horse = r.role == "Cavalry"
+	local gap = if horse then Men.HORSE_GAP else Men.MIN_GAP
 	local men = r.men
 	if men == nil then
 		local fresh: { [number]: Locomotion.State } = {}
 		for slot, p in spots do
 			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
-			fresh[slot] = Locomotion.new(x, z, r.facing)
+			fresh[slot] = Locomotion.new(x, z, r.facing, horse)
 		end
 		r.men = fresh
 		return
@@ -73,7 +76,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 			men[slot] = nil
 		elseif s == nil or math.abs(s.x - p.x) + math.abs(s.z - p.z) > Men.SNAP * 2 then
 			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
-			men[slot] = Locomotion.new(x, z, r.facing)
+			men[slot] = Locomotion.new(x, z, r.facing, horse)
 		else
 			local delay = Men.hash01(r.id, slot, 0) * Men.MAX_DELAY
 			if world then
@@ -86,7 +89,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 	for _ = 1, Men.PASSES do
 		-- Keep a little room between men: a pair closer than MIN_GAP is pushed apart, half each, in
 		-- slot order (deterministic). Neighbours only, through a coarse grid.
-		local cell = 2
+		local cell = math.max(2, gap)
 		local grid: { [number]: { number } } = {}
 		local function key(x: number, z: number): number
 			return math.floor(x / cell) * 100003 + math.floor(z / cell)
@@ -103,7 +106,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 				table.insert(list, slot)
 			end
 		end
-		local gap2 = Men.MIN_GAP * Men.MIN_GAP
+		local gap2 = gap * gap
 		for slot = 1, #r.alive do
 			local a = men[slot]
 			if a then
@@ -124,7 +127,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 											local angle = (slot * 7 + other * 13) * 0.61803
 											dx, dz, d = math.cos(angle), math.sin(angle), 1
 										end
-										local push = (Men.MIN_GAP - math.min(d, Men.MIN_GAP)) / 2
+										local push = (gap - math.min(d, gap)) / 2
 										local ux, uz = dx / d, dz / d
 										a.x -= ux * push
 										a.z -= uz * push

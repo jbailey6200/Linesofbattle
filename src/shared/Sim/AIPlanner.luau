@@ -4,7 +4,8 @@
 	only queues orders (Battle.order), sees what clients see, and has a reaction delay.
 	- Side planner (every 5 s): a line of foot regiments facing the enemy at about 0.8 × effective
 	  musket range from the enemy's center, 15 studs apart; cavalry in reserve off the right flank,
-	  guns off the left flank (behind the center needs high ground: M2 maps); the horse rides for the flank of the enemy guns, or else of the enemy foot. (Sectors,
+	  guns off the left flank (behind the center needs high ground: M2 maps); the
+	  horse rides for the flank of the enemy guns, or else of the enemy foot. (Sectors,
 	  objectives and high ground come with M2 maps.)
 	- Regiment utility (every 1 s, staggered): AIPolicy scores × Balance.ai weights; it switches
 	  only when a new action beats the current one by 0.15, at most once per 3 s, and acts after a
@@ -146,9 +147,9 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 		lat += w + ai.lineGap
 	end
 	-- The horse rides for a flank: an enemy battery's if there is one (guns can't turn fast, and a
-	-- charge into a battery hits ×1.5), else a Shaken enemy foot regiment's (AIPolicy charges
-	-- shaken foot only in the flank or rear, and steady foot only from behind). From there a flank charge is never
-	-- braced. With no target it waits in reserve off the right of the line.
+	-- charge into a battery hits ×1.5), else that of an enemy foot regiment our own foot has come up
+	-- to (one in hand to hand first, then the weakest); never a square's. From there a flank charge
+	-- is never braced. With no prey it waits in reserve off the right of the line.
 	local prey: Regiment? = nil
 	for _, e in enemies do
 		if e.role == "Artillery" and e.moraleState ~= "Broken" then
@@ -157,10 +158,22 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 		end
 	end
 	if prey == nil then
+		local bestValue = -math.huge
 		for _, e in enemies do
-			if (e.role == "Line" or e.role == "Light") and e.moraleState == "Shaken" then
-				prey = e
-				break
+			if (e.role ~= "Line" and e.role ~= "Light") or e.formation == "Square" or e.formingTo == "Square" then
+				continue
+			end
+			local met = #foot == 0 or e.moraleState == "Shaken"
+			local ecx, ecz = RegimentSim.center(e)
+			for _, o in foot do
+				local cx, cz = RegimentSim.center(o)
+				met = met or RegimentSim.distance(cx, cz, ecx, ecz) <= standoff + ai.horseWaits
+			end
+			if met then
+				local value = (if e.brawl ~= nil then 1 else 0) - e.strength / math.max(e.startingStrength, 1)
+				if value > bestValue then
+					prey, bestValue = e, value
+				end
 			end
 		end
 	end

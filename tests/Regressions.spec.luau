@@ -98,7 +98,7 @@ return function(t: TestKit.Kit)
 			local s = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 60, math.pi) })
 			s.regiments[2].holdFire = true
 			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
-			run(s, 12)
+			run(s, 6)
 			t.expect(s.regiments[1].charge ~= nil).toBe(true)
 			s.regiments[1].morale = 10
 			local seen = run(s, 40)

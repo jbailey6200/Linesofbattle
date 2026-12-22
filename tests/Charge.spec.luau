@@ -50,42 +50,78 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Cavalry charge (7B.10)", function()
-		t.it("hits a braced line frontally for about 8% × 0.7, then fights with the charge bonus", function()
-			local total = 0
-			for seed = 1, 20 do
-				local s = battle({ cavalryAt(0), lineAt(90, math.pi, { holdFire = true }) }, seed)
-				Battle.order(s, 1, { kind = "Charge", targetId = 2 })
-				local seen = run(s, 60, function(st: any): boolean
-					return (Battle.regiment(st, 1) :: any).charge ~= nil
-						and (Battle.regiment(st, 1) :: any).charge.contactAt ~= nil
-				end)
-				t.expect(seen.start).toBe(1)
-				t.expect(seen.impact).toBe(1)
-				t.expect(seen.braced).toBe(1)
-				total += losses(s, 2)
+		-- Charges and steps until the horse has gone in and `seconds` more have passed.
+		local function goIn(facing: number, seed: number, seconds: number, extra: { [string]: any }?): any
+			local e: { [string]: any } = { holdFire = true, strength = 40 }
+			for k, v in extra or {} do
+				e[k] = v
 			end
-			-- 0.08 × 80 × 0.7 = 4.48 per charge on average.
-			t.expect(total / 20).toBeGreaterThan(3.4)
-			t.expect(total / 20).toBeLessThan(5.6)
-		end)
+			local s = battle({ cavalryAt(0), lineAt(90, facing, e) }, seed)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			local seen = run(s, 60, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).brawl ~= nil
+			end)
+			t.expect(seen.impact).toBe(1)
+			run(s, math.floor(seconds / B.tickSeconds))
+			return s
+		end
 
-		t.it("hits twice as hard from the rear, and an unbraced flank harder than a braced front", function()
+		t.it("goes in man to man, riding many down: a braced front less than a flank or rear", function()
 			local function avg(facing: number): number
 				local sum = 0
 				for seed = 1, 20 do
-					local s = battle({ cavalryAt(0), lineAt(90, facing, { holdFire = true }) }, seed)
-					Battle.order(s, 1, { kind = "Charge", targetId = 2 })
-					run(s, 60, function(st: any): boolean
-						local c = (Battle.regiment(st, 1) :: any).charge
-						return c ~= nil and c.contactAt ~= nil
-					end)
-					sum += losses(s, 2)
+					sum += losses(goIn(facing, seed, 3), 2)
 				end
 				return sum / 20
 			end
 			local front, rear = avg(math.pi), avg(0)
-			t.expect(rear).toBeGreaterThan(front * 2)
-			t.expect(rear).toBeGreaterThan(10) -- 0.08 × 80 × 2 = 12.8
+			t.expect(front).toBeGreaterThan(6) -- of 40
+			t.expect(rear).toBeGreaterThan(front * 1.2)
+			t.expect(rear).toBeLessThan(24)
+		end)
+
+		t.it("rides on through the line and wheels round to come again", function()
+			local s = goIn(math.pi, 3, 0)
+			local r = Battle.regiment(s, 1) :: any
+			local line = Battle.regiment(s, 2) :: any
+			local beyond, back = 0, 0
+			local passed: { [number]: boolean } = {}
+			for _ = 1, 80 do
+				Battle.step(s)
+				for slot, f in r.fighters or {} do
+					if f.pos.z > 100 and not passed[slot] then
+						passed[slot] = true
+						beyond += 1
+					elseif passed[slot] and math.cos(f.pos.yaw) < -0.5 then
+						back += 1
+						passed[slot] = nil
+					end
+				end
+			end
+			t.expect(line.brawl ~= nil or line.strength == 0).toBe(true)
+			t.expect(beyond).toBeGreaterThan(8)
+			t.expect(back).toBeGreaterThan(4)
+		end)
+
+		t.it("shoulders men on foot aside: no horse ends up on top of a man or another horse", function()
+			local s = goIn(math.pi, 5, 10)
+			local ps: { any } = {}
+			for id = 1, 2 do
+				for _, f in (Battle.regiment(s, id) :: any).fighters or {} do
+					table.insert(ps, f)
+				end
+			end
+			local tight = 0
+			for i = 1, #ps do
+				for j = i + 1, #ps do
+					local a, b = ps[i], ps[j]
+					local d = RegimentSim.distance(a.pos.x, a.pos.z, b.pos.x, b.pos.z)
+					if (a.mounted or b.mounted) and d < 1.6 then
+						tight += 1
+					end
+				end
+			end
+			t.expect(tight).toBeLessThan(3)
 		end)
 
 		t.it("bounces off a square: volley and melee, disordered 8 s, back 40 studs", function()
@@ -132,24 +168,7 @@ return function(t: TestKit.Kit)
 			t.expect((Battle.regiment(off, 2) :: any).charging).toBe(false)
 		end)
 
-		t.it("pursues a broken target for 6 s, then stops disordered 5 s; Halt recalls it early", function()
-			local s = battle({ cavalryAt(0), lineAt(90, math.pi, { holdFire = true }) })
-			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
-			run(s, 60, function(st: any): boolean
-				local c = (Battle.regiment(st, 1) :: any).charge
-				return c ~= nil and c.contactAt ~= nil
-			end)
-			local target = Battle.regiment(s, 2) :: any
-			target.morale = 0
-			target.moraleState = "Broken"
-			local seen = run(s, 100, function(st: any): boolean
-				return (Battle.regiment(st, 1) :: any).charge == nil
-			end)
-			t.expect(seen.pursuit).toBe(1)
-			t.expect(seen["end"]).toBe(1)
-			local cav = Battle.regiment(s, 1) :: any
-			t.expect(Disorder.active(cav, s.time + 4.5)).toBe(true)
-
+		t.it("is recalled by Halt before it locks in", function()
 			local h = battle({ cavalryAt(0), lineAt(90, math.pi, { holdFire = true }) })
 			Battle.order(h, 1, { kind = "Charge", targetId = 2 })
 			run(h, 3)

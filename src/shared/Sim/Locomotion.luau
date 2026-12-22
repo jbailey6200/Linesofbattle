@@ -13,6 +13,10 @@
 	  facing in about 0.35 s. An about-face with no move is only the turn. A sidestep under
 	  SIDESTEP studs keeps the ordered facing.
 	- gait (idle, walk or jog) and its playback rate come from his own speed, so feet don't skate.
+
+	Horsemen (state.mounted, Jeremy Dec 22: "dragging the horse lines"): a horse goes where it points.
+	It turns at a limited rate while it moves, so it wheels round in an arc instead of spinning on
+	the spot, slows down for a sharp turn, and only shuffles sideways for the last few studs.
 ]]
 
 local Locomotion = {}
@@ -26,6 +30,14 @@ Locomotion.ARRIVE = 0.05 -- studs: closer than this and slow, he is there
 Locomotion.STRIDE = 5 -- studs per full walk cycle (two steps)
 Locomotion.WALK_MAX = 9 -- studs/s: above this he jogs
 Locomotion.IDLE_BELOW = 0.6 -- studs/s: below this he stands
+Locomotion.HORSE_TURN = 2.4 -- radians/s: the tightest a moving horse turns
+Locomotion.HORSE_SIDE = 45 -- studs/s²: at speed it turns wider (turn rate at most this / speed)
+Locomotion.HORSE_PIVOT = 1.8 -- radians/s: turning its quarters round while standing
+Locomotion.HORSE_ACCEL = 20 -- studs/s² picking up speed
+Locomotion.HORSE_BRAKE = 35 -- studs/s² pulling up
+Locomotion.HORSE_WHEEL = 7 -- studs/s it slows to for a turn right round
+Locomotion.HORSE_SHUFFLE = 4 -- studs: closer than this and slow, it side-steps into place
+Locomotion.HORSE_SHUFFLE_SPEED = 4 -- studs/s
 
 export type State = {
 	x: number,
@@ -41,6 +53,7 @@ export type State = {
 	trip: number, -- studs walked since he last stood still
 	path: { { x: number, z: number } }?, -- Steer: waypoints round an obstacle while unstuck
 	stuck: number?, -- Steer: seconds far off his goal without getting closer
+	mounted: boolean?, -- a horseman: moves as a horse (Locomotion.ride)
 	held: boolean?, -- this trip's start delay has been taken (so a spot moving every step doesn't renew it)
 }
 
@@ -50,7 +63,7 @@ local function wrap(a: number): number
 	return math.atan2(math.sin(a), math.cos(a))
 end
 
-function Locomotion.new(x: number, z: number, yaw: number): State
+function Locomotion.new(x: number, z: number, yaw: number, mounted: boolean?): State
 	return {
 		x = x,
 		z = z,
@@ -63,12 +76,61 @@ function Locomotion.new(x: number, z: number, yaw: number): State
 		walkFacing = false,
 		phase = 0,
 		trip = 0,
+		mounted = mounted,
 	}
 end
 
 -- The cap for a man of a regiment moving at `regimentSpeed` studs/s.
 function Locomotion.cap(regimentSpeed: number): number
 	return math.max(regimentSpeed, Locomotion.MIN_SPEED) * Locomotion.CATCH_UP
+end
+
+--[[
+	Rides a horse by dt toward (tx, tz), at most `cap` studs/s. `facing`: the way to stand once there
+	(nil: it only rides through, no slowing down or side-stepping at the goal). Returns its speed.
+]]
+function Locomotion.ride(s: State, tx: number, tz: number, facing: number?, dt: number, cap: number): number
+	local dx, dz = tx - s.x, tz - s.z
+	local dist = math.sqrt(dx * dx + dz * dz)
+	local v = math.sqrt(s.vx * s.vx + s.vz * s.vz)
+	if facing and dist < Locomotion.HORSE_SHUFFLE and v <= Locomotion.HORSE_SHUFFLE_SPEED + 1 then
+		-- The last few studs: it steps into its place while it turns to the ordered facing.
+		local speed = if dist > Locomotion.ARRIVE then math.min(Locomotion.HORSE_SHUFFLE_SPEED, dist / dt) else 0
+		if dist > 1e-6 then
+			s.x += dx / dist * speed * dt
+			s.z += dz / dist * speed * dt
+			s.vx, s.vz = dx / dist * speed, dz / dist * speed
+		end
+		if speed == 0 then
+			s.x, s.z, s.vx, s.vz = tx, tz, 0, 0
+		end
+		local diff = wrap(facing - s.yaw)
+		local most = Locomotion.HORSE_PIVOT * dt
+		s.yaw = if math.abs(diff) <= most then facing else wrap(s.yaw + (if diff > 0 then most else -most))
+		return speed
+	end
+	local diff = if dist > 1e-6 then wrap(math.atan2(dx, dz) - s.yaw) else 0
+	local off = math.abs(diff)
+	local want = cap
+	if facing then
+		want = math.min(want, math.sqrt(2 * Locomotion.HORSE_BRAKE * dist))
+	end
+	-- Slower for a sharp turn, and never so fast that the goal lies inside its turning circle.
+	want = math.min(want, math.max(Locomotion.HORSE_WHEEL, cap * (1 + math.cos(off)) / 2))
+	if off > 0.1 then
+		local s1 = if off < math.pi / 2 then math.sin(off) else 1
+		want = math.min(want, math.max(Locomotion.HORSE_TURN * dist / (2 * s1), 1.5))
+	end
+	v = if want > v
+		then math.min(want, v + Locomotion.HORSE_ACCEL * dt)
+		else math.max(want, v - Locomotion.HORSE_BRAKE * dt)
+	local rate = math.min(Locomotion.HORSE_TURN, Locomotion.HORSE_SIDE / math.max(v, 1e-6))
+	local most = rate * dt
+	s.yaw = wrap(s.yaw + math.clamp(diff, -most, most))
+	s.vx, s.vz = math.sin(s.yaw) * v, math.cos(s.yaw) * v
+	s.x += s.vx * dt
+	s.z += s.vz * dt
+	return v
 end
 
 --[[
@@ -101,6 +163,19 @@ function Locomotion.step(
 		s.walkFacing = s.walkFacing or trip >= Locomotion.SIDESTEP
 	end
 	s.tx, s.tz = tx, tz
+
+	if s.mounted then
+		if s.wait > 0 then
+			s.wait -= dt
+			return math.sqrt(s.vx * s.vx + s.vz * s.vz)
+		end
+		local ridden = Locomotion.ride(s, tx, tz, facing, dt, cap)
+		if ridden < Locomotion.IDLE_BELOW then
+			s.held = false
+		end
+		s.phase = (s.phase + ridden * dt / Locomotion.STRIDE) % 1
+		return ridden
+	end
 
 	local accel = cap / Locomotion.ACCEL_TIME
 	local dx, dz = tx - s.x, tz - s.z

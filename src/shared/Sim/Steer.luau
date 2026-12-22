@@ -183,6 +183,9 @@ function Steer.step(
 					if free(w, nx, nz, rx, rz) or (not Steer.blocked(w, nx, nz) and k == 4) then
 						s.x, s.z = nx, nz
 						s.vx, s.vz = rx * speed, rz * speed
+						if s.mounted then
+							s.yaw = math.atan2(rx, rz) -- a horse goes where it points
+						end
 						moved = true
 						break
 					end
