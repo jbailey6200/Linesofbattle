@@ -59,6 +59,8 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	-- 10-stud cells over the whole field; heights from the same HillField the terrain is built from.
 	local cells = math.floor(HillField.HALF * 2 / 10)
 	local grid = Grid.new(cells, cells, 10, -HillField.HALF, -HillField.HALF)
+	-- Clients show the Morale bar only when morale is on (Balance.morale.enabled).
+	workspace:SetAttribute("MoraleEnabled", (Balance :: any).morale.enabled == true)
 	Grid.setHeights(grid, HillField.height)
 	state = Battle.new({
 		seed = battleSeed,

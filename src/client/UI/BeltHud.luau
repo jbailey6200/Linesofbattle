@@ -417,7 +417,7 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	men.TextXAlignment = Enum.TextXAlignment.Right
 	men.Position = UDim2.new(1, -92, 0, 8)
 	men.Size = UDim2.fromOffset(80, 30)
-	local function bar(y: number, name: string, color: Color3): (Frame, TextLabel)
+	local function bar(y: number, name: string, color: Color3): (Frame, TextLabel, TextLabel, Frame)
 		local caption = label(cardFrame, name, LABEL, 17, C.Pipeclay)
 		caption.TextXAlignment = Enum.TextXAlignment.Left
 		caption.Position = UDim2.fromOffset(70, y - 2)
@@ -439,10 +439,22 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		word.TextXAlignment = Enum.TextXAlignment.Right
 		word.TextStrokeTransparency = 1
 		word.ZIndex = 2
-		return fill, word
+		return fill, word, caption, back
 	end
-	local morale, state = bar(48, (Strings.Belt :: any).Morale, C.Pipeclay)
-	local reload = bar(78, (Strings.Belt :: any).Reload, C.Brass)
+	local morale, state, moraleCaption, moraleBack = bar(48, (Strings.Belt :: any).Morale, C.Pipeclay)
+	local reload, _, reloadCaption, reloadBack = bar(78, (Strings.Belt :: any).Reload, C.Brass)
+	-- Morale can be switched off (Balance.morale.enabled, Jeremy Dec 22): then the card shows men and
+	-- reload only, the Reload bar moving up into the Morale row (BeltHud.card).
+	local function moraleShown(on: boolean)
+		moraleCaption.Visible = on
+		moraleBack.Visible = on
+		reloadCaption.Position = UDim2.fromOffset(70, (if on then 78 else 48) - 2)
+		reloadBack.Position = UDim2.fromOffset(134, if on then 78 else 48)
+	end
+	moraleShown(workspace:GetAttribute("MoraleEnabled") == true)
+	workspace:GetAttributeChangedSignal("MoraleEnabled"):Connect(function()
+		moraleShown(workspace:GetAttribute("MoraleEnabled") == true)
+	end)
 	local ticks: { Frame } = {}
 
 	-- Tickets and clock.

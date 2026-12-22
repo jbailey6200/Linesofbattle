@@ -840,11 +840,9 @@ local MESH_FANCY: MeshStyle = { -- "Mustache" by The_ChickenMan08 (15059784032)
 }
 type Style = { pieces: { Piece }, mesh: MeshStyle? }
 local MOUSTACHES: { Style } = {
-	{ pieces = {} }, -- clean-shaven
+	-- Every man has one (Jeremy Dec 22): no clean-shaven style in the mix.
 	{ pieces = {}, mesh = MESH_LARGE }, -- big walrus
-	{ pieces = {}, mesh = MESH_FANCY }, -- (the thin flat slab didn't read as a moustache, Dec 21)
 	{ pieces = {}, mesh = MESH_FANCY }, -- curled
-	{ pieces = {} }, -- clean-shaven (the box sideburns read as dark squares on the cheek, Dec 22)
 	{ pieces = {}, mesh = MESH_LARGE },
 	{ pieces = {}, mesh = MESH_FANCY },
 }

@@ -72,9 +72,6 @@ function Morale.fireLoss(regiment: Regiment, attackerId: number, loss: FireLoss,
 end
 
 function Morale.apply(regiment: Regiment, amount: number, now: number)
-	if amount > 0 then
-		amount *= regiment.stats.morale -- steadier regiments lose less (Config/StatTiers Morale)
-	end
 	regiment.morale = math.max(0, regiment.morale - amount)
 	regiment.lastUnderFireAt = now
 end
@@ -144,6 +141,13 @@ function Morale.update(
 	local before = regiment.moraleState
 	if before == "Spent" then
 		return nil
+	end
+	if not m.enabled then
+		-- Morale off: always Steady at full morale; Spent only when the last man is down.
+		regiment.morale = m.start
+		local state: SimTypes.MoraleState = if regiment.strength <= 0 then "Spent" else "Steady"
+		regiment.moraleState = state
+		return if state ~= before then state else nil
 	end
 	if regiment.strength < m.spentShare * regiment.startingStrength then
 		regiment.moraleState = "Spent"

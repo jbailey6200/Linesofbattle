@@ -333,6 +333,7 @@ export type Balance = {
 		weights: { [string]: number },
 	},
 	morale: {
+		enabled: boolean, -- off: no morale at all (Jeremy Dec 22)
 		start: number,
 		casualtyTotal: number,
 		massShare: number,

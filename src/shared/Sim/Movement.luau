@@ -77,7 +77,8 @@ local function turnRate(regiment: Regiment, balance: Balance): number
 	local deg = if regiment.formation == "Column"
 		then balance.movement.columnTurnDegPerSec
 		else balance.movement.wheelDegPerSec
-	return deg * math.pi / 180
+	-- Discipline turns them faster (Config/StatTiers: lower Discipline multiplier, quicker drill).
+	return deg * math.pi / 180 / regiment.stats.discipline
 end
 
 -- Turns toward a heading by at most maxStep. Returns the angle still to turn (radians, >= 0).

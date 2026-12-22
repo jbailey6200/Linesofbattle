@@ -15,7 +15,6 @@ export type Frozen = {
 	aim: number, -- divides ball spread
 	reload: number, -- multiplies reload time
 	discipline: number, -- multiplies formation and disorder time
-	morale: number, -- multiplies morale lost
 	stamina: number, -- multiplies fatigue gained
 	bayonet: number, -- multiplies melee and charge hits dealt
 }
@@ -40,7 +39,6 @@ function Stats.freeze(all: any?, role: string?, tier: number?, tiers: { [string]
 		aim = at(table_.Aim, chosen.Aim or 1),
 		reload = at(table_.Reload, chosen.Reload or 1),
 		discipline = at(table_.Discipline, chosen.Discipline or 1),
-		morale = at(table_.Morale, chosen.Morale or 1),
 		stamina = at(table_.Stamina, chosen.Stamina or 1),
 		bayonet = at(bayonet, bayonetTier),
 	}

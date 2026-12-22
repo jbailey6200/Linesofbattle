@@ -296,6 +296,10 @@ local Balance = {
 	},
 
 	morale = {
+		-- Jeremy Dec 22: "Troops will stay till they're gone." Off: no morale loss, no Shaken, no
+		-- routing or breaking; a regiment fights until its last man or until its player pulls it
+		-- back. True brings the whole morale model back.
+		enabled = false,
 		start = 100,
 		casualtyTotal = 60,
 		massShare = 0.12,

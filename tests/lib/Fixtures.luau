@@ -6,7 +6,12 @@ local SimTypes = require("../../src/shared/Sim/SimTypes")
 
 local Fixtures = {}
 
-Fixtures.balance = (Balance :: any) :: SimTypes.Balance
+-- The specs written for the morale model keep it on; Balance itself has it off (Jeremy Dec 22).
+local withMorale = table.clone(Balance :: any)
+withMorale.morale = table.clone((Balance :: any).morale)
+withMorale.morale.enabled = true
+Fixtures.balance = withMorale :: SimTypes.Balance
+Fixtures.realBalance = (Balance :: any) :: SimTypes.Balance
 
 -- A regiment whose front-rank center is at (x, z), facing `facing` radians (0 = +z).
 function Fixtures.regiment(

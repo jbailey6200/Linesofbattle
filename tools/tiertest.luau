@@ -94,7 +94,7 @@ show("tier 1 v tier 1", rate({ tier = 1 }, { tier = 1 }))
 for t = 2, 5 do
 	show(`tier {t} v tier 1`, rate({ tier = t }, { tier = 1 }))
 end
-for _, stat in { "Aim", "Reload", "Morale", "Discipline", "Bayonet" } do
+for _, stat in { "Aim", "Reload", "Discipline", "Stamina", "Bayonet" } do
 	if ONLY == "tier" then
 		break
 	end
