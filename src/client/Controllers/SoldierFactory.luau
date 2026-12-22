@@ -55,6 +55,7 @@ export type Rig = {
 	tracks: { [string]: AnimationTrack }, -- R15: Roblox's own idle, walk and run
 	gait: string, -- the track playing ("" none)
 	arms: { rs: number, ls: number, m: number, busy: boolean }?, -- this frame's arm pose (R15)
+	rest: number?, -- frames left to put his joints back to standing after his tracks stop (R15)
 }
 
 local BATCH = 100
@@ -443,6 +444,7 @@ local function loadTracks(rig: Rig)
 	end
 end
 
+local resting: { Rig } = {} -- men whose joints go back to standing (gait "", applyArms)
 function SoldierFactory.gait(rig: Rig, name: string, rate: number)
 	if not rig.r15 then
 		return
@@ -456,13 +458,14 @@ function SoldierFactory.gait(rig: Rig, name: string, rate: number)
 			old:Stop(if name == "" then 0 else 0.2)
 		end
 		if name == "" then
-			-- No animation for him now (too far, hidden, dead): the joints go back to standing
-			-- (feet together, arms down) instead of keeping the last frame mid-stride.
-			for _, d in rig.model:GetDescendants() do
-				if d:IsA("Motor6D") and d.Name ~= "Musket Grip" and not string.find(d.Name, "FlagHinge") then
-					d.Transform = CFrame.identity
-				end
+			-- No animation for him now (too far, hidden, dead): his joints go back to standing (feet
+			-- together, arms down) instead of keeping the last frame mid-stride. The Animator still
+			-- writes that last frame on its next step after a Stop, so this is done after it, in
+			-- the PreSimulation pass, for a few frames (resting below).
+			if rig.rest == nil then
+				table.insert(resting, rig)
 			end
+			rig.rest = 3
 		end
 		local new = rig.tracks[name]
 		if new then
@@ -491,6 +494,21 @@ function SoldierFactory.pose(rig: Rig, rs: number, ls: number, m: number, busy: 
 end
 
 local function applyArms()
+	for k = #resting, 1, -1 do
+		local rig = resting[k]
+		local left = rig.rest or 0
+		if rig.gait == "" and left > 0 then
+			for _, d in rig.model:GetDescendants() do
+				if d:IsA("Motor6D") and d.Name ~= "Musket Grip" and not string.find(d.Name, "FlagHinge") then
+					d.Transform = CFrame.identity
+				end
+			end
+			rig.rest = left - 1
+		else
+			rig.rest = nil
+			table.remove(resting, k)
+		end
+	end
 	for _, rig in posed do
 		local a = rig.arms
 		if a then
