@@ -11,6 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = {}
 
 local BRASS = Color3.fromRGB(196, 150, 72)
+-- The pack sabre is 3.9 studs, cut for the riders; on the officer that read as a pole beside a 2 stud
+-- arm (Dec 22 check). A sabre is about the arm and a bit: 2.7 studs.
+local OFFICER_SABRE = 2.7 / 3.9
 local LEATHER = Color3.fromRGB(84, 52, 34)
 
 local function dress(p: BasePart)
@@ -69,7 +72,7 @@ local function spyglass(tool: Tool)
 end
 
 -- A model from Assets/Weapons with its grip at the part "Grip" and pointing along that part's -Z.
-local function fromAsset(tool: Tool, name: string): boolean
+local function fromAsset(tool: Tool, name: string, scale: number?): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local weapons = assets and assets:FindFirstChild("Weapons")
 	local source = weapons and weapons:FindFirstChild(name)
@@ -80,6 +83,10 @@ local function fromAsset(tool: Tool, name: string): boolean
 	local grip = model:FindFirstChild("Grip")
 	if grip == nil or not grip:IsA("BasePart") then
 		return false
+	end
+	if scale and model:IsA("Model") then
+		model.PrimaryPart = grip
+		model:ScaleTo(scale) -- about the grip, so the hilt stays in the fist
 	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
@@ -113,7 +120,7 @@ function Kit.make(glass: boolean): Tool?
 		if not fromAsset(tool, "wpn_spyglass") then
 			spyglass(tool)
 		end
-	elseif fromAsset(tool, "wpn_sabre_cavalry") then
+	elseif fromAsset(tool, "wpn_sabre_cavalry", OFFICER_SABRE) then
 		-- Up out of the fist, leaning a little forward.
 		tool.Grip = CFrame.Angles(math.rad(-65), 0, 0)
 	else

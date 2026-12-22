@@ -7,6 +7,9 @@
 
 local OfficerPose = {}
 
+-- (Lune loads this module for its specs, where there is no game.)
+local isStudio = typeof(game) == "Instance" and game:GetService("RunService"):IsStudio()
+
 OfficerPose.SECONDS = 2.6
 local UP, POINT = 165, 96 -- degrees the arm is raised forward from hanging: overhead, then at the enemy
 local WRIST = -62 -- lays the blade along the arm (the sword stands up out of the fist otherwise)
@@ -33,21 +36,31 @@ end
 -- mounted, the hand is at his thigh and the blade slopes back past the shoulder. Degrees like above;
 -- the blade stands 65 forward of the arm in the grip (Kit), so its angle is arm + 65 + hand.
 OfficerPose.CARRY = {
-	r15 = { shoulder = 4, elbow = 24, hand = -30 }, -- blade 63 up from straight down: low, forward
+	-- Sloped over the right shoulder (filmed Dec 22): the low forward carry crossed his knee at a run.
+	r15 = { shoulder = 0, elbow = 60, hand = 85 },
 	r6 = { shoulder = 14, elbow = 0, hand = -16 },
-	mounted = { shoulder = 34, elbow = 0, hand = 98 }, -- blade up and 17 back
+	-- Lowered at the horse's right side, outside his leg and the horse (filmed Dec 22; the R6 grip
+	-- turns the blade the other way, so the R15 slope can't be reused here).
+	mounted = { shoulder = 25, elbow = 0, hand = -30 },
 }
-local SWING = 0.35 -- of the other arm's swing, the other way
+local SWING = 0.15 -- of the other arm's swing, the other way (more swung the sloped blade into his head)
 
-type Joints = { shoulder: Motor6D, elbow: Motor6D?, wrist: Motor6D?, other: Motor6D?, grip: Weld?, r6: boolean }
+-- Roblox's avatar joints are AnimationConstraints now (the Avatar Joint Upgrade), older rigs Motor6Ds;
+-- both have the Transform the pose writes. Only Motor6D was looked for, so on an upgraded avatar the
+-- carry, point and spyglass look never showed (Dec 22 check).
+type Joint = Motor6D | AnimationConstraint
+type Joints = { shoulder: Joint, elbow: Joint?, wrist: Joint?, other: Joint?, grip: Weld?, r6: boolean }
 
 local startedAt: { [Model]: number } = {}
 local rests: { [Weld]: CFrame } = setmetatable({}, { __mode = "k" }) :: any -- each grip as Roblox made it
 
-local function joint(character: Model, part: string, name: string): Motor6D?
+local function joint(character: Model, part: string, name: string): Joint?
 	local p = character:FindFirstChild(part)
 	local j = p and p:FindFirstChild(name)
-	return if j and j:IsA("Motor6D") then j else nil
+	if j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) then
+		return j :: Joint
+	end
+	return nil
 end
 
 local function joints(character: Model): Joints?
@@ -81,17 +94,29 @@ end
 -- Lays shoulder, elbow and hand over the frame's animation; the sword's carry and point together.
 local function sword(character: Model, j: Joints)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local mounted = humanoid ~= nil and humanoid.Sit
+	-- His horse is a model welded under him (OfficerService), not a seat: Sit stays false.
+	local mounted = (humanoid ~= nil and humanoid.Sit) or character:FindFirstChild("Horse") ~= nil
 	local carry = if mounted
 		then OfficerPose.CARRY.mounted
 		elseif j.r6 then OfficerPose.CARRY.r6
 		else OfficerPose.CARRY.r15
+	-- Studio tuning only: workspace DevCarry = "shoulder,elbow,hand" overrides the carry being used.
+	if isStudio then
+		local dev = workspace:GetAttribute("DevCarry")
+		if type(dev) == "string" then
+			local a, b, c = string.match(dev, "^(%-?[%d%.]+),(%-?[%d%.]+),(%-?[%d%.]+)$")
+			if a then
+				carry =
+					{ shoulder = tonumber(a) :: number, elbow = tonumber(b) :: number, hand = tonumber(c) :: number }
+			end
+		end
+	end
 	local swing = 0
 	if j.other and not mounted then
 		local x, _, z = j.other.Transform:ToEulerAnglesXYZ()
 		swing = if j.r6 then math.deg(z) * SWING else -math.deg(x) * SWING
 	end
-	local arm, elbow, hand = carry.shoulder + math.clamp(swing, -20, 20), carry.elbow, carry.hand
+	local arm, elbow, hand = carry.shoulder + math.clamp(swing, -8, 8), carry.elbow, carry.hand
 	local at = startedAt[character]
 	if at then
 		local t = os.clock() - at
@@ -126,6 +151,23 @@ local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN = 62, 108, -80, 16
 local LOOK_R6 = 112
 
 local function look(j: Joints)
+	local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6 =
+		LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6
+	-- Studio tuning only: workspace DevLook = "shoulder,elbow,wrist,in,r6".
+	if isStudio then
+		local dev = workspace:GetAttribute("DevLook")
+		if type(dev) == "string" then
+			local v = string.split(dev, ",")
+			if #v == 5 then
+				LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN, LOOK_R6 =
+					tonumber(v[1]) or LOOK_SHOULDER,
+					tonumber(v[2]) or LOOK_ELBOW,
+					tonumber(v[3]) or LOOK_WRIST,
+					tonumber(v[4]) or LOOK_IN,
+					tonumber(v[5]) or LOOK_R6
+			end
+		end
+	end
 	if j.r6 then
 		j.shoulder.Transform = CFrame.Angles(0, 0, math.rad(LOOK_R6))
 	elseif j.elbow and j.wrist then
