@@ -22,7 +22,10 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Banner = require(script.Parent.Parent.UI.Banner)
-local BeltHud = require(script.Parent.Parent.UI.BeltHud)
+local UIConfig = require(script.Parent.Parent.UI.UIConfig)
+local BrassHud = require(script.Parent.Parent.UI.BrassHud)
+-- Either HUD answers the same calls (UIConfig.HUD).
+local BeltHud: any = if UIConfig.HUD == "brass" then BrassHud else require(script.Parent.Parent.UI.BeltHud)
 local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -77,7 +80,7 @@ local banner: BannerParts? = nil
 local bannerAt = 0
 local controllers: { [string]: any } = {}
 local cardDraws = 0
-local belt: BeltHud.Handles? = nil
+local belt: any = nil
 local lastView: any = nil
 local lastReload = 0
 local CARD_W, CARD_ROW = 220, 22
@@ -433,6 +436,26 @@ function HudController.update()
 			(Workspace:GetAttribute("TicketsFull") :: number?) or 500,
 			if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0
 		)
+	end
+	if belt and UIConfig.HUD == "brass" and info then
+		-- The map: every regiment standing, from where I stand (or my camera).
+		local cam = Workspace.CurrentCamera
+		local character = player.Character
+		local me = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local at = if me then me.Position elseif cam then cam.CFrame.Position else Vector3.zero
+		local look = if cam then cam.CFrame.LookVector else Vector3.zAxis
+		local poses = controllers.SnapshotController.poses()
+		local dots: { BrassHud.Dot } = {}
+		for _, r in info.regiments do
+			local p = poses[r.id]
+			if p and p.strength > 0 then
+				table.insert(
+					dots,
+					{ id = r.id, x = p.x + info.originX, z = p.z + info.originZ, side = r.side, mine = r.id == own }
+				)
+			end
+		end
+		BrassHud.map(belt, dots, at.X, at.Z, look.X, look.Z)
 	end
 	b.title.Text = view.title
 	b.lines.Text = table.concat(view.lines, "\n")

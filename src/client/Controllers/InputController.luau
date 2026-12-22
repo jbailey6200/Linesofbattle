@@ -630,6 +630,12 @@ local function press(id: string, arg: any?)
 	if m == nil then
 		return
 	end
+	if id == "Item" then
+		-- The officer's sword, pistol and spyglass: on the bar, not usable yet (Dec 22).
+		local h = Strings.Hud :: any
+		hint(Strings.format(h.ItemLater, { item = ({ h.Sword, h.Pistol, h.Spyglass })[arg :: number] }), 2)
+		return
+	end
 	if id == "Position" then
 		run(InputMachine.togglePosition(m))
 		-- From the phone dial the laid-out line waits for Place.
@@ -967,19 +973,10 @@ local function buildInputs()
 			end)
 		end
 	end
-	local digits = {
-		Enum.KeyCode.One,
-		Enum.KeyCode.Two,
-		Enum.KeyCode.Three,
-		Enum.KeyCode.Four,
-		Enum.KeyCode.Five,
-		Enum.KeyCode.Six,
-		Enum.KeyCode.Seven,
-		Enum.KeyCode.Eight,
-	}
-	for i, id in ContextBar.ORDER do
-		bind(`OrderSlot{i}`, { digits[i] }, function()
-			pressBar(id)
+	-- 1 to 3: what the officer carries (Jeremy Dec 22); the orders have their own letters.
+	for k, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three } do
+		bind(`Item{k}`, { key }, function()
+			press("Item", k)
 		end)
 	end
 	bind("OrderMoveToFocus", { Enum.KeyCode.ButtonA }, moveToFocus)

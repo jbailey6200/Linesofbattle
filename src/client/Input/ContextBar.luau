@@ -2,7 +2,7 @@
 --[[
 	ContextBar model (bible 9.2, 9.3): which buttons the bar shows and how each reads, from the
 	player's regiment and the input machine. Pure, so Lune tests it; HudController draws it.
-	Buttons, in order (PC keys 1 to 8 press them too): Fire now, Hold fire / Fire at will, Halt,
+	Buttons, in order (PC keys: F H X C G Z): Fire now, Hold fire / Fire at will, Halt,
 	Charge, Formation (shows the next one), Follow, + Waypoint, Hold facing.
 ]]
 
@@ -36,8 +36,9 @@ export type View = {
 ContextBar.ORDER = { "FireNow", "HoldFire", "Halt", "Charge", "Formation", "Follow", "Waypoint", "HoldFacing" }
 
 local CYCLE: { [string]: { string } } = {
-	Line = { "Line", "Column", "Square" },
-	Light = { "Line", "Column", "Square" },
+	-- One formation a unit, the brass HUD's G plate (Jeremy Dec 22): press for it, again for the line.
+	Line = { "Line", "Square" },
+	Light = { "Line", "Square" },
 	Cavalry = { "Line", "Column" },
 	Artillery = {},
 }

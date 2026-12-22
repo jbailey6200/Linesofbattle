@@ -7,4 +7,10 @@ local UIConfig = {}
 -- Roblox's jump button, card top left, formation strip).
 UIConfig.PHONE_LAYOUT = "small" :: "small" | "dial" | "old"
 
+-- The battle HUD: "brass" (Jeremy's concept, Dec 22, docs/ui/brass) or "belt" (the plates before it,
+-- with PHONE_LAYOUT on touch).
+UIConfig.HUD = "brass" :: "brass" | "belt"
+-- The brass HUD's picture sheet (docs/ui/brass/hud_sheet.png) once it is uploaded: "rbxassetid://...".
+UIConfig.HUD_SHEET = ""
+
 return UIConfig

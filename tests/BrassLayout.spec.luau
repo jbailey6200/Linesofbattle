@@ -1,0 +1,113 @@
+--!strict
+-- The brass HUD (Jeremy's UI concept, Dec 22).
+local BrassLayout = require("../src/client/UI/BrassLayout")
+local Strings = require("../src/shared/Strings")
+local TestKit = require("./lib/TestKit")
+
+local PHONES = { { 667, 375 }, { 844, 390 }, { 932, 430 }, { 1024, 768 } }
+local SCREENS = { { 1280, 720 }, { 1366, 768 }, { 1920, 1080 }, { 2560, 1440 }, { 1024, 768 } }
+
+local function overlap(a: any, b: any): boolean
+	return a.x < b.x + b.w - 0.01 and b.x < a.x + a.w - 0.01 and a.y < b.y + b.h - 0.01 and b.y < a.y + a.h - 0.01
+end
+
+local function view(over: { [string]: any }?): any
+	local v: any = { role = "Line", formation = "Line", canOrder = true, chargeReady = true }
+	for k, x in over or {} do
+		v[k] = x
+	end
+	return v
+end
+
+local function ids(list: { any }): string
+	local out = {}
+	for _, it in list do
+		table.insert(out, it.id)
+	end
+	return table.concat(out, " ")
+end
+
+return function(t: TestKit.Kit)
+	t.describe("Brass HUD", function()
+		t.it("has the six orders, and Position first on touch", function()
+			local pc = BrassLayout.items(view(), false, 1, Strings)
+			t.expect(ids(pc)).toBe("Follow Halt FireNow HoldFire Charge Formation")
+			t.expect(ids(BrassLayout.items(view(), true, 1, Strings)))
+				.toBe("Position Follow Halt FireNow HoldFire Charge Formation")
+			t.expect(ids(BrassLayout.items(view({ positionArmed = true }), true, 1, Strings)))
+				.toBe("Dial:Cancel Dial:Closer Dial:Wider Dial:Place")
+			for _, it in pc do
+				t.expect(type(it.label)).toBe("string")
+				t.expect(type(it.tip)).toBe("string")
+			end
+		end)
+
+		t.it("sets the formation plate by unit and offers the line again after", function()
+			local function formation(over: any): any
+				return BrassLayout.items(view(over), false, 1, Strings)[6]
+			end
+			t.expect(formation({}).label).toBe("Form Square")
+			t.expect(formation({}).arg).toBe("Square")
+			t.expect(formation({ formation = "Square" }).arg).toBe("Line")
+			t.expect(formation({ role = "Artillery" }).dim).toBe(true)
+		end)
+
+		t.it("dims muskets for cavalry, Fire while loading, and everything while locked", function()
+			local horse = BrassLayout.items(view({ role = "Cavalry" }), false, 1, Strings)
+			t.expect(horse[3].dim and horse[4].dim).toBe(true)
+			t.expect(horse[5].dim).toBe(false)
+			t.expect(BrassLayout.items(view(), false, 0.4, Strings)[3].dim).toBe(true)
+			for _, it in BrassLayout.items(view({ locked = true }), true, 1, Strings) do
+				t.expect(it.dim).toBe(true)
+			end
+			t.expect(BrassLayout.items(view({ locked = true, fallBack = true }), true, 1, Strings)[1].id)
+				.toBe("Dial:FallBack")
+		end)
+
+		t.it("keeps every piece on the screen and off the others", function()
+			local function check(w: number, h: number, touch: boolean, n: number)
+				local l = BrassLayout.new(w, h, touch, n)
+				local all: { any } = { l.map, l.men, l.clock }
+				for _, list in { l.plates, l.slots } do
+					for _, r in list :: { any } do
+						table.insert(all, r)
+					end
+				end
+				if touch then
+					local tablet = math.min(w, h) >= 600
+					local jump = if tablet
+						then { x = w - 170, y = h - 210, w = 120, h = 120 }
+						else { x = w - 95, y = h - 90, w = 70, h = 70 }
+					table.insert(all, jump)
+					table.insert(all, { x = 0, y = 0, w = 100, h = 44 }) -- Roblox's own buttons
+				end
+				for i, a in all do
+					t.expect(a.x >= 0 and a.y >= 0 and a.x + a.w <= w + 0.01 and a.y + a.h <= h + 0.01).toBe(true)
+					for j = i + 1, #all do
+						t.expect(overlap(a, all[j])).toBe(false)
+					end
+				end
+				for _, p in l.plates do
+					t.expect(p.w >= 44 and p.h >= 44).toBe(true)
+				end
+				t.expect(overlap(l.ribbons[2], l.map)).toBe(false)
+			end
+			for _, s in PHONES do
+				check(s[1], s[2], true, 7)
+				check(s[1], s[2], true, 4)
+			end
+			for _, s in SCREENS do
+				check(s[1], s[2], false, 6)
+			end
+		end)
+
+		t.it("puts north up and east right on the map, and holds the far ones on the rim", function()
+			local x, y = BrassLayout.onMap(0, 100, 0, 0, 300)
+			t.expect(x).toBe(0.5)
+			t.expect(y < 0.5).toBe(true)
+			t.expect(BrassLayout.onMap(-100, 0, 0, 0, 300) > 0.5).toBe(true)
+			local rx, ry = BrassLayout.onMap(-9000, 0, 0, 0, 300)
+			t.expect(math.sqrt((rx - 0.5) ^ 2 + (ry - 0.5) ^ 2) <= 0.41).toBe(true)
+		end)
+	end)
+end
