@@ -108,7 +108,9 @@ local function groundAt(screen: Vector2): InputMachine.Ground?
 		-- Near the horizon a pixel is many studs: keep orders within reach of the officer.
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
+		-- From the eagle view the ground is seen from above: orders go anywhere on the map.
+		local eagle = controllers.CameraController and controllers.CameraController.isOverhead()
+		if root and root:IsA("BasePart") and not eagle then
 			local o = root.Position
 			local dx, dz = hit.Position.X - o.X, hit.Position.Z - o.Z
 			local d = math.sqrt(dx * dx + dz * dz)
@@ -253,6 +255,16 @@ local function backToEnemy(at: InputMachine.Ground, fx: number, fz: number): boo
 	return false
 end
 
+-- Marks grow with the camera's height so a line laid out from the eagle view is easy to read.
+local function markScale(): number
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return 1
+	end
+	local p = camera.CFrame.Position
+	return math.clamp((p.Y - groundY(p.X, p.Z)) / 45, 1, 6)
+end
+
 local function showGhost(
 	from: InputMachine.Ground,
 	to: InputMachine.Ground,
@@ -271,16 +283,19 @@ local function showGhost(
 		local x = to.x + rx * dx - fx * dz
 		local z = to.z + rz * dx - fz * dz
 		local at = Vector3.new(x, groundY(x, z) + 0.2, z)
-		lay(ghostPart(), Vector3.new(0.35, 0.12, 1.6), at, at + Vector3.new(rx, 0, rz), 0.1)
+		local k = markScale()
+		lay(ghostPart(), Vector3.new(0.35 * k, 0.12, math.min(1.6 * k, 2.3)), at, at + Vector3.new(rx, 0, rz), 0.1)
 	end
 	-- A small arrow in front of the middle showing which way they will face; red when that turns
 	-- their backs on an enemy within musket range (a warning only: the order goes as dragged).
 	local arrow = if backToEnemy(to, fx, fz) then WARN_ARROW else nil
-	local ax, az = to.x + fx * 4, to.z + fz * 4
-	strip(ax, az, ax + fx * 5, az + fz * 5, 0.5, 0.1, arrow)
-	local tipX, tipZ = ax + fx * 5, az + fz * 5
-	strip(tipX, tipZ, tipX - fx * 1.8 + rx * 1.4, tipZ - fz * 1.8 + rz * 1.4, 0.45, 0.1, arrow)
-	strip(tipX, tipZ, tipX - fx * 1.8 - rx * 1.4, tipZ - fz * 1.8 - rz * 1.4, 0.45, 0.1, arrow)
+	local k = markScale()
+	local ax, az = to.x + fx * 4 * k, to.z + fz * 4 * k
+	local len, head = 5 * k, 1.6 * k
+	strip(ax, az, ax + fx * len, az + fz * len, 0.5 * k, 0.1, arrow)
+	local tipX, tipZ = ax + fx * len, az + fz * len
+	strip(tipX, tipZ, tipX - fx * head + rx * head * 0.8, tipZ - fz * head + rz * head * 0.8, 0.45 * k, 0.1, arrow)
+	strip(tipX, tipZ, tipX - fx * head - rx * head * 0.8, tipZ - fz * head - rz * head * 0.8, 0.45 * k, 0.1, arrow)
 	if not place then
 		strip(from.x, from.z, to.x, to.z, 0.4, 0.5)
 	end

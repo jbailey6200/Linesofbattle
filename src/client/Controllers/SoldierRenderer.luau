@@ -25,6 +25,7 @@ local SoldierRenderer = {}
 local controllers: { [string]: any } = {}
 
 local NEAR, MID = 120, 1400 -- one regiment a side in this scene: no far blocks within sight
+local NEAR_EAGLE = 400 -- from the eagle view (~280 high) the men still walk, within the pose budget
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
 -- Faction colours for the far band (until sides pick theirs, 9B.2).
 local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }
@@ -216,8 +217,10 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				local _, rightOn = camera:WorldToViewportPoint(center + Vector3.new(rx, 0, rz) * half)
 				onScreen = leftOn or rightOn
 			end
-			local visible = onScreen or dist < NEAR
-			local interval = if dist < NEAR then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
+			local camera0 = controllers.CameraController
+			local near = if camera0 and camera0.isOverhead() then NEAR_EAGLE else NEAR
+			local visible = onScreen or dist < near
+			local interval = if dist < near then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
 			local far = dist >= MID
 			if far ~= v.far then
 				local look = SoldierFactory.sideLook(v.side)
@@ -252,7 +255,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					z,
 					pose.facing,
 					clock,
-					if dist < NEAR then poseName else nil,
+					if dist < near then poseName else nil,
 					span,
 					poseTime,
 					nearLeft,

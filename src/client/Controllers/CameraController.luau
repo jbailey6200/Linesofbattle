@@ -13,6 +13,14 @@
 	Keys and sticks use the Input Action System (InputContext / InputAction / InputBinding); the touch
 	gestures and the mouse wheel use UserInputService's gesture and wheel events.
 	SnapshotController calls update(dt) from the one RenderStepped loop, before the renderers.
+
+	Eagle view (Jeremy Dec 21): one continuous zoom. The wheel (or a pinch) zooms Roblox's camera
+	out behind the officer to its limit (CHASE_MAX studs); the next notches hand over to this
+	overhead camera, starting from exactly where the chase camera was and easing up to 280 studs,
+	looking down about 72°. Zooming in past the lowest overhead height eases back down behind the
+	officer and hands back to Roblox's camera. V still jumps between the two. While overhead the
+	officer's own controls are off (WASD pans, Space snaps to the regiment, right-drag turns the
+	view), and back in close view WASD walks him again: keys never do both.
 ]]
 
 local Players = game:GetService("Players")
@@ -20,9 +28,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local CameraController = {}
+CameraController.wheelLocked = false -- set by InputController while a line is being dragged out
 
-local MIN_H, MAX_H = 40, 260
-local MIN_TILT, MAX_TILT = 45, 70
+local MIN_H, MAX_H = 40, 280
+local MIN_TILT, MAX_TILT = 45, 72
+local CHASE_MAX = 70 -- studs: Roblox's own zoom limit behind the officer
+local BLEND = 0.45 -- seconds to ease between the chase and overhead cameras
 local HALF_MAP, MARGIN = 1600, 100
 local PAN_PER_HEIGHT = 0.9 -- studs per second per stud of height
 local ROTATE_SPEED = math.rad(90)
@@ -36,7 +47,11 @@ local snapTarget: (() -> Vector2?)? = nil
 
 local cameraContext: InputContext? = nil
 local following = false
-local overhead = false -- V: the optional overhead camera
+local overhead = false -- V or zooming out past the chase limit: the overhead (eagle) camera
+local blendFrom: CFrame? = nil -- easing from this camera frame...
+local blendT = 1 -- ...over BLEND seconds (1 = done)
+local returning = false -- easing back down to hand over to the chase camera
+local turning = false -- right mouse held in overhead: drag turns the view
 local pan: InputAction? = nil
 local rotate: InputAction? = nil
 local look: InputAction? = nil
@@ -102,6 +117,116 @@ local function zoomBy(factor: number)
 	height = math.clamp(height * factor, MIN_H, MAX_H)
 end
 
+-- The player's walking controls (PlayerModule), switched off while the overhead camera owns WASD.
+local controls: any = nil
+local function setWalking(on: boolean)
+	if controls == nil then
+		local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
+		local module = scripts and scripts:FindFirstChild("PlayerModule")
+		if module and module:IsA("ModuleScript") then
+			local ok, pm = pcall(function(): any
+				return (require :: any)(module)
+			end)
+			if ok and type(pm) == "table" then
+				local got, c = pcall(function(): any
+					return (pm :: any):GetControls()
+				end)
+				controls = if got then c else nil
+			end
+		end
+	end
+	if controls then
+		if on then
+			controls:Enable()
+		else
+			controls:Disable()
+		end
+	end
+end
+
+-- Hand over to the overhead camera from wherever the camera is now (no jump).
+local function enterOverhead()
+	if overhead then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local cf = camera.CFrame
+	local ahead = cf.LookVector
+	yaw = math.atan2(ahead.X, ahead.Z)
+	-- Focus on the ground point the camera looked at (where its ray meets y = 0, or the officer).
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		focus = Vector2.new(root.Position.X, root.Position.Z)
+	end
+	height = MIN_H + 20
+	clampFocus()
+	blendFrom, blendT = cf, 0
+	returning = false
+	overhead = true
+end
+
+-- Back to the chase camera: ease down behind the officer first, then let Roblox's camera take over.
+local function leaveOverhead()
+	if not overhead or returning then
+		return
+	end
+	returning = true
+	blendFrom, blendT = workspace.CurrentCamera.CFrame, 0
+end
+
+-- The camera frame for the overhead state (and its tilt from the height).
+local function overheadFrame(): CFrame
+	local tilt = math.rad(MIN_TILT + (MAX_TILT - MIN_TILT) * (height - MIN_H) / (MAX_H - MIN_H))
+	local back = height / math.tan(tilt)
+	local fx, fz = math.sin(yaw), math.cos(yaw)
+	local target = Vector3.new(focus.X, 0, focus.Y)
+	local eye = target - Vector3.new(fx, 0, fz) * back + Vector3.new(0, height, 0)
+	return CFrame.lookAt(eye, target)
+end
+
+-- Where the chase camera will sit when it takes over again: behind the officer at its limit.
+local function chaseFrame(): CFrame?
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	local fx, fz = math.sin(yaw), math.cos(yaw)
+	local at = root.Position + Vector3.new(0, 2, 0)
+	local eye = at - Vector3.new(fx, 0, fz) * CHASE_MAX * 0.9 + Vector3.new(0, CHASE_MAX * 0.45, 0)
+	return CFrame.lookAt(eye, at)
+end
+
+-- How far Roblox's chase camera is from the officer now (studs), or nil when not chasing.
+local function chaseDistance(): number?
+	local camera = workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	local head = character and character:FindFirstChild("Head")
+	if not following or head == nil or not head:IsA("BasePart") then
+		return nil
+	end
+	return (camera.CFrame.Position - head.Position).Magnitude
+end
+
+-- One wheel notch (or pinch step): out > 0. Hands over between the cameras at their limits.
+local function zoomNotch(out: number)
+	if following then
+		local d = chaseDistance()
+		if out > 0 and d and d >= CHASE_MAX - 3 then
+			enterOverhead()
+		end
+		return -- otherwise Roblox's own camera zooms
+	end
+	if overhead and not returning then
+		if out < 0 and height <= MIN_H + 0.5 then
+			leaveOverhead()
+			return
+		end
+		zoomBy(1 + out * ZOOM_STEP)
+	end
+end
+
 -- Pan in screen terms: x to the right, y forward, in studs.
 local function panBy(dx: number, dy: number)
 	local fx, fz = math.sin(yaw), math.cos(yaw)
@@ -153,9 +278,11 @@ local function chase(): boolean
 		if cameraContext then
 			cameraContext.Enabled = not want
 		end
+		setWalking(want or humanoid == nil)
 		if want then
 			camera.CameraType = Enum.CameraType.Custom
 			camera.CameraSubject = humanoid
+			Players.LocalPlayer.CameraMaxZoomDistance = CHASE_MAX
 		else
 			-- Back to the command camera, over where the officer stands.
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -186,27 +313,43 @@ function CameraController.update(dt: number)
 		yaw += l.X * ROTATE_SPEED * dt
 		zoomBy(1 - l.Y * dt)
 	end
-	local tilt = math.rad(MIN_TILT + (MAX_TILT - MIN_TILT) * (height - MIN_H) / (MAX_H - MIN_H))
-	local back = height / math.tan(tilt)
-	local fx, fz = math.sin(yaw), math.cos(yaw)
-	local target = Vector3.new(focus.X, 0, focus.Y)
-	local eye = target - Vector3.new(fx, 0, fz) * back + Vector3.new(0, height, 0)
+	local frame = overheadFrame()
+	if returning then
+		frame = chaseFrame() or frame
+	end
+	if blendFrom and blendT < 1 then
+		blendT = math.min(1, blendT + dt / BLEND)
+		local u = blendT * blendT * (3 - 2 * blendT) -- ease in and out
+		frame = (blendFrom :: CFrame):Lerp(frame, u)
+		if blendT >= 1 then
+			blendFrom = nil
+			if returning then
+				-- Down behind the officer: Roblox's camera takes over from here.
+				returning = false
+				overhead = false
+			end
+		end
+	end
 	-- Studio checks can pin the view with two LocalPlayer attributes (CameraEye, CameraTarget).
 	local player = Players.LocalPlayer
 	local pinnedEye, pinnedTarget = player:GetAttribute("CameraEye"), player:GetAttribute("CameraTarget")
 	if typeof(pinnedEye) == "Vector3" and typeof(pinnedTarget) == "Vector3" then
-		eye, target = pinnedEye, pinnedTarget
+		frame = CFrame.lookAt(pinnedEye, pinnedTarget)
 	end
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(eye, target)
+	camera.CFrame = frame
 end
 
 function CameraController.init(_controllers: { [string]: any }) end
 
--- Overhead camera on or off (V).
+-- Overhead camera on or off (V): the same eased hand-over as zooming.
 function CameraController.toggleOverhead()
-	overhead = not overhead
+	if overhead then
+		leaveOverhead()
+	else
+		enterOverhead()
+	end
 end
 
 function CameraController.isOverhead(): boolean
@@ -220,9 +363,27 @@ function CameraController.start()
 			CameraController.toggleOverhead()
 		end
 	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if not processed and input.UserInputType == Enum.UserInputType.MouseButton2 then
+			turning = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			turning = false
+		end
+	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
-		if not processed and input.UserInputType == Enum.UserInputType.MouseWheel then
-			zoomBy(1 - input.Position.Z * ZOOM_STEP)
+		if processed then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseWheel then
+			if CameraController.wheelLocked then
+				return -- a drag is laying out a line: the wheel sets its spacing (InputController)
+			end
+			zoomNotch(-input.Position.Z)
+		elseif input.UserInputType == Enum.UserInputType.MouseMovement and turning and overhead then
+			yaw -= input.Delta.X * 0.005
 		end
 	end)
 	local lastPan: Vector2? = nil
@@ -251,8 +412,17 @@ function CameraController.start()
 			if state == Enum.UserInputState.Begin then
 				lastScale = 1
 			end
-			zoomBy(lastScale / math.max(scale, 0.01))
+			local step = lastScale / math.max(scale, 0.01)
 			lastScale = scale
+			if following then
+				if step > 1.02 then
+					zoomNotch(1) -- pinching out at Roblox's limit hands over to the eagle view
+				end
+			elseif overhead and not returning and step < 1 and height <= MIN_H + 0.5 then
+				leaveOverhead()
+			else
+				zoomBy(step)
+			end
 		end
 	)
 	local lastRot = 0
