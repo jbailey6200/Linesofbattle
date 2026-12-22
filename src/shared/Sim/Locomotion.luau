@@ -39,6 +39,8 @@ export type State = {
 	walkFacing: boolean, -- this trip is long enough to face the way he walks
 	phase: number, -- walk cycle phase, 0..1, advanced by distance walked
 	trip: number, -- studs walked since he last stood still
+	path: { { x: number, z: number } }?, -- Steer: waypoints round an obstacle while unstuck
+	stuck: number?, -- Steer: seconds far off his goal without getting closer
 }
 
 export type Gait = "idle" | "walk" | "jog"

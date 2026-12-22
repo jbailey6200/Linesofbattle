@@ -17,6 +17,7 @@
 local Formations = require("./Formations")
 local Locomotion = require("./Locomotion")
 local RegimentSim = require("./RegimentSim")
+local Steer = require("./Steer")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
@@ -49,13 +50,14 @@ end
 	Steps every living man of `r` by dt toward his spot. `speed` is the regiment's own marching speed
 	(Movement.speed). Men of the dead are dropped.
 ]]
-function Men.step(r: Regiment, dt: number, speed: number)
+function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 	local spots = RegimentSim.worldPositions(r)
 	local men = r.men
 	if men == nil then
 		local fresh: { [number]: Locomotion.State } = {}
 		for slot, p in spots do
-			fresh[slot] = Locomotion.new(p.x, p.z, r.facing)
+			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
+			fresh[slot] = Locomotion.new(x, z, r.facing)
 		end
 		r.men = fresh
 		return
@@ -67,10 +69,15 @@ function Men.step(r: Regiment, dt: number, speed: number)
 		if p == nil then
 			men[slot] = nil
 		elseif s == nil or math.abs(s.x - p.x) + math.abs(s.z - p.z) > Men.SNAP * 2 then
-			men[slot] = Locomotion.new(p.x, p.z, r.facing)
+			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
+			men[slot] = Locomotion.new(x, z, r.facing)
 		else
 			local delay = Men.hash01(r.id, slot, 0) * Men.MAX_DELAY
-			Locomotion.step(s, p.x, p.z, r.facing, dt, cap, delay)
+			if world then
+				Steer.step(world, s, p.x, p.z, r.facing, dt, cap, delay)
+			else
+				Locomotion.step(s, p.x, p.z, r.facing, dt, cap, delay)
+			end
 		end
 	end
 	for _ = 1, Men.PASSES do
@@ -126,6 +133,15 @@ function Men.step(r: Regiment, dt: number, speed: number)
 						end
 					end
 				end
+			end
+		end
+	end
+	-- The push never leaves a man inside a tree or a wall.
+	if world and (#world.obstacles > 0 or world.grid ~= nil) then
+		for slot = 1, #r.alive do
+			local m = men[slot]
+			if m and Steer.blocked(world, m.x, m.z) then
+				m.x, m.z = Steer.freeNear(world, m.x, m.z)
 			end
 		end
 	end

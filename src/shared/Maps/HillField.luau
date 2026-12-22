@@ -29,6 +29,15 @@ HillField.TREES = table.freeze({
 	{ x = 30, z = 360, s = 1.0 },
 })
 
+-- The tree trunks as round obstacles men walk round (Steer, item 11): a trunk is 2.2 × s wide.
+function HillField.obstacles(): { { x: number, z: number, r: number } }
+	local out = {}
+	for _, t in HillField.TREES do
+		table.insert(out, { x = t.x, z = t.z, r = 1.1 * t.s })
+	end
+	return out
+end
+
 -- Ground height (studs) at world (x, z): the hill plus a gentle roll, 0 at the battle's middle.
 function HillField.height(x: number, z: number): number
 	local h = HillField.HILL

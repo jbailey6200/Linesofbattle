@@ -2,7 +2,7 @@
 --[[
 	mentime (stage 2 item 11): what the per-man walk (Sim/Men) costs the server.
 	  lune run tools/mentime [ticks = 600]
-	16 regiments, 8 a side, two lines 120 studs apart that march at each other and fight under the
+	16 regiments, 8 a side, two lines 120 studs apart among two dozen trees, that march at each other and fight under the
 	real Balance and AI, at 25, 40, 60 and 80 men each. Prints the mean and worst Battle.step time
 	with the men off and on.
 ]]
@@ -15,6 +15,12 @@ local Battle = require("../src/shared/Sim/Battle")
 local Men = require("../src/shared/Sim/Men")
 
 local TICKS = tonumber(process.args[1]) or 600
+
+-- Two dozen trees scattered over the ground between and around the lines.
+local TREES = {}
+for i = 0, 23 do
+	table.insert(TREES, { x = (i % 8 - 3.5) * 90 + (i * 37) % 23, z = -20 + (i // 8) * 70 + (i * 17) % 11, r = 1.2 })
+end
 
 local function regiments(size: number): { any }
 	local out = {}
@@ -34,6 +40,7 @@ local function time(size: number, men: boolean): (number, number, number)
 		balance = Balance :: any,
 		regiments = regiments(size),
 		ai = AIPlanner.hook(planners),
+		obstacles = TREES, -- men walk round them (Steer)
 	})
 	local total, worst = 0, 0
 	for _ = 1, TICKS do

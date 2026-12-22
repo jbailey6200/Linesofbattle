@@ -65,6 +65,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		regiments = regiments :: any,
 		ai = ai,
 		grid = grid,
+		obstacles = HillField.obstacles(), -- men walk round the trees (item 11)
 	})
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)

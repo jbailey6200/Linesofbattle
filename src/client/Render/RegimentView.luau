@@ -13,9 +13,13 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
+local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
+
+-- What the drawn men walk round: the field's tree trunks, as the server's Sim has them.
+local WORLD = Steer.world(HillField.obstacles())
 
 local RegimentView = {}
 
@@ -311,7 +315,8 @@ function RegimentView.update(
 			-- After a loss each man closes up at his own moment, 0.5 to 2 s later; otherwise a
 			-- small stagger as the line steps off.
 			local delay = if now - view.closingAt < 0.3 then 0.5 + u * 1.5 else u * 0.3
-			speed = Locomotion.step(st, at.X, at.Z, facing + lean, dt, cap, delay)
+			-- Round trees the same way the Sim's men go (Steer, item 11).
+			speed = Steer.step(WORLD, st, at.X, at.Z, facing + lean, dt, cap, delay)
 			local pos = Vector3.new(st.x, TORSO_Y + HillField.height(st.x, st.z), st.z)
 			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(st.yaw), 0, math.cos(st.yaw)))
 			view.drawn[i] = cf

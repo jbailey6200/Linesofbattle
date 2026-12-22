@@ -121,6 +121,7 @@ export type BattleState = {
 	events: { Event },
 	balance: Balance,
 	grid: any?, -- Grid.Grid (kept loose here; Grid.luau has the type)
+	steer: any?, -- Steer.World: what men walk round (item 11)
 	clouds: { any }, -- Smoke.Cloud
 	weather: { windX: number, windZ: number, shortSmoke: boolean }?,
 	spawns: { [number]: { x: number, z: number } }?, -- per side; routers run there (7B.12)

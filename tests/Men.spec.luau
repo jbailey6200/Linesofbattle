@@ -2,7 +2,9 @@
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("./lib/Fixtures")
 local Men = require("../src/shared/Sim/Men")
+local Grid = require("../src/shared/Sim/Grid")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local Steer = require("../src/shared/Sim/Steer")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
@@ -87,6 +89,74 @@ return function(t: TestKit.Kit)
 					t.expect(d > 0.3).toBe(true)
 				end
 			end
+		end)
+
+		-- Every tick, nobody stands inside anything; at the end everyone is on (or beside) his spot.
+		local function walkThrough(s: any, ticks: number): number
+			local r = s.regiments[1]
+			local inside = 0
+			for _ = 1, ticks do
+				Battle.step(s)
+				for _, p in Men.positions(r) do
+					if Steer.blocked(s.steer, p.x, p.z) then
+						inside += 1
+					end
+				end
+			end
+			return inside
+		end
+
+		t.it("item 11: a line marching through a tree goes round it, nobody inside, all arrive", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = { line(1, 1, 0, 0, 0) },
+				obstacles = { { x = 1, z = 20, r = 1.3 }, { x = -11, z = 24, r = 1.3 } },
+			})
+			run(s, 2)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 45, facing = 0 })
+			local inside = walkThrough(s, 200)
+			t.expect(inside).toBe(0)
+			local r = s.regiments[1]
+			t.expect(r.move).toBe(nil)
+			local mean, most = Men.drift(r)
+			t.expect(mean).toBeLessThan(0.05)
+			t.expect(most).toBeLessThan(0.5)
+		end)
+
+		t.it("item 11: a man whose spot is in a tree stands beside it", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = { line(1, 1, 0, 0, 0) },
+				obstacles = { { x = 1.25, z = 30, r = 1.3 } }, -- on a front-rank spot at z 30
+			})
+			run(s, 2)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 30, facing = 0 })
+			t.expect(walkThrough(s, 200)).toBe(0)
+			local _, most = Men.drift(s.regiments[1])
+			t.expect(most > 0.5).toBe(true) -- one man is beside his spot, not in the tree
+			t.expect(most < 4).toBe(true)
+		end)
+
+		t.it("item 11: through a gap in a wall, nobody walks through the wall, all arrive", function()
+			local grid = Grid.new(20, 20, 10, -100, -100)
+			-- A wall of buildings across z = 30..40, with a 20-stud gap at x = -10..10.
+			for i = 0, 19 do
+				local x = -100 + i * 10 + 5
+				if math.abs(x) > 10 then
+					local ci, cj = Grid.cellAt(grid, x, 35)
+					Grid.setCell(grid, ci :: number, cj :: number, "building")
+				end
+			end
+			local s = Battle.new({ seed = 1, balance = B, regiments = { line(1, 1, 0, 0, 0) }, grid = grid })
+			run(s, 2)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 70, facing = 0 })
+			t.expect(walkThrough(s, 600)).toBe(0)
+			local r = s.regiments[1]
+			t.expect(r.move).toBe(nil)
+			local mean = Men.drift(r)
+			t.expect(mean).toBeLessThan(0.5)
 		end)
 
 		t.it("is deterministic: the same battle gives the same men", function()

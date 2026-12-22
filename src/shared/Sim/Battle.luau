@@ -18,6 +18,7 @@ local Morale = require("./Morale")
 local Melee = require("./Melee")
 local Men = require("./Men")
 local Movement = require("./Movement")
+local Steer = require("./Steer")
 local Orders = require("./Orders")
 local RegimentSim = require("./RegimentSim")
 local Routing = require("./Routing")
@@ -36,6 +37,7 @@ export type Config = {
 	balance: Balance,
 	regiments: { RegimentSim.Spec },
 	grid: any?, -- Grid.Grid; nil = flat open ground
+	obstacles: { Steer.Obstacle }?, -- round things men walk round (tree trunks), item 11
 	weather: Smoke.Weather?,
 	spawns: { [number]: { x: number, z: number } }?,
 	ai: ((state: BattleState) -> ())?,
@@ -70,6 +72,7 @@ function Battle.new(config: Config): BattleState
 		deploying = false,
 		spawns = config.spawns,
 		ai = config.ai,
+		steer = Steer.world(config.obstacles, config.grid),
 	}
 	return state
 end
@@ -220,7 +223,7 @@ local function stepMen(state: BattleState, dt: number)
 		return
 	end
 	for _, r in state.regiments do
-		Men.step(r, dt, Movement.speed(r, state.balance))
+		Men.step(r, dt, Movement.speed(r, state.balance), state.steer)
 	end
 end
 
