@@ -10,6 +10,8 @@
 	  tick with Battle.setFollowPoint; it re-plans at most once a second. Any other movement order
 	  ends it.
 	- Halt also recalls a charge or a pursuit and clears the waypoints.
+	- Locked into a charge (item 19): orders wait (the last is given when the lock ends); a move
+	  away from the fight goes ahead after 3 s of fighting.
 ]]
 
 local Charge = require("./Charge")
@@ -113,7 +115,28 @@ function Orders.withdraw(state: BattleState, r: Regiment, applyHits: Melee.Apply
 	r.withdrawing = true
 end
 
+-- Locked into a charge (item 19): orders wait, except falling back away from the fight once it
+-- has lasted pullBackAfter seconds. Returns true if the order goes ahead now.
+function Orders.allowedWhileLocked(state: BattleState, r: Regiment, order: Order): boolean
+	if r.lockedSince == nil then
+		return true
+	end
+	if order.kind == "Move" then
+		local fighting = r.fightingSince
+		return fighting ~= nil
+			and state.time - fighting >= state.balance.charge.pullBackAfter
+			and Orders.awayFromContact(state, r, order.x, order.z)
+	end
+	return false
+end
+
 local function apply(state: BattleState, r: Regiment, order: Order, applyHits: Melee.ApplyHits)
+	if not Orders.allowedWhileLocked(state, r, order) then
+		r.heldOrder = order -- the last one given waits for the lock to end
+		local held: SimTypes.Event = { kind = "Charge", regiment = r.id, target = 0, what = "held" }
+		table.insert(state.events, held)
+		return
+	end
 	if order.kind == "Move" then
 		r.following = false
 		if r.charge then

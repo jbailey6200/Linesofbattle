@@ -16,6 +16,16 @@
 	- Pursuit: when cavalry's target breaks, it chases the routers for 6 s killing at melee ×2, then
 	  stops, disordered for 5 s. "Halt" recalls it early.
 	Any charge contact leaves both sides disordered for 3 s.
+
+	Lock distance (item 19, Dec 22; replaces the 6 s / 4 s run limits and the start-of-charge reaction
+	volley): a charge may start when the nearest enemy man is within reach (infantry 60, cavalry 120
+	studs from the charger's front). It runs at the target. Once the gap closes to the lock distance
+	(infantry 30, cavalry 45) both regiments are locked: the target stops where it is and its foot
+	rushes in to meet the charge, the target fires a point-blank volley if loaded, and the two will
+	fight hand to hand. Orders wait while locked (the last one is kept and given when the lock ends);
+	falling back works only after 3 s of fighting. If the target keeps outside the lock distance, the
+	charge misses: it stops after 120 studs run (cavalry 240) or when the men's wind is spent, and
+	re-forms (disordered a few seconds).
 ]]
 
 local Arcs = require("./Arcs")
@@ -48,6 +58,64 @@ local function event(state: BattleState, r: Regiment, target: number, what: stri
 	table.insert(state.events, e)
 end
 
+-- The gap a charge closes: from the charger's front centre to the target's nearest man (and where
+-- he stands: the charge runs at him, straight at the part of the line in front of it, rather than
+-- swinging a wide line round toward the target's middle).
+function Charge.gap(r: Regiment, target: Regiment): (number, number, number)
+	local best, bx, bz = math.huge, target.x, target.z
+	for _, p in RegimentSim.worldPositions(target) do
+		local d = RegimentSim.distance(r.x, r.z, p.x, p.z)
+		if d < best then
+			best, bx, bz = d, p.x, p.z
+		end
+	end
+	return best, bx, bz
+end
+
+-- Reach and lock distance for a charger's role.
+function Charge.distances(r: Regiment, balance: SimTypes.Balance): (number, number)
+	local c = balance.charge
+	if r.role == "Cavalry" then
+		return c.cavalryRange, c.cavalryLock
+	end
+	return c.infantryRange, c.infantryLock
+end
+
+-- May r charge target now? Returns ok and, if not, why: "busy", "tooFar", "tooClose", "hidden",
+-- "invalid" (for the HUD's lit or dimmed Charge button and the AI).
+function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (boolean, string?)
+	local c = state.balance.charge
+	if r.role == "Artillery" or r.moraleState == "Broken" or r.moraleState == "Spent" or r.strength <= 0 then
+		return false, "invalid"
+	end
+	if r.formation == "Square" or r.formingTo ~= nil then
+		return false, "busy"
+	end
+	if
+		r.charge ~= nil
+		or r.lockedSince ~= nil
+		or state.inMelee[r.id]
+		or state.time - (r.chargeStartedAt or -math.huge) < c.cooldown
+	then
+		return false, "busy"
+	end
+	if target == nil or target.side == r.side or not Targeting.canBeTargeted(target) then
+		return false, "invalid"
+	end
+	local reach = Charge.distances(r, state.balance)
+	local gap = Charge.gap(r, target)
+	if gap > reach then
+		return false, "tooFar"
+	end
+	if r.role == "Cavalry" and gap < c.cavalryMinRunup then
+		return false, "tooClose"
+	end
+	if Targeting.sight(state, r, target) == "blocked" then
+		return false, "hidden"
+	end
+	return true, nil
+end
+
 local function finish(r: Regiment)
 	r.charge = nil
 	r.charging = false
@@ -60,69 +128,148 @@ end
 
 -- Starts a charge at targetId (or the nearest enemy in the arc). Returns false if not allowed.
 function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyHits: Melee.ApplyHits): boolean
-	local balance, c = state.balance, state.balance.charge
-	if r.role == "Artillery" or r.moraleState == "Broken" or r.moraleState == "Spent" or r.strength <= 0 then
-		return false
-	end
-	if r.formation == "Square" or r.formingTo ~= nil then
-		return false -- no charge from a square, nor while changing formation (7B.19)
-	end
-	-- One charge at a time: not while charging or in contact, and not again within the cooldown
-	-- (repeated orders re-ran the impact and the run limit).
-	if r.charge ~= nil or state.inMelee[r.id] or state.time - (r.chargeStartedAt or -math.huge) < c.cooldown then
-		event(state, r, targetId or 0, "refused")
-		return false
-	end
-	local cavalry = r.role == "Cavalry"
-	local range = if cavalry then c.cavalryRange else c.infantryRange
+	local balance = state.balance
+	local reach = Charge.distances(r, balance)
 	local target = byId(state, targetId)
-	if target == nil then
-		target = Targeting.nearest(state, r, range, function(px: number, pz: number): boolean
-			return Arcs.inArc(r, px, pz, balance)
-		end)
+	if target == nil and r.role ~= "Artillery" then
+		local best: Regiment? = nil
+		local bestGap = math.huge
+		for _, e in state.regiments do
+			if e.side ~= r.side and Targeting.canBeTargeted(e) then
+				local cx, cz = RegimentSim.center(e)
+				if Arcs.inArc(r, cx, cz, balance) then
+					local g = Charge.gap(r, e)
+					if g <= reach and g < bestGap then
+						best, bestGap = e, g
+					end
+				end
+			end
+		end
+		target = best
 	end
-	if target == nil or target.side == r.side or not Targeting.canBeTargeted(target) then
+	local ok = Charge.check(state, r, target)
+	if not ok then
 		event(state, r, if target then target.id else 0, "refused")
 		return false
 	end
-	local cx, cz = RegimentSim.center(target)
-	local d = RegimentSim.distance(r.x, r.z, cx, cz)
-	local visible = Targeting.sight(state, r, target) ~= "blocked"
-	if d > range or not visible or (cavalry and d < c.cavalryMinRunup) then
-		event(state, r, target.id, "refused")
-		return false
-	end
+	local t = target :: Regiment
 	Movement.halt(r)
 	table.clear(r.waypoints)
 	r.following = false
-	r.charge = { targetId = target.id, phase = "Run", startedAt = state.time, startX = r.x, startZ = r.z, runup = 0 }
+	r.charge = { targetId = t.id, phase = "Run", startedAt = state.time, startX = r.x, startZ = r.z, runup = 0 }
 	r.charging = true
-	r.chargeTargetId = target.id
+	r.chargeTargetId = t.id
 	r.chargeStartedAt = state.time
-	event(state, r, target.id, "start")
-
-	-- The target's point-blank reaction volley against an infantry charge.
-	local canReact = not cavalry
-		and target.role ~= "Cavalry"
-		and target.role ~= "Artillery"
-		and target.reload <= 0
-		and not target.holdFire
-		and target.moraleState ~= "Broken"
-	if canReact then
-		local result = Combat.volley(target, r, state.rng, balance, { offense = c.reactionAim })
-		local dx, dz = (r.x - cx) / math.max(d, 1e-6), (r.z - cz) / math.max(d, 1e-6)
-		local kills =
-			applyHits(state, target, r, result.victims, { kills = #result.victims, band = result.band }, dx, dz)
-		Fire.record(state, target, r, kills, result.shooters, result.band)
-		target.reload = balance.weapons[target.weapon].reload * target.stats.reload
-	end
+	event(state, r, t.id, "start")
 	-- Countercharge.
-	if cavalry and target.role == "Cavalry" and target.autoCountercharge and target.charge == nil then
-		if d >= c.counterchargeRoom then
-			Charge.start(state, target, r.id, applyHits)
+	local cavalry = r.role == "Cavalry"
+	local c = balance.charge
+	if cavalry and t.role == "Cavalry" and t.autoCountercharge and t.charge == nil then
+		local cx, cz = RegimentSim.center(t)
+		if RegimentSim.distance(r.x, r.z, cx, cz) >= c.counterchargeRoom then
+			Charge.start(state, t, r.id, applyHits)
 		end
 	end
 	return true
+end
+
+-- The gap has closed to the lock distance: both regiments are committed (item 19).
+local function lock(state: BattleState, r: Regiment, target: Regiment, applyHits: Melee.ApplyHits)
+	local balance, c = state.balance, state.balance.charge
+	local charge = r.charge :: SimTypes.ChargeState
+	charge.locked = true
+	charge.lockedAt = state.time
+	event(state, r, target.id, "locked")
+	-- The target stops where it is (a charge of its own at someone else is given up).
+	Movement.halt(target)
+	table.clear(target.waypoints)
+	target.following = false
+	if target.charge and target.charge.targetId ~= r.id then
+		finish(target)
+	end
+	-- Its point-blank volley, if loaded (not into cavalry bouncing off a square: the square fires then).
+	local canReact = target.role ~= "Cavalry"
+		and target.role ~= "Artillery"
+		and not (r.role == "Cavalry" and target.formation == "Square")
+		and target.reload <= 0
+		and not target.holdFire
+		and target.moraleState ~= "Broken"
+		and not state.inMelee[target.id]
+	if canReact then
+		local cx, cz = RegimentSim.center(target)
+		local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
+		local result = Combat.volley(target, r, state.rng, balance, { offense = c.reactionAim })
+		local kills = applyHits(
+			state,
+			target,
+			r,
+			result.victims,
+			{ kills = #result.victims, band = result.band },
+			(r.x - cx) / d,
+			(r.z - cz) / d
+		)
+		Fire.record(state, target, r, kills, result.shooters, result.band)
+		target.reload = balance.weapons[target.weapon].reload * target.stats.reload
+	end
+end
+
+-- Who is locked now: chargers with a locked charge and their targets. Starts and ends locks, and
+-- gives the order held during a lock once it ends.
+local function updateLocks(state: BattleState)
+	local locked: { [number]: boolean } = {}
+	for _, r in state.regiments do
+		local charge = r.charge
+		if charge and charge.locked then
+			locked[r.id] = true
+			locked[charge.targetId] = true
+		end
+	end
+	for _, r in state.regiments do
+		if locked[r.id] then
+			if r.lockedSince == nil then
+				r.lockedSince = state.time
+			end
+			if r.fightingSince == nil and state.inMelee[r.id] then
+				r.fightingSince = state.time
+			end
+		elseif r.lockedSince ~= nil then
+			r.lockedSince = nil
+			r.fightingSince = nil
+			local held = r.heldOrder
+			r.heldOrder = nil
+			if held and RegimentSim.isAlive(r) then
+				table.insert(state.orders, { regimentId = r.id, kind = held.kind, order = held })
+			end
+		end
+	end
+end
+
+-- A locked target's foot rushes in to meet the charge (item 19).
+local function rushIn(state: BattleState, dt: number)
+	local c = state.balance.charge
+	for _, r in state.regiments do
+		local charge = r.charge
+		if charge and charge.locked and charge.phase == "Run" then
+			local target = byId(state, charge.targetId)
+			if
+				target
+				and (target.role == "Line" or target.role == "Light")
+				and target.formation ~= "Square"
+				and target.charge == nil
+				and not state.inMelee[target.id]
+				and target.moraleState ~= "Broken"
+			then
+				local h = RegimentSim.headingTo(target.x, target.z, r.x, r.z)
+				local diff = RegimentSim.angleDiff(h, target.facing)
+				if math.abs(diff) < math.rad(60) then -- only if it faces the charge
+					local fx, fz = RegimentSim.forward(h)
+					target.x += fx * c.rushSpeed * dt
+					target.z += fz * c.rushSpeed * dt
+					target.marching = true
+				end
+			end
+		end
+	end
 end
 
 local function braces(target: Regiment, band: SimTypes.Band, state: BattleState): boolean
@@ -206,6 +353,8 @@ end
 
 function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 	local balance, c = state.balance, state.balance.charge
+	updateLocks(state)
+	rushIn(state, dt)
 	-- A regiment stays braced while cavalry that hit it is still in melee with it.
 	for _, r in state.regiments do
 		if r.braced then
@@ -236,8 +385,15 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 			local speed = if cavalry then c.cavalrySpeed else c.infantrySpeed
 			local cx, cz = RegimentSim.center(target)
 			if charge.phase == "Run" then
-				local maxRun = if cavalry then c.cavalryMaxRun else c.infantryMaxRun
-				if not cavalry and r.moraleState == "Shaken" then
+				local _, lockAt = Charge.distances(r, balance)
+				local gap, ax, az = Charge.gap(r, target)
+				if not charge.locked and gap <= lockAt then
+					lock(state, r, target, applyHits)
+				end
+				-- Out of wind: the run lasts at most maxRun seconds, longer for fitter men.
+				local maxRun = (if cavalry then c.cavalryMaxRun else c.infantryMaxRun) / r.stats.stamina
+				local maxStuds = if cavalry then c.cavalryMaxRunStuds else c.infantryMaxRunStuds
+				if not charge.locked and not cavalry and r.moraleState == "Shaken" then
 					local h = RegimentSim.headingTo(cx, cz, r.x, r.z)
 					local fx, fz = RegimentSim.forward(h)
 					finish(r)
@@ -245,11 +401,13 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					event(state, r, target.id, "faltered")
 				elseif Melee.inContact(r, target, balance) then
 					impact(state, r, target, speed, applyHits)
-				elseif state.time - charge.startedAt > maxRun then
+				elseif not charge.locked and (charge.runup >= maxStuds or state.time - charge.startedAt > maxRun) then
+					-- Missed: the target kept out of reach. It stops and re-forms.
 					finish(r)
-					event(state, r, target.id, "end")
+					Disorder.set(r, state.time, c.missDisorder)
+					event(state, r, target.id, "missed")
 				else
-					local h = RegimentSim.headingTo(r.x, r.z, cx, cz)
+					local h = RegimentSim.headingTo(r.x, r.z, ax, az)
 					local fx, fz = RegimentSim.forward(h)
 					r.facing = h
 					r.x += fx * speed * dt

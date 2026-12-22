@@ -160,20 +160,29 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Infantry charge (7B.10)", function()
-		t.it("draws a reaction volley from a loaded target that isn't holding fire", function()
-			local function charger(): Spec
-				return { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0, holdFire = true } :: any
+		t.it("draws a point-blank volley at lock-in from a loaded target that isn't holding fire", function()
+			local function lockIn(holdFire: boolean): (any, { [string]: number })
+				local s = battle({
+					{ id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0, holdFire = true } :: any,
+					lineAt(50, math.pi),
+				})
+				local target = Battle.regiment(s, 2) :: any
+				target.reload = 999 -- unloaded on the way in: no ordinary volley
+				target.holdFire = holdFire
+				Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+				run(s, 1)
+				t.expect(losses(s, 1)).toBe(0) -- nothing at the start of the charge
+				run(s, 40, function(st: any): boolean
+					return (Battle.regiment(st, 1) :: any).z >= 50 - B.charge.infantryLock - 2
+				end)
+				target.reload = 0 -- loaded just before the gap closes
+				return s, run(s, 3)
 			end
-			local open = battle({ charger(), lineAt(50, math.pi) });
-			(Battle.regiment(open, 2) :: any).reload = 0;
-			(Battle.regiment(open, 2) :: any).holdFire = false
-			Battle.order(open, 1, { kind = "Charge", targetId = 2 })
-			run(open, 1)
+			local open, seen = lockIn(false)
+			t.expect(seen.locked).toBe(1)
 			t.expect(losses(open, 1)).toBeGreaterThan(0)
-			local held = battle({ charger(), lineAt(50, math.pi) });
-			(Battle.regiment(held, 2) :: any).holdFire = true
-			Battle.order(held, 1, { kind = "Charge", targetId = 2 })
-			run(held, 1)
+			t.expect((Battle.regiment(open, 2) :: any).reload).toBeGreaterThan(0)
+			local held = lockIn(true)
 			t.expect(losses(held, 1)).toBe(0)
 		end)
 
@@ -266,6 +275,144 @@ return function(t: TestKit.Kit)
 			r.lastUnderFireAt = 0
 			run(s, 10)
 			t.expect(r.z).toBeNear(-11, 1)
+		end)
+	end)
+
+	t.describe("Lock distance (item 19)", function()
+		local function infantry(z: number): Spec
+			return { id = 1, side = 1, strength = 80, x = 0, z = z, facing = 0, holdFire = true } :: any
+		end
+		local function quiet(s: any)
+			for _, r in s.regiments do
+				r.holdFire = true
+			end
+		end
+
+		t.it("misses an enemy marching away outside the lock distance, stops and re-forms", function()
+			local s = battle({ infantry(0), lineAt(55, 0) }) -- the target faces away
+			quiet(s)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			Battle.order(s, 2, { kind = "Move", x = 0, z = 400, facing = 0 })
+			local seen = run(s, 200, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).charge == nil
+			end)
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(seen.missed).toBe(1)
+			t.expect(seen.locked).toBe(nil)
+			t.expect(seen.impact).toBe(nil)
+			t.expect(r.z <= B.charge.infantryMaxRunStuds + 1).toBe(true)
+			t.expect(Disorder.active(r, s.time)).toBe(true)
+			t.expect(r.lockedSince).toBe(nil)
+		end)
+
+		t.it("inside the lock distance both are committed: the target stops and they fight", function()
+			local s = battle({ infantry(0), lineAt(45, math.pi) })
+			quiet(s)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 15) -- locked by now (45 - 30 = 15 studs at 14 studs/s)
+			local target = Battle.regiment(s, 2) :: any
+			t.expect(target.lockedSince ~= nil).toBe(true)
+			-- Ordered away while locked and not yet fighting: the order waits.
+			Battle.order(s, 2, { kind = "Move", x = 0, z = 200, facing = math.pi })
+			run(s, 1)
+			t.expect(target.move).toBe(nil)
+			t.expect(target.heldOrder ~= nil).toBe(true)
+			local seen = run(s, 40, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).charge.contactAt ~= nil
+			end)
+			t.expect(seen.impact).toBe(1)
+		end)
+
+		t.it("orders spammed while locked wait; falling back works after 3 s of fighting", function()
+			local s = battle({ infantry(0), lineAt(40, math.pi) })
+			quiet(s)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 60, function(st: any): boolean
+				return st.inMelee[1] == true
+			end)
+			local r = Battle.regiment(s, 1) :: any
+			local start = s.time
+			local moved = false
+			for i = 1, 25 do -- 2.5 s of fighting, an order every tick
+				Battle.order(s, 1, if i % 2 == 0 then { kind = "Halt" } else { kind = "Move", x = 0, z = -100 })
+				Battle.order(s, 1, { kind = "Formation", formation = "Column" })
+				run(s, 1)
+				moved = moved or r.withdrawing == true
+			end
+			t.expect(moved).toBe(false)
+			t.expect(r.formingTo).toBe(nil)
+			t.expect(r.charge ~= nil).toBe(true)
+			run(s, math.ceil((start + B.charge.pullBackAfter - s.time) / B.tickSeconds) + 3)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = -100 })
+			run(s, 1)
+			t.expect(r.withdrawing).toBe(true)
+			t.expect(r.charge).toBe(nil)
+		end)
+
+		t.it("two regiments charging one target: both lock, and it fires once", function()
+			local s = battle({
+				{ id = 1, side = 1, strength = 40, x = -50, z = 0, facing = 0, holdFire = true } :: any,
+				{ id = 3, side = 1, strength = 40, x = 50, z = 0, facing = 0, holdFire = true } :: any,
+				lineAt(45, math.pi),
+			})
+			local target = Battle.regiment(s, 2) :: any
+			target.reload = 999
+			target.holdFacing = true -- (turning, a 200-stud line swings one end into the nearer charger)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			Battle.order(s, 3, { kind = "Charge", targetId = 2 })
+			local seen = run(s, 5)
+			target.reload = 0
+			for k, v in
+				run(s, 40, function(st: any): boolean
+					return st.inMelee[2] == true
+				end)
+			do
+				seen[k] = (seen[k] or 0) + v
+			end
+			t.expect(seen.locked).toBe(2)
+			local volleys = 0
+			for _, side in { 1, 3 } do
+				if losses(s, side) > 0 then
+					volleys += 1
+				end
+			end
+			t.expect(volleys).toBe(1)
+		end)
+
+		t.it("ends the lock when the target is wiped out, and gives the held order", function()
+			local s = battle({ infantry(0), lineAt(40, math.pi) })
+			quiet(s)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 30, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).lockedSince ~= nil
+			end)
+			Battle.order(s, 1, { kind = "Formation", formation = "Column" })
+			run(s, 1)
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(r.heldOrder ~= nil).toBe(true)
+			local target = Battle.regiment(s, 2) :: any
+			for i = 1, #target.alive do
+				target.alive[i] = false
+			end
+			target.strength = 0
+			target.moraleState = "Spent"
+			run(s, 3)
+			t.expect(r.lockedSince).toBe(nil)
+			t.expect(r.heldOrder).toBe(nil)
+			t.expect(r.formingTo).toBe("Column")
+		end)
+
+		t.it("the Charge button's check: too far, in reach, too close for horse", function()
+			local s = battle({ infantry(0), lineAt(80, math.pi) })
+			local Charge = require("../src/shared/Sim/Charge")
+			local ok, why = Charge.check(s, Battle.regiment(s, 1) :: any, Battle.regiment(s, 2))
+			t.expect(ok).toBe(false)
+			t.expect(why).toBe("tooFar")
+			local near = battle({ infantry(0), lineAt(55, math.pi) })
+			t.expect((Charge.check(near, Battle.regiment(near, 1) :: any, Battle.regiment(near, 2)))).toBe(true)
+			local horse = battle({ cavalryAt(0), lineAt(20, math.pi) })
+			local _, whyH = Charge.check(horse, Battle.regiment(horse, 1) :: any, Battle.regiment(horse, 2))
+			t.expect(whyH).toBe("tooClose")
 		end)
 	end)
 end

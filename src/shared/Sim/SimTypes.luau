@@ -23,6 +23,8 @@ export type ChargeState = {
 	startZ: number,
 	contactAt: number?,
 	runup: number, -- studs run before contact (for the charge bonus)
+	locked: boolean?, -- the gap closed to the lock distance (item 19)
+	lockedAt: number?,
 }
 
 export type Regiment = {
@@ -58,6 +60,9 @@ export type Regiment = {
 	formingUntil: number?,
 	withdrawing: boolean?, -- left melee by order; contact doesn't stop it until it is clear
 	charge: ChargeState?,
+	lockedSince: number?, -- locked into a charge, as charger or target (item 19)
+	fightingSince: number?, -- in melee since, while locked (falling back needs 3 s)
+	heldOrder: any?, -- the last order given while locked, given when the lock ends
 	disorderedUntil: number, -- 7B.9
 	braced: boolean, -- for the label ("BRACED")
 	autoCountercharge: boolean,
@@ -109,7 +114,7 @@ export type Event =
 	| { kind: "Canister", from: number, to: number, hits: number, gx: number, gz: number, heading: number }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
-	| { kind: "Charge", regiment: number, target: number, what: string } -- what: start, impact, braced, bounce, faltered, pursuit, end, refused
+	| { kind: "Charge", regiment: number, target: number, what: string } -- what: start, locked, impact, braced, bounce, faltered, missed, pursuit, end, refused, held
 
 export type BattleState = {
 	time: number,
@@ -268,9 +273,18 @@ export type Balance = {
 		infantryRange: number,
 		infantrySpeed: number,
 		infantryMaxRun: number,
+		infantryMaxRunStuds: number,
+		infantryLock: number,
 		cavalryRange: number,
 		cavalrySpeed: number,
 		cavalryMaxRun: number,
+		cavalryMaxRunStuds: number,
+		cavalryLock: number,
+		missDisorder: number,
+		rushSpeed: number,
+		pullBackAfter: number,
+		aiOutnumber: number,
+		aiUnloaded: number,
 		cavalryMinRunup: number,
 		reactionAim: number,
 		shockMorale: number,

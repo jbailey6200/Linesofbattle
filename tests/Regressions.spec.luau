@@ -55,7 +55,8 @@ return function(t: TestKit.Kit)
 			local once, spammed = 0, 0
 			for seed = 1, 10 do
 				for _, spam in { false, true } do
-					local s = battle({ cavalry(1, 1, -112, -2, math.pi / 2), line(2, 2, 0, 0, 0) }, seed)
+					-- 50 studs off the line's end: reach and run-up are measured to the nearest man (item 19).
+					local s = battle({ cavalry(1, 1, -150, -2, math.pi / 2), line(2, 2, 0, 0, 0) }, seed)
 					s.regiments[2].holdFire = true
 					Battle.order(s, 1, { kind = "Charge", targetId = 2 })
 					local seen = run(s, 90, function(i: number, st: any)

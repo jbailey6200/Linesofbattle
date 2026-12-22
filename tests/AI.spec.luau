@@ -86,14 +86,36 @@ return function(t: TestKit.Kit)
 			t.expect(r.z).toBeGreaterThan(160) -- going away from the enemy at z 0
 		end)
 
+		t.it("charges with foot under the player's rules: a much weaker regiment in reach (item 19)", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+				line(2, 2, 0, 50, math.pi, { holdFire = true }),
+			}, { 2 })
+			local seen = false
+			for _ = 1, 60 do
+				run(state, 0.1)
+				seen = seen or (Battle.regiment(state, 2) :: any).charge ~= nil
+			end
+			t.expect(seen).toBe(true)
+			-- Out of reach (90 studs): no charge.
+			local far, ai2 = battle({
+				line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+				line(2, 2, 0, 90, math.pi, { holdFire = true }),
+			}, { 2 })
+			run(far, 3)
+			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
+			t.expect(ai ~= nil).toBe(true)
+		end)
+
 		t.it("charges a shaken enemy's flank with cavalry, never a square", function()
 			local state, ai = battle({
 				line(1, 1, 0, 0, 0, { holdFire = true }),
-				line(2, 2, 102, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }), -- R7: just off the 200-stud line's end, inside 120 centre to centre
+				line(2, 2, 160, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }), -- 60 studs off the line's end: reach and run-up go to the nearest man (item 19)
 			}, { 2 })
 			local target = Battle.regiment(state, 1) :: any
 			target.morale = 40
 			target.moraleState = "Shaken"
+			target.holdFacing = true -- (turning to face the horse swings the line's end out of reach)
 			run(state, 6)
 			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("Charge")
 			local logged = false
@@ -106,7 +128,7 @@ return function(t: TestKit.Kit)
 
 			local sq, ai2 = battle({
 				line(1, 1, 0, 0, 0, { holdFire = true, formation = "Square" }),
-				line(2, 2, 102, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }), -- R7: just off the 200-stud line's end, inside 120 centre to centre
+				line(2, 2, 160, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }), -- 60 studs off the line's end: reach and run-up go to the nearest man (item 19)
 			}, { 2 })
 			local t2 = Battle.regiment(sq, 1) :: any
 			t2.morale = 40

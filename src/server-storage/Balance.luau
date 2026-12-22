@@ -210,12 +210,22 @@ local Balance = {
 	},
 
 	charge = {
-		infantryRange = 60, -- target within this and visible (7B.10)
+		-- Reach: the nearest enemy man within this of the charger's front, and visible (7B.10, item 19).
+		infantryRange = 60,
 		infantrySpeed = 14,
-		infantryMaxRun = 6,
+		infantryMaxRun = 10, -- seconds of wind (÷ the Stamina stat)
+		infantryMaxRunStuds = 120, -- a charge that hasn't locked by then has missed
+		infantryLock = 30, -- gap at which both sides are committed (item 19; 20-40 tested)
 		cavalryRange = 120,
 		cavalrySpeed = 32,
-		cavalryMaxRun = 4,
+		cavalryMaxRun = 8,
+		cavalryMaxRunStuds = 240,
+		cavalryLock = 45,
+		missDisorder = 4, -- a missed charge re-forms
+		rushSpeed = 6, -- a locked target's foot steps in to meet the charge
+		pullBackAfter = 3, -- seconds of fighting before a locked regiment may fall back
+		aiOutnumber = 0.6, -- the AI's foot charges a regiment this share of its strength or less
+		aiUnloaded = 6, -- ... or one with this many seconds of reloading left, close in
 		cavalryMinRunup = 30,
 		reactionAim = 1.3, -- the target's point-blank reaction volley
 		shockMorale = 10, -- Steady charger arriving on a Shaken target

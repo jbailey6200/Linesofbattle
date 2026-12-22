@@ -8,6 +8,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Charge = require("./Charge")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 
@@ -133,13 +134,44 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		end
 		return if ctx.now - ctx.cavalryClearSince >= ai.leaveSquareSeconds then 0.9 else 0, nil
 	elseif action == "Charge" then
-		if r.role ~= "Cavalry" or r.charge ~= nil then
+		if r.charge ~= nil or r.lockedSince ~= nil or ctx.inMelee or r.role == "Artillery" then
 			return 0, nil
+		end
+		local c = ctx.balance.charge
+		if r.role ~= "Cavalry" then
+			-- Foot (item 19, same rules as a player's charge): a formed line within reach charges
+			-- guns, a flank or rear, a regiment it outnumbers well, or one that has just fired close
+			-- in. Never a square, never horse.
+			if r.formation ~= "Line" or r.formingTo ~= nil or r.strength < 0.5 * r.startingStrength then
+				return 0, nil
+			end
+			local best: Regiment? = nil
+			local bestScore = 0
+			for _, e in ctx.enemies do
+				local gap = Charge.gap(r, e)
+				if gap <= c.infantryRange and e.formation ~= "Square" and e.role ~= "Cavalry" then
+					local band = Arcs.band(e, r.x, r.z, ctx.balance)
+					local s = 0
+					if e.role == "Artillery" then
+						s = 0.95
+					elseif band ~= "Front" then
+						s = 0.9
+					elseif e.strength <= c.aiOutnumber * r.strength then
+						s = 0.85
+					elseif e.reload > c.aiUnloaded and gap <= c.infantryLock + 15 then
+						s = 0.8
+					end
+					if s > bestScore then
+						best, bestScore = e, s
+					end
+				end
+			end
+			return bestScore, best
 		end
 		local best: Regiment? = nil
 		local bestScore = 0
 		for _, e in ctx.enemies do
-			local d = dist(r, e)
+			local d = Charge.gap(r, e)
 			if
 				e.formation ~= "Square"
 				and d >= ctx.balance.charge.cavalryMinRunup
