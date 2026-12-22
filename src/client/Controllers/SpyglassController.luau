@@ -88,6 +88,7 @@ local function overlay(): ScreenGui
 end
 
 local zoomTween: Tween? = nil
+local zoomTarget = 70 -- where the running zoom tween ends
 
 local function field(degrees: number, seconds: number)
 	-- One zoom at a time: a raise's longer tween still running after a quick release left the view at
@@ -101,6 +102,7 @@ local function field(degrees: number, seconds: number)
 		{ FieldOfView = degrees }
 	)
 	zoomTween = t
+	zoomTarget = degrees
 	t:Play()
 	-- The view turns as slowly as it is narrow, so aiming it stays easy.
 	UserInputService.MouseDeltaSensitivity = math.clamp(degrees / 70, 0.1, 1)
@@ -140,8 +142,14 @@ function SpyglassController.raise(): boolean
 		return false
 	end
 	up = true
+	-- Raised again while the last lowering is still easing out: keep where that ends, not the
+	-- half-way view (quick taps otherwise crept the normal view narrower each time).
+	local current = zoomTween
+	local resting = if current and current.PlaybackState == Enum.PlaybackState.Playing
+		then zoomTarget
+		else Workspace.CurrentCamera.FieldOfView
 	saved = {
-		field = Workspace.CurrentCamera.FieldOfView,
+		field = resting,
 		min = player.CameraMinZoomDistance,
 		max = player.CameraMaxZoomDistance,
 		mouse = UserInputService.MouseDeltaSensitivity,
