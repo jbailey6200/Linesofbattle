@@ -19,6 +19,14 @@ export type Rig = { model: Model, root: BasePart, parts: { BasePart }, joints: {
 
 function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number)
 	local model = rig.model
+	-- R15 men walk on Roblox's animations: stop them, or they fight the tumble.
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, track in animator:GetPlayingAnimationTracks() do
+			track:Stop(0)
+		end
+	end
 	for _, m in model:GetDescendants() do
 		if m:IsA("Motor6D") and m.Part0 and m.Part1 then
 			local a0 = Instance.new("Attachment")
@@ -49,7 +57,7 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number)
 	end
 	-- A little spread per man (seeded by slot), so a file hit by one ball doesn't fall as one.
 	local spin = ((seed * 37) % 11 - 5) / 5
-	local torso = rig.model:FindFirstChild("Torso") :: BasePart?
+	local torso = (rig.model:FindFirstChild("Torso") or rig.model:FindFirstChild("UpperTorso")) :: BasePart?
 	local body = torso or rig.root
 	body.AssemblyLinearVelocity = Vector3.new(dirX * FLING + dirZ * spin * 6, LIFT, dirZ * FLING - dirX * spin * 6)
 	body.AssemblyAngularVelocity = Vector3.new(dirZ * 6, spin * 3, -dirX * 6)

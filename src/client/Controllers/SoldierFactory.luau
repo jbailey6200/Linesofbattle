@@ -37,6 +37,7 @@ local COAT_HAS_BELTS = { coat_swiss_line = true, coat_grenadier = true }
 -- R4 part budget: at most this many coat pieces (the biggest; buttons and tiny trim go), and the
 -- shako's two tiniest bits (the battalion dot and the raised chinstrap) are left off.
 local COAT_PIECES = 6
+local COAT_PIECES_R15 = 2 -- R15 has more body parts of its own (about 30 a man in all)
 local HAT_SKIP = { BattalionDot = true, ChinstrapUp = true }
 
 export type Look = { coat: Color3, trousers: Color3, facings: Color3 }
@@ -44,8 +45,15 @@ export type Rig = {
 	model: Model,
 	root: BasePart,
 	parts: { BasePart },
-	joints: { Motor6D }, -- right shoulder, left shoulder, right hip, left hip, musket grip
+	-- R6: right shoulder, left shoulder, right hip, left hip, musket grip.
+	-- R15: right shoulder, left shoulder, musket grip (the legs belong to the Animator).
+	joints: { Motor6D },
 	flagJoints: { Motor6D }, -- a bearer's flag cloth, in segments the renderer waves
+	r15: boolean, -- the default Roblox R15 body (else the R6 fallback)
+	elbows: { Motor6D }, -- R15: right elbow, right wrist, left elbow, left wrist
+	tracks: { [string]: AnimationTrack }, -- R15: Roblox's own idle, walk and run
+	gait: string, -- the track playing ("" none)
+	arms: { rs: number, ls: number, m: number, busy: boolean }?, -- this frame's arm pose (R15)
 }
 
 local BATCH = 100
@@ -161,6 +169,27 @@ local function body(): (Model, { [string]: BasePart }, { Motor6D })
 		end
 		local root = byName.HumanoidRootPart
 		local head: BasePart? = byName.Head
+		if root and byName.UpperTorso and head then
+			-- The default R15 body: keep its own face decal (the standard Roblox face).
+			root.Anchored = true
+			root.Transparency = 1
+			local found: { [string]: Motor6D } = {}
+			for _, d in model:GetDescendants() do
+				if d:IsA("Motor6D") then
+					found[d.Name] = d
+				end
+			end
+			local joints: { Motor6D } = {}
+			for _, name in { "RightShoulder", "LeftShoulder" } do
+				local j = found[name]
+				if j then
+					table.insert(joints, j)
+				end
+			end
+			if #joints == 2 and byName.RightHand then
+				return model, byName, joints
+			end
+		end
 		if root and byName.Torso and head then
 			root.Anchored = true
 			root.Transparency = 1
@@ -229,8 +258,39 @@ local function body(): (Model, { [string]: BasePart }, { Motor6D })
 	return model, byName, joints
 end
 
+--[[
+	Roblox's own R15 animations (the ones the default Animate script plays on every player), so the
+	men walk, run and stand like the player's own character. Read from the local player's Animate
+	script when it is there (the same ids Jeremy's character uses), else these defaults.
+]]
+local ANIMS: { [string]: string } =
+	{ idle = "rbxassetid://507766388", walk = "rbxassetid://507777826", run = "rbxassetid://507767714" }
+SoldierFactory.ANIM_SPEED = { walk = 8, run = 16 } :: { [string]: number } -- studs/s each cycle covers at speed 1 (tuned in play)
+local animsRead = false
+local function readAnims()
+	if animsRead then
+		return
+	end
+	animsRead = true
+	local character = game:GetService("Players").LocalPlayer and game:GetService("Players").LocalPlayer.Character
+	local animate = character and character:FindFirstChild("Animate")
+	if animate == nil then
+		animsRead = false -- try again on the next rig
+		return
+	end
+	local function id(folder: string, name: string): string?
+		local f = animate:FindFirstChild(folder)
+		local a = f and f:FindFirstChild(name)
+		return if a and a:IsA("Animation") and a.AnimationId ~= "" then a.AnimationId else nil
+	end
+	ANIMS.idle = id("idle", "Animation1") or ANIMS.idle
+	ANIMS.walk = id("walk", "WalkAnim") or ANIMS.walk
+	ANIMS.run = id("run", "RunAnim") or ANIMS.run
+end
+
 local function build(): Rig
 	local model, byName, joints = body()
+	local r15 = byName.UpperTorso ~= nil
 	local root = byName.HumanoidRootPart
 	local parts: { BasePart } = {}
 	for _, p in byName do
@@ -286,10 +346,13 @@ local function build(): Rig
 	end
 	local grip = Instance.new("Motor6D")
 	grip.Name = "Musket Grip"
-	grip.Part0, grip.Part1 = byName["Right Arm"], musket
-	grip.C0 = CFrame.new(0, -1, -0.55) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
+	-- In the right hand (R15) or at the end of the right arm (R6), the musket along the arm.
+	local hand = if r15 then byName.RightHand else byName["Right Arm"]
+	local gripY = if r15 then -hand.Size.Y / 2 else -1
+	grip.Part0, grip.Part1 = hand, musket
+	grip.C0 = CFrame.new(0, gripY, -0.55) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
 	grip.C1 = gripC1
-	grip.Parent = byName["Right Arm"]
+	grip.Parent = hand
 	table.insert(joints, grip)
 	musket.Parent = model
 	table.insert(parts, musket)
@@ -307,7 +370,7 @@ local function build(): Rig
 	table.insert(parts, bayonet)
 
 	local humanoid = model:FindFirstChildOfClass("Humanoid") or Instance.new("Humanoid")
-	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.RigType = if r15 then Enum.HumanoidRigType.R15 else Enum.HumanoidRigType.R6
 	humanoid.EvaluateStateMachine = false
 	humanoid.RequiresNeck = false
 	humanoid.BreakJointsOnDeath = false
@@ -326,7 +389,104 @@ local function build(): Rig
 		Instance.new("Pants").Parent = model
 	end
 	model.PrimaryPart = root
-	return { model = model, root = root, parts = parts, joints = joints, flagJoints = {} }
+	local elbows: { Motor6D } = {}
+	local tracks: { [string]: AnimationTrack } = {}
+	if r15 then
+		for _, name in { "RightElbow", "RightWrist", "LeftElbow", "LeftWrist" } do
+			local j = model:FindFirstChild(name, true)
+			if j and j:IsA("Motor6D") then
+				table.insert(elbows, j)
+			end
+		end
+		readAnims()
+		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+		animator.Parent = humanoid
+		for name, id in ANIMS do
+			local anim = Instance.new("Animation")
+			anim.AnimationId = id
+			local ok, track = pcall(function()
+				return animator:LoadAnimation(anim)
+			end)
+			if ok and track then
+				track.Looped = true
+				track.Priority = Enum.AnimationPriority.Core
+				tracks[name] = track
+			end
+		end
+	end
+	return {
+		model = model,
+		root = root,
+		parts = parts,
+		joints = joints,
+		flagJoints = {},
+		r15 = r15,
+		elbows = elbows,
+		tracks = tracks,
+		gait = "",
+		arms = nil,
+	}
+end
+
+-- Plays one of the man's Roblox animations ("idle", "walk", "run", or "" for none) at `rate`.
+function SoldierFactory.gait(rig: Rig, name: string, rate: number)
+	if not rig.r15 then
+		return
+	end
+	if rig.gait ~= name then
+		local old = rig.tracks[rig.gait]
+		if old then
+			old:Stop(0.2)
+		end
+		local new = rig.tracks[name]
+		if new then
+			new:Play(0.2)
+		end
+		rig.gait = name
+	end
+	local track = rig.tracks[name]
+	if track then
+		track:AdjustSpeed(rate)
+	end
+end
+
+--[[
+	The musket arms over Roblox's animations (R15). The renderer sets rig.arms each frame for the men
+	it poses; this writes them after the Animator has written its frame (PreSimulation, as Roblox's
+	own Animator example does), so the shouldered, aimed or firing musket wins over the walk's arm
+	swing while the legs keep the walk. Angles are the Poses ones: rs and -ls swing the arms forward.
+]]
+local posed: { Rig } = {}
+function SoldierFactory.pose(rig: Rig, rs: number, ls: number, m: number, busy: boolean)
+	if rig.arms == nil then
+		table.insert(posed, rig)
+	end
+	rig.arms = { rs = rs, ls = ls, m = m, busy = busy }
+end
+
+local function applyArms()
+	for _, rig in posed do
+		local a = rig.arms
+		if a then
+			rig.joints[1].Transform = CFrame.Angles(a.rs, 0, 0)
+			rig.joints[2].Transform = CFrame.Angles(-a.ls, 0, 0)
+			local grip = rig.joints[3]
+			if grip then
+				grip.Transform = CFrame.Angles(a.m, 0, 0)
+			end
+			-- The right arm holds the musket straight; the left bends with the walk unless aiming.
+			for k = 1, math.min(2, #rig.elbows) do
+				rig.elbows[k].Transform = CFrame.identity
+			end
+			if a.busy then
+				for k = 3, #rig.elbows do
+					rig.elbows[k].Transform = CFrame.identity
+				end
+			end
+		end
+		rig.arms = nil
+	end
+	table.clear(posed)
 end
 
 -- The default look for a side until the customizer (9B) sends real looks.
@@ -367,6 +527,18 @@ local function mainColour(template: Model): Color3?
 	return if best then best.c else nil
 end
 
+-- The body part the uniform hangs on, and where the R6-shaped pieces' centre sits on it: R6 has one
+-- 2-stud Torso; R15 splits it into UpperTorso over LowerTorso, so their middle is a little lower.
+local function torsoOf(rig: Rig): (BasePart?, CFrame)
+	local upper = rig.model:FindFirstChild("UpperTorso") :: BasePart?
+	if upper then
+		local lower = rig.model:FindFirstChild("LowerTorso") :: BasePart?
+		local drop = if lower then lower.Size.Y / 2 else 0.2
+		return upper, CFrame.new(0, -drop, 0)
+	end
+	return rig.model:FindFirstChild("Torso") :: BasePart?, CFrame.identity
+end
+
 local function clearDetail(rig: Rig)
 	local d = rig.model:FindFirstChild("Detail")
 	if d then
@@ -391,7 +563,10 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 		for _, limb in coat:GetChildren() do
 			-- Only the coat's body (lapels, turnbacks, buttons): the arm and leg pieces bulked the man
 			-- into a box, so arms and legs stay the plain Roblox body in the coat colour.
-			local target = if limb.Name == "Torso" then byName[limb.Name] else nil
+			local target, shift = nil, CFrame.identity
+			if limb.Name == "Torso" then
+				target, shift = torsoOf(rig)
+			end
 			if target then
 				local pieces: { BasePart } = {}
 				for _, piece in limb:GetChildren() do
@@ -408,13 +583,13 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 					return area(a) > area(b)
 				end)
 				for i, piece in pieces do
-					if i <= COAT_PIECES then
+					if i <= (if rig.r15 then COAT_PIECES_R15 else COAT_PIECES) then
 						local p = piece:Clone()
 						if main and p.BrickColor.Name == BrickColor.new(main).Name then
 							p.Color = look.coat
 						end
 						p.Parent = holder
-						weld(target, p, piece.CFrame, CFrame.identity)
+						weld(target, p, shift * piece.CFrame, CFrame.identity)
 					end
 				end
 			end
@@ -500,14 +675,15 @@ local function attachMoustache(rig: Rig, slot: number)
 	end
 	local style = MOUSTACHES[(slot * 5 + 3) % #MOUSTACHES + 1]
 	local hair = HAIR[(slot * 7 + 2) % #HAIR + 1]
-	-- A steady soldier's face instead of the classic grin: two eyes, level brows, and a straight
-	-- mouth on the clean-shaven.
+	-- R15 (Jeremy Dec 21): the standard Roblox face stays, with the moustache over it. The R6
+	-- fallback keeps the drawn steady face: two eyes and a straight mouth on the clean-shaven.
+	local r15 = rig.r15
 	local smile = head:FindFirstChild("face")
-	if smile then
+	if smile and not r15 then
 		smile:Destroy()
 	end
 	local ink = Color3.fromRGB(28, 24, 22)
-	for _, side in { -1, 1 } do
+	for _, side in (if r15 then {} else { -1, 1 }) :: { number } do
 		local eye = newPart("Eye", Vector3.new(0.13, 0.17, 0.05))
 		eye.Color = ink
 		eye.CastShadow = false
@@ -515,7 +691,7 @@ local function attachMoustache(rig: Rig, slot: number)
 		weld(head, eye, CFrame.new(side * 0.24, 0.08, -0.6), CFrame.identity)
 		-- No brow parts (R4 part budget): under the shako brim they didn't read past a few studs.
 	end
-	if #style.pieces == 0 and style.mesh == nil then
+	if #style.pieces == 0 and style.mesh == nil and not r15 then
 		local mouth = newPart("Mouth", Vector3.new(0.34, 0.05, 0.05))
 		mouth.Color = ink
 		mouth.CastShadow = false
@@ -558,19 +734,47 @@ local function attachHandsAndShoes(rig: Rig, skin: Color3, look: Look)
 	if holder == nil then
 		return
 	end
-	local torso = rig.model:FindFirstChild("Torso") :: BasePart?
+	local torso, shift = torsoOf(rig)
 	local coatName = rig.model:GetAttribute("Coat")
 	if torso and not COAT_HAS_BELTS[coatName :: any] then
 		for _, side in { -1, 1 } do
 			local belt = newPart("Crossbelt", Vector3.new(0.2, 2.1, 1.48)) -- as deep as the thickest coat cut, so it shows over it
 			belt.Color = PIPECLAY
 			belt.Parent = holder
-			weld(torso, belt, CFrame.Angles(0, 0, side * math.rad(45)), CFrame.identity)
+			weld(torso, belt, shift * CFrame.Angles(0, 0, side * math.rad(45)), CFrame.identity)
 		end
+	end
+	if torso then
 		local collar = newPart("Collar", Vector3.new(1.3, 0.22, 1.36))
 		collar.Color = look.facings
 		collar.Parent = holder
-		weld(torso, collar, CFrame.new(0, 0.9, 0), CFrame.identity)
+		weld(torso, collar, shift * CFrame.new(0, 0.9, 0), CFrame.identity)
+	end
+	if rig.r15 then
+		-- R15 has its own hands and feet: skin-coloured hands, dark shoes, and a facing-coloured cuff
+		-- at the end of each forearm (so it bends with the elbow).
+		for _, name in { "RightHand", "LeftHand" } do
+			local p = rig.model:FindFirstChild(name) :: BasePart?
+			if p then
+				p.Color = skin
+			end
+		end
+		for _, name in { "RightFoot", "LeftFoot" } do
+			local p = rig.model:FindFirstChild(name) :: BasePart?
+			if p then
+				p.Color = SHOES
+			end
+		end
+		for _, name in { "RightLowerArm", "LeftLowerArm" } do
+			local arm = rig.model:FindFirstChild(name) :: BasePart?
+			if arm then
+				local cuff = newPart("Cuff", Vector3.new(arm.Size.X + 0.06, 0.24, arm.Size.Z + 0.06))
+				cuff.Color = look.facings
+				cuff.Parent = holder
+				weld(arm, cuff, CFrame.new(0, -arm.Size.Y / 2 + 0.14, 0), CFrame.identity)
+			end
+		end
+		return
 	end
 	for _, name in { "Right Arm", "Left Arm" } do
 		local arm = rig.model:FindFirstChild(name) :: BasePart?
@@ -604,14 +808,14 @@ local GOLD = Color3.fromRGB(212, 178, 92)
 local function attachFlag(rig: Rig, look: Look)
 	table.clear(rig.flagJoints)
 	local holder = rig.model:FindFirstChild("Detail")
-	local torso = rig.model:FindFirstChild("Torso") :: BasePart?
+	local torso, shift = torsoOf(rig)
 	if holder == nil or torso == nil then
 		return
 	end
 	local pole = newPart("FlagPole", Vector3.new(0.16, 11, 0.16))
 	pole.Color = Color3.fromRGB(70, 52, 36)
 	pole.Parent = holder
-	weld(torso, pole, CFrame.new(1.25, 2.6, -0.2), CFrame.identity)
+	weld(torso, pole, shift * CFrame.new(1.25, 2.6, -0.2), CFrame.identity)
 	local finial = newPart("FlagFinial", Vector3.new(0.34, 0.5, 0.34))
 	finial.Color = Color3.fromRGB(212, 178, 92)
 	finial.Material = Enum.Material.Metal
@@ -665,9 +869,22 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		local name = p.Name
 		if name == "Head" then
 			p.Color = skin
-		elseif name == "Torso" or name == "Right Arm" or name == "Left Arm" then
+		elseif
+			name == "Torso"
+			or name == "Right Arm"
+			or name == "Left Arm"
+			or name == "UpperTorso"
+			or name == "LowerTorso"
+			or string.find(name, "UpperArm") ~= nil
+			or string.find(name, "LowerArm") ~= nil
+		then
 			p.Color = look.coat
-		elseif name == "Right Leg" or name == "Left Leg" then
+		elseif
+			name == "Right Leg"
+			or name == "Left Leg"
+			or string.find(name, "UpperLeg") ~= nil
+			or string.find(name, "LowerLeg") ~= nil
+		then
 			p.Color = look.trousers
 		end
 	end
@@ -721,6 +938,7 @@ function SoldierFactory.acquire(): Rig
 end
 
 function SoldierFactory.release(rig: Rig)
+	SoldierFactory.gait(rig, "", 1)
 	rig.root.CFrame = CFrame.new(0, -500, 0)
 	for _, j in rig.joints do
 		j.Transform = CFrame.identity
@@ -734,6 +952,8 @@ end
 
 function SoldierFactory.init(_controllers: { [string]: any }) end
 
-function SoldierFactory.start() end
+function SoldierFactory.start()
+	game:GetService("RunService").PreSimulation:Connect(applyArms)
+end
 
 return SoldierFactory

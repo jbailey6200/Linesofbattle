@@ -356,14 +356,26 @@ function RegimentView.update(
 					}
 				end
 				view.angles[i] = a
-				rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
-				rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
-				rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)
-				rig.joints[4].Transform = CFrame.Angles(0, 0, a.lh)
-				local grip = rig.joints[5]
-				if grip then
-					grip.Transform = CFrame.Angles(a.m, 0, 0)
+				if rig.r15 then
+					-- Legs and body from Roblox's own idle / walk / run at his speed; the musket arms
+					-- over them (written after the Animator, SoldierFactory.pose).
+					local g = Locomotion.gait(speed)
+					local name = if g == "idle" then "idle" elseif g == "walk" then "walk" else "run"
+					local rate = if g == "idle" then 1 else Locomotion.rate(speed, SoldierFactory.ANIM_SPEED[name] or 8)
+					SoldierFactory.gait(rig, name, rate)
+					SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")
+				else
+					rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
+					rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
+					rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)
+					rig.joints[4].Transform = CFrame.Angles(0, 0, a.lh)
+					local grip = rig.joints[5]
+					if grip then
+						grip.Transform = CFrame.Angles(a.m, 0, 0)
+					end
 				end
+			elseif rig.r15 then
+				SoldierFactory.gait(rig, "", 1) -- not posed this frame (too many near): no animation cost
 			end
 		elseif not view.fallen[i] and not view.pending[i] then
 			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
@@ -372,6 +384,7 @@ function RegimentView.update(
 			if now >= at then
 				view.fallen[i] = true
 				view.dieAt[i] = nil
+				SoldierFactory.gait(rig, "", 1)
 				table.insert(parts, rig.root)
 				table.insert(cframes, (view.drawn[i] or cf) * FALL)
 			else
@@ -454,6 +467,7 @@ function RegimentView.setFar(
 	if far then
 		ensureStrip(view, coat, faction)
 		for i = 1, view.slots do
+			SoldierFactory.gait(view.rigs[i], "", 1) -- hidden: no animation cost
 			if view.mask[i] then
 				table.insert(parts, view.rigs[i].root)
 				table.insert(cframes, HIDDEN)

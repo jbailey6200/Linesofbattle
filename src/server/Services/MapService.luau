@@ -153,10 +153,16 @@ end
 
 -- One genuine Roblox R6 character (default HumanoidDescription) that clients copy for every soldier
 -- (SoldierFactory): scripts and accessories stripped, placed in ReplicatedStorage.
+--[[
+	The soldiers' body (Jeremy Dec 21: "they don't look like my character"): the default Roblox R15
+	character, the same body a player with no custom body parts has, with the standard head and face.
+	A default HumanoidDescription (every body part id 0) gives exactly that. Built once here and
+	cloned by every client (SoldierFactory); scripts and accessories are stripped.
+]]
 local function buildSoldierTemplate()
 	local ok, model = pcall(function()
 		return game:GetService("Players")
-			:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+			:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 	end)
 	if not ok or model == nil then
 		warn(`[MapService] no soldier template: {model}`)
