@@ -18,6 +18,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local HorseFall = require(script.Parent.Anim.HorseFall)
 local HorseGaits = require(script.Parent.Anim.HorseGaits)
 
 local Horses = {}
@@ -54,9 +55,14 @@ export type Horse = {
 	hindZ: number,
 	rootUp: number, -- the root's height above the hoof soles (scaled)
 	saddle: Attachment?,
+	halfWidth: number, -- half the barrel's width (scaled): its root's height lying on its side
+	speed: number, -- as last animated
+	fall: Fall?, -- shot: going down, or lying
 }
+type Fall = { t: number, speed: number, x: number, z: number, yaw: number, side: number }
 
 local pool: { Horse } = {}
+local falling: { Horse } = {} -- shot horses, until they are gone or their slot lives again
 local folder: Folder? = nil
 
 local function template(): Model?
@@ -177,6 +183,9 @@ local function build(): Horse?
 		hindZ = hindZ,
 		rootUp = -lowest,
 		saddle = if saddle and saddle:IsA("Attachment") then saddle else nil,
+		halfWidth = if torso then torso.Size.X / 2 else 0.9,
+		speed = 0,
+		fall = nil,
 	}
 end
 
@@ -203,6 +212,7 @@ function Horses.acquire(regimentId: number, slot: number, colour: Color3?): Hors
 		h.rootUp *= f
 		h.foreZ *= f
 		h.hindZ *= f
+		h.halfWidth *= f
 		h.size = size
 	end
 	h.root.CFrame = Horses.HIDDEN
@@ -210,6 +220,7 @@ function Horses.acquire(regimentId: number, slot: number, colour: Color3?): Hors
 end
 
 function Horses.release(h: Horse)
+	Horses.up(h)
 	h.root.CFrame = Horses.HIDDEN
 	table.insert(pool, h)
 end
@@ -269,6 +280,7 @@ end
 -- keeps the hooves from sliding, blends a change over HorseGaits.BLEND. `seed` puts each horse at
 -- its own point of the cycle.
 function Horses.animate(h: Horse, speed: number, dt: number, seed: number)
+	h.speed = speed
 	local all = loadClips()
 	local want = HorseGaits.gait(speed / h.size, h.gait)
 	if want ~= h.gait and all[want] then
@@ -301,6 +313,61 @@ function Horses.animate(h: Horse, speed: number, dt: number, seed: number)
 			a = b:Lerp(a or CFrame.identity, HorseGaits.ease(h.blend))
 		end
 		joint.Transform = a or CFrame.identity
+	end
+end
+
+-- Shot: the horse goes down from where it is drawn (at, its man's spot), over onto one side.
+function Horses.fall(h: Horse, at: CFrame, seed: number)
+	if h.fall then
+		return
+	end
+	local look = at.LookVector
+	h.fall = {
+		t = 0,
+		speed = h.speed,
+		x = at.X,
+		z = at.Z,
+		yaw = math.atan2(look.X, look.Z),
+		side = if (seed * 0.618) % 1 < 0.5 then -1 else 1,
+	}
+	table.insert(falling, h)
+end
+
+-- Back on its feet (the slot lives again, or the horse goes back to the pool).
+function Horses.up(h: Horse)
+	if h.fall == nil then
+		return
+	end
+	h.fall = nil
+	h.speed = 0
+	local k = table.find(falling, h)
+	if k then
+		table.remove(falling, k)
+	end
+end
+
+-- Every frame: moves the shot horses (queued for BulkMoveTo).
+function Horses.stepFalls(dt: number, camPos: Vector3, parts: { BasePart }, cframes: { CFrame })
+	for k = #falling, 1, -1 do
+		local h = falling[k]
+		local f = h.fall :: Fall
+		f.t += dt
+		local p = HorseFall.at(f.t, f.speed, h.rootUp, h.halfWidth)
+		local x, z = f.x + math.sin(f.yaw) * p.ahead, f.z + math.cos(f.yaw) * p.ahead
+		local cf = Horses.HIDDEN
+		if p.gone then
+			table.remove(falling, k) -- stays marked as fallen, out of sight, until up()
+		elseif (Vector3.new(x, camPos.Y, z) - camPos).Magnitude <= Horses.FAR then
+			-- On the slope as it stood, then down by the fall: nose first, and over about its length.
+			local stood = Horses.stand(h, x, z, f.yaw)
+			cf = (stood - Vector3.new(0, h.rootUp - p.height, 0)) * CFrame.Angles(-p.pitch, 0, p.roll * f.side)
+			if f.t < HorseFall.seconds(f.speed) + 0.2 then
+				local run = f.speed * p.legs
+				Horses.animate(h, run, dt, 1)
+			end
+		end
+		table.insert(parts, h.root)
+		table.insert(cframes, cf)
 	end
 end
 

@@ -17,6 +17,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Poses = require(script.Parent.Parent.Render.Poses)
+local Horses = require(script.Parent.Parent.Render.Horses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
@@ -584,6 +585,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		march(marchAt)
 	end
 	stepRagdolls(camPos)
+	Horses.stepFalls(dt, camPos, partsList, cframeList)
 	for key, p in pendingShots do
 		if clock >= p.at then
 			p.view.pending[p.slot] = false -- he falls on the next update

@@ -417,6 +417,7 @@ function RegimentView.update(
 			view.pending[i] = false
 			local horse = if view.horses then view.horses[i] else nil
 			if horse then
+				Horses.up(horse)
 				-- Cavalry step 1: the horse under the man's spot, hooves on the slope; parked past
 				-- Horses.FAR. The riders come with step 3: until then the horsemen are parked.
 				local look = cf.LookVector
@@ -570,8 +571,7 @@ function RegimentView.update(
 				view.fallen[i] = true
 				local horse = if view.horses then view.horses[i] else nil
 				if horse then
-					table.insert(parts, horse.root) -- (horse falls come with the charge work, step 5)
-					table.insert(cframes, Horses.HIDDEN)
+					Horses.fall(horse, view.drawn[i] or cf, i) -- Horses.stepFalls takes it from here
 				end
 				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
 				view.dieAt[i] = nil
@@ -662,8 +662,10 @@ function RegimentView.setFar(
 	if far then
 		ensureStrip(view, coat, faction)
 		for _, horse in view.horses or {} do
-			table.insert(parts, horse.root)
-			table.insert(cframes, Horses.HIDDEN)
+			if horse.fall == nil then -- (the shot ones stay where they fell)
+				table.insert(parts, horse.root)
+				table.insert(cframes, Horses.HIDDEN)
+			end
 		end
 		for i = 1, view.slots do
 			SoldierFactory.gait(view.rigs[i], "", 1) -- hidden: no animation cost
