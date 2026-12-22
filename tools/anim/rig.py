@@ -1,6 +1,6 @@
 """Soldier drill: poses solved on the real rig (Roblox space, HRP origin). Hinge elbows, 3-DOF shoulders."""
-import json, numpy as np
-RIG=json.load(open('/home/user/linesofbattle/docs/rig/soldier-rig.json'))
+import json, os, numpy as np
+RIG=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','docs','rig','soldier-rig.json')))
 MS=0.82                      # musket scale (real proportion: about 0.9 of a man's height)
 AX=np.array([-0.31,0.10,0])*MS   # barrel/stock axis in the musket root's space
 def rot(ax,deg):

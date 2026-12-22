@@ -556,6 +556,10 @@ function RegimentView.update(
 								local share = manTime / math.max(span or 20, 1)
 								clipName, clipU = "reload", share + (u - 0.5) * 2 * AnimConfig.OFFSET
 							end
+						else
+							-- Standing or marching (Dec 22, "they hold the musket weird"): shoulder arms, the
+							-- musket upright in front of the right shoulder, the butt in the hand at the hip.
+							clipName, clipU = "shoulder", 0
 						end
 						if clipName ~= "aim" then
 							view.aimSince[i] = nil

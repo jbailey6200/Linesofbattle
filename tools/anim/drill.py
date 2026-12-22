@@ -11,6 +11,10 @@ MP={
  'prime':mk((.66,-.10,-.85),G,(-.50,.20,-.85),(0,1,0)),            # level at the waist, lock up
  'cast': mk((.42,1.32,-1.22),FULL,(.60,.80,.02),(0,.1,1)),         # butt grounded by the left foot, muzzle at the chest
 }
+# Shoulder arms (Dec 22, Jeremy: "men still hold the musket weird"): upright in front of the right
+# shoulder, the butt cupped in the right hand at the hip, the barrel up past the hat on the outside.
+SH_HAND=(1.42,-.62,-.66); SH_ALONG=.30
+MP['shoulder']=mk(SH_HAND,SH_ALONG,(-.05,1,.08),(0,0,1))
 MP['mid']=mk((.05,.05,-1.15),F,(.12,.97,-.15),(0,.1,1))
 MP['cast_seat']=mk((.42,1.29,-1.22),FULL,(.60,.80,.02),(0,.1,1))
 S0=dict(root=(0,0,0),yaw=0,waist=(0,0,0),head=(0,0),footR=(.5,-3,0),footL=(-.5,-3,0),footYawR=0,footYawL=0,poleR=(.7,-1,.3),poleL=(-.7,-1,.2))
@@ -21,6 +25,7 @@ ST={
  'prime':st(yaw=-8,waist=(-6,-26,0),head=(-20,-10),footR=(.55,-3,.25),footL=(-.45,-3,-.2),footYawR=-20),
  'cast': st(waist=(-4,6,-3),head=(-6,6),footR=(.5,-3,.1),footYawR=-8,poleR=(1,-.35,.1)),
  'ram':  st(waist=(-1,8,3),head=(6,2),footR=(.5,-3,.1),footYawR=-8,poleR=(1,-.1,.15)),
+ 'shoulder':st(poleR=(1,0,1),poleL=(-1,0,0)),   # no twist in the block arms
  'ramdn':st(root=(0,-.05,0),waist=(-9,6,-4),head=(-12,4),footR=(.5,-3,.1),footYawR=-8,poleR=(1,-.35,.15)),
 }
 # hand targets: ('m', studs from butt, offset) on the musket; ('b', point) on the upper torso; ('w', point)
@@ -54,6 +59,8 @@ K=[ #  t     musket  stance right left  note
  (23.05,'port','port',g,fore),
 ]
 END=23.05
+SHOULDER_T=30.0   # the shoulder-arms frame, on its own after the drill (export: CL['shoulder'])
+K.append((SHOULDER_T,'shoulder','shoulder',('m',SH_ALONG),('w',(-1.5,-.86,-.04))))
 def slerp(A,B,u):
     R=A.T@B; c=np.clip((np.trace(R)-1)/2,-1,1); a=np.degrees(np.arccos(c))
     if a<1e-2: return A
