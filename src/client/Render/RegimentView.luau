@@ -19,7 +19,8 @@ local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 
 -- What the drawn men walk round: the field's tree trunks, as the server's Sim has them.
-local WORLD = Steer.world(HillField.obstacles())
+local TREES = HillField.obstacles()
+local WORLD = Steer.world(table.clone(TREES))
 
 local RegimentView = {}
 
@@ -180,6 +181,18 @@ local function remap(view: View, slotWorld: (number) -> Vector3?)
 		view.angles[slot] = angles[old]
 		view.loco[slot] = loco[old]
 	end
+end
+
+--[[
+	Item 21: officers walking through the ranks are moving circles the drawn men step aside from
+	(and close up behind), as they do round trees. Set once a frame by SoldierRenderer.
+]]
+function RegimentView.setMovers(movers: { Steer.Obstacle })
+	local list = table.clone(TREES)
+	for _, m in movers do
+		table.insert(list, m)
+	end
+	WORLD.obstacles = list
 end
 
 function RegimentView.relayout(

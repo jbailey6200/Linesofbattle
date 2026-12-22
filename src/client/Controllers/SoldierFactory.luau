@@ -1318,6 +1318,24 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		settleCloth(rig)
 	end
 	rig.model:ScaleTo(SoldierFactory.SCALE)
+	SoldierFactory.noCollide(rig.model)
+end
+
+--[[
+	Item 21 ("you climb your own men"): a soldier's Humanoid turns CanCollide back on for its torso
+	and head, so the officer walked up onto the ranks. Every part of a drawn man goes in the
+	"Soldiers" collision group, which collides with nothing (MapService), and nothing of his can be
+	hit by a ray (so the camera doesn't zoom in on him) or touched.
+]]
+function SoldierFactory.noCollide(model: Instance)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = "Soldiers"
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+		end
+	end
 end
 
 -- Grows the pool to `count` rigs, 100 per frame (yields). Rigs wait in a hidden folder.

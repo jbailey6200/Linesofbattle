@@ -294,6 +294,16 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	clock += dt
 	table.clear(partsList)
 	table.clear(cframeList)
+	-- Item 21: the officers are circles the drawn men step aside from as he walks through them.
+	local movers = {}
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			table.insert(movers, { x = root.Position.X, z = root.Position.Z, r = 1.4 })
+		end
+	end
+	RegimentView.setMovers(movers)
 	local camera = workspace.CurrentCamera
 	local camPos = camera.CFrame.Position
 	local nearLeft = nearBudget()

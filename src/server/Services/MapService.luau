@@ -218,13 +218,18 @@ function MapService.init(_services: { [string]: any }) end
 -- the officers or each other.
 local function collisionGroups()
 	local PhysicsService = game:GetService("PhysicsService")
-	for _, name in { "Bodies", "Officers" } do
+	for _, name in { "Bodies", "Officers", "Soldiers" } do
 		if not PhysicsService:IsCollisionGroupRegistered(name) then
 			PhysicsService:RegisterCollisionGroup(name)
 		end
 	end
 	PhysicsService:CollisionGroupSetCollidable("Bodies", "Officers", false)
 	PhysicsService:CollisionGroupSetCollidable("Bodies", "Bodies", false)
+	-- Standing soldiers (item 21): drawn on clients and moved by CFrame; they collide with nothing,
+	-- so the officer is never lifted onto the ranks.
+	for _, other in { "Default", "Officers", "Bodies", "Soldiers" } do
+		PhysicsService:CollisionGroupSetCollidable("Soldiers", other, false)
+	end
 end
 
 function MapService.start()

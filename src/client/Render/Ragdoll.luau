@@ -103,7 +103,7 @@ function Ragdoll.restore(rig: Rig)
 			d.Anchored = d == rig.root
 			d.CanCollide = false
 			d.Massless = true
-			d.CollisionGroup = "Default"
+			d.CollisionGroup = "Soldiers" -- back in the ranks: collides with nothing (item 21)
 			d.AssemblyLinearVelocity = Vector3.zero
 			d.AssemblyAngularVelocity = Vector3.zero
 		end

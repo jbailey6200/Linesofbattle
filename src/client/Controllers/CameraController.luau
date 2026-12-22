@@ -358,6 +358,18 @@ end
 
 function CameraController.start()
 	buildInputs()
+	-- Item 21: the officer never climbs (soldiers' parts collide with nothing anyway, Soldiers group).
+	local function noClimb(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+		end
+	end
+	local me = game:GetService("Players").LocalPlayer
+	if me.Character then
+		task.spawn(noClimb, me.Character)
+	end
+	me.CharacterAdded:Connect(noClimb)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if not processed and input.KeyCode == Enum.KeyCode.V then
 			CameraController.toggleOverhead()
