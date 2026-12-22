@@ -117,6 +117,22 @@ return function(t: TestKit.Kit)
 			t.expect(s.x).toBe(2)
 		end)
 
+		t.it("turns to face the march when his spot moves a little every frame (a marching line)", function()
+			local s = Locomotion.new(0, 0, 0)
+			-- The regiment faces +z but marches along +x at 6 studs/s: the spot creeps 0.1 a frame.
+			local tx = 0
+			for _ = 1, 180 do
+				tx += 6 * DT
+				Locomotion.step(s, tx, 0, 0, DT, Locomotion.cap(6), 0)
+			end
+			t.expect(s.yaw).toBeNear(math.pi / 2, 0.05)
+			-- The line halts: he stops and turns back to the ordered facing.
+			for _ = 1, 90 do
+				Locomotion.step(s, tx, 0, 0, DT, Locomotion.cap(6), 0)
+			end
+			t.expect(s.yaw).toBeNear(0, 1e-6)
+		end)
+
 		t.it("picks idle, walk or jog from his own speed, with legs matched to the ground", function()
 			t.expect(Locomotion.gait(0)).toBe("idle")
 			t.expect(Locomotion.gait(0.3)).toBe("idle")

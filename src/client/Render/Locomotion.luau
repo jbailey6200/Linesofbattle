@@ -38,6 +38,7 @@ export type State = {
 	tz: number,
 	walkFacing: boolean, -- this trip is long enough to face the way he walks
 	phase: number, -- walk cycle phase, 0..1, advanced by distance walked
+	trip: number, -- studs walked since he last stood still
 }
 
 export type Gait = "idle" | "walk" | "jog"
@@ -47,7 +48,19 @@ local function wrap(a: number): number
 end
 
 function Locomotion.new(x: number, z: number, yaw: number): State
-	return { x = x, z = z, vx = 0, vz = 0, yaw = yaw, wait = 0, tx = x, tz = z, walkFacing = false, phase = 0 }
+	return {
+		x = x,
+		z = z,
+		vx = 0,
+		vz = 0,
+		yaw = yaw,
+		wait = 0,
+		tx = x,
+		tz = z,
+		walkFacing = false,
+		phase = 0,
+		trip = 0,
+	}
 end
 
 -- The cap for a man of a regiment moving at `regimentSpeed` studs/s.
@@ -79,7 +92,7 @@ function Locomotion.step(
 			s.wait = delay
 		end
 		local trip = math.sqrt((tx - s.x) ^ 2 + (tz - s.z) ^ 2)
-		s.walkFacing = trip >= Locomotion.SIDESTEP
+		s.walkFacing = s.walkFacing or trip >= Locomotion.SIDESTEP
 	end
 	s.tx, s.tz = tx, tz
 
@@ -121,10 +134,22 @@ function Locomotion.step(
 		speed = 0
 	end
 	s.phase = (s.phase + stepLen / Locomotion.STRIDE) % 1
+	-- Facing by travel, not by how far the spot jumped (Dec 21): a marching regiment moves its
+	-- spots a little every frame, so a man who has walked more than a sidestep since he last stood
+	-- faces the way he walks until he stops again (no flicker in between).
+	if speed < Locomotion.IDLE_BELOW then
+		s.trip = 0
+		s.walkFacing = false
+	else
+		s.trip += stepLen
+		if s.trip >= Locomotion.SIDESTEP then
+			s.walkFacing = true
+		end
+	end
 
 	-- Facing: the way he walks on a real trip; otherwise (and on arrival) the ordered facing.
 	local wantYaw = facing
-	if s.walkFacing and speed > Locomotion.IDLE_BELOW and dist > 0.5 then
+	if s.walkFacing and speed > Locomotion.IDLE_BELOW then
 		wantYaw = math.atan2(s.vx, s.vz)
 	end
 	local diff = wrap(wantYaw - s.yaw)
