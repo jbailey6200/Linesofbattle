@@ -36,6 +36,7 @@ export type FormationName = "Line" | "Column" | "Square"
 ]]
 Formations.FILE_SPACING = 5
 Formations.RANK_SPACING = 4
+Formations.CAVALRY_RANKS = 2.75 -- horse: ranks this many times further apart (a horse's length, 11 studs)
 -- Open order (item 10): the drag's wheel spreads files and ranks alike, from 1 (normal) to this.
 Formations.MAX_SPACING = 2.5
 Formations.BEARERS = 2
@@ -90,7 +91,8 @@ function Formations.layout(
 	files: number,
 	aliveMask: { boolean },
 	ranks: number?,
-	spacing: number?
+	spacing: number?,
+	rankScale: number? -- horse: Formations.CAVALRY_RANKS
 ): { [number]: Vec2 }
 	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
 	local slots = #aliveMask
@@ -103,7 +105,7 @@ function Formations.layout(
 
 	local open = math.clamp(spacing or 1, 1, Formations.MAX_SPACING)
 	local fileSpacing = Formations.FILE_SPACING * open
-	local rankSpacing = Formations.RANK_SPACING * open
+	local rankSpacing = Formations.RANK_SPACING * open * (rankScale or 1)
 
 	-- The living, in slot order (arrays only, for determinism).
 	local living: { number } = {}

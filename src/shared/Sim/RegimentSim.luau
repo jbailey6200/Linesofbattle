@@ -119,7 +119,8 @@ function RegimentSim.layout(regiment: Regiment): { [number]: Vec2 }
 		regiment.files,
 		regiment.alive,
 		RegimentSim.depth(regiment),
-		regiment.spacing
+		regiment.spacing,
+		if regiment.role == "Cavalry" then Formations.CAVALRY_RANKS else nil
 	)
 end
 

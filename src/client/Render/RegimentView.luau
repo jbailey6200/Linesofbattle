@@ -134,7 +134,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 	if role == "Cavalry" then
 		local horses = {}
 		for slot = 1, slots do
-			local h = Horses.acquire(id, slot)
+			local h = Horses.acquire(id, slot, look.facings)
 			if h then
 				horses[slot] = h
 			end
@@ -248,7 +248,14 @@ function RegimentView.relayout(
 	view.spacing = spacing or 1
 	-- The width the server sends (gaps closed); a square lays itself out from the living.
 	files = if name ~= "Square" and files and files > 0 then files else Formations.defaultFiles(name, strength)
-	local layout = Formations.layout(name, files, mask, nil, if name == "Square" then 1 else view.spacing)
+	local layout = Formations.layout(
+		name,
+		files,
+		mask,
+		nil,
+		if name == "Square" then 1 else view.spacing,
+		if view.horses then Formations.CAVALRY_RANKS else nil
+	)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	for i = 1, view.slots do
 		local current = if view.from[i] and view.to[i] then view.from[i]:Lerp(view.to[i], alpha) else nil
@@ -413,9 +420,13 @@ function RegimentView.update(
 				-- Cavalry step 1: the horse under the man's spot, hooves on the slope; parked past
 				-- Horses.FAR. The riders come with step 3: until then the horsemen are parked.
 				local look = cf.LookVector
-				local hc = if (cf.Position - camPos).Magnitude > Horses.FAR
+				local dist = (cf.Position - camPos).Magnitude
+				local hc = if dist > Horses.FAR
 					then Horses.HIDDEN
 					else Horses.stand(horse, cf.X, cf.Z, math.atan2(look.X, look.Z))
+				if dist <= Horses.ANIMATE then
+					Horses.animate(horse, speed, dt, i) -- step 2: the gait from his real speed
+				end
 				table.insert(parts, horse.root)
 				table.insert(cframes, hc)
 				table.insert(parts, rig.root)

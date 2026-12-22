@@ -64,7 +64,16 @@ return function(t: TestKit.Kit)
 			t.expect(r.spacing).toBe(2.5)
 			-- Its men stand 2.5x apart along the front and between ranks.
 			local layout = RegimentSim.layout(r)
-			t.expect(math.abs(layout[2].x - layout[1].x)).toBeNear(2.5 * Formations.FILE_SPACING, 1e-6)
+			-- (two neighbours standing in one rank: the enemy's first volley may have killed slot 1)
+			local a, b
+			for k = 1, #r.alive - 3 do
+				local p, q = layout[k], layout[k + 1]
+				if p and q and p.z == q.z then
+					a, b = p, q
+					break
+				end
+			end
+			t.expect(math.abs(b.x - a.x)).toBeNear(2.5 * Formations.FILE_SPACING, 1e-6)
 			Battle.order(s, 1, OrderRules.toSim(wire("Move", 0, -10, 0), ctx(s)) :: any)
 			Battle.step(s)
 			t.expect(r.spacing).toBe(2.5) -- a plain click keeps it

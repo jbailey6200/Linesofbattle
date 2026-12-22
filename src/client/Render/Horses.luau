@@ -4,9 +4,10 @@
 	under an anchored HumanoidRootPart), drawn at 0.75 scale, one per horseman.
 	- A small pool: a horse is cloned once and reused; its parts never collide, touch or take
 	  raycasts.
-	- A few coats, picked per horse from its regiment and slot: the pack's textured bay, and plain
-	  dark bay, black, chestnut and grey (a part's colour doesn't tint its texture, so those drop the
-	  texture), with dark points (lower legs, hooves, tail) where the coat has them.
+	- Every horse keeps the pack's texture, tinted: its SurfaceAppearances (tools/assets/horse_coats
+	  gave each part one with its texture as ColorMap) take a coat colour that multiplies it: bay,
+	  darker bay, brown, reddish chestnut, near-black. Matte. Sizes vary by about 4%.
+	- A saddle blanket in the regiment's colour and a dark saddle on each, ready for the rider.
 	- Placed on the ground with its hooves on the slope: the body pitches between the height under
 	  the fore hooves and under the hind hooves (HillField), and rolls a little across.
 	- Cheap at distance: past FAR studs from the camera a horse is parked out of sight (the far
@@ -17,40 +18,38 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local HorseGaits = require(script.Parent.Anim.HorseGaits)
 
 local Horses = {}
 
 Horses.SCALE = 0.75
 Horses.FAR = 260 -- studs from the camera past which horses are parked
 Horses.HIDDEN = CFrame.new(0, -500, 0)
+Horses.ANIMATE = 140 -- studs from the camera within which the legs move (beyond, they stand)
 
--- Coats: nil = the pack's textured bay; else a plain body colour, and whether the points are dark.
-export type Coat = { body: Color3, points: boolean }?
+-- Coat tints over the pack's bay texture (multiplied, so they only darken).
 Horses.COATS = {
-	nil :: Coat,
-	{ body = Color3.fromRGB(70, 46, 32), points = true }, -- dark bay
-	nil :: Coat,
-	{ body = Color3.fromRGB(40, 34, 30), points = true }, -- black
-	{ body = Color3.fromRGB(150, 84, 44), points = true }, -- chestnut
-	nil :: Coat,
-	{ body = Color3.fromRGB(148, 144, 138), points = false }, -- grey
-} :: { Coat }
-Horses.COAT_COUNT = 7
-local POINTS = Color3.fromRGB(30, 26, 24)
-local function isPoint(name: string): boolean
-	return string.find(name, "Hoof") ~= nil
-		or name == "tail"
-		or string.find(name, "Leg2") ~= nil
-		or string.find(name, "Leg3") ~= nil
-end
-local function isHoof(name: string): boolean
-	return string.find(name, "Hoof") ~= nil
-end
+	Color3.new(1, 1, 1), -- bay
+	Color3.fromRGB(196, 176, 160), -- darker bay
+	Color3.new(1, 1, 1),
+	Color3.fromRGB(150, 128, 116), -- brown
+	Color3.fromRGB(255, 196, 160), -- reddish chestnut
+	Color3.new(1, 1, 1),
+	Color3.fromRGB(84, 78, 76), -- near-black
+}
+Horses.SIZE_SPREAD = 0.04
 
 export type Horse = {
 	model: Model,
 	root: BasePart,
-	textures: { [MeshPart]: string }, -- the pack's texture per part (for the textured coat)
+	coats: { SurfaceAppearance }, -- the tintable texture of each part
+	size: number, -- this horse's own scale factor (about 1)
+	blanket: BasePart?,
+	joints: { [string]: Motor6D }, -- by the name of the part each moves (the clips' pose names)
+	gait: string,
+	prev: string?, -- the gait being blended out of
+	blend: number, -- 0..1 into the current gait
+	phase: { [string]: number }, -- seconds into each gait's clip
 	foreZ: number, -- the fore hooves' and hind hooves' offsets along the body (studs, scaled)
 	hindZ: number,
 	rootUp: number, -- the root's height above the hoof soles (scaled)
@@ -99,10 +98,17 @@ local function build(): Horse?
 		return nil
 	end
 	local lowest, foreZ, hindZ = math.huge, 0, 0
-	local textures: { [MeshPart]: string } = {}
+	local coats: { SurfaceAppearance } = {}
+	local joints: { [string]: Motor6D } = {}
 	for _, p in m:GetDescendants() do
+		if p:IsA("Motor6D") and p.Part1 then
+			joints[(p.Part1 :: BasePart).Name] = p
+		end
+		if p:IsA("SurfaceAppearance") then
+			table.insert(coats, p)
+		end
 		if p:IsA("MeshPart") then
-			textures[p] = p.TextureID
+			p.Material = Enum.Material.Plastic -- matte
 		end
 		if p:IsA("BasePart") then
 			p.CanCollide = false
@@ -122,13 +128,51 @@ local function build(): Horse?
 			end
 		end
 	end
-	local torso = m:FindFirstChild("Torso")
+	local torso = m:FindFirstChild("Torso") :: BasePart?
 	local saddle = torso and torso:FindFirstChild("SaddleAttachment")
+	-- A saddle blanket (the regiment's colour, set per horse) and a dark leather saddle on it.
+	local blanket: BasePart? = nil
+	if torso then
+		-- On the back, at the rig's own saddle point (the torso part's box stands well above it).
+		local at = if saddle and saddle:IsA("Attachment")
+			then saddle.Position
+			else Vector3.new(0, torso.Size.Y * 0.39, 0)
+		local top = torso.CFrame * CFrame.new(at.X, at.Y - 0.1, at.Z + 0.1)
+		local b = Instance.new("Part")
+		b.Name = "Blanket"
+		-- A deep box sunk into the body: what shows is the cloth on the back and hanging down each side.
+		b.Size = Vector3.new(torso.Size.X * 1.04, 0.9, torso.Size.Z * 0.42)
+		b.CFrame = top * CFrame.new(0, -0.38, 0)
+		b.Material = Enum.Material.Fabric
+		b.CanCollide, b.CanTouch, b.CanQuery, b.Massless = false, false, false, true
+		local seat = Instance.new("Part")
+		seat.Name = "Saddle"
+		seat.Size = Vector3.new(torso.Size.X * 0.56, 0.22, torso.Size.Z * 0.32)
+		seat.CFrame = top * CFrame.new(0, 0.15, 0)
+		seat.Color = Color3.fromRGB(58, 38, 26)
+		seat.Material = Enum.Material.Leather
+		seat.CanCollide, seat.CanTouch, seat.CanQuery, seat.Massless = false, false, false, true
+		for _, part in { b, seat } do
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = torso
+			w.Part1 = part
+			w.Parent = part
+			part.Parent = m
+		end
+		blanket = b
+	end
 	m.Parent = home()
 	return {
 		model = m,
 		root = root,
-		textures = textures,
+		coats = coats,
+		joints = joints,
+		gait = "idle",
+		prev = nil,
+		blend = 1,
+		phase = {},
+		size = 1,
+		blanket = blanket,
 		foreZ = foreZ,
 		hindZ = hindZ,
 		rootUp = -lowest,
@@ -136,24 +180,30 @@ local function build(): Horse?
 	}
 end
 
--- A horse for a regiment's slot (pooled), in its coat.
-function Horses.acquire(regimentId: number, slot: number): Horse?
+-- A horse for a regiment's slot (pooled), in its coat and size, its blanket in `colour`.
+function Horses.acquire(regimentId: number, slot: number, colour: Color3?): Horse?
 	local h = table.remove(pool) or build()
 	if h == nil then
 		return nil
 	end
-	local coat = Horses.COATS[(regimentId * 7 + slot * 13) % Horses.COAT_COUNT + 1]
-	for p, texture in h.textures do
-		if coat == nil then
-			p.TextureID = texture
-			p.Color = Color3.new(1, 1, 1)
-			p.Material = Enum.Material.Plastic
-		else
-			p.TextureID = ""
-			p.Material = Enum.Material.SmoothPlastic
-			local dark = if coat.points then isPoint(p.Name) else isHoof(p.Name)
-			p.Color = if dark then POINTS else coat.body
-		end
+	local k = regimentId * 7 + slot * 13
+	local tint = Horses.COATS[k % #Horses.COATS + 1]
+	for _, sa in h.coats do
+		sa.Color = tint
+	end
+	local blanket = h.blanket
+	if blanket and colour then
+		blanket.Color = colour
+	end
+	-- About 4% bigger or smaller, so a line doesn't look cloned.
+	local size = 1 + ((k * 37) % 9 - 4) / 4 * Horses.SIZE_SPREAD
+	if math.abs(size - h.size) > 1e-3 then
+		h.model:ScaleTo(Horses.SCALE * size)
+		local f = size / h.size
+		h.rootUp *= f
+		h.foreZ *= f
+		h.hindZ *= f
+		h.size = size
 	end
 	h.root.CFrame = Horses.HIDDEN
 	return h
@@ -192,6 +242,66 @@ function Horses.stand(h: Horse, x: number, z: number, yaw: number): CFrame
 	local ground = (yf + yh) / 2
 	local base = CFrame.new(x, ground + h.rootUp, z) * CFrame.Angles(0, yaw + math.pi, 0)
 	return base * CFrame.Angles(pitch, 0, roll)
+end
+
+-- The clips, read once from the template's AnimSaves (at the drawn scale).
+local clips: { [string]: HorseGaits.Clip }? = nil
+local function loadClips(): { [string]: HorseGaits.Clip }
+	local c = clips
+	if c then
+		return c
+	end
+	local out: { [string]: HorseGaits.Clip } = {}
+	local t = template()
+	local saves = t and t:FindFirstChild("AnimSaves")
+	if saves then
+		for _, seq in saves:GetChildren() do
+			if seq:IsA("KeyframeSequence") then
+				out[seq.Name] = HorseGaits.read(seq, Horses.SCALE)
+			end
+		end
+	end
+	clips = out
+	return out
+end
+
+-- Moves a horse's legs for its speed (studs/s): picks the gait, plays its clip at the rate that
+-- keeps the hooves from sliding, blends a change over HorseGaits.BLEND. `seed` puts each horse at
+-- its own point of the cycle.
+function Horses.animate(h: Horse, speed: number, dt: number, seed: number)
+	local all = loadClips()
+	local want = HorseGaits.gait(speed / h.size, h.gait)
+	if want ~= h.gait and all[want] then
+		h.prev = h.gait
+		h.gait = want
+		h.blend = 0
+	end
+	h.blend = math.min(1, h.blend + dt / HorseGaits.BLEND)
+	local function advance(g: string): HorseGaits.Clip?
+		local clip = all[g]
+		if clip == nil then
+			return nil
+		end
+		local t = h.phase[g]
+		if t == nil then
+			t = ((seed * 0.618) % 1) * clip.length
+		end
+		h.phase[g] = t + dt * HorseGaits.rate(clip, g, speed / h.size)
+		return clip
+	end
+	local cur = advance(h.gait)
+	local prev = if h.prev and h.blend < 1 then advance(h.prev :: string) else nil
+	if cur == nil then
+		return
+	end
+	for name, joint in h.joints do
+		local a = HorseGaits.sample(cur, name, h.phase[h.gait])
+		if prev then
+			local b = HorseGaits.sample(prev, name, h.phase[h.prev :: string]) or CFrame.identity
+			a = b:Lerp(a or CFrame.identity, HorseGaits.ease(h.blend))
+		end
+		joint.Transform = a or CFrame.identity
+	end
 end
 
 -- Where a rider's seat is for a horse root CFrame (the saddle, scaled), or a fallback.
