@@ -324,13 +324,13 @@ local function buildBanner(screen: ScreenGui)
 		holder.BackgroundTransparency = 1
 		holder.Size = UDim2.new(1, 0, 0, Theme.Touch.Battle)
 		holder.Visible = false
-		local list = Instance.new("UIListLayout")
-		list.FillDirection = Enum.FillDirection.Horizontal
-		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		list.VerticalAlignment = Enum.VerticalAlignment.Center
-		list.Padding = UDim.new(0, 6)
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.Parent = holder
+		local tierList = Instance.new("UIListLayout")
+		tierList.FillDirection = Enum.FillDirection.Horizontal
+		tierList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		tierList.VerticalAlignment = Enum.VerticalAlignment.Center
+		tierList.Padding = UDim.new(0, 6)
+		tierList.SortOrder = Enum.SortOrder.LayoutOrder
+		tierList.Parent = holder
 		local cap = Instance.new("TextLabel")
 		cap.BackgroundTransparency = 1
 		cap.LayoutOrder = 0
@@ -341,7 +341,7 @@ local function buildBanner(screen: ScreenGui)
 		cap.TextXAlignment = Enum.TextXAlignment.Right
 		cap.Text = if which == 1 then (Strings.Belt :: any).YourTier else (Strings.Belt :: any).EnemyTier
 		cap.Parent = holder
-		local buttons: { [number]: TextButton } = {}
+		local tierRow: { [number]: TextButton } = {}
 		for tier = 1, 5 do
 			local b = Instance.new("TextButton")
 			b.Name = tostring(tier)
@@ -361,11 +361,11 @@ local function buildBanner(screen: ScreenGui)
 				Remotes.event("RegimentTier"):FireServer(side, tier)
 			end)
 			b.Parent = holder
-			buttons[tier] = b
+			tierRow[tier] = b
 		end
 		holder.Parent = frame
 		tierRows[which] = holder
-		tierButtons[which] = buttons
+		tierButtons[which] = tierRow
 	end
 	frame.Parent = screen
 	banner = {
