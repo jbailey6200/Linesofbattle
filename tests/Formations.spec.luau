@@ -81,7 +81,8 @@ return function(t: TestKit.Kit)
 			local positions = Formations.layout("Line", 40, mask)
 
 			t.it("is 40 files of 2 ranks, files 5 and ranks 4 studs apart (about 200 studs wide, R7)", function()
-				t.expect(Formations.width(positions, 82)).toBeNear(39 * F)
+				-- Item 22: the ranks stand half a file apart sideways, so the block is half a file wider.
+				t.expect(Formations.width(positions, 82)).toBeNear(39.5 * F)
 				-- 2 ranks, plus the two men of the colour files standing behind the bearers (Dec 21).
 				t.expect(soldierDepth(positions, 80)).toBeNear(2 * R)
 				t.expect(positions[2].x - positions[1].x).toBeNear(F)
@@ -89,14 +90,15 @@ return function(t: TestKit.Kit)
 			end)
 
 			t.it("fills the front rank first, left to right, around the colours (Dec 21)", function()
-				t.expect(positions[1].x).toBeNear(-19.5 * F)
+				-- Front rank a quarter file left, second rank a quarter file right (item 22).
+				t.expect(positions[1].x).toBeNear(-19.75 * F)
 				t.expect(positions[1].z).toBeNear(0)
-				t.expect(positions[38].x).toBeNear(19.5 * F) -- the 38th soldier ends the front rank
+				t.expect(positions[38].x).toBeNear(19.25 * F) -- the 38th soldier ends the front rank
 				t.expect(positions[38].z).toBeNear(0)
-				t.expect(positions[39].x).toBeNear(-19.5 * F) -- the second rank starts on the left
+				t.expect(positions[39].x).toBeNear(-19.25 * F) -- the second rank starts on the left
 				t.expect(positions[39].z).toBeNear(R)
 				t.expect(positions[80].z).toBeNear(2 * R) -- two men in a short third rank, centred
-				t.expect(positions[79].x + positions[80].x).toBeNear(0, 1e-6)
+				t.expect(positions[79].x + positions[80].x).toBeNear(-F / 2, 1e-6) -- third rank like the front
 			end)
 
 			t.it("is centered on x = 0", function()
@@ -110,7 +112,7 @@ return function(t: TestKit.Kit)
 			t.it("puts the bearers in the middle of the front rank (Jeremy Dec 21)", function()
 				t.expect(positions[81].z).toBeNear(0)
 				t.expect(positions[82].z).toBeNear(0)
-				t.expect(positions[81].x + positions[82].x).toBeNear(0)
+				t.expect(positions[81].x + positions[82].x).toBeNear(-F / 2) -- the front rank's quarter file
 				t.expect(positions[82].x - positions[81].x).toBeNear(F)
 			end)
 		end)
@@ -131,12 +133,12 @@ return function(t: TestKit.Kit)
 			t.it("keeps the ordered depth and shrinks the width as men fall", function()
 				local mask = Formations.fullMask(80)
 				local full = Formations.layout("Line", 40, mask, 2)
-				t.expect(Formations.width(full, 82)).toBeNear(39 * F)
+				t.expect(Formations.width(full, 82)).toBeNear(39.5 * F) -- staggered ranks (item 22)
 				for i = 1, 20 do
 					mask[i * 3] = false -- 20 dead, anywhere in the block
 				end
 				local after = Formations.layout("Line", 40, mask, 2)
-				t.expect(Formations.width(after, 82)).toBeNear(29 * F) -- 60 men two deep: 30 files
+				t.expect(Formations.width(after, 82)).toBeNear(29.5 * F) -- 60 men two deep: 30 files
 				t.expect(soldierDepth(after, 80)).toBeNear(2 * R) -- still two ranks (and the colours' two)
 				t.expect(noOverlap(after, 82)).toBe(true)
 				t.expect(Formations.liveFiles(40, 2, 60)).toBe(30)
@@ -187,7 +189,7 @@ return function(t: TestKit.Kit)
 					for k = 2, #xs do
 						t.expect(xs[k] - xs[k - 1]).toBeNear(F, 1e-6)
 					end
-					t.expect(xs[1] + xs[#xs]).toBeNear(0, 1e-6)
+					t.expect(xs[1] + xs[#xs]).toBeNear(-F / 2, 1e-6) -- the front rank sits a quarter file left
 					t.expect(noOverlap(positions, 82)).toBe(true)
 					t.expect(positions[81]).toBeTruthy()
 				end

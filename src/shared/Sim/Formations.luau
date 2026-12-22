@@ -148,7 +148,11 @@ function Formations.layout(
 		local inRank = if rank == totalRanks - 1 then lastCount else width
 		local shift = (width - inRank) / 2 -- centre a short last rank
 		for col = 0, inRank - 1 do
-			local x = (col + shift - (width - 1) / 2) * fileSpacing
+			-- Item 22: in a line, every second rank stands half a file over, so each rear man fires
+			-- through the gap between two front men (ranks alternate a quarter file each way, so
+			-- the block stays centred). Columns keep their files straight.
+			local stagger = if formation == "Line" then (if rank % 2 == 0 then -0.25 else 0.25) else 0
+			local x = (col + shift + stagger - (width - 1) / 2) * fileSpacing
 			local z = rank * rankSpacing
 			local colour = if rank == 0 then colourCol[col] else nil
 			if colour then

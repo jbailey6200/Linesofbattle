@@ -25,6 +25,9 @@ type Rng = Rng.Rng
 
 local Combat = {}
 
+Combat.LANE = 0.8 -- studs a firing man's line must clear a friend by (item 22)
+Combat.LANE_AHEAD = 8 -- studs ahead of him that are checked for friends
+
 export type Modifiers = {
 	cover: number?, -- 7B.4, 1 = none
 	defense: number?, -- any other defensive multiplier (smoke, defilade, disorder 1/0.7)
@@ -137,6 +140,36 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 		return result
 	end
 	local errRad = Ballistics.spread(shooter, balance)
+	-- Friends a rear-rank man must fire past (item 22): the shooter's own men, and which of the
+	-- firing slots stand behind the front rank.
+	local layout = RegimentSim.layout(shooter)
+	local isRear: { [number]: boolean } = {}
+	for _, slot in slots do
+		local lp = layout[slot]
+		isRear[slot] = lp ~= nil and lp.z > 0.5
+	end
+	local friends = shooters
+	local function laneBlocked(from: { x: number, z: number }, e: Man): boolean
+		local dx, dz = e.x - from.x, e.z - from.z
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 1e-6 then
+			return false
+		end
+		dx, dz = dx / len, dz / len
+		for _, f in friends do
+			if f ~= from then
+				local vx, vz = f.x - from.x, f.z - from.z
+				local t = vx * dx + vz * dz
+				if t > 0.3 and t < Combat.LANE_AHEAD then
+					local lx, lz = vx - dx * t, vz - dz * t
+					if lx * lx + lz * lz < Combat.LANE * Combat.LANE then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
 	local radius2 = ball.bodyRadius * ball.bodyRadius
 	type Hit = { man: Man, t: number }
 	for _, slot in slots do
@@ -159,6 +192,26 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 			end
 			if mark == nil then
 				break -- every man in the target is down
+			end
+			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the mark
+			-- would pass within LANE studs of a friend ahead of him, he takes the next best mark whose
+			-- line is clear (a few tries), else holds this one: his ball can't hit a friend anyway.
+			if isRear[slot] and laneBlocked(from, mark :: Man) then
+				local tried = 0
+				for _, e in men do
+					if not e.down and e ~= mark then
+						local off =
+							math.abs(RegimentSim.angleDiff(RegimentSim.headingTo(from.x, from.z, e.x, e.z), fireFacing))
+						if off < math.rad(20) and not laneBlocked(from, e) then
+							mark = e
+							break
+						end
+						tried += 1
+						if tried > 12 then
+							break
+						end
+					end
+				end
 			end
 			local aimAt = mark :: Man
 			local heading = RegimentSim.headingTo(from.x, from.z, aimAt.x, aimAt.z)
