@@ -96,7 +96,6 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 
 	local fileSpacing = Formations.FILE_SPACING
 	local rankSpacing = Formations.RANK_SPACING
-	local ranks = math.ceil(strength / files)
 
 	-- Living men per file, in rank order (front first). Arrays only, for determinism.
 	local fileMembers: { { number } } = {}
@@ -118,25 +117,39 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 		end
 	end
 
+	--[[
+		Bearers (Jeremy Dec 21): in the middle of the front rank. Each takes the front spot of one of
+		the two centre files, and that file's men stand one rank further back behind him, so the
+		files stay straight and nobody leaves a hole behind the colours.
+	]]
+	local bearers: { number } = {}
+	for b = strength + 1, strength + Formations.BEARERS do
+		if aliveMask[b] then
+			table.insert(bearers, b)
+		end
+	end
 	local positions: { [number]: Vec2 } = {}
 	local liveFiles = #occupied
 	local centerOffset = (liveFiles - 1) / 2
+	local firstColour = liveFiles // 2 -- the centre files (1-based columns), left one first
+	local colourAt: { [number]: number } = {}
+	for k, b in bearers do
+		local column = math.clamp(firstColour + k - 1, 1, math.max(1, liveFiles))
+		colourAt[column] = b
+		positions[b] = Vec2.new((column - 1 - centerOffset) * fileSpacing, 0)
+	end
 	for column = 1, liveFiles do
 		local members = fileMembers[occupied[column]]
 		local x = (column - 1 - centerOffset) * fileSpacing
+		local back = if colourAt[column] then 1 else 0
 		for rank = 1, #members do
-			positions[members[rank]] = Vec2.new(x, (rank - 1) * rankSpacing)
+			positions[members[rank]] = Vec2.new(x, (rank - 1 + back) * rankSpacing)
 		end
 	end
-
-	-- Bearers: at the center, one step behind the formation's rear rank.
-	local bearerZ = ranks * rankSpacing
-	local halfGap = Formations.BEARER_HALF_GAP
-	if aliveMask[strength + 1] then
-		positions[strength + 1] = Vec2.new(-halfGap, bearerZ)
-	end
-	if aliveMask[strength + 2] then
-		positions[strength + 2] = Vec2.new(halfGap, bearerZ)
+	if liveFiles == 0 then
+		for k, b in bearers do
+			positions[b] = Vec2.new((k - 1.5) * fileSpacing, 0)
+		end
 	end
 
 	return positions

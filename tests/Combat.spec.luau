@@ -45,8 +45,8 @@ return function(t: TestKit.Kit)
 					total += r.hits
 					shooters = r.shooters
 				end
-				t.expect(shooters).toBe(80)
-				t.expect(total / 10000).toBeNear(6.8, 0.1)
+				t.expect(shooters).toBe(78) -- two men stand behind the colours in a third rank (Dec 21)
+				t.expect(total / 10000).toBeNear(6.8 * 78 / 80, 0.1)
 			end)
 
 			t.it("caps hits at the target's strength and never hits bearers while soldiers live", function()

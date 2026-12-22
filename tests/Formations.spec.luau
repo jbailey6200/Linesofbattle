@@ -79,7 +79,8 @@ return function(t: TestKit.Kit)
 
 			t.it("is 40 files of 2 ranks, 2.5 studs apart (about 100 studs wide)", function()
 				t.expect(Formations.width(positions, 82)).toBeNear(39 * 2.5)
-				t.expect(soldierDepth(positions, 80)).toBeNear(2.5)
+				-- 2 ranks, plus the two men of the colour files standing behind the bearers (Dec 21).
+				t.expect(soldierDepth(positions, 80)).toBeNear(5)
 				t.expect(positions[2].x - positions[1].x).toBeNear(2.5)
 				t.expect(positions[41].z - positions[1].z).toBeNear(2.5)
 			end)
@@ -101,9 +102,9 @@ return function(t: TestKit.Kit)
 				t.expect(sum).toBeNear(0, 1e-6)
 			end)
 
-			t.it("puts the bearers at the center, one step behind the rear rank", function()
-				t.expect(positions[81].z).toBeNear(5)
-				t.expect(positions[82].z).toBeNear(5)
+			t.it("puts the bearers in the middle of the front rank (Jeremy Dec 21)", function()
+				t.expect(positions[81].z).toBeNear(0)
+				t.expect(positions[82].z).toBeNear(0)
 				t.expect(positions[81].x + positions[82].x).toBeNear(0)
 				t.expect(positions[82].x - positions[81].x).toBeNear(2.5)
 			end)
@@ -115,8 +116,8 @@ return function(t: TestKit.Kit)
 
 			t.it("is 8 files, 10 ranks deep", function()
 				t.expect(Formations.width(positions, 82)).toBeNear(7 * 2.5)
-				t.expect(soldierDepth(positions, 80)).toBeNear(9 * 2.5)
-				t.expect(positions[81].z).toBeNear(10 * 2.5)
+				t.expect(soldierDepth(positions, 80)).toBeNear(10 * 2.5) -- colour files one rank deeper
+				t.expect(positions[81].z).toBeNear(0) -- the colours lead the column
 			end)
 		end)
 
@@ -155,8 +156,8 @@ return function(t: TestKit.Kit)
 					mask[victim] = false
 					local positions = Formations.layout("Line", 40, mask)
 					-- Front x positions form an unbroken 2.5-stud row centered on 0.
-					local xs: { number } = {}
-					for i = 1, 80 do
+					local xs: { number } = {} -- the front rank, colours included
+					for i = 1, 82 do
 						local p = positions[i]
 						if p and p.z == 0 then
 							table.insert(xs, p.x)

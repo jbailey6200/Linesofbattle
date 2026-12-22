@@ -507,9 +507,23 @@ return function(t: TestKit.Kit)
 			local before = RegimentSim.worldPositions(r)
 			local function bounds(ps: { [number]: any }): (number, number)
 				local lo, hi = math.huge, -math.huge
-				for i = 1, 80 do -- the soldiers (the two bearers stand behind whichever rank is rear)
+				-- The soldiers of the ordinary files (the two colour files are a rank deeper since the
+				-- bearers took their front spots, Dec 21).
+				local function colourFile(p: any): boolean
+					for b = 81, 82 do
+						local c = ps[b]
+						if
+							c
+							and math.abs((p.x - c.x) * math.cos(r.facing) - (p.z - c.z) * math.sin(r.facing)) < 0.5
+						then
+							return true
+						end
+					end
+					return false
+				end
+				for i = 1, 80 do
 					local p = ps[i]
-					if p then
+					if p and not colourFile(p) then
 						lo, hi = math.min(lo, p.z), math.max(hi, p.z)
 					end
 				end

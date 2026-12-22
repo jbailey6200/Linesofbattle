@@ -72,8 +72,9 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it("lets the front 2 ranks fire in Line and the front rank in Column", function()
-			t.expect(#Arcs.firingSlots(Fixtures.regiment(1, 1, 0, 0, 0), B)).toBe(80)
-			t.expect(#Arcs.firingSlots(Fixtures.regiment(2, 1, 0, 0, 0, { formation = "Column" }), B)).toBe(8)
+			-- 78: the two men behind the colours stand in a third rank (bearers in the front rank, Dec 21).
+			t.expect(#Arcs.firingSlots(Fixtures.regiment(1, 1, 0, 0, 0), B)).toBe(78)
+			t.expect(#Arcs.firingSlots(Fixtures.regiment(2, 1, 0, 0, 0, { formation = "Column" }), B)).toBe(6) -- 8 less the colours' 2
 		end)
 	end)
 end
