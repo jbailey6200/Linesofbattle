@@ -415,7 +415,8 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 			back.ImageRectSize = Vector2.new(-s[3], s[4])
 		end
 		back.ZIndex = 2
-		local t = text(back, "", { x = 0, y = 0, w = r.w, h = r.h * 0.94 }, r.h * 0.5)
+		-- At least 10 px: on a phone r.h * 0.5 came to 7 px, too small to read (Dec 22 check).
+		local t = text(back, "", { x = 0, y = 0, w = r.w, h = r.h * 0.94 }, math.max(r.h * 0.5, 10))
 		t.ZIndex = 3
 		table.insert(counts, t)
 	end
@@ -446,7 +447,9 @@ local function buildMap(h: Handles, l: BrassLayout.Layout)
 	for _, c in { { "N", 0.5, 0.06 }, { "E", 0.94, 0.5 }, { "S", 0.5, 0.94 }, { "W", 0.06, 0.5 } } do
 		local s = r.w * 0.16
 		local at = { x = r.w * (c[2] :: number) - s / 2, y = r.h * (c[3] :: number) - s / 2, w = s, h = s }
-		local t = text(rim, c[1] :: string, at, r.w * 0.075)
+		-- At least 10 px and outlined: 6 px cream on the green face was unreadable on a phone.
+		local t = text(rim, c[1] :: string, at, math.max(r.w * 0.075, 10))
+		outline(t)
 		t.ZIndex = 5
 	end
 	-- Me: an arrow the way the camera looks.
