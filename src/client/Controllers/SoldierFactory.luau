@@ -844,13 +844,7 @@ local MOUSTACHES: { Style } = {
 	{ pieces = {}, mesh = MESH_LARGE }, -- big walrus
 	{ pieces = {}, mesh = MESH_FANCY }, -- (the thin flat slab didn't read as a moustache, Dec 21)
 	{ pieces = {}, mesh = MESH_FANCY }, -- curled
-	{ -- with sideburns (no free piece fitted: simple parts)
-		pieces = {
-			{ size = Vector3.new(0.7, 0.16, 0.08), at = Vector3.new(0, -0.18, -0.6) },
-			{ size = Vector3.new(0.12, 0.5, 0.3), at = Vector3.new(0.58, 0.05, -0.3) },
-			{ size = Vector3.new(0.12, 0.5, 0.3), at = Vector3.new(-0.58, 0.05, -0.3) },
-		},
-	},
+	{ pieces = {} }, -- clean-shaven (the box sideburns read as dark squares on the cheek, Dec 22)
 	{ pieces = {}, mesh = MESH_LARGE },
 	{ pieces = {}, mesh = MESH_FANCY },
 }
