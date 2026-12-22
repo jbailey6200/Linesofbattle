@@ -19,8 +19,25 @@ jobs:
           version: v1.2.0
           cache: "true"
 
-      - name: Install packages
-        run: wally install
+      - name: Cache packages (keyed on wally.lock)
+        id: packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            Packages
+            ServerPackages
+            DevPackages
+          key: wally-${{ runner.os }}-${{ hashFiles('wally.lock') }}
+
+      - name: Install packages (retried; the Wally registry sometimes returns 503)
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if wally install; then exit 0; fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            echo "wally install failed (attempt $attempt), retrying in $((attempt * 15)) s"
+            sleep $((attempt * 15))
+          done
 
       - name: Lint (Selene)
         run: selene src tools/perftest tools/netcheck tools/assetcheck.luau
@@ -44,7 +61,7 @@ jobs:
 
       - name: Type check (luau-lsp)
         run: |
-          curl -sSLo globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+          curl -sSL --fail --retry 4 --retry-delay 5 -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
           rojo sourcemap default.project.json -o sourcemap.json
           luau-lsp analyze --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src
           luau-lsp analyze --definitions=globalTypes.d.luau tools/assetcheck.luau
