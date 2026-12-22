@@ -1,7 +1,7 @@
 --!strict
 --[[
 	battlesim (bible 7.8, 12.4): headless AI-vs-AI battles with the real Sim and Balance.
-	  lune run tools/battlesim [battles per scenario = 100] [out.csv = build/battlesim.csv] [name filter]
+	  lune run tools/battlesim [battles per scenario = 100] [out.csv = build/battlesim.csv] [name filter] [lock]
 	Each battle runs until a side has no regiment left that can fight (all Broken or Spent for
 	30 s), tickets run out, or 15 minutes pass. Writes one CSV row per battle and prints a summary
 	per scenario: wins, draws, length, losses, and the share of battles that end with both sides'
@@ -15,10 +15,21 @@ local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
 
-local B = Balance :: any
+-- A copy, so a run can try other values (Balance is frozen).
+local function copy(t: any): any
+	local out = {}
+	for k, v in t do
+		out[k] = if type(v) == "table" then copy(v) else v
+	end
+	return out
+end
+local B = copy(Balance)
 local COUNT = tonumber(process.args[1]) or 100
 local OUT = process.args[2] or "build/battlesim.csv"
 local ONLY = process.args[3] -- run only scenarios whose name contains this
+if process.args[4] then -- the infantry lock distance to try (item 19)
+	B.charge.infantryLock = tonumber(process.args[4])
+end
 local MAX_SECONDS = 15 * 60
 
 type Scenario = { name: string, regiments: { any } }
@@ -67,6 +78,7 @@ for _, scenario in SCENARIOS do
 	end
 	local wins, draws, seconds, close = { 0, 0 }, 0, 0, 0
 	local losses = { 0, 0 }
+	local charges: { [string]: number } = {}
 	local clock = os.clock()
 	for seed = 1, COUNT do
 		local planners = { AIPlanner.new(1, seed), AIPlanner.new(2, seed) }
@@ -79,7 +91,11 @@ for _, scenario in SCENARIOS do
 		local downSince: { [number]: number? } = {}
 		local loser: number? = nil
 		while state.time < MAX_SECONDS and not Battle.isOver(state) and loser == nil do
-			Battle.step(state)
+			for _, e in Battle.step(state) do
+				if e.kind == "Charge" then
+					charges[e.what] = (charges[e.what] or 0) + 1
+				end
+			end
 			if state.tick % 10 == 0 then
 				for side = 1, 2 do
 					if canFight(state, side) then
@@ -131,6 +147,16 @@ for _, scenario in SCENARIOS do
 			losses[2] / COUNT,
 			math.round(close / COUNT * 100),
 			os.clock() - clock
+		)
+	)
+	print(
+		string.format(
+			"%-24s charges a battle: started %.2f  locked %.2f  missed %.2f  hit home %.2f",
+			"",
+			(charges.start or 0) / COUNT,
+			(charges.locked or 0) / COUNT,
+			(charges.missed or 0) / COUNT,
+			(charges.impact or 0) / COUNT
 		)
 	)
 end
