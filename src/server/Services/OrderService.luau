@@ -115,6 +115,10 @@ end
 
 -- Does a player command this regiment? (AIService leaves those alone.)
 function OrderService.isOwned(regimentId: number): boolean
+	-- Studio checks only: workspace DevPassive = a regiment id keeps the AI's hands off it (it stands).
+	if game:GetService("RunService"):IsStudio() and workspace:GetAttribute("DevPassive") == regimentId then
+		return true
+	end
 	for _, owned in owners do
 		if owned == regimentId then
 			return true

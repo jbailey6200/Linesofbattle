@@ -177,6 +177,13 @@ function BattleService.startPrototype(seed: number?, size: number?, tiers: { num
 		end
 	end
 	BattleService.startBattle(specs :: any, seed)
+	if scene == "hack" and state then
+		for _, r in state.regiments do
+			if r.id == 2 then
+				r.holdFire = true -- no smoke over the hacks
+			end
+		end
+	end
 end
 
 function BattleService.init(s: { [string]: any })
