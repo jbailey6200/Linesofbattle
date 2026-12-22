@@ -95,7 +95,17 @@ function Respawn.step(state: BattleState)
 	end
 	for _, r in state.regiments do
 		if r.goneAt == nil then
-			if not RegimentSim.isAlive(r) then
+			if r.strength <= 0 then
+				-- The colour party goes down with the last soldier: alone it is no regiment, and
+				-- nobody aims at it, so waiting for it would leave the regiment out for good.
+				for slot = 1, #r.alive do
+					if RegimentSim.kill(r, slot) then
+						table.insert(
+							state.events,
+							{ kind = "Death", regiment = r.id, slot = slot, cause = "melee" } :: any
+						)
+					end
+				end
 				r.goneAt = state.time
 				forget(state, r.id)
 			end

@@ -1,14 +1,14 @@
 --!strict
 -- Standard mode's respawn (Jeremy Dec 22): only a regiment wiped out to the last man comes back.
+local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
-local Fixtures = require("./lib/Fixtures")
 local HillField = require("../src/shared/Maps/HillField")
 local MatchRules = require("../src/shared/Sim/MatchRules")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local Respawn = require("../src/shared/Sim/Respawn")
 local TestKit = require("./lib/TestKit")
 
-local B = Fixtures.balance
+local B = Balance :: any -- the game's own: morale off, so they stay till they are gone
 
 local function battle(): any
 	return Battle.new({
@@ -63,10 +63,21 @@ return function(t: TestKit.Kit)
 			for _, o in s.regiments do
 				o.holdFire = true
 			end
-			wipe(r, 1)
+			wipe(r, 3) -- one soldier and the two colour-bearers
 			run(s, Respawn.SECONDS * 2)
-			t.expect(r.strength).toBe(0)
+			t.expect(r.strength).toBe(1)
 			t.expect(r.goneAt).toBe(nil)
+		end)
+
+		t.it("a colour party left alone counts as wiped out", function()
+			local s = battle()
+			local r = Battle.regiment(s, 2) :: any
+			for _, o in s.regiments do
+				o.holdFire = true
+			end
+			wipe(r, 2)
+			run(s, Respawn.SECONDS + 1)
+			t.expect(r.strength).toBe(40)
 		end)
 
 		t.it("takes the camp farthest from the enemy, and one that isn't full", function()
