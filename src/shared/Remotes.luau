@@ -20,6 +20,7 @@ export type Name =
 	| "Order"
 	| "Ready"
 	| "RegimentSize"
+	| "RegimentTier"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -30,6 +31,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Order", class = "RemoteEvent" }, -- C→S, 7-byte buffer (OrderCodec)
 	{ name = "Ready", class = "RemoteEvent" }, -- C→S, no payload; Deploy only, 1 per s
 	{ name = "RegimentSize", class = "RemoteEvent" }, -- C→S, a size (RegimentSizes); Deploy, alone, 1 per s
+	{ name = "RegimentTier", class = "RemoteEvent" }, -- C→S, (side, tier 1-5); Deploy, alone, 3 per s
 }
 
 local FOLDER = "Remotes"

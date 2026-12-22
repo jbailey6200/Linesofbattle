@@ -57,6 +57,9 @@ end
 
 local regimentSize = RegimentSizes.DEFAULT -- the battle's infantry size, both sides (Jeremy Dec 21)
 local lastSize: { [Player]: number } = {}
+-- The test scene's quick stat tier per side (Jeremy Dec 22): every stat at that tier.
+local tiers = { 1, 1 }
+local lastTier: { [Player]: number } = {}
 local SOLO_DEPLOY = 10 -- one human in the server: a short Deploy (Jeremy Dec 21); full lobbies keep 45 s
 
 local function enterDeploy()
@@ -75,7 +78,9 @@ local function enterDeploy()
 		Workspace:SetAttribute(key, nil)
 	end
 	Workspace:SetAttribute("RegimentSize", regimentSize)
-	services.BattleService.startPrototype(os.time() + round, regimentSize)
+	Workspace:SetAttribute("Tier1", tiers[1])
+	Workspace:SetAttribute("Tier2", tiers[2])
+	services.BattleService.startPrototype(os.time() + round, regimentSize, tiers)
 	services.BattleService.current().deploying = true
 	services.BattleService.setRunning(true)
 	publish()
@@ -170,10 +175,29 @@ function MatchService.start()
 			enterDeploy()
 		end
 	end)
+	-- ... and each side's stat tier, 1 (new) to 5 (maxed): the scene restarts with it.
+	Remotes.event("RegimentTier").OnServerEvent:Connect(function(player: Player, side: any, tier: any)
+		local t = os.clock()
+		if t - (lastTier[player] or -math.huge) < 0.3 then
+			return
+		end
+		lastTier[player] = t
+		if matchState ~= "Deploy" or #Players:GetPlayers() > 1 then
+			return
+		end
+		if (side ~= 1 and side ~= 2) or type(tier) ~= "number" or tier ~= math.floor(tier) or tier < 1 or tier > 5 then
+			return
+		end
+		if tiers[side] ~= tier then
+			tiers[side] = tier
+			enterDeploy()
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ready[player] = nil
 		lastReady[player] = nil
 		lastSize[player] = nil
+		lastTier[player] = nil
 		checkReady()
 	end)
 	services.BattleService.onTick(function(state: any)

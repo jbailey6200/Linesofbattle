@@ -56,7 +56,23 @@ type BannerParts = {
 	ready: TextButton,
 	sizes: Frame,
 	sizeButtons: { [number]: TextButton },
+	tierRows: { Frame }, -- [1] my regiment, [2] the enemy (Jeremy Dec 22: quick tier 1-5 per side)
+	tierButtons: { { [number]: TextButton } },
 }
+-- My side (1 or 2) from the battle roster; 1 until it is known.
+local controllersRef: { [string]: any } = {}
+local function ownSideNow(): number
+	local info = controllersRef.SnapshotController and controllersRef.SnapshotController.info()
+	local own = Players.LocalPlayer:GetAttribute("RegimentId")
+	if info and own then
+		for _, r in info.regiments do
+			if r.id == own then
+				return r.side
+			end
+		end
+	end
+	return 1
+end
 local banner: BannerParts? = nil
 local bannerAt = 0
 local controllers: { [string]: any } = {}
@@ -297,8 +313,71 @@ local function buildBanner(screen: ScreenGui)
 		sizeButtons[n] = b
 	end
 	sizes.Parent = frame
+	-- Stat tiers (Jeremy Dec 22): alone in Deploy, a 1-5 row for each side restarts the scene with
+	-- every stat of that side at the tier picked.
+	local tierRows: { Frame } = {}
+	local tierButtons: { { [number]: TextButton } } = {}
+	for which = 1, 2 do
+		local holder = Instance.new("Frame")
+		holder.Name = if which == 1 then "YourTier" else "EnemyTier"
+		holder.LayoutOrder = 4 + which
+		holder.BackgroundTransparency = 1
+		holder.Size = UDim2.new(1, 0, 0, Theme.Touch.Battle)
+		holder.Visible = false
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.Padding = UDim.new(0, 6)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = holder
+		local cap = Instance.new("TextLabel")
+		cap.BackgroundTransparency = 1
+		cap.LayoutOrder = 0
+		cap.Size = UDim2.fromOffset(170, Theme.Touch.Battle)
+		cap.Font = Enum.Font.Garamond
+		cap.TextSize = Theme.TextSizes.Body
+		cap.TextColor3 = Color3.fromHex("ECE5D3")
+		cap.TextXAlignment = Enum.TextXAlignment.Right
+		cap.Text = if which == 1 then (Strings.Belt :: any).YourTier else (Strings.Belt :: any).EnemyTier
+		cap.Parent = holder
+		local buttons: { [number]: TextButton } = {}
+		for tier = 1, 5 do
+			local b = Instance.new("TextButton")
+			b.Name = tostring(tier)
+			b.LayoutOrder = tier
+			b.Size = UDim2.fromOffset(Theme.Touch.Battle, Theme.Touch.Battle)
+			b.BackgroundColor3 = Color3.fromHex("2A2C30")
+			b.Font = Enum.Font.Bodoni
+			b.TextSize = Theme.TextSizes.Body
+			b.TextColor3 = Color3.fromHex("ECE5D3")
+			b.Text = tostring(tier)
+			local bc = Instance.new("UICorner")
+			bc.CornerRadius = Theme.Corner
+			bc.Parent = b
+			b.Activated:Connect(function()
+				local mine = ownSideNow()
+				local side = if which == 1 then mine else 3 - mine
+				Remotes.event("RegimentTier"):FireServer(side, tier)
+			end)
+			b.Parent = holder
+			buttons[tier] = b
+		end
+		holder.Parent = frame
+		tierRows[which] = holder
+		tierButtons[which] = buttons
+	end
 	frame.Parent = screen
-	banner = { frame = frame, title = title, lines = lines, ready = ready, sizes = sizes, sizeButtons = sizeButtons }
+	banner = {
+		frame = frame,
+		title = title,
+		lines = lines,
+		ready = ready,
+		sizes = sizes,
+		sizeButtons = sizeButtons,
+		tierRows = tierRows,
+		tierButtons = tierButtons,
+	}
 end
 
 -- The match banner (10.1), four times a second (its own Heartbeat: it must keep counting down
@@ -359,6 +438,17 @@ function HudController.update()
 	b.ready.Active = view.readyText == Strings.Match.Ready
 	local alone = #Players:GetPlayers() <= 1
 	b.sizes.Visible = state == "Deploy" and alone
+	local mine = ownSide or 1
+	for which = 1, 2 do
+		b.tierRows[which].Visible = state == "Deploy" and alone
+		local side = if which == 1 then mine else 3 - mine
+		local current = Workspace:GetAttribute(`Tier{side}`)
+		for tier, button in b.tierButtons[which] do
+			local on = tier == current
+			button.BackgroundColor3 = if on then Color3.fromHex("CFA24A") else Color3.fromHex("2A2C30")
+			button.TextColor3 = if on then Color3.fromHex("15171A") else Color3.fromHex("ECE5D3")
+		end
+	end
 	local current = Workspace:GetAttribute("RegimentSize")
 	for n, button in b.sizeButtons do
 		local on = n == current
@@ -581,6 +671,7 @@ end
 
 function HudController.init(c: { [string]: any })
 	controllers = c
+	controllersRef = c
 end
 
 function HudController.start()

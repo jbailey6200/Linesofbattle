@@ -129,14 +129,15 @@ function BattleService.stopBattle()
 end
 
 -- The M1 prototype battle (MatchService starts one for every round), at the battle's regiment size.
-function BattleService.startPrototype(seed: number?, size: number?)
+function BattleService.startPrototype(seed: number?, size: number?, tiers: { number }?)
 	local strength = if RegimentSizes.valid(size) then size :: number else RegimentSizes.DEFAULT
+	local t = tiers or { 1, 1 }
 	BattleService.startBattle(
 		{
 			-- One regiment a side on the hill scene (Jeremy Dec 21). The battery is out until it has
 			-- cannons to draw; the artillery code stays.
-			{ id = 1, side = 1, strength = strength, x = 0, z = -110, facing = 0 },
-			{ id = 2, side = 2, strength = strength, x = 0, z = 110, facing = math.pi },
+			{ id = 1, side = 1, strength = strength, x = 0, z = -110, facing = 0, tier = t[1] },
+			{ id = 2, side = 2, strength = strength, x = 0, z = 110, facing = math.pi, tier = t[2] },
 		} :: any,
 		seed
 	)
