@@ -14,6 +14,7 @@
 	  leaves its own smoke cloud.
 ]]
 
+local Ballistics = require("./Ballistics")
 local Combat = require("./Combat")
 local Cover = require("./Cover")
 local Disorder = require("./Disorder")
@@ -139,6 +140,10 @@ function Fire.record(
 		shooters = shooters,
 		band = band,
 		cover = coveredShare or 0,
+		-- Item 9: the ball spread (veterans shoot tighter) and a seed, so every client draws the
+		-- same misses without the server sending them.
+		spread = Ballistics.spread(r, state.balance),
+		seed = state.rng:int(0, 65535),
 	}
 	table.insert(state.events, event)
 	local files = math.min(RegimentSim.liveFiles(r), math.ceil(r.strength / 2))

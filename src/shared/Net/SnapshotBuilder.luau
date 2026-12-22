@@ -117,7 +117,16 @@ function SnapshotBuilder.events(state: BattleState, opts: Options): EventCodec.B
 		elseif e.kind == "Volley" then
 			table.insert(
 				records,
-				{ kind = "Volley", from = e.from, to = e.to, hits = e.hits, band = e.band, cover = e.cover } :: any
+				{
+					kind = "Volley",
+					from = e.from,
+					to = e.to,
+					hits = e.hits,
+					band = e.band,
+					cover = e.cover,
+					spread = e.spread,
+					seed = e.seed,
+				} :: any
 			)
 		elseif e.kind == "RoundShot" then
 			table.insert(

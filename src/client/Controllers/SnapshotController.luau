@@ -124,6 +124,7 @@ local function onEvents(b: buffer)
 	stats.events += 1
 	-- Ball deaths come before their RoundShot record in a batch; collect them per target regiment.
 	local ballDeaths: { [number]: { number } } = {}
+	local volleyDeaths: { [number]: { number } } = {} -- item 9: each falls as his ball reaches him
 	for _, rec in batch.records do
 		if rec.kind == "Death" then
 			local m = masks[rec.regiment]
@@ -135,10 +136,24 @@ local function onEvents(b: buffer)
 				local list = ballDeaths[rec.regiment] or {}
 				table.insert(list, rec.slot)
 				ballDeaths[rec.regiment] = list
+			elseif rec.cause == "volley" then
+				local list = volleyDeaths[rec.regiment] or {}
+				table.insert(list, rec.slot)
+				volleyDeaths[rec.regiment] = list
 			end
 		elseif rec.kind == "Volley" then
 			controllers.LabelController.fire(rec.from, rec.to, rec.band, rec.cover, false)
 			local p = lastPoses[rec.from]
+			local victims = volleyDeaths[rec.to] or {}
+			volleyDeaths[rec.to] = nil
+			local tp = lastPoses[rec.to]
+			if p and tp then
+				-- Each killed man stays up until his ball comes (the rolling volley takes about a
+				-- second, the ball a fraction more); a trail times it exactly when one is drawn.
+				local d = math.sqrt((tp.x - p.x) ^ 2 + (tp.z - p.z) ^ 2)
+				controllers.SoldierRenderer.holdShots(rec.to, victims, 1.0 + d / 380)
+			end
+			controllers.VfxController.armVolley(rec.from, rec.to, victims, rec.spread or 0.1, rec.seed or 0)
 			if p then
 				local files = math.ceil(p.strength / 2)
 				controllers.VfxController.volley(

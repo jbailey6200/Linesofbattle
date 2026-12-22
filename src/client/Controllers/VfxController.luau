@@ -10,6 +10,8 @@
 	  distance. Placeholder sounds from the client's own rbxasset://sounds for now (volley and cannon;
 	  canister uses the cannon's), until real recordings are picked.
 	- Phones (Touch) cut particle counts in half, never lifetimes.
+	- Item 9: faint streaks along each musket ball's path (pooled, 64; 32 on phones), dirt where a miss
+	  lands, a hiss when one passes the camera; a killed man falls as his ball reaches him (ShotTrails).
 ]]
 
 local SoundService = game:GetService("SoundService")
@@ -18,6 +20,7 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local ShotTrails = require(script.Parent.Parent.Render.ShotTrails)
 
 local VfxController = {}
 
@@ -80,6 +83,27 @@ local shots: { Shot } = {}
 local nextShot = 1
 type Pending = { at: number, pos: Vector3, facing: number, sound: boolean, flash: boolean }
 local pending: { Pending } = {}
+
+-- Item 9: musket ball streaks. A volley is armed when its record arrives; each man's shot (at his
+-- moment in the rolling volley) then takes one: a killed man's ball goes to him and he falls as it
+-- arrives, the rest are misses from the volley's seed that kick up dirt where they land.
+local WHIZ = { "rbxassetid://77736455292000", "rbxassetid://76818267001119" } -- "Ballista Bullet Whizz" (D4RKCR3W)
+type Streak = {
+	part: Part,
+	active: boolean,
+	from: Vector3,
+	dir: Vector3,
+	total: number,
+	t: number,
+	dirt: boolean,
+	hissed: boolean,
+}
+local streaks: { Streak } = {}
+local nextStreak = 1
+type Armed = { to: number, victims: { number }, spread: number, rng: ShotTrails.Rng, at: number }
+local armed: { [number]: Armed } = {}
+local lastHiss = -math.huge
+local controllersRef: { [string]: any } = {}
 
 local folder: Folder? = nil
 local clouds: { Cloud } = {}
@@ -151,6 +175,26 @@ local function build()
 			dir = Vector3.zAxis,
 			toGraze = 0,
 			dusted = 0,
+		})
+	end
+	local pool = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		then ShotTrails.POOL_PHONE
+		else ShotTrails.POOL_PC
+	for _ = 1, pool do
+		local p = anchoredPart("BallStreak")
+		p.Size = Vector3.new(0.12, 0.12, ShotTrails.LENGTH)
+		p.Material = Enum.Material.Neon
+		p.Color = Color3.fromRGB(255, 236, 200)
+		p.CastShadow = false
+		table.insert(streaks, {
+			part = p,
+			active = false,
+			from = Vector3.zero,
+			dir = Vector3.zAxis,
+			total = 0,
+			t = 0,
+			dirt = false,
+			hissed = false,
 		})
 	end
 	for _ = 1, MAX_CLOUDS do
@@ -371,7 +415,7 @@ end
 local function dust(at: Vector3, amount: number)
 	if burst then
 		burst.part.Size = Vector3.new(2, 1, 2)
-		burst.part.CFrame = CFrame.new(at.X, 0.5, at.Z)
+		burst.part.CFrame = CFrame.new(at.X, HillField.height(at.X, at.Z) + 0.5, at.Z)
 		burst.smoke:Emit(math.ceil(amount * particleScale()))
 	end
 end
@@ -433,9 +477,100 @@ local function stepBalls(dt: number)
 	end
 end
 
+-- A volley's record has come: arm it for its men's shots (item 9).
+function VfxController.armVolley(from: number, to: number, victims: { number }, spread: number, seed: number)
+	armed[from] = { to = to, victims = table.clone(victims), spread = spread, rng = ShotTrails.rng(seed), at = clock }
+end
+
+local function launch(from: Vector3, to: Vector3, dirt: boolean)
+	if #streaks == 0 then
+		return
+	end
+	local s = streaks[nextStreak]
+	nextStreak = nextStreak % #streaks + 1
+	local d = to - from
+	s.active = true
+	s.from = from
+	s.total = d.Magnitude
+	s.dir = if s.total > 1e-3 then d / s.total else Vector3.zAxis
+	s.t = 0
+	s.dirt = dirt
+	s.hissed = false
+	s.part.Transparency = 0.35
+	s.part.CFrame = CFrame.lookAt(from, from + s.dir)
+end
+
+-- One man's shot (RegimentView, at his moment): his ball's streak, if his regiment's volley is armed.
+function VfxController.streak(fromId: number, pos: Vector3, facing: number)
+	local a = armed[fromId]
+	if a == nil or clock - a.at > 3 then
+		return
+	end
+	local renderer = controllersRef.SoldierRenderer
+	local muzzle = pos + Vector3.new(0, 0.3, 0)
+	local slot = table.remove(a.victims, 1)
+	if slot and renderer then
+		local at = renderer.slotWorld(a.to, slot)
+		if at then
+			local chest = at + Vector3.new(0, 0.6, 0)
+			renderer.shotArrives(a.to, slot, (chest - muzzle).Magnitude / ShotTrails.SPEED)
+			launch(muzzle, chest, false)
+			return
+		end
+	end
+	-- A miss: the range to the enemy along his line, then where the seed puts it.
+	local target = renderer and renderer.slotWorld(a.to, 1)
+	local range = if target
+		then math.max(20, (Vector3.new(target.X, 0, target.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude)
+		else 100
+	local x, z = ShotTrails.miss(a.rng, pos.X, pos.Z, facing, a.spread, range)
+	launch(muzzle, Vector3.new(x, HillField.height(x, z) + 0.2, z), true)
+end
+
+local function stepStreaks(dt: number)
+	local cam = workspace.CurrentCamera.CFrame.Position
+	for _, s in streaks do
+		if s.active then
+			s.t += dt
+			local head = s.t * ShotTrails.SPEED
+			if not s.hissed then
+				s.hissed = true
+				local to = s.from + s.dir * s.total
+				local d = ShotTrails.closest(s.from.X, s.from.Y, s.from.Z, to.X, to.Y, to.Z, cam.X, cam.Y, cam.Z)
+				if d < ShotTrails.HISS and clock - lastHiss > 0.15 and #sounds > 0 then
+					lastHiss = clock
+					local snd = sounds[nextSound]
+					nextSound = nextSound % MAX_SOUNDS + 1;
+					(snd.Parent :: BasePart).CFrame = CFrame.new(cam)
+					snd.SoundId = WHIZ[math.random(1, #WHIZ)]
+					snd.PlaybackSpeed = 0.9 + math.random() * 0.25
+					snd:Play()
+				end
+			end
+			if head - ShotTrails.LENGTH >= s.total then
+				s.active = false
+				s.part.Transparency = 1
+				if s.dirt then
+					local land = s.from + s.dir * s.total
+					if (land - cam).Magnitude < 220 then
+						dust(land, 2)
+					end
+				end
+			else
+				local back = math.max(0, head - ShotTrails.LENGTH)
+				local front = math.min(head, s.total)
+				local mid = s.from + s.dir * ((back + front) / 2)
+				s.part.Size = Vector3.new(0.12, 0.12, math.max(0.1, front - back))
+				s.part.CFrame = CFrame.lookAt(mid, mid + s.dir)
+			end
+		end
+	end
+end
+
 function VfxController.update(dt: number)
 	clock += dt
 	stepBalls(dt)
+	stepStreaks(dt)
 	-- The rolling volley's shots whose moment has come.
 	local i = 1
 	while i <= #pending do
@@ -470,7 +605,9 @@ function VfxController.activeClouds(): number
 	return n
 end
 
-function VfxController.init(_controllers: { [string]: any }) end
+function VfxController.init(c: { [string]: any })
+	controllersRef = c
+end
 
 function VfxController.start()
 	build()

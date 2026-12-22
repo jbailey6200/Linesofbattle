@@ -104,7 +104,16 @@ return function(t: TestKit.Kit)
 				tick = 1234,
 				records = {
 					{ kind = "Death", regiment = 4, slot = 81, cause = "ball" },
-					{ kind = "Volley", from = 1, to = 9, hits = 7, band = "Flank", cover = 0 },
+					{
+						kind = "Volley",
+						from = 1,
+						to = 9,
+						hits = 7,
+						band = "Flank",
+						cover = 0,
+						spread = math.rad(4.2),
+						seed = 4321,
+					},
 					{
 						kind = "RoundShot",
 						from = 2,

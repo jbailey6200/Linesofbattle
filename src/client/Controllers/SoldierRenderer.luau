@@ -51,6 +51,8 @@ local bodies: { Body } = {}
 type Pending = { view: RegimentView.View, slot: number, at: number, dirX: number, dirZ: number }
 type Active = { rig: any, endsAt: number }
 local pendingBalls: { Pending } = {}
+-- Item 9: men killed by a volley stand until their ball reaches them (ShotTrails / VfxController).
+local pendingShots: { [string]: { view: RegimentView.View, slot: number, at: number } } = {}
 local activeRagdolls: { Active } = {}
 local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
@@ -267,7 +269,38 @@ function SoldierRenderer.gapTo(regimentId: number, x: number, z: number): number
 	return math.huge
 end
 
+-- Item 9: these men of a regiment were killed by a volley; each stays up until his ball arrives
+-- (`seconds` from now unless a trail times it with shotArrives).
+function SoldierRenderer.holdShots(regimentId: number, slots: { number }, seconds: number)
+	local v = byId[regimentId]
+	if v == nil then
+		return
+	end
+	for _, slot in slots do
+		v.pending[slot] = true
+		pendingShots[`{regimentId}:{slot}`] = { view = v, slot = slot, at = clock + seconds }
+	end
+end
+
+-- The ball that killed this man reaches him in `seconds`.
+function SoldierRenderer.shotArrives(regimentId: number, slot: number, seconds: number)
+	local p = pendingShots[`{regimentId}:{slot}`]
+	if p then
+		p.at = clock + seconds
+	end
+end
+
+-- Where a regiment's man stands as drawn (world), or nil.
+function SoldierRenderer.slotWorld(regimentId: number, slot: number): Vector3?
+	local v = byId[regimentId]
+	if v == nil then
+		return nil
+	end
+	return RegimentView.slotPosition(v, slot)
+end
+
 function SoldierRenderer.clear()
+	table.clear(pendingShots)
 	table.clear(pendingBalls)
 	table.clear(activeRagdolls)
 	for _, b in bodies do
@@ -458,7 +491,11 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					partsList,
 					cframeList,
 					v.firedAt,
-					controllers.VfxController and controllers.VfxController.shot,
+					controllers.VfxController
+						and function(pos: Vector3, facing: number)
+							controllers.VfxController.shot(pos, facing)
+							controllers.VfxController.streak(v.id, pos, facing)
+						end,
 					pose.speed
 				)
 				moved += m
@@ -470,6 +507,12 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		march(marchAt)
 	end
 	stepRagdolls(camPos)
+	for key, p in pendingShots do
+		if clock >= p.at then
+			p.view.pending[p.slot] = false -- he falls on the next update
+			pendingShots[key] = nil
+		end
+	end
 	if #partsList > 0 then
 		workspace:BulkMoveTo(partsList, cframeList, Enum.BulkMoveMode.FireCFrameChanged)
 	end
