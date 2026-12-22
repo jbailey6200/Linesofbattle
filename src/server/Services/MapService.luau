@@ -155,14 +155,26 @@ end
 -- (SoldierFactory): scripts and accessories stripped, placed in ReplicatedStorage.
 --[[
 	The soldiers' body (Jeremy Dec 21: "they don't look like my character"): the default Roblox R15
-	character, the same body a player with no custom body parts has, with the standard head and face.
-	A default HumanoidDescription (every body part id 0) gives exactly that. Built once here and
-	cloned by every client (SoldierFactory); scripts and accessories are stripped.
+	character's body: the same Roblox body parts and head the default avatar wears (read once from
+	Jeremy's own character in Studio, Dec 21; only these Roblox body part asset ids are kept), with
+	the head's own face. Built once here and cloned by every client (SoldierFactory); scripts and
+	accessories are stripped.
 ]]
+local BODY: { [string]: number } = {
+	Head = 10638267973,
+	Torso = 86500008,
+	LeftArm = 86500054,
+	RightArm = 86500036,
+	LeftLeg = 86500064,
+	RightLeg = 86500078,
+}
 local function buildSoldierTemplate()
 	local ok, model = pcall(function()
-		return game:GetService("Players")
-			:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+		local description = Instance.new("HumanoidDescription")
+		for property, id in BODY do
+			(description :: any)[property] = id
+		end
+		return game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
 	end)
 	if not ok or model == nil then
 		warn(`[MapService] no soldier template: {model}`)
@@ -171,6 +183,31 @@ local function buildSoldierTemplate()
 	local rig = model :: Model
 	for _, d in rig:GetDescendants() do
 		if d:IsA("LuaSourceContainer") or d:IsA("Accessory") then
+			d:Destroy()
+		end
+	end
+	--[[
+		New R15 bodies come with AnimationConstraint joints (the Avatar Joint Upgrade), which the
+		physics solver drives every frame. 160 soldiers moved by CFrame must stay rigid assemblies, so
+		each joint becomes the classic Motor6D at the same attachment frames (a saved Motor6D rig,
+		which Roblox leaves alone); the Animator plays on Motor6Ds as it always has.
+	]]
+	for _, d in rig:GetDescendants() do
+		if d:IsA("AnimationConstraint") then
+			local a0, a1 = d.Attachment0, d.Attachment1
+			local p0 = a0 and a0.Parent
+			local p1 = a1 and a1.Parent
+			if a0 and a1 and p0 and p1 and p0:IsA("BasePart") and p1:IsA("BasePart") then
+				local motor = Instance.new("Motor6D")
+				motor.Name = d.Name
+				motor.Part0, motor.Part1 = p0, p1
+				motor.C0, motor.C1 = a0.CFrame, a1.CFrame
+				motor.Parent = p1
+			end
+		end
+	end
+	for _, d in rig:GetDescendants() do
+		if d:IsA("AnimationConstraint") or d:IsA("BallSocketConstraint") or d:IsA("NoCollisionConstraint") then
 			d:Destroy()
 		end
 	end

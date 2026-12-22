@@ -363,7 +363,12 @@ function RegimentView.update(
 					local name = if g == "idle" then "idle" elseif g == "walk" then "walk" else "run"
 					local rate = if g == "idle" then 1 else Locomotion.rate(speed, SoldierFactory.ANIM_SPEED[name] or 8)
 					SoldierFactory.gait(rig, name, rate)
-					SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")
+					if i > view.slots - Formations.BEARERS then
+						-- A bearer holds the pole up in his right hand; no musket drill.
+						SoldierFactory.pose(rig, SoldierFactory.BEARER_ARM, 0, 0, false)
+					else
+						SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")
+					end
 				else
 					rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
 					rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)

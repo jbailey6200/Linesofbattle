@@ -23,6 +23,7 @@ local SoldierFactory = {}
 	renderer will limit it to near soldiers once the phone numbers are in; for now every rig wears it.
 ]]
 SoldierFactory.DETAIL = true
+SoldierFactory.BEARER_ARM = 0.6 -- radians a bearer's right arm is raised forward to hold the pole
 -- Drawn soldiers are a little smaller than a Roblox character, so files 2.5 studs apart (the Sim's
 -- spacing) show clear gaps between the men instead of a wall of bodies (Jeremy Dec 21).
 SoldierFactory.SCALE = 1
@@ -264,7 +265,7 @@ end
 	script when it is there (the same ids Jeremy's character uses), else these defaults.
 ]]
 local ANIMS: { [string]: string } =
-	{ idle = "rbxassetid://507766388", walk = "rbxassetid://507777826", run = "rbxassetid://507767714" }
+	{ idle = "rbxassetid://507766388", walk = "rbxassetid://913402848", run = "rbxassetid://913376220" }
 SoldierFactory.ANIM_SPEED = { walk = 8, run = 16 } :: { [string]: number } -- studs/s each cycle covers at speed 1 (tuned in play)
 local animsRead = false
 local function readAnims()
@@ -612,7 +613,7 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 			-- Each hat sits on the head its own way: the shako high and tipped back so the eyes and
 			-- moustache show; the bearers' bicorne low on the brow (its attachment sits higher in it).
 			local place = if hatName == BEARER_HAT
-				then CFrame.new(0, 0.5, 0)
+				then CFrame.new(0, 0.5, 0) * CFrame.Angles(0, math.pi / 2, 0) -- worn straight, points fore and aft
 				else CFrame.new(0, 1.12, 0.08) * CFrame.Angles(math.rad(-9), 0, 0)
 			weld(head, handle, place, att.CFrame)
 		end
@@ -815,7 +816,19 @@ local function attachFlag(rig: Rig, look: Look)
 	local pole = newPart("FlagPole", Vector3.new(0.16, 11, 0.16))
 	pole.Color = Color3.fromRGB(70, 52, 36)
 	pole.Parent = holder
-	weld(torso, pole, shift * CFrame.new(1.25, 2.6, -0.2), CFrame.identity)
+	local hand = rig.model:FindFirstChild("RightHand") :: BasePart?
+	if rig.r15 and hand then
+		-- Held upright in the right hand: the arm is raised BEARER_ARM forward (RegimentView), so
+		-- the pole is turned back by as much to stand straight, gripped a third of the way up.
+		weld(
+			hand,
+			pole,
+			CFrame.new(0, -hand.Size.Y / 4, 0) * CFrame.Angles(-SoldierFactory.BEARER_ARM, 0, 0) * CFrame.new(0, 2, 0),
+			CFrame.identity
+		)
+	else
+		weld(torso, pole, shift * CFrame.new(1.25, 2.6, -0.2), CFrame.identity)
+	end
 	local finial = newPart("FlagFinial", Vector3.new(0.34, 0.5, 0.34))
 	finial.Color = Color3.fromRGB(212, 178, 92)
 	finial.Material = Enum.Material.Metal
@@ -896,6 +909,14 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 			SIDE_COATS[side or 1] or SIDE_COATS[1]
 		)
 	end
+	-- A bearer carries the colours and no musket (Jeremy Dec 21).
+	rig.model:SetAttribute("Bearer", bearer)
+	for _, name in { "Musket", "MusketMetal", "Bayonet" } do
+		local p = rig.model:FindFirstChild(name) :: BasePart?
+		if p then
+			p.Transparency = if bearer then 1 else 0
+		end
+	end
 	if bearer then
 		attachFlag(rig, look)
 	else
@@ -908,8 +929,17 @@ end
 
 -- Grows the pool to `count` rigs, 100 per frame (yields). Rigs wait in a hidden folder.
 function SoldierFactory.warm(count: number)
-	-- Give the server a moment to publish the R6 template before the first rigs are built.
-	ReplicatedStorage:WaitForChild("SoldierTemplate", 5)
+	-- Wait for the server's template (it loads the body parts from Roblox, which can take a while);
+	-- rigs built before it arrived are R6 stand-ins and are thrown away once it is here.
+	ReplicatedStorage:WaitForChild("SoldierTemplate", 30)
+	if ReplicatedStorage:FindFirstChild("SoldierTemplate") then
+		for i = #pool, 1, -1 do
+			if not pool[i].r15 then
+				pool[i].model:Destroy()
+				table.remove(pool, i)
+			end
+		end
+	end
 	if storage == nil then
 		local f = Instance.new("Folder")
 		f.Name = "SoldierPool"
