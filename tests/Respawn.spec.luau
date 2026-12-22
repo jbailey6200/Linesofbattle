@@ -94,6 +94,12 @@ return function(t: TestKit.Kit)
 			local s = battle()
 			local r = Battle.regiment(s, 1) :: any
 			r.holdFire = true
+			local c = Battle.regiment(s, 2) :: any
+			c.holdFire = true
+			for _, m in { r, c } do
+				m.men = nil
+			end
+			r.z, c.z = 0, 50 -- within reach of a charge
 			Battle.order(s, 2, { kind = "Charge", targetId = 1 })
 			run(s, 90)
 			t.expect(s.lost[1] + s.lost[2]).toBeGreaterThan(10)
