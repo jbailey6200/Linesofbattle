@@ -25,3 +25,10 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 - **Scripts removed**: "none found", or the list of Script / LocalScript / ModuleScript names removed.
 - **What it is used for**: for example "horse mesh, cavalry near LOD".
 - **Licence / free-to-use status**: "Creator Store, free" or the exact terms on the page.
+| 10748731996 | Napoleonic Starter Pack | ChrisCoder100 | https://create.roblox.com/store/asset/10748731996 | 2026-12-21 | 2 scripts (deleted in the test window) | not used yet; candidates listed in docs/asset-intake-results.md | in Jeremy's inventory | check the creator's page: some folders look like a group's game rewards |
+| 6660077455 | Napoleonic stuff | rafalt12222 | https://create.roblox.com/store/asset/6660077455 | 2026-12-21 | 40 scripts (deleted) | not used yet | in Jeremy's inventory | |
+| 1976811421 | New Napoleonic Mesh Hats | CheetahSp33d | https://create.roblox.com/store/asset/1976811421 | 2026-12-21 | 6 scripts (deleted) | not used yet | in Jeremy's inventory | |
+| 8094124941 | Napoleonic Flag | CT5461 | https://create.roblox.com/store/asset/8094124941 | 2026-12-21 | 4 scripts (deleted) | not used yet | in Jeremy's inventory | |
+| 8587336685 | ACS 2.0.1 Napoleonic Muskets | Emoji222OfficerEmoji | https://create.roblox.com/store/asset/8587336685 | 2026-12-21 | 10 scripts (deleted) | not used yet; meshes only would be usable | in Jeremy's inventory | gun-kit add-on |
+| 14867170695 | e | vividinsecta | https://create.roblox.com/store/asset/14867170695 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 1 figure |
+| 17358496374 | Model | vividinsecta | https://create.roblox.com/store/asset/17358496374 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 2 figures |

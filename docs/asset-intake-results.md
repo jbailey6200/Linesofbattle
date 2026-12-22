@@ -99,3 +99,36 @@ Every saved MeshPart keeps its MeshId (checked with Lune), and every file has 0 
 SourceAssetId, Creator and Licence attributes. The coat's main colour is re-tinted to the side's
 coat colour, as before (D26). Part cost: up to 39 more parts a soldier for the grenadier coat, so
 these stay on near soldiers only once the phone numbers say so.
+
+## Jeremy's inventory, second look (Dec 21)
+
+These items were found in Jeremy's Roblox inventory with Studio's asset search; I couldn't see when they were added. Each was inserted into a test window with every script deleted. None is in the game. Part counts are BaseParts. Studio's script tools can't read triangle counts.
+
+**Napoleonic Starter Pack** (10748731996, ChrisCoder100): about 6,700 parts and 2 scripts, in folders. Pictures: docs/screenshots/starter-pack-1.jpg (soldiers, flags, weapons, hats, horses) and starter-pack-2.jpg (buildings, bridge, trees).
+
+| Folder | Pieces (parts each) | Worth using? |
+|---|---|---|
+| 18e Models | 8 named French figures of the 18e de ligne, R6: Fusilier (27), Grenadier (32), Voltigeur (32), each also in a winter version (24 to 32), plus 2 officers | **Yes.** These are the only figures in any pack that are clearly named French line infantry. Good candidates for side A. |
+| Flags | FrenchGreenGrenFlag (40), FrenchRedVoltFlag (40) | Maybe. They are French unit colours, but our rule is our own flag designs, not real nations' flags. |
+| Weapons | Musket (19), Flintlock (13), Sabre (4), Rifle (13) | Yes: musket, sabre and rifle meshes (scripts removed) |
+| Hats | 18e Fusilier, Grenadier and Voltigeur shakos and officer hats (8 to 10 each) | Yes, matching the 18e figures |
+| Equipment | backpack (4), cartridge boxes (4), bayonet and sabre scabbards (3), canteens (1), aiguillette (2) | Yes, as kit pieces |
+| Horses | Horse (43), Officer Horse, Polish Officer Horse, Polish Horse, Horse (9 each) | Yes: the 9-part horses look light enough for cavalry |
+| Artillery | 6 lb and 12 lb cannon (102 to 106), 5 in. howitzer (102), ammunition chest (43), roundshot and canister piles (21 to 33) | Yes, for the batteries (about 100 parts a gun) |
+| Buildings | church (902), town houses (527 to 707), houses (156 to 342), tents (11 to 46) | Maybe for maps; heavy |
+| Nature | trees (3 to 4), bushes (1), corn (1) | Yes, cheap |
+| Bridge | Bridge (235) | Maybe, for the River Crossing map |
+| Particles | smoke, fire, explosions | No: we have our own VFX |
+| (DELETE), Rip Bozo, Strasbourg Bonuses, Veneration, Target | label parts, a dummy, group rewards | No. **Flag:** "Veneration" and "Strasbourg Bonuses" look like rewards from a group's own game. Check the creator's page before using anything from this pack. |
+
+**Napoleonic stuff** (6660077455, rafalt12222): 38 R6 figures, a Charleville musket, 40 scripts (deleted), 1,170 parts. Not yet looked at figure by figure.
+
+**New Napoleonic Mesh Hats** (1976811421, CheetahSp33d): 89 parts, 6 scripts (deleted). Hat meshes.
+
+**Napoleonic Flag** (8094124941, CT5461): a flag tool, 24 parts, 4 scripts (deleted).
+
+**ACS 2.0.1 Napoleonic Muskets** (8587336685, Emoji222OfficerEmoji): a gun-kit add-on, 106 parts, 10 scripts (deleted). Its meshes only could be used. The kit itself is not suitable.
+
+**"e"** (14867170695, vividinsecta): 1 R6 figure, 53 parts, no scripts.
+
+**"Model"** (17358496374, vividinsecta): 2 R6 figures, 87 parts, no scripts.
