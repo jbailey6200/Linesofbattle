@@ -546,8 +546,9 @@ local function attachHandsAndShoes(rig: Rig, skin: Color3)
 	end
 end
 
--- A bearer's flag: a tall pole at his right shoulder and a large cloth in three hinged segments in
--- the side's colour with a pale stripe (waved by RegimentView). Lives in Detail, so a re-dress clears it.
+-- A bearer's flag: a pole at his right shoulder and a cloth in three hinged segments in the side's
+-- colour with our own emblem (a pale ring around a star point) on the middle one, waved by
+-- RegimentView. Not any nation's flag. Lives in Detail, so a re-dress clears it.
 local function attachFlag(rig: Rig, look: Look)
 	table.clear(rig.flagJoints)
 	local holder = rig.model:FindFirstChild("Detail")
@@ -555,21 +556,21 @@ local function attachFlag(rig: Rig, look: Look)
 	if holder == nil or torso == nil then
 		return
 	end
-	local pole = newPart("FlagPole", Vector3.new(0.25, 13, 0.25))
+	local pole = newPart("FlagPole", Vector3.new(0.16, 11, 0.16))
 	pole.Color = Color3.fromRGB(70, 52, 36)
 	pole.Parent = holder
-	weld(torso, pole, CFrame.new(1.25, 3.5, -0.2), CFrame.identity)
-	local finial = newPart("FlagFinial", Vector3.new(0.5, 0.7, 0.5))
+	weld(torso, pole, CFrame.new(1.25, 2.6, -0.2), CFrame.identity)
+	local finial = newPart("FlagFinial", Vector3.new(0.34, 0.5, 0.34))
 	finial.Color = Color3.fromRGB(212, 178, 92)
 	finial.Material = Enum.Material.Metal
 	finial.Parent = holder
-	weld(pole, finial, CFrame.new(0, 6.85, 0), CFrame.identity)
+	weld(pole, finial, CFrame.new(0, 5.75, 0), CFrame.identity)
 	local prev: BasePart = pole
-	local prevOffset = CFrame.new(0, 4.9, 0)
-	local segment = 1.5
+	local prevOffset = CFrame.new(0, 4.4, 0)
+	local segment = 1.0
 	for k = 1, 3 do
-		local cloth = newPart("FlagCloth", Vector3.new(segment, 2.9, 0.06))
-		cloth.Color = if k == 2 then look.coat:Lerp(Color3.new(1, 1, 1), 0.75) else look.coat
+		local cloth = newPart("FlagCloth", Vector3.new(segment, 1.95, 0.05))
+		cloth.Color = look.coat
 		cloth.Material = Enum.Material.SmoothPlastic
 		cloth.Parent = holder
 		local hinge = Instance.new("Motor6D")
@@ -579,6 +580,23 @@ local function attachFlag(rig: Rig, look: Look)
 		hinge.C1 = CFrame.new(-segment / 2, 0, 0)
 		hinge.Parent = cloth
 		table.insert(rig.flagJoints, hinge)
+		if k == 2 then
+			local pale = look.coat:Lerp(Color3.new(1, 1, 1), 0.8)
+			local ring = newPart("FlagEmblem", Vector3.new(0.07, 1.15, 1.15))
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Color = pale
+			ring.Parent = holder
+			weld(cloth, ring, CFrame.Angles(0, math.pi / 2, 0), CFrame.identity)
+			local core = newPart("FlagEmblem", Vector3.new(0.09, 0.7, 0.7))
+			core.Shape = Enum.PartType.Cylinder
+			core.Color = look.coat
+			core.Parent = holder
+			weld(cloth, core, CFrame.Angles(0, math.pi / 2, 0), CFrame.identity)
+			local star = newPart("FlagEmblem", Vector3.new(0.32, 0.32, 0.1))
+			star.Color = pale
+			star.Parent = holder
+			weld(cloth, star, CFrame.Angles(0, 0, math.pi / 4), CFrame.identity)
+		end
 		prev, prevOffset = cloth, CFrame.new(segment / 2, 0, 0)
 	end
 end

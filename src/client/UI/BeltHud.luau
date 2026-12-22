@@ -34,11 +34,59 @@ local LABEL = Enum.Font.Garamond
 
 -- Plates in belt order: the order id (as InputController knows it), its key and its glyph.
 local PLATES = {
-	{ id = "Follow", key = "Z", glyph = "»" },
-	{ id = "Halt", key = "X", glyph = "✋" },
-	{ id = "FireNow", key = "F", glyph = "💥" },
-	{ id = "HoldFire", key = "H", glyph = "⊘" },
-	{ id = "Charge", key = "C", glyph = "⚔" },
+	{ id = "Follow", key = "Z" },
+	{ id = "Halt", key = "X" },
+	{ id = "FireNow", key = "F" },
+	{ id = "HoldFire", key = "H" },
+	{ id = "Charge", key = "C" },
+}
+
+-- One stroke of an icon: a bar centred at (x, y) in the plate's 0..1 space, w × h of it, turned.
+local function stroke1(parent: Instance, x: number, y: number, w: number, h: number, deg: number, color: Color3?)
+	local f = Instance.new("Frame")
+	f.BorderSizePixel = 0
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(x, y)
+	f.Size = UDim2.fromScale(w, h)
+	f.Rotation = deg
+	f.BackgroundColor3 = color or Color3.fromHex("ECE5D3")
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.5, 0)
+	c.Parent = f
+	f.Parent = parent
+end
+
+-- The plate icons, drawn from simple strokes (until the approved plate pictures are uploaded).
+local ICONS: { [string]: (Instance) -> () } = {
+	Follow = function(p) -- two chevrons: march on
+		for _, x in { 0.36, 0.58 } do
+			stroke1(p, x, 0.4, 0.26, 0.07, 45)
+			stroke1(p, x, 0.6, 0.26, 0.07, -45)
+		end
+	end,
+	Halt = function(p) -- an open hand
+		stroke1(p, 0.5, 0.62, 0.34, 0.3, 0)
+		for k, x in { 0.36, 0.45, 0.55, 0.64 } do
+			stroke1(p, x, 0.38 + (k == 1 and 0.04 or 0), 0.07, 0.3, 0)
+		end
+		stroke1(p, 0.28, 0.56, 0.07, 0.2, -35)
+	end,
+	FireNow = function(p) -- a levelled musket with a burst at the muzzle
+		stroke1(p, 0.44, 0.56, 0.6, 0.07, -20)
+		for _, d in { 0, 60, 120 } do
+			stroke1(p, 0.76, 0.42, 0.2, 0.05, d, Color3.fromHex("F2D58A"))
+		end
+	end,
+	HoldFire = function(p) -- the musket, struck through
+		stroke1(p, 0.5, 0.55, 0.62, 0.07, -20)
+		stroke1(p, 0.5, 0.5, 0.62, 0.06, 45, Color3.fromHex("C8433B"))
+	end,
+	Charge = function(p) -- three bayonets forward
+		for _, y in { 0.34, 0.5, 0.66 } do
+			stroke1(p, 0.48, y, 0.48, 0.06, -30)
+			stroke1(p, 0.74, y - 0.07, 0.14, 0.05, -30, Color3.fromHex("B9BDC4"))
+		end
+	end,
 }
 local FORMATIONS = { "Line", "Column", "Square" }
 
@@ -129,8 +177,17 @@ local function plate(parent: Instance, spec: any, size: number, onPress: (string
 	local inner = Instance.new("UICorner")
 	inner.CornerRadius = UDim.new(1, 0)
 	inner.Parent = fill
-	local glyph = label(fill, spec.glyph, Enum.Font.GothamBold, math.floor(size * 0.42), C.Pipeclay)
+	local glyph = label(fill, "", Enum.Font.GothamBold, 1, C.Pipeclay) -- kept for the dim state
 	glyph.Size = UDim2.fromScale(1, 1)
+	local icon = Instance.new("Frame")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.Parent = fill
+	local draw = ICONS[spec.id]
+	if draw then
+		draw(icon)
+	end
 	if not isPhone() then
 		local key = label(holder, spec.key, TITLE, 15, C.Pipeclay)
 		key.BackgroundTransparency = 0
@@ -337,7 +394,14 @@ function BeltHud.refresh(h: Handles, view: any, loaded: boolean)
 		if p then
 			p.fill.BackgroundColor3 = if on then C.Red else C.Enamel
 			p.button.BackgroundTransparency = if enabled then 0 else 0.5
-			p.glyph.TextTransparency = if enabled then 0 else 0.6
+			local icon = p.fill:FindFirstChild("Icon")
+			if icon then
+				for _, s in icon:GetChildren() do
+					if s:IsA("Frame") then
+						s.BackgroundTransparency = if enabled then 0 else 0.6
+					end
+				end
+			end
 		end
 	end
 	local cavalry = view.role == "Cavalry"
