@@ -13,6 +13,7 @@
 	  the ContextBar model. InputController owns what a press does.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,6 +56,7 @@ type CardParts = {
 local card: CardParts? = nil
 type BannerParts = {
 	scale: UIScale, -- under 1 where the box would run over the order plates (a phone in Deploy)
+	limit: UISizeConstraint, -- its least width: wider in Deploy, for the tier rows
 	frame: ImageLabel,
 	title: TextLabel,
 	lines: TextLabel,
@@ -85,8 +87,9 @@ local cardDraws = 0
 local belt: any = nil
 local lastView: any = nil
 local lastReload = 0
--- The setup box in Deploy is this tall with everything in it, and leaves this much for the plates.
-local DEPLOY_TALL, DEPLOY_BELOW = 345, 95
+-- The setup box in Deploy leaves this much at the bottom of the screen for the order plates, and
+-- shrinks to fit above them (down to this scale: its words stay at 9 px or more).
+local DEPLOY_BELOW, DEPLOY_SMALLEST, DEPLOY_WIDE = 95, 0.62, 500
 local CARD_W, CARD_ROW = 220, 22
 
 local function layout()
@@ -259,10 +262,12 @@ local function buildBanner(screen: ScreenGui)
 	title.Name = "Title"
 	title.LayoutOrder = 1
 	title.Size = UDim2.new(1, 0, 0, 30)
+	title.AutomaticSize = Enum.AutomaticSize.Y -- a long title wraps on a phone instead of leaving the panel
 	title.BackgroundTransparency = 1
 	title.Font = TITLE_FONT
 	title.TextSize = Theme.TextSizes.Title
 	title.TextColor3 = Color3.fromHex("ECE5D3")
+	title.TextWrapped = true
 	title.Text = ""
 	title.Parent = frame
 	local lines = Instance.new("TextLabel")
@@ -365,7 +370,8 @@ local function buildBanner(screen: ScreenGui)
 		local cap = Instance.new("TextLabel")
 		cap.BackgroundTransparency = 1
 		cap.LayoutOrder = 0
-		cap.Size = UDim2.fromOffset(170, Theme.Touch.Battle)
+		-- 140 leaves the fifth button clear of the navy panel's gold edge ("Your regiment: tier" is 128).
+		cap.Size = UDim2.fromOffset(140, Theme.Touch.Battle)
 		cap.Font = BODY_FONT
 		cap.TextSize = Theme.TextSizes.Body
 		cap.TextColor3 = Color3.fromHex("ECE5D3")
@@ -404,6 +410,7 @@ local function buildBanner(screen: ScreenGui)
 	frame.Parent = screen
 	banner = {
 		scale = scale,
+		limit = limit,
 		frame = frame,
 		title = title,
 		lines = lines,
@@ -518,9 +525,20 @@ function HudController.update()
 	local alone = #Players:GetPlayers() <= 1
 	b.sizes.Visible = state == "Deploy" and alone
 	local view3d = Workspace.CurrentCamera
-	b.scale.Scale = if b.sizes.Visible and view3d
-		then math.clamp((view3d.ViewportSize.Y - DEPLOY_BELOW) / DEPLOY_TALL, 0.7, 1)
-		else 1
+	-- The tier rows need 500 px (their caption and five buttons): on a phone, where half the screen is
+	-- less, the box is that wide and the scale below makes it fit.
+	b.limit.MinSize = Vector2.new(if b.sizes.Visible then DEPLOY_WIDE else 260, 0)
+	if b.sizes.Visible and view3d then
+		-- Its height unscaled, as laid out now (a long title wraps on a phone), against the room
+		-- between the top bar's inset and the plates.
+		local tall = b.frame.AbsoluteSize.Y / math.max(b.scale.Scale, 0.01)
+		local room = view3d.ViewportSize.Y - GuiService:GetGuiInset().Y - DEPLOY_BELOW - Theme.Padding
+		if tall > 0 then
+			b.scale.Scale = math.clamp(room / tall, DEPLOY_SMALLEST, 1)
+		end
+	else
+		b.scale.Scale = 1
+	end
 	local mine = ownSide or 1
 	for which = 1, 2 do
 		b.tierRows[which].Visible = state == "Deploy" and alone

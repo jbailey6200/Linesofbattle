@@ -83,8 +83,48 @@ function Sheet.slice(o: ImageLabel | ImageButton, name: string, corner: number)
 	o.SliceScale = corner / c
 end
 
--- A frame behind the words of a button. Its ScreenGui must use ZIndexBehavior.Sibling, where a
--- negative ZIndex is behind the parent. Call it again with another name to change the frame.
+-- The words of a TextButton drawn by a child label, so they stay in front of the frame Sheet.back puts
+-- behind them (a child always draws over its parent's own words, whatever its ZIndex).
+local WORD_PROPS = {
+	"Text",
+	"TextColor3",
+	"TextSize",
+	"TextScaled",
+	"TextWrapped",
+	"TextXAlignment",
+	"TextYAlignment",
+	"RichText",
+	"FontFace",
+	"TextStrokeColor3",
+	"TextStrokeTransparency",
+}
+
+local function lift(button: TextButton)
+	local words = Instance.new("TextLabel")
+	words.Name = "Words"
+	words.Size = UDim2.fromScale(1, 1)
+	words.BackgroundTransparency = 1
+	words.ZIndex = 1
+	local function copy(prop: string)
+		(words :: any)[prop] = (button :: any)[prop]
+	end
+	for _, prop in WORD_PROPS do
+		copy(prop)
+		button:GetPropertyChangedSignal(prop):Connect(function()
+			copy(prop)
+		end)
+	end
+	local limit = button:FindFirstChildWhichIsA("UITextSizeConstraint")
+	if limit then
+		limit:Clone().Parent = words
+	end
+	button.TextTransparency = 1
+	words.Parent = button
+end
+
+-- A frame behind the words of a button. Its ScreenGui must use ZIndexBehavior.Sibling: the frame is a
+-- child with ZIndex -1, under the button's other children; a TextButton's own words move to a child
+-- label above it (lift). Call it again with another name to change the frame.
 function Sheet.back(button: GuiObject, name: string, corner: number)
 	local o = button:FindFirstChild("Back") :: ImageLabel?
 	local image: ImageLabel
@@ -97,6 +137,9 @@ function Sheet.back(button: GuiObject, name: string, corner: number)
 		image.ZIndex = -1
 		image.Parent = button
 		button.BackgroundTransparency = 1
+		if button:IsA("TextButton") then
+			lift(button)
+		end
 	end
 	Sheet.slice(image, name, corner)
 end

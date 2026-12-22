@@ -314,7 +314,10 @@ local function buildPanel(h: Handles, at: HoldModel.Layout, size: number)
 			face = badge(b, HoldModel.ICON[id], spot)
 		end
 		local function line(y: number, high: number, most: number, color: Color3): TextLabel
-			local l = text(b, "", { x = r.w * 0.04, y = r.h * y, w = r.w * 0.92, h = r.h * high }, most, color)
+			-- Inside the navy frame's gold edge with the ForgeGUI sheet ("Town square" ran onto it).
+			local side = if Sheet.has("panelNavy") then 0.1 else 0.04
+			local l =
+				text(b, "", { x = r.w * side, y = r.h * y, w = r.w * (1 - 2 * side), h = r.h * high }, most, color)
 			l.TextScaled = true
 			local limit = Instance.new("UITextSizeConstraint")
 			limit.MaxTextSize = math.max(math.round(most), 10)
@@ -494,12 +497,16 @@ function HoldHud.update(h: Handles, s: State): boolean
 				card.button.Interactable = c.open
 				local back = card.button:FindFirstChild("Back") :: ImageLabel?
 				if back then
-					back.ImageTransparency = if c.open then 0 else 0.45
+					-- A closed card stays navy, only darker: see-through, its cream words were lost on
+					-- the parchment.
+					back.ImageTransparency = 0
+					back.ImageColor3 = if c.open then Color3.new(1, 1, 1) else Color3.fromRGB(105, 105, 105)
 				else
 					card.button.BackgroundTransparency = if c.open then 0 else 0.45
 				end
-				card.name.TextTransparency = if c.open then 0 else 0.35
-				card.note.TextTransparency = if c.open then 0 else 0.35
+				local dim = if back then 0.3 else 0.35
+				card.name.TextTransparency = if c.open then 0 else dim
+				card.note.TextTransparency = if c.open then 0 else dim
 				if card.badge then
 					setBadge(card.badge, s.nodes[c.id])
 				end
