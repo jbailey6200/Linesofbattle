@@ -15,6 +15,7 @@ local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local Horses = require(script.Parent.Horses)
 
 local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD blocks)
+local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle's top (cavalry step 3)
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
@@ -134,7 +135,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 	if role == "Cavalry" then
 		local horses = {}
 		for slot = 1, slots do
-			local h = Horses.acquire(id, slot, look.facings)
+			local h = Horses.acquire(id, slot, look.coat, look.facings)
 			if h then
 				horses[slot] = h
 			end
@@ -429,8 +430,10 @@ function RegimentView.update(
 				end
 				table.insert(parts, horse.root)
 				table.insert(cframes, hc)
+				-- Step 3: the rider in the saddle (his root this far above the seat: the hips sit on it).
+				SoldierFactory.mount(rig, true)
 				table.insert(parts, rig.root)
-				table.insert(cframes, HIDDEN)
+				table.insert(cframes, if hc == Horses.HIDDEN then HIDDEN else Horses.seat(horse, hc) * RIDER_UP)
 				moved += 1
 			else
 				table.insert(parts, rig.root)
@@ -498,7 +501,12 @@ function RegimentView.update(
 					}
 				end
 				view.angles[i] = a
-				if rig.r15 then
+				if rig.r15 and horse then
+					-- A rider: no walking legs; the mounted clip in step with his horse.
+					SoldierFactory.gait(rig, "", 1)
+					local name, cu = Horses.riderClip(horse, now, i)
+					SoldierFactory.playClip(rig, name, cu, now, false)
+				elseif rig.r15 then
 					-- Legs and body from Roblox's own walk / run at his speed; the musket arms over
 					-- them (written after the Animator, SoldierFactory.pose). Standing, no track: Roblox's
 					-- idle bends the block body's knees apart, and a man in the ranks stands straight,
@@ -558,6 +566,10 @@ function RegimentView.update(
 						grip.Transform = CFrame.Angles(a.m, 0, 0)
 					end
 				end
+			elseif rig.r15 and horse then
+				-- A rider past the near budget still sits (never standing on the saddle).
+				SoldierFactory.gait(rig, "", 1)
+				SoldierFactory.playClip(rig, "ride_sit", 0, now, false)
 			elseif rig.r15 then
 				SoldierFactory.gait(rig, "", 1) -- not posed this frame (too many near): no animation cost
 				SoldierFactory.clipOff(rig)

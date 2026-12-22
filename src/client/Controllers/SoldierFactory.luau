@@ -56,6 +56,8 @@ export type Rig = {
 	r15: boolean, -- the default Roblox R15 body (else the R6 fallback)
 	elbows: { Motor6D }, -- R15: right elbow, right wrist, left elbow, left wrist
 	tracks: { [string]: AnimationTrack }, -- R15: Roblox's own idle, walk and run
+	mounted: boolean?, -- cavalry: on a horse (musket stowed, sabre out)
+	sabreGrip: Motor6D?, -- cavalry: the sabre's joint from the right hand
 	gait: string, -- the track playing ("" none)
 	arms: { rs: number, ls: number, m: number, busy: boolean }?, -- this frame's arm pose (R15)
 	rest: number?, -- frames left to put his joints back to standing after his tracks stop (R15)
@@ -587,8 +589,19 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 	end
 	local rod, cart = KeyClips.sample(name, u, sampled)
 	local k = math.clamp((now - state.changedAt) / AnimConfig.BLEND, 0, 1)
+	local ride = KeyClips.isRide(name)
+	local last = #KeyClips.JOINTS
 	for j, jointName in KeyClips.JOINTS do
-		if upperOnly and LEG_JOINTS[jointName] then
+		if ride and j == last then
+			-- The mounted clips' last slot is the sabre's grip (the musket is stowed while he rides).
+			local sabre = rig.sabreGrip
+			if sabre then
+				sabre.Transform = sampled[j]
+			end
+			state.out[j] = nil
+		elseif not ride and j == last and rig.sabreGrip then
+			state.out[j] = nil
+		elseif upperOnly and LEG_JOINTS[jointName] then
 			state.out[j] = nil
 		else
 			local from: CFrame = state.from[j] or CFrame.identity
@@ -1549,7 +1562,63 @@ function SoldierFactory.acquire(): Rig
 	return fresh
 end
 
+--[[
+	Mounting (cavalry step 3): a rider stows his musket and carries a sabre on its own joint from the
+	right hand ("Sabre Grip", C0 = C1 at the grip, blade along -Z), as the mounted clips expect.
+]]
+local SABRE_STEEL = Color3.fromRGB(196, 200, 206)
+function SoldierFactory.mount(rig: Rig, on: boolean)
+	if rig.mounted == on then
+		return
+	end
+	rig.mounted = on
+	for _, name in { "Musket", "MusketMetal", "Bayonet", "Ramrod", "Cartridge" } do
+		local p = rig.model:FindFirstChild(name) :: BasePart?
+		if p then
+			p.Transparency = if on then 1 else (if name == "Ramrod" or name == "Cartridge" then 1 else 0)
+		end
+	end
+	if on and rig.sabreGrip == nil then
+		local hand = rig.model:FindFirstChild("RightHand", true) :: BasePart?
+		if hand then
+			local blade = Instance.new("Part")
+			blade.Name = "Sabre"
+			blade.Size = Vector3.new(0.07, 0.22, 2.7)
+			blade.Color = SABRE_STEEL
+			blade.Material = Enum.Material.Metal
+			blade.CanCollide, blade.CanTouch, blade.CanQuery, blade.Massless = false, false, false, true
+			blade.CastShadow = false
+			local guard = Instance.new("Part")
+			guard.Name = "SabreGuard"
+			guard.Size = Vector3.new(0.12, 0.42, 0.5)
+			guard.Color = Color3.fromRGB(170, 140, 70)
+			guard.Material = Enum.Material.Metal
+			guard.CanCollide, guard.CanTouch, guard.CanQuery, guard.Massless = false, false, false, true
+			local gw = Instance.new("Weld")
+			gw.Part0, gw.Part1 = blade, guard
+			gw.C0 = CFrame.new(0, -0.05, 1.3) -- at the hilt end
+			gw.Parent = guard
+			local grip = Instance.new("Motor6D")
+			grip.Name = "Sabre Grip"
+			grip.Part0, grip.Part1 = hand, blade
+			grip.C0 = CFrame.identity
+			grip.C1 = CFrame.new(0, 0, 1.45) -- the grip is the hilt: the blade runs out along -Z
+			grip.Parent = hand
+			blade.Parent = rig.model
+			guard.Parent = rig.model
+			rig.sabreGrip = grip
+		end
+	end
+	for _, name in { "Sabre", "SabreGuard" } do
+		local p = rig.model:FindFirstChild(name) :: BasePart?
+		if p then
+			p.Transparency = if on then 0 else 1
+		end
+	end
+end
+
 function SoldierFactory.release(rig: Rig)
+	SoldierFactory.mount(rig, false)
 	SoldierFactory.gait(rig, "", 1)
 	rig.root.CFrame = CFrame.new(0, -500, 0)
 	for _, j in rig.joints do

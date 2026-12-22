@@ -8,6 +8,7 @@
 ]]
 local DrillKeys = require("./DrillKeys")
 local FightKeys = require("./FightKeys")
+local RideKeys = require("./RideKeys")
 
 local KeyClips = {}
 
@@ -26,7 +27,7 @@ local function load(name: string): Clip
 	if done then
 		return done
 	end
-	local raw = DrillKeys.clips[name] or FightKeys.clips[name]
+	local raw = DrillKeys.clips[name] or FightKeys.clips[name] or RideKeys.clips[name]
 	assert(raw, "no clip called " .. name)
 	local frames: { Frame } = {}
 	for i, row in raw.frames do
@@ -44,6 +45,11 @@ local function load(name: string): Clip
 	local clip: Clip = { fps = raw.fps, seconds = raw.seconds, frames = frames }
 	cache[name] = clip
 	return clip
+end
+
+-- The mounted clips (RideKeys) drive the sabre on its own joint in the last slot, not the musket.
+function KeyClips.isRide(name: string): boolean
+	return string.sub(name, 1, 5) == "ride_"
 end
 
 function KeyClips.seconds(name: string): number

@@ -7,7 +7,7 @@
 	- Every horse keeps the pack's texture, tinted: its SurfaceAppearances (tools/assets/horse_coats
 	  gave each part one with its texture as ColorMap) take a coat colour that multiplies it: bay,
 	  darker bay, brown, reddish chestnut, near-black. Matte. Sizes vary by about 4%.
-	- A saddle blanket in the regiment's colour and a dark saddle on each, ready for the rider.
+	- A saddle cloth in the regiment's colour piped in its facings, and a dark saddle, for the rider.
 	- Placed on the ground with its hooves on the slope: the body pitches between the height under
 	  the fore hooves and under the hind hooves (HillField), and rolls a little across.
 	- Cheap at distance: past FAR studs from the camera a horse is parked out of sight (the far
@@ -44,7 +44,10 @@ export type Horse = {
 	root: BasePart,
 	coats: { SurfaceAppearance }, -- the tintable texture of each part
 	size: number, -- this horse's own scale factor (about 1)
-	blanket: BasePart?,
+	cloth: { BasePart }, -- the saddle cloth (the regiment's colour)
+	piping: { BasePart }, -- its edging (the facing colour)
+	seatCf: CFrame?, -- the seat in the torso's space (the saddle's top, for the rider)
+	torso: BasePart?,
 	joints: { [string]: Motor6D }, -- by the name of the part each moves (the clips' pose names)
 	gait: string,
 	prev: string?, -- the gait being blended out of
@@ -130,36 +133,91 @@ local function build(): Horse?
 	end
 	local torso = m:FindFirstChild("Torso") :: BasePart?
 	local saddle = torso and torso:FindFirstChild("SaddleAttachment")
-	-- A saddle blanket (the regiment's colour, set per horse) and a dark leather saddle on it.
-	local blanket: BasePart? = nil
+	-- The saddle cloth and saddle (Dec 22): back from the withers to the low point of the back. The
+	-- cloth is three thin slabs (one across the back, one down each side, angled with the barrel), each
+	-- over a slightly bigger slab in the facing colour that shows as piping, the rear corners cut by a
+	-- wedge to a point; the dark leather saddle on top.
+	local cloth: { BasePart } = {}
+	local piping: { BasePart } = {}
+	local seatCf: CFrame? = nil
 	if torso then
-		-- On the back, at the rig's own saddle point (the torso part's box stands well above it).
 		local at = if saddle and saddle:IsA("Attachment")
 			then saddle.Position
 			else Vector3.new(0, torso.Size.Y * 0.39, 0)
-		local top = torso.CFrame * CFrame.new(at.X, at.Y - 0.1, at.Z + 0.1)
-		local b = Instance.new("Part")
-		b.Name = "Blanket"
-		-- A deep box sunk into the body: what shows is the cloth on the back and hanging down each side.
-		b.Size = Vector3.new(torso.Size.X * 1.04, 0.9, torso.Size.Z * 0.42)
-		b.CFrame = top * CFrame.new(0, -0.38, 0)
-		b.Material = Enum.Material.Fabric
-		b.CanCollide, b.CanTouch, b.CanQuery, b.Massless = false, false, false, true
-		local seat = Instance.new("Part")
-		seat.Name = "Saddle"
-		seat.Size = Vector3.new(torso.Size.X * 0.56, 0.22, torso.Size.Z * 0.32)
-		seat.CFrame = top * CFrame.new(0, 0.15, 0)
-		seat.Color = Color3.fromRGB(58, 38, 26)
-		seat.Material = Enum.Material.Leather
-		seat.CanCollide, seat.CanTouch, seat.CanQuery, seat.Massless = false, false, false, true
-		for _, part in { b, seat } do
+		local top = torso.CFrame * CFrame.new(at.X, at.Y - 0.12, at.Z + 0.55)
+		local half = torso.Size.X * 0.5
+		local len = torso.Size.Z * 0.36
+		local function slab(
+			name: string,
+			size: Vector3,
+			cf: CFrame,
+			list: { BasePart },
+			material: Enum.Material
+		): BasePart
+			local part = Instance.new("Part")
+			part.Name = name
+			part.Size = size
+			part.CFrame = cf
+			part.Material = material
+			part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
+			part.CastShadow = false
 			local w = Instance.new("WeldConstraint")
 			w.Part0 = torso
 			w.Part1 = part
 			w.Parent = part
 			part.Parent = m
+			table.insert(list, part)
+			return part
 		end
-		blanket = b
+		-- across the back
+		slab("ClothBack", Vector3.new(half * 1.5, 0.06, len), top, cloth, Enum.Material.Fabric)
+		slab(
+			"PipingBack",
+			Vector3.new(half * 1.58, 0.05, len + 0.12),
+			top * CFrame.new(0, -0.012, 0),
+			piping,
+			Enum.Material.Fabric
+		)
+		for _, k in { -1, 1 } do
+			-- down the side, tilted out with the barrel
+			local side = top * CFrame.new(k * (half * 0.84), -0.5, 0.05) * CFrame.Angles(0, 0, k * math.rad(12))
+			slab("ClothSide", Vector3.new(0.06, 0.95, len), side, cloth, Enum.Material.Fabric)
+			slab(
+				"PipingSide",
+				Vector3.new(0.05, 1.03, len + 0.12),
+				side * CFrame.new(k * -0.012, -0.02, 0),
+				piping,
+				Enum.Material.Fabric
+			)
+			-- the pointed rear corner: a wedge in the cloth colour below the slab's back edge
+			local wedge = Instance.new("WedgePart")
+			wedge.Name = "ClothPoint"
+			wedge.Size = Vector3.new(0.06, 0.4, 0.5)
+			wedge.CFrame = side * CFrame.new(0, -0.66, len / 2 - 0.25) * CFrame.Angles(math.pi, 0, 0)
+			wedge.Material = Enum.Material.Fabric
+			wedge.CanCollide, wedge.CanTouch, wedge.CanQuery, wedge.Massless = false, false, false, true
+			wedge.CastShadow = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = torso
+			w.Part1 = wedge
+			w.Parent = wedge
+			wedge.Parent = m
+			table.insert(cloth, wedge)
+		end
+		local seatPart = slab(
+			"Saddle",
+			Vector3.new(half * 1.05, 0.22, len * 0.78),
+			top * CFrame.new(0, 0.13, -0.05),
+			{},
+			Enum.Material.Leather
+		)
+		seatPart.Color = Color3.fromRGB(58, 38, 26)
+		seatCf = torso.CFrame:ToObjectSpace(top * CFrame.new(0, 0.24, -0.05)) -- the saddle's top
+		-- The tail: narrower (the pack's reads as a board at a gallop).
+		local tail = m:FindFirstChild("tail") :: BasePart?
+		if tail then
+			tail.Size = Vector3.new(tail.Size.X * 0.7, tail.Size.Y, tail.Size.Z * 0.85)
+		end
 	end
 	m.Parent = home()
 	return {
@@ -172,7 +230,10 @@ local function build(): Horse?
 		blend = 1,
 		phase = {},
 		size = 1,
-		blanket = blanket,
+		cloth = cloth,
+		piping = piping,
+		seatCf = seatCf,
+		torso = torso,
 		foreZ = foreZ,
 		hindZ = hindZ,
 		rootUp = -lowest,
@@ -180,8 +241,8 @@ local function build(): Horse?
 	}
 end
 
--- A horse for a regiment's slot (pooled), in its coat and size, its blanket in `colour`.
-function Horses.acquire(regimentId: number, slot: number, colour: Color3?): Horse?
+-- A horse for a regiment's slot (pooled), in its coat and size; its cloth in `colour` piped in `facing`.
+function Horses.acquire(regimentId: number, slot: number, colour: Color3?, facing: Color3?): Horse?
 	local h = table.remove(pool) or build()
 	if h == nil then
 		return nil
@@ -191,9 +252,11 @@ function Horses.acquire(regimentId: number, slot: number, colour: Color3?): Hors
 	for _, sa in h.coats do
 		sa.Color = tint
 	end
-	local blanket = h.blanket
-	if blanket and colour then
-		blanket.Color = colour
+	for _, p in h.cloth do
+		p.Color = colour or p.Color
+	end
+	for _, p in h.piping do
+		p.Color = facing or p.Color
 	end
 	-- About 4% bigger or smaller, so a line doesn't look cloned.
 	local size = 1 + ((k * 37) % 9 - 4) / 4 * Horses.SIZE_SPREAD
@@ -243,6 +306,8 @@ function Horses.stand(h: Horse, x: number, z: number, yaw: number): CFrame
 	local base = CFrame.new(x, ground + h.rootUp, z) * CFrame.Angles(0, yaw + math.pi, 0)
 	return base * CFrame.Angles(pitch, 0, roll)
 end
+
+local TAIL_SWING, TAIL_LAG = 0.4, 0.08 -- the tail's share of the clip's swing, and its lag (s)
 
 -- The clips, read once from the template's AnimSaves (at the drawn scale).
 local clips: { [string]: HorseGaits.Clip }? = nil
@@ -295,10 +360,15 @@ function Horses.animate(h: Horse, speed: number, dt: number, seed: number)
 		return
 	end
 	for name, joint in h.joints do
-		local a = HorseGaits.sample(cur, name, h.phase[h.gait])
+		-- The tail swings at 40% of the clip's and a little behind the body (it follows).
+		local lag = if name == "tail" then TAIL_LAG * HorseGaits.rate(cur, h.gait, speed / h.size) else 0
+		local a = HorseGaits.sample(cur, name, h.phase[h.gait] - lag)
 		if prev then
-			local b = HorseGaits.sample(prev, name, h.phase[h.prev :: string]) or CFrame.identity
+			local b = HorseGaits.sample(prev, name, h.phase[h.prev :: string] - lag) or CFrame.identity
 			a = b:Lerp(a or CFrame.identity, HorseGaits.ease(h.blend))
+		end
+		if name == "tail" and a then
+			a = CFrame.identity:Lerp(a, TAIL_SWING)
 		end
 		joint.Transform = a or CFrame.identity
 	end
@@ -306,12 +376,32 @@ end
 
 -- Where a rider's seat is for a horse root CFrame (the saddle, scaled), or a fallback.
 function Horses.seat(h: Horse, rootCf: CFrame): CFrame
+	local torso, seat = h.torso, h.seatCf
+	if torso and seat then
+		-- The torso as the gait last moved it (it rises and falls with the stride), then the seat on it.
+		return rootCf * h.root.CFrame:ToObjectSpace(torso.CFrame) * seat
+	end
 	local s = h.saddle
 	if s then
-		local rel = h.root.CFrame:ToObjectSpace(s.WorldCFrame)
-		return rootCf * rel
+		return rootCf * h.root.CFrame:ToObjectSpace(s.WorldCFrame)
 	end
 	return rootCf * CFrame.new(0, 1.6, 0)
+end
+
+-- The rider's clip for the horse's gait, and how far through it (in step with the horse's stride).
+function Horses.riderClip(h: Horse, now: number, seed: number): (string, number)
+	local g = h.gait
+	local all: { [string]: HorseGaits.Clip } = clips or {}
+	if g == "gallop" or g == "canter" then
+		local clip = all[g]
+		local u = if clip then (h.phase[g] or 0) / clip.length % 1 else (now * 1.6) % 1
+		return "ride_charge", u
+	elseif g == "trot" then
+		local clip = all[g]
+		local u = if clip then (h.phase[g] or 0) / clip.length * 2 % 1 else (now * 2) % 1
+		return "ride_trot", u
+	end
+	return "ride_sit", ((now + seed * 0.37) / 2.4) % 1
 end
 
 return Horses
