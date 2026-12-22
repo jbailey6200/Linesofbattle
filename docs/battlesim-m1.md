@@ -70,3 +70,24 @@ Guns v horse swung back to the guns (40-60 → 77-23). Likely causes: a horse th
 now stops at contact, squares take 6 s to form (so both sides' horse lands more), guns no longer
 fire into their own side's melee, and a regiment hit in the flank no longer wraps. Not retuned, as
 asked; the cavalry balance needs another look against these rules.
+
+## Stage 2: morale off, lock-distance charges, range by man, the battery that turns, 2026-12-22
+
+200 seeds each, lock distance 20 / 30 / 40 studs (before range by man and the battery fix):
+
+| Scenario | Lock 20 | Lock 30 | Lock 40 |
+|---|---|---|---|
+| 1v1 line (side 1 wins) | 91 | 90 | 90 |
+| 2v2 line + horse | 94 | 98 | 100 |
+| line + 5 guns v line + horse | 146 | 146 | 176 |
+
+The lock distance barely moves AI-v-AI results (the AI doesn't try to dodge a charge); 30 kept.
+
+**The guns+line swing, found (tools/gunsdig):** the AI's battery never fired. It stood facing its
+slot's facing (along the gap between the lines) with no enemy in its arc, about 2 kills a battle,
+so the scenario came down to whether side 1's line shot up the horse after it rode over the guns
+(36 horsemen killed in the battles side 1 won, none in those it lost). Fixed in d7fef30: a standing
+battery traverses toward the nearest enemy in range.
+
+**Open item:** with the battery firing (about 31 kills a battle) side 1 wins 18 of 20. Not retuned
+(Dec 22: horse and guns aren't in the test scene yet); look again when they are.

@@ -36,7 +36,8 @@ function Banner.view(i: Input, strings: any): View
 	local clock = Banner.clock(i.secondsLeft)
 	if i.state == "Deploy" then
 		return {
-			title = fmt(m.DeployEndsIn, { time = clock }),
+			-- Alone, Deploy waits for Ready (no clock to show).
+			title = if i.secondsLeft > 600 then m.DeployWaiting else fmt(m.DeployEndsIn, { time = clock }),
 			lines = {},
 			showReady = true,
 			readyText = if i.ready then m.ReadyWaiting else m.Ready,

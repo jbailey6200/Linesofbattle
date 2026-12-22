@@ -149,6 +149,7 @@ local Strings = {
 		Results = "Results",
 		NextBattleIn = "Next battle in {time}",
 		DeployEndsIn = "Battle starts in {time}",
+		DeployWaiting = "Set up your regiment, then press Ready",
 		Ready = "Ready",
 		Victory = "Victory",
 		Defeat = "Defeat",

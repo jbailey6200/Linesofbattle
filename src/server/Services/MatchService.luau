@@ -60,14 +60,16 @@ local lastSize: { [Player]: number } = {}
 -- The test scene's quick stat tier per side (Jeremy Dec 22): every stat at that tier.
 local tiers = { 1, 1 }
 local lastTier: { [Player]: number } = {}
-local SOLO_DEPLOY = 10 -- one human in the server: a short Deploy (Jeremy Dec 21); full lobbies keep 45 s
+-- One human in the server: Deploy waits for him to press Ready (Dec 22: 10 s was too short to pick
+-- a size and tiers); it starts a short lead after. A second player joining puts the normal clock on.
+local SOLO_WAIT = 3600
 
 local function enterDeploy()
 	round += 1
 	matchState = "Deploy"
 	local deploy = timers.deploy
 	if #Players:GetPlayers() <= 1 then
-		deploy = math.min(deploy, SOLO_DEPLOY)
+		deploy = SOLO_WAIT
 	end
 	endsAt = now() + deploy
 	table.clear(ready)
@@ -191,6 +193,13 @@ function MatchService.start()
 		if tiers[side] ~= tier then
 			tiers[side] = tier
 			enterDeploy()
+		end
+	end)
+	Players.PlayerAdded:Connect(function()
+		-- Someone joined a solo Deploy that was waiting for Ready: the normal clock from now.
+		if matchState == "Deploy" and endsAt - now() > timers.deploy then
+			endsAt = now() + timers.deploy
+			publish()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
