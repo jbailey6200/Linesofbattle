@@ -87,7 +87,10 @@ local pending: { Pending } = {}
 -- Item 9: musket ball streaks. A volley is armed when its record arrives; each man's shot (at his
 -- moment in the rolling volley) then takes one: a killed man's ball goes to him and he falls as it
 -- arrives, the rest are misses from the volley's seed that kick up dirt where they land.
-local WHIZ = { "rbxassetid://77736455292000", "rbxassetid://76818267001119" } -- "Ballista Bullet Whizz" (D4RKCR3W)
+-- The whiz of a passing ball: off until "lines" has permission to use the two "Ballista Bullet
+-- Whizz" sounds (D4RKCR3W, docs/licenses.md); Studio won't save the place over "lines" while it
+-- names them. To turn it on, put their two rbxassetid strings back in this list.
+local WHIZ: { string } = {}
 type Streak = {
 	part: Part,
 	active: boolean,
@@ -537,7 +540,7 @@ local function stepStreaks(dt: number)
 				s.hissed = true
 				local to = s.from + s.dir * s.total
 				local d = ShotTrails.closest(s.from.X, s.from.Y, s.from.Z, to.X, to.Y, to.Z, cam.X, cam.Y, cam.Z)
-				if d < ShotTrails.HISS and clock - lastHiss > 0.15 and #sounds > 0 then
+				if d < ShotTrails.HISS and clock - lastHiss > 0.15 and #sounds > 0 and #WHIZ > 0 then
 					lastHiss = clock
 					local snd = sounds[nextSound]
 					nextSound = nextSound % MAX_SOUNDS + 1;

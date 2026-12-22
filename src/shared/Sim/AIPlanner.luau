@@ -276,7 +276,8 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 			m.meleeHold = p.rng:range(ai.meleeHoldMin, ai.meleeHoldMax)
 		end
 		for _, e in enemies do
-			if Melee.inContact(e, r, balance) then
+			local inBrawl = r.brawl ~= nil and e.brawl == r.brawl
+			if inBrawl or Melee.inContact(e, r, balance) then
 				contact += e.strength
 			end
 		end
@@ -350,6 +351,17 @@ local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPoli
 	end
 	if m.action == "Withdraw" or m.action == "Charge" or m.action == "FormSquare" then
 		return
+	end
+	-- Charged (Dec 22): it stands and meets it with its volley rather than walking off to its slot
+	-- (the charge would run it down on the march, and chase it across the field).
+	for _, o in state.regiments do
+		if o.side ~= r.side and o.charge and o.charge.targetId == r.id then
+			if r.move ~= nil then
+				Battle.order(state, r.id, { kind = "Halt" })
+				m.issuedSlot = nil
+			end
+			return
+		end
 	end
 	local ai = state.balance.ai
 	-- Engaged and close to the slot: stand and fire rather than shuffle (marching men don't fire).

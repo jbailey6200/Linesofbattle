@@ -58,6 +58,9 @@ local function flagsOf(r: Regiment, firedThisTick: boolean, now: number, inMelee
 	if inMelee then
 		flags = bit32.bor(flags, F.inMelee)
 	end
+	if r.brawl ~= nil then
+		flags = bit32.bor(flags, F.brawl)
+	end
 	return flags
 end
 

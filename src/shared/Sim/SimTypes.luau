@@ -17,7 +17,7 @@ export type MoveOrder = { x: number, z: number, facing: number?, slide: boolean?
 
 export type ChargeState = {
 	targetId: number,
-	phase: "Run" | "Melee" | "Pursuit",
+	phase: "Run" | "Melee" | "Pursuit" | "Brawl",
 	startedAt: number,
 	startX: number,
 	startZ: number,
@@ -25,6 +25,7 @@ export type ChargeState = {
 	runup: number, -- studs run before contact (for the charge bonus)
 	runFrom: number?, -- when the foot broke from the quick march into the run (wind counts from it)
 	locked: boolean?, -- the gap closed to the lock distance (item 19)
+	caught: ("march" | "reload")?, -- how the lock caught the target (the impact's multiplier)
 	lockedAt: number?,
 }
 
@@ -61,6 +62,12 @@ export type Regiment = {
 	formingUntil: number?,
 	withdrawing: boolean?, -- left melee by order; contact doesn't stop it until it is clear
 	charge: ChargeState?,
+	brawl: number?, -- in a free-for-all hand to hand (Brawl): the brawl's id
+	brawlSince: number?,
+	brawlFacing: number?, -- toward the enemy, for re-forming when it ends
+	fighters: { [number]: any }?, -- Brawl.Fighter by slot while in a brawl
+	impactTaken: number?, -- men lost to the charge's impact in this brawl
+	impactCapMen: number?, -- the most it may lose to impact
 	lockedSince: number?, -- locked into a charge, as charger or target (item 19)
 	fightingSince: number?, -- in melee since, while locked (falling back needs 3 s)
 	heldOrder: any?, -- the last order given while locked, given when the lock ends
@@ -121,7 +128,12 @@ export type Event =
 		heading: number, -- the ball's direction (facing convention)
 	}
 	| { kind: "Shell", from: number, to: number, hits: number }
-	| { kind: "Death", regiment: number, slot: number, cause: "volley" | "ball" | "shell" | "canister" }
+	| {
+		kind: "Death",
+		regiment: number,
+		slot: number,
+		cause: "volley" | "ball" | "shell" | "canister" | "melee" | "charge",
+	}
 	| { kind: "Canister", from: number, to: number, hits: number, gx: number, gz: number, heading: number }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
@@ -324,6 +336,15 @@ export type Balance = {
 		contactDisorder: number,
 		hitByCavalryDisorder: number,
 		cooldown: number,
+		impactKill: { number },
+		impactMinRun: number,
+		impactWindow: number,
+		impactDefenderShare: number,
+		impactDefenderBayonet: number,
+		impactFlank: number,
+		impactUnready: number,
+		impactMarching: number,
+		impactCap: number,
 	},
 	melee: {
 		interval: number,
@@ -338,6 +359,10 @@ export type Balance = {
 		wrapShare: number,
 		routedTaken: number,
 		overrun: number,
+		brawlAt: number,
+		brawlKill: number,
+		brawlBehind: number,
+		partingBlow: number,
 		withdrawMorale: number,
 		withdrawDisorder: number,
 	},

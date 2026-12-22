@@ -170,7 +170,14 @@ local function narrowAround(
 end
 
 -- Auto-column in and out. Returns an event when the formation changed.
-local function autoColumn(r: Regiment, heading: number, remaining: number, grid: Grid.Grid?, balance: Balance): Event?
+local function autoColumn(
+	r: Regiment,
+	heading: number,
+	remaining: number,
+	grid: Grid.Grid?,
+	balance: Balance,
+	arrived: boolean?
+): Event?
 	if grid == nil or r.role == "Artillery" then
 		return nil
 	end
@@ -183,7 +190,13 @@ local function autoColumn(r: Regiment, heading: number, remaining: number, grid:
 			return setFormation(r, "Column", true)
 		end
 	elseif r.autoColumn then
-		local depth = (r.startingStrength / r.files) * Formations.RANK_SPACING * r.spacing
+		-- Marching, the whole column must be clear of the gap; arrived, only the line it opens into
+		-- (Dec 22: a column that squeezed past a building stayed a column at the end of its move,
+		-- because the building was still beside its long tail).
+		local lineRanks = math.ceil(r.startingStrength / Formations.defaultFiles("Line", r.startingStrength))
+		local depth = if arrived
+			then lineRanks * Formations.RANK_SPACING * r.spacing
+			else (r.startingStrength / r.files) * Formations.RANK_SPACING * r.spacing
 		if not narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
 			return setFormation(r, "Line", false)
 		end
@@ -286,7 +299,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	regiment.x, regiment.z = move.x, move.z
 	local event: Event? = nil
 	if regiment.autoColumn then
-		event = autoColumn(regiment, regiment.facing, 0, grid, balance)
+		event = autoColumn(regiment, regiment.facing, 0, grid, balance, true)
 	end
 	if move.facing == nil or turnToward(regiment, move.facing, rate) <= 1e-6 then
 		regiment.move = nil

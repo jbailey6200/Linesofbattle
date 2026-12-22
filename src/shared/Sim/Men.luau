@@ -51,6 +51,9 @@ end
 	(Movement.speed). Men of the dead are dropped.
 ]]
 function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
+	if r.brawl ~= nil and r.men ~= nil then
+		return -- in a brawl every man is his own fighter (Brawl moves him); nobody refills anything
+	end
 	local spots = RegimentSim.worldPositions(r)
 	local men = r.men
 	if men == nil then

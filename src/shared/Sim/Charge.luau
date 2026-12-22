@@ -30,6 +30,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local BrawlSim = require("./BrawlSim")
 local Combat = require("./Combat")
 local Disorder = require("./Disorder")
 local Fire = require("./Fire")
@@ -181,6 +182,11 @@ local function lock(state: BattleState, r: Regiment, target: Regiment, applyHits
 	charge.locked = true
 	charge.lockedAt = state.time
 	event(state, r, target.id, "locked")
+	-- How the charge caught it (for the impact, BrawlSim): on the march, or reloading.
+	charge.caught = if target.marching or target.move ~= nil
+		then "march"
+		elseif target.reload > 0 and target.role ~= "Artillery" then "reload"
+		else nil
 	-- The target stops where it is (a charge of its own at someone else is given up).
 	Movement.halt(target)
 	table.clear(target.waypoints)
@@ -391,6 +397,20 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				if not charge.locked and gap <= lockAt then
 					lock(state, r, target, applyHits)
 				end
+				-- Foot on foot (or guns): inside brawlAt both blocks dissolve into a free-for-all
+				-- (Brawl, Jeremy Dec 22). A brawl the target is already in takes this regiment too.
+				local foot = r.role == "Line" or r.role == "Light"
+				local into = target.role == "Line" or target.role == "Light" or target.role == "Artillery"
+				if charge.locked and foot and into and gap <= balance.melee.brawlAt then
+					local id = target.brawl or r.id
+					BrawlSim.join(state, r, id, true, target)
+					BrawlSim.join(state, target, id, false, r)
+					charge.phase = "Brawl"
+					charge.contactAt = state.time
+					Disorder.set(r, state.time, c.contactDisorder)
+					event(state, r, target.id, "impact")
+					continue
+				end
 				-- Foot marches quick until the gap is runAt, then runs; horse runs all the way.
 				local running = cavalry or charge.locked == true or gap <= c.infantryRunAt
 				if running and charge.runFrom == nil then
@@ -422,6 +442,10 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					r.z += fz * stepSpeed * dt
 					charge.runup += stepSpeed * dt
 					r.marching = true
+				end
+			elseif charge.phase == "Brawl" then
+				if r.brawl == nil then
+					finish(r)
 				end
 			elseif charge.phase == "Melee" then
 				if target.moraleState == "Broken" then

@@ -14,6 +14,7 @@
 	  away from the fight goes ahead after 3 s of fighting.
 ]]
 
+local BrawlSim = require("./BrawlSim")
 local Charge = require("./Charge")
 local Cover = require("./Cover")
 local Disorder = require("./Disorder")
@@ -139,6 +140,15 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 	end
 	if order.kind == "Move" then
 		r.following = false
+		if r.brawl then
+			-- Falling back out of a brawl (after 3 s of it): parting blows on the men who turn away
+			-- next to an enemy, then the block stands where the men are and marches off; the men run
+			-- to their places.
+			BrawlSim.partingBlows(state, r, applyHits)
+			BrawlSim.leave(r, false)
+			Disorder.set(r, state.time, state.balance.melee.withdrawDisorder)
+			r.withdrawing = true
+		end
 		if r.charge then
 			Charge.cancel(r)
 		end

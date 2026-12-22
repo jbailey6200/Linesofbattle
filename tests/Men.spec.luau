@@ -159,6 +159,42 @@ return function(t: TestKit.Kit)
 			t.expect(mean).toBeLessThan(0.5)
 		end)
 
+		t.it("awkward ground: a wide line through a wood and round a building, nobody stuck or inside", function()
+			-- A 200-stud line of 80 marches 140 studs: through a wood (trees about every 12 studs,
+			-- seeded jitter) between z 30 and 70, then past a 20 x 20 building in its path at z 85-105.
+			local grid = Grid.new(40, 40, 10, -200, -100)
+			for _, x in { -5, 5 } do
+				for _, z in { 90, 100 } do
+					local ci, cj = Grid.cellAt(grid, x, z)
+					Grid.setCell(grid, ci :: number, cj :: number, "building")
+				end
+			end
+			local trees = {}
+			for i = 0, 20 do
+				for j = 0, 3 do
+					local jx = Men.hash01(i, j, 1) * 6 - 3
+					local jz = Men.hash01(i, j, 2) * 6 - 3
+					table.insert(trees, { x = -120 + i * 12 + jx, z = 34 + j * 11 + jz, r = 1.3 })
+				end
+			end
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = { { id = 1, side = 1, strength = 80, x = 0, z = 0, facing = 0 } },
+				grid = grid,
+				obstacles = trees,
+			})
+			run(s, 2)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 140, facing = 0 })
+			local inside = walkThrough(s, 1200)
+			t.expect(inside).toBe(0)
+			local r = s.regiments[1]
+			t.expect(r.move).toBe(nil) -- the regiment got there
+			local mean, most = Men.drift(r)
+			t.expect(mean).toBeLessThan(0.5) -- everyone arrived
+			t.expect(most).toBeLessThan(2) -- nobody left stuck behind a tree or the building
+		end)
+
 		t.it("item 21: a man an officer walks into steps out of his way and back when he has gone", function()
 			local s = Battle.new({ seed = 1, balance = B, regiments = { line(1, 1, 0, 0, 0) }, obstacles = {} })
 			run(s, 2)

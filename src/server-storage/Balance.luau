@@ -256,6 +256,18 @@ local Balance = {
 		contactDisorder = 3,
 		hitByCavalryDisorder = 5,
 		cooldown = 10, -- seconds from one charge's start to the next (not in the bible: D36)
+		-- Impact (Jeremy Dec 22: "many should die if they get charged into first"): each charger who
+		-- reaches a man at a run in the first impactWindow seconds kills him with this chance, by
+		-- the charger's Bayonet tier (aimed at 15/19/23/27/32% of an equal 40-man regiment).
+		impactKill = { 0.165, 0.205, 0.25, 0.29, 0.345 },
+		impactMinRun = 15, -- studs run before contact to get it
+		impactWindow = 3,
+		impactDefenderShare = 0.55, -- defenders surging to meet it deal this share of theirs (charge v a fresh loaded line 46%, 200 seeds)
+		impactDefenderBayonet = 0.25, -- the target's Bayonet tier 5 takes off up to this share
+		impactFlank = 1.5, -- caught in the flank or rear
+		impactUnready = 1.25, -- caught reloading (on the march: impactMarching, and no surge to meet it)
+		impactMarching = 1.5,
+		impactCap = 0.5, -- at most this share of a regiment falls to impact
 	},
 
 	melee = {
@@ -271,6 +283,12 @@ local Balance = {
 		wrapShare = 0.25,
 		routedTaken = 1.5,
 		overrun = 2, -- 7B.15: an enemy in contact with a battery kills crews at melee ×2
+		-- The brawl (Jeremy Dec 22: a clash, everyone piles in): a foot charge dissolves both blocks
+		-- at brawlAt studs; each landed blow kills with brawlKill (× Bayonet, × charge bonus).
+		brawlAt = 20,
+		brawlKill = 0.13,
+		brawlBehind = 1.5, -- a blow on a man from behind
+		partingBlow = 0.13, -- falling back: each man next to an enemy risks a parting blow
 		withdrawMorale = 10, -- 7B.11: an ordered withdrawal from melee (cavalry pays half)
 		withdrawDisorder = 3, -- 7B.9: leaving melee disorders (the bible gives no length; as charge contact)
 	},
