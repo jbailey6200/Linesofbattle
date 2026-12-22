@@ -434,11 +434,12 @@ local HAIR = {
 type Piece = { size: Vector3, at: Vector3 }
 -- Free Creator Store moustaches (scripts: none; logged in docs/asset-candidates.md), drawn as a
 -- SpecialMesh on one small part placed by the asset's FaceCenterAttachment, tinted per man.
-type MeshStyle = { mesh: string, texture: string, attach: Vector3 }
+type MeshStyle = { mesh: string, texture: string, attach: Vector3, turn: boolean? }
 local MESH_LARGE: MeshStyle = { -- "Large Mustache" by TheCactusOverlord (15372617280)
 	mesh = "rbxassetid://15372482767",
 	texture = "rbxassetid://15372482823",
 	attach = Vector3.new(0.011, 0.109, 0.599),
+	turn = true, -- this mesh is built facing +Z: turned half round so it sits on the face (-Z)
 }
 local MESH_FANCY: MeshStyle = { -- "Mustache" by The_ChickenMan08 (15059784032)
 	mesh = "rbxassetid://15059729581",
@@ -515,7 +516,10 @@ local function attachMoustache(rig: Rig, slot: number)
 		mesh.VertexColor = Vector3.new(hair.R, hair.G, hair.B) * 2.2 -- tint a textured one too
 		mesh.Parent = p
 		p.Parent = holder
-		weld(head, p, CFrame.new(-m.attach), CFrame.identity)
+		local place = if m.turn
+			then CFrame.new(-m.attach.X, -m.attach.Y, -math.abs(m.attach.Z)) * CFrame.Angles(0, math.pi, 0)
+			else CFrame.new(-m.attach)
+		weld(head, p, place, CFrame.identity)
 	end
 end
 

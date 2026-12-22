@@ -46,6 +46,7 @@ export type View = {
 	volleyAt: number, -- the volley the shots below belong to
 	starts: { number }, -- where along the front (-1..1) this volley's fire began
 	shot: { boolean }, -- which men have fired in it
+	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
 }
@@ -93,6 +94,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		volleyAt = -math.huge,
 		starts = {},
 		shot = {},
+		angles = {},
 		dieAt = {},
 		lastNow = 0,
 	}
@@ -230,7 +232,22 @@ function RegimentView.update(
 			end
 			if pose ~= nil and nearLeft > 0 then
 				nearLeft -= 1
-				local a = Poses.sample(manPose or pose, manTime, i, span)
+				local target = Poses.sample(manPose or pose, manTime, i, span)
+				-- Ease toward the pose (about 0.3 s to settle) so muskets swing up and down
+				-- instead of snapping.
+				local prevA = view.angles[i]
+				local a = target
+				if prevA then
+					local k = 1 - math.exp(-dt / 0.1)
+					a = {
+						rs = prevA.rs + (target.rs - prevA.rs) * k,
+						ls = prevA.ls + (target.ls - prevA.ls) * k,
+						rh = prevA.rh + (target.rh - prevA.rh) * k,
+						lh = prevA.lh + (target.lh - prevA.lh) * k,
+						m = prevA.m + (target.m - prevA.m) * k,
+					}
+				end
+				view.angles[i] = a
 				rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
 				rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
 				rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)
