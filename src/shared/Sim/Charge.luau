@@ -114,7 +114,7 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 		local kills =
 			applyHits(state, target, r, result.victims, { kills = #result.victims, band = result.band }, dx, dz)
 		Fire.record(state, target, r, kills, result.shooters, result.band)
-		target.reload = balance.weapons[target.weapon].reload
+		target.reload = balance.weapons[target.weapon].reload * target.stats.reload
 	end
 	-- Countercharge.
 	if cavalry and target.role == "Cavalry" and target.autoCountercharge and target.charge == nil then

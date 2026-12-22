@@ -72,6 +72,9 @@ function Morale.fireLoss(regiment: Regiment, attackerId: number, loss: FireLoss,
 end
 
 function Morale.apply(regiment: Regiment, amount: number, now: number)
+	if amount > 0 then
+		amount *= regiment.stats.morale -- steadier regiments lose less (Config/StatTiers Morale)
+	end
 	regiment.morale = math.max(0, regiment.morale - amount)
 	regiment.lastUnderFireAt = now
 end

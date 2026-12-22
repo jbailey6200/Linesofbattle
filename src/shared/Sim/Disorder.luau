@@ -14,6 +14,7 @@ type Balance = SimTypes.Balance
 local Disorder = {}
 
 function Disorder.set(r: Regiment, now: number, seconds: number)
+	seconds *= r.stats.discipline -- disciplined regiments recover faster (Config/StatTiers)
 	r.disorderedUntil = math.max(r.disorderedUntil, now + seconds)
 end
 

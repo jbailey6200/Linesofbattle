@@ -205,7 +205,7 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 				return
 			end
 		end
-		local seconds = Orders.formationSeconds(r.formation, to)
+		local seconds = Orders.formationSeconds(r.formation, to) * r.stats.discipline
 		local square = to == "Square" or r.formation == "Square"
 		Movement.halt(r)
 		table.clear(r.waypoints)

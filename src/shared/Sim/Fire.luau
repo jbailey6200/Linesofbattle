@@ -94,7 +94,7 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
-	local reload = balance.weapons[r.weapon].reload
+	local reload = balance.weapons[r.weapon].reload * r.stats.reload
 	if r.moraleState == "Shaken" then
 		reload *= balance.volley.shakenReload
 	end

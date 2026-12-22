@@ -75,7 +75,8 @@ export type Regiment = {
 	commandFireAt: number?, -- a fire-by-command volley goes off at this time
 	fireNow: boolean, -- next volley may go beyond effective range (7B.21 comes later)
 	spentCounted: boolean, -- tickets already charged for a spent regiment's survivors
-	aim: number, -- 1 + skill + gear (11B, capped there)
+	aim: number, -- a base accuracy multiplier (1); experience is in stats.aim
+	stats: any, -- Stats.Frozen: tier multipliers frozen at battle start (Config/StatTiers)
 	move: MoveOrder?,
 	path: { { x: number, z: number } }?, -- waypoints to move.x/z (A*, smoothed)
 	pathIndex: number,
@@ -168,7 +169,7 @@ export type Balance = {
 		shakenReload: number,
 		rainReload: number,
 		firingRanks: { [string]: number },
-		ball: { errorDeg: number, bodyRadius: number, strike: number, strikeMax: number },
+		ball: { errorDeg: number, bodyRadius: number, strike: number, strikeMax: number, minDeg: number, maxDeg: number },
 	},
 	arcs: {
 		regimentHalfDeg: number,

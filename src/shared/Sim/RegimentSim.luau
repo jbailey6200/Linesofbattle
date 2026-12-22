@@ -10,6 +10,7 @@
 ]]
 
 local Formations = require("./Formations")
+local Stats = require("./Stats")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
@@ -29,9 +30,11 @@ export type Spec = {
 	facing: number,
 	guns: number?, -- artillery only
 	gunType: ("gun" | "howitzer")?,
+	tier: number?, -- every stat's tier 1..5 (Config/StatTiers); default 1
+	tiers: { [string]: number }?, -- per stat, beats `tier`
 }
 
-function RegimentSim.new(spec: Spec, morale: number): Regiment
+function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 	local formation = spec.formation or "Line"
 	local gunReload: { number } = {}
 	for i = 1, spec.guns or 0 do
@@ -80,6 +83,7 @@ function RegimentSim.new(spec: Spec, morale: number): Regiment
 		fireNow = false,
 		spentCounted = false,
 		aim = 1,
+		stats = Stats.freeze(statTiers, spec.role or "Line", spec.tier, spec.tiers),
 		move = nil,
 		path = nil,
 		pathIndex = 1,

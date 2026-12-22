@@ -18,6 +18,7 @@ local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
 local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
@@ -66,6 +67,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		ai = ai,
 		grid = grid,
 		obstacles = HillField.obstacles(), -- men walk round the trees (item 11)
+		statTiers = StatTiers, -- stat x tier (Jeremy Dec 22)
 	})
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)

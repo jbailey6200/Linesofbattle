@@ -38,6 +38,7 @@ export type Config = {
 	regiments: { RegimentSim.Spec },
 	grid: any?, -- Grid.Grid; nil = flat open ground
 	obstacles: { Steer.Obstacle }?, -- round things men walk round (tree trunks), item 11
+	statTiers: any?, -- Config/StatTiers: the stat x tier table (nil: every multiplier 1)
 	weather: Smoke.Weather?,
 	spawns: { [number]: { x: number, z: number } }?,
 	ai: ((state: BattleState) -> ())?,
@@ -48,7 +49,7 @@ export type Order = Orders.Order
 function Battle.new(config: Config): BattleState
 	local regiments: { Regiment } = {}
 	for _, spec in config.regiments do
-		table.insert(regiments, RegimentSim.new(spec, config.balance.morale.start))
+		table.insert(regiments, RegimentSim.new(spec, config.balance.morale.start, config.statTiers))
 	end
 	table.sort(regiments, function(a: Regiment, b: Regiment): boolean
 		return a.id < b.id

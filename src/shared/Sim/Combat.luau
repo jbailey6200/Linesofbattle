@@ -13,6 +13,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Ballistics = require("./Ballistics")
 local Men = require("./Men")
 local RegimentSim = require("./RegimentSim")
 local Rng = require("./Rng")
@@ -108,10 +109,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 		return result
 	end
 
-	local offense = shooter.aim * (m.offense or 1)
-	if shooter.moraleState == "Shaken" then
-		offense *= balance.volley.shakenAim
-	end
+	-- Accuracy (aim, experience, Shaken) is in the ball's spread (Ballistics), not here.
+	local offense = m.offense or 1
 	-- Only what the geometry doesn't already say: a skirmish screen and horses.
 	local takenKey = if target.role == "Cavalry" then "Cavalry" else target.formation
 	local taken = balance.volley.formationTaken[takenKey] or 1
@@ -137,7 +136,7 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	if #men == 0 then
 		return result
 	end
-	local errRad = math.rad(ball.errorDeg)
+	local errRad = Ballistics.spread(shooter, balance)
 	local radius2 = ball.bodyRadius * ball.bodyRadius
 	type Hit = { man: Man, t: number }
 	for _, slot in slots do
