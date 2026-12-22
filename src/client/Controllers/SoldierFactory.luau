@@ -1613,9 +1613,28 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 			grip.Part0, grip.Part1 = hand, sabre.PrimaryPart
 			grip.C0, grip.C1 = CFrame.identity, CFrame.identity
 			grip.Parent = hand
+			local root = sabre.PrimaryPart :: BasePart
+			-- Each piece's place on the grip, taken from the template before anything moves.
+			local offsets: { [BasePart]: CFrame } = {}
 			for _, d in sabre:GetChildren() do
 				if d:IsA("BasePart") then
-					d.Name = if d == sabre.PrimaryPart then "SabreGrip" else "Sabre_" .. d.Name
+					offsets[d] = root.CFrame:ToObjectSpace(d.CFrame)
+				end
+			end
+			for _, d in sabre:GetChildren() do
+				if d:IsA("BasePart") then
+					for _, c in d:GetChildren() do
+						if c:IsA("WeldConstraint") then
+							c:Destroy() -- (their links don't survive the file: weld each piece to the grip here)
+						end
+					end
+					if d ~= root then
+						local w = Instance.new("Weld")
+						w.Part0, w.Part1 = root, d
+						w.C0 = offsets[d]
+						w.Parent = d
+					end
+					d.Name = if d == root then "SabreGrip" else "Sabre_" .. d.Name
 					d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
 					d.CastShadow = false
 					d.Parent = rig.model
