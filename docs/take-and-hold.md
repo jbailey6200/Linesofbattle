@@ -14,7 +14,8 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 | One regiment raises a banner in 10 s and lowers an enemy's in 10 s | Jeremy |
 | Both sides in the circle: the banner stands still and the node scores for neither | Jeremy |
 | A regiment comes back only when every man is down, at a camp or at a held node with no enemy near | Jeremy |
-| Points every 5 s; 260 points to win; 25:00 limit, then more points wins; 200 studs clear to come back at a node; 20 s to come back | proposed |
+| 250 points to win; 25:00 limit, then more points wins | Jeremy, Dec 22 |
+| Points every 5 s; 200 studs clear to come back at a node; 20 s to come back | proposed |
 | Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one | implementation plan 7.6, 7B.17 |
 | A banner left half way goes back to how it was, slowly: 30 s for a whole pole | ours |
 
@@ -64,5 +65,5 @@ Free packs chosen for those models, both published by Roblox in the Creator Stor
 ## Checks
 
 - `lune run tests/run`: `Objectives.spec`, `Millfield.spec`.
-- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the rolling ground with its new trees, to 260 points: average 15:08 (middle 14:50, from 6:50 to 25:00), south won 45 and north 51, 2 went to the clock; the loser ended on 105 on average; 19.1 banners raised a match. To 240 points the same matches averaged 14:09. With another roster the points to win need tuning again.
+- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the rolling ground with its new trees, to 260 points: average 15:08 (middle 14:50, from 6:50 to 25:00), south won 45 and north 51, 2 went to the clock; the loser ended on 105 on average; 19.1 banners raised a match. To 240 points the same matches averaged 14:09. Jeremy then set 250 points, which lies between the two (not run on its own). With another roster the points to win need tuning again.
 - Not seen in Studio yet: the village, how it runs on a phone (about 1,670 parts for the buildings, 1,280 for the trees and 1,670 for the plants until a pack's models replace them), and men walking round houses.
