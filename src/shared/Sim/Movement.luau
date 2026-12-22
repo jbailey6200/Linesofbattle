@@ -189,13 +189,25 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	local dist = RegimentSim.distance(regiment.x, regiment.z, wx, wz)
 	local finalLeg = path == nil or regiment.pathIndex >= #path
 
-	if move.slide and dist > balance.movement.arriveDistance then
-		-- Follow (8.7): drift after the officer keeping the line's facing, no wheeling about (a
-		-- point behind or beside the line would otherwise make it pivot in place for seconds).
+	-- A line (anything but a column) goes straight for the spot, turning to the asked facing on the
+	-- way: no wheel to face the march, no wheel back at the end (Jeremy Dec 21: stepping back or
+	-- sideways cost two long turns). Follow (8.7) drifts the same way, keeping its facing, a little
+	-- slower. A narrow gap still makes it form column (autoColumn) and march the old way.
+	local straight = move.slide or (regiment.formation ~= "Column" and not regiment.autoColumn)
+	if straight and (dist > balance.movement.arriveDistance or not finalLeg) then
 		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
-		local speed = Movement.speed(regiment, balance)
-			* Movement.terrainMult(grid, regiment, heading, balance)
-			* balance.follow.slide
+		if not move.slide then
+			local remaining = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
+			local event = autoColumn(regiment, heading, remaining, grid, balance)
+			if event then
+				return event
+			end
+			turnToward(regiment, move.facing or regiment.facing, rate)
+		end
+		local speed = Movement.speed(regiment, balance) * Movement.terrainMult(grid, regiment, heading, balance)
+		if move.slide then
+			speed *= balance.follow.slide
+		end
 		local stepLen = math.min(speed * dt, dist)
 		local fx, fz = RegimentSim.forward(heading)
 		regiment.x += fx * stepLen

@@ -97,19 +97,19 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Movement", function()
-		t.it("marches a Line at 8 studs/s and a Column at ×1.3", function()
+		t.it("marches a Line at its Balance speed (13 studs/s) and a Column at ×1.3", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
 			Movement.order(line, 0, 100)
 			for _ = 1, 10 do
 				Movement.step(line, 0.1, B)
 			end
-			t.expect(line.z).toBeNear(8, 1e-6)
+			t.expect(line.z).toBeNear(B.movement.speeds.Line, 1e-6)
 			local col = Fixtures.regiment(2, 1, 0, 0, 0, { formation = "Column" })
 			Movement.order(col, 0, 100)
 			for _ = 1, 10 do
 				Movement.step(col, 0.1, B)
 			end
-			t.expect(col.z).toBeNear(10.4, 1e-6)
+			t.expect(col.z).toBeNear(B.movement.speeds.Line * 1.3, 1e-6)
 		end)
 
 		t.it("turns in place toward a point nearer than its frontage, and gets there (no orbiting)", function()
@@ -123,18 +123,24 @@ return function(t: TestKit.Kit)
 			t.expect(line.z).toBeNear(40)
 		end)
 
-		t.it("wheels a Line about its inside end at 15°/s before a turn of more than 30°", function()
+		t.it("steps a Line straight to a spot behind or beside it, turning to the asked facing on the way", function()
+			-- Jeremy Dec 21: no wheel to face the march first. 40 studs back and to the right, facing
+			-- right (90°): it moves at once, at line speed, and turns at the wheel rate as it goes.
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
-			Movement.order(line, 100, -40) -- well to the right: wheel on the right end
-			for _ = 1, 30 do -- 3 s: 45°
+			Movement.order(line, 30, -40, math.pi / 2)
+			for _ = 1, 10 do -- 1 s
 				Movement.step(line, 0.1, B)
 			end
-			t.expect(math.deg(line.facing)).toBeNear(45, 1e-6)
-			-- The right end (48.75 studs right of center at the start) has not moved.
-			local rx, rz = RegimentSim.right(line.facing)
-			t.expect(line.x + rx * 48.75).toBeNear(48.75, 1e-6)
-			t.expect(line.z + rz * 48.75).toBeNear(0, 1e-6)
-			t.expect(line.marching).toBe(false)
+			t.expect(line.marching).toBe(true)
+			t.expect(RegimentSim.distance(0, 0, line.x, line.z)).toBeNear(B.movement.speeds.Line, 1e-6)
+			t.expect(math.deg(line.facing)).toBeNear(B.movement.wheelDegPerSec, 1e-6)
+			for _ = 1, 100 do
+				Movement.step(line, 0.1, B)
+			end
+			t.expect(line.move).toBe(nil)
+			t.expect(line.x).toBeNear(30, 1e-6)
+			t.expect(line.z).toBeNear(-40, 1e-6)
+			t.expect(math.deg(line.facing)).toBeNear(90, 1e-6)
 		end)
 
 		t.it("turns to the ordered facing on arrival, then clears the order", function()

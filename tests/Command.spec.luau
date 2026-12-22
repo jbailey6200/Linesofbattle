@@ -114,10 +114,10 @@ return function(t: TestKit.Kit)
 
 		t.it("turns a standing regiment toward an enemy outside its arc, at wheel speed", function()
 			local state = setup()
-			stepFor(state, 1)
+			stepFor(state, 0.3)
 			local r = Battle.regiment(state, 1) :: any
-			t.expect(math.deg(r.facing)).toBeNear(15, 0.5)
-			stepFor(state, 4)
+			t.expect(math.deg(r.facing)).toBeNear(B.movement.wheelDegPerSec * 0.3, 0.6)
+			stepFor(state, 4.7)
 			t.expect(r.targetId).toBe(2)
 		end)
 

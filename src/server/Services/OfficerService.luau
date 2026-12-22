@@ -183,6 +183,9 @@ local function commandCFrame(r: any, officer: Officer): CFrame
 end
 
 local function ensure(player: Player)
+	if Workspace:GetAttribute("TerrainReady") ~= true then
+		return -- no officer until the ground exists under him
+	end
 	local state = services.BattleService.current()
 	local id = services.OrderService.regimentOf(player)
 	if state == nil or id == nil or officers[player] or building[player] then
@@ -258,6 +261,10 @@ local function step(frameDt: number)
 			remove(player)
 			officer = nil
 		end
+		if officer and (officer.model.Parent == nil or officer.root.Parent == nil) then
+			remove(player) -- his body fell out of the world or was destroyed: build a new one
+			officer = nil
+		end
 		if officer == nil then
 			ensure(player)
 		elseif state then
@@ -267,6 +274,14 @@ local function step(frameDt: number)
 				if officer.battleId ~= bid then
 					-- A new battle: back behind his regiment.
 					officer.battleId = bid
+					officer.root.CFrame = commandCFrame(r, officer)
+					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+				end
+				-- Rescue: under the ground (more than a few studs below the grass) puts him back on it
+				-- behind his regiment at once.
+				local p = officer.root.Position
+				if p.Y < HillField.height(p.X, p.Z) - 6 then
+					officer.root.AssemblyLinearVelocity = Vector3.zero
 					officer.root.CFrame = commandCFrame(r, officer)
 					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
 				end

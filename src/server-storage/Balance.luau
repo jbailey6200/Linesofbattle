@@ -23,11 +23,11 @@ local Balance = {
 	tickSeconds = 0.1,
 
 	movement = {
-		speeds = { Line = 8, Light = 10, Cavalry = 12, Artillery = 6 },
+		speeds = { Line = 13, Light = 16, Cavalry = 19, Artillery = 10 }, -- Jeremy Dec 21: feel first (was 8/10/12/6)
 		columnSpeedMult = 1.3,
 		squareSpeedMult = 0.3,
 		wheelThresholdDeg = 30,
-		wheelDegPerSec = 15,
+		wheelDegPerSec = 50, -- was 15
 		columnTurnDegPerSec = 90,
 		arriveDistance = 0.5,
 		terrain = { wood = 0.5, ford = 0.5, roadColumn = 1.25, uphill = 0.8 },

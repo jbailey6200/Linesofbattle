@@ -109,6 +109,23 @@ local function buildTrees()
 	folder.Parent = Workspace
 end
 
+local function buildEdgeWalls()
+	local half = HillField.HALF - 4
+	for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		local wall = Instance.new("Part")
+		wall.Name = "EdgeWall"
+		wall.Anchored = true
+		wall.Transparency = 1
+		wall.CanQuery = false
+		wall.CanTouch = false
+		wall.CastShadow = false
+		local along = HillField.HALF * 2
+		wall.Size = if side[1] ~= 0 then Vector3.new(2, 200, along) else Vector3.new(along, 200, 2)
+		wall.CFrame = CFrame.new(side[1] * half, 80, side[2] * half)
+		wall.Parent = Workspace
+	end
+end
+
 local function setLighting()
 	Lighting.ClockTime = 14.2
 	Lighting.Brightness = 2.2
@@ -161,12 +178,17 @@ function MapService.start()
 	task.spawn(buildSoldierTemplate)
 	setLighting()
 	buildTrees()
+	-- The flat Ground part becomes a solid floor well below the terrain (never removed, so nobody
+	-- can fall out of the world), and invisible walls stop walkers at the map's edge.
+	local floor = Workspace:FindFirstChild("Ground")
+	if floor and floor:IsA("BasePart") then
+		floor.CFrame = CFrame.new(0, Y_MIN - 6, 0)
+		floor.Size = Vector3.new(HillField.HALF * 2 + 40, 4, HillField.HALF * 2 + 40)
+	end
+	buildEdgeWalls()
 	task.spawn(function()
 		buildTerrain()
-		local old = Workspace:FindFirstChild("Ground") -- the flat stand-in, once the terrain is down
-		if old then
-			old:Destroy()
-		end
+		Workspace:SetAttribute("TerrainReady", true) -- OfficerService waits for this to spawn officers
 	end)
 end
 

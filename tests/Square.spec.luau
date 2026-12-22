@@ -33,7 +33,7 @@ return function(t: TestKit.Kit)
 			local sq = Fixtures.regiment(1, 1, 0, 0, 0, { formation = "Square" })
 			t.expect(Arcs.band(sq, 200, 0, B)).toBe("Front")
 			t.expect(Arcs.band(sq, 0, -300, B)).toBe("Front")
-			t.expect(Movement.speed(sq, B)).toBeNear(8 * 0.3)
+			t.expect(Movement.speed(sq, B)).toBeNear(B.movement.speeds.Line * 0.3)
 			t.expect(Arcs.inArc(sq, 0, -300, B)).toBe(true)
 		end)
 
