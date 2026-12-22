@@ -1,0 +1,132 @@
+--!strict
+local Locomotion = require("../src/client/Render/Locomotion")
+local TestKit = require("./lib/TestKit")
+
+local DT = 1 / 60
+
+-- Steps a man until he stops (or `seconds` pass); returns the time taken, his top speed and the
+-- furthest he got past the spot along the way (overshoot).
+local function walk(
+	s: Locomotion.State,
+	tx: number,
+	tz: number,
+	facing: number,
+	cap: number,
+	delay: number,
+	seconds: number
+)
+	local time, top, past = 0, 0, 0
+	local dirX, dirZ = tx - s.x, tz - s.z
+	local len = math.sqrt(dirX * dirX + dirZ * dirZ)
+	if len > 0 then
+		dirX, dirZ = dirX / len, dirZ / len
+	end
+	while time < seconds do
+		local v = Locomotion.step(s, tx, tz, facing, DT, cap, delay)
+		time += DT
+		top = math.max(top, v)
+		past = math.max(past, (s.x - tx) * dirX + (s.z - tz) * dirZ)
+		if v == 0 and s.x == tx and s.z == tz and time > delay + DT then
+			break
+		end
+	end
+	return time, top, past
+end
+
+return function(t: TestKit.Kit)
+	t.describe("Locomotion (Jeremy Dec 21: men walk to their spots)", function()
+		t.it("never goes past the cap, and the cap is at most 1.5x the regiment's speed", function()
+			local cap = Locomotion.cap(13)
+			t.expect(cap).toBeNear(19.5, 1e-6)
+			t.expect(Locomotion.cap(0)).toBeNear(Locomotion.MIN_SPEED * 1.5, 1e-6)
+			local s = Locomotion.new(0, 0, 0)
+			local _, top = walk(s, 0, 100, 0, cap, 0, 30)
+			t.expect(top <= cap + 1e-6).toBe(true)
+			t.expect(top > cap * 0.95).toBe(true)
+		end)
+
+		t.it("speeds up over about a quarter second, not at once", function()
+			local s = Locomotion.new(0, 0, 0)
+			local cap = 10
+			local v = Locomotion.step(s, 0, 50, 0, 0.05, cap, 0)
+			t.expect(v).toBeNear(cap * 0.05 / Locomotion.ACCEL_TIME, 1e-6)
+		end)
+
+		t.it("arrives on his spot without overshooting or creeping in", function()
+			for _, d in { 0.4, 2, 7, 25, 120 } do
+				local s = Locomotion.new(0, 0, 0)
+				local cap = 10
+				local time, _, past = walk(s, d, 0, 0, cap, 0, 60)
+				t.expect(s.x).toBe(d)
+				t.expect(s.z).toBe(0)
+				t.expect(past <= 1e-9).toBe(true)
+				-- About the time of accelerate, cruise and brake, not an exponential tail.
+				local ideal = d / cap + Locomotion.ACCEL_TIME
+				t.expect(time < ideal + 0.6).toBe(true)
+			end
+		end)
+
+		t.it("waits his start delay when an order comes, then steps off", function()
+			local s = Locomotion.new(0, 0, 0)
+			local v = 0
+			for _ = 1, 10 do -- 1/6 s, inside a 0.25 s delay
+				v = Locomotion.step(s, 0, 30, 0, DT, 10, 0.25)
+			end
+			t.expect(v).toBe(0)
+			t.expect(s.z).toBe(0)
+			for _ = 1, 20 do
+				v = Locomotion.step(s, 0, 30, 0, DT, 10, 0.25)
+			end
+			t.expect(v > 0).toBe(true)
+		end)
+
+		t.it("faces the way he walks, then turns to the ordered facing on arrival", function()
+			local s = Locomotion.new(0, 0, 0)
+			-- Walk 20 studs along +x; the order faces -z (pi).
+			for _ = 1, 30 do
+				Locomotion.step(s, 20, 0, math.pi, DT, 10, 0)
+			end
+			t.expect(s.yaw).toBeNear(math.pi / 2, 0.05) -- facing +x, the way he walks
+			walk(s, 20, 0, math.pi, 10, 0, 30)
+			for _ = 1, 40 do -- turn time on the spot
+				Locomotion.step(s, 20, 0, math.pi, DT, 10, 0)
+			end
+			t.expect(math.abs(math.abs(s.yaw) - math.pi) < 1e-6).toBe(true)
+		end)
+
+		t.it("an about-face with no move is only a turn, done in about a third of a second", function()
+			local s = Locomotion.new(5, 5, 0)
+			local time = 0
+			while math.abs(math.abs(s.yaw) - math.pi) > 1e-6 and time < 2 do
+				Locomotion.step(s, 5, 5, math.pi, DT, 10, 0)
+				time += DT
+			end
+			t.expect(s.x).toBe(5)
+			t.expect(s.z).toBe(5)
+			t.expect(time).toBeNear(Locomotion.TURN_TIME, 0.05)
+		end)
+
+		t.it("a sidestep under 3 studs keeps the ordered facing", function()
+			local s = Locomotion.new(0, 0, 0)
+			local worst = 0
+			for _ = 1, 90 do
+				Locomotion.step(s, 2, 0, 0, DT, 10, 0)
+				worst = math.max(worst, math.abs(s.yaw))
+			end
+			t.expect(worst).toBe(0)
+			t.expect(s.x).toBe(2)
+		end)
+
+		t.it("picks idle, walk or jog from his own speed, with legs matched to the ground", function()
+			t.expect(Locomotion.gait(0)).toBe("idle")
+			t.expect(Locomotion.gait(0.3)).toBe("idle")
+			t.expect(Locomotion.gait(5)).toBe("walk")
+			t.expect(Locomotion.gait(15)).toBe("jog")
+			t.expect(Locomotion.rate(8, 16)).toBeNear(0.5, 1e-9)
+			-- The walk cycle advances by distance: 2 strides of ground is two whole cycles.
+			local s = Locomotion.new(0, 0, 0)
+			walk(s, 0, Locomotion.STRIDE * 2.25, 0, 8, 0, 30)
+			t.expect(s.phase).toBeNear(0.25, 1e-6)
+		end)
+	end)
+end

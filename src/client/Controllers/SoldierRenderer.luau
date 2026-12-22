@@ -259,7 +259,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					partsList,
 					cframeList,
 					v.firedAt,
-					controllers.VfxController and controllers.VfxController.shot
+					controllers.VfxController and controllers.VfxController.shot,
+					pose.speed
 				)
 				moved += m
 			end

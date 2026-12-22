@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Locomotion = require(script.Parent.Locomotion)
 local Poses = require(script.Parent.Poses)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
@@ -50,6 +51,8 @@ export type View = {
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
+	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
+	offSpotShots: number, -- shots not drawn because the man was still walking to his spot
 }
 
 -- Per-man variety, the same on every client: how quickly he follows his spot, and a small lean and
@@ -99,6 +102,8 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		angles = {},
 		dieAt = {},
 		lastNow = 0,
+		loco = {},
+		offSpotShots = 0,
 	}
 	RegimentView.relayout(view, "Line", view.mask, 0)
 	view.from = table.clone(view.to)
@@ -155,10 +160,12 @@ local function remap(view: View, slotWorld: (number) -> Vector3?)
 		end
 	end
 	local rigs, drawn, angles = table.clone(view.rigs), table.clone(view.drawn), table.clone(view.angles)
+	local loco = table.clone(view.loco)
 	for slot, old in assign do
 		view.rigs[slot] = rigs[old]
 		view.drawn[slot] = drawn[old]
 		view.angles[slot] = angles[old]
+		view.loco[slot] = loco[old]
 	end
 end
 
@@ -216,7 +223,8 @@ function RegimentView.update(
 	parts: { BasePart },
 	cframes: { CFrame },
 	firedAt: number?, -- client clock of the regiment's last volley
-	onShot: ((Vector3, number) -> ())? -- one man's musket going off (flash, glow, smoke)
+	onShot: ((Vector3, number) -> ())?, -- one man's musket going off (flash, glow, smoke)
+	regimentSpeed: number? -- studs/s the regiment is moving (caps how fast its men walk)
 ): (number, number)
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
@@ -249,22 +257,31 @@ function RegimentView.update(
 		end
 	end
 	local since = now - volleyAt
-	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	local dt = math.clamp(now - view.lastNow, 0, 0.5)
 	view.lastNow = now
+	local cap = Locomotion.cap(regimentSpeed or 0)
 	local moved = 0
 	for i = 1, view.slots do
 		local rig = view.rigs[i]
-		local local2 = view.from[i]:Lerp(view.to[i], alpha)
+		local local2 = view.to[i]
 		local follow, lean, offset = quirk(i)
-		local cf = slotCFrame(x, z, facing, local2.X + offset, local2.Y, TORSO_Y) * CFrame.Angles(0, lean, 0)
+		local spot = slotCFrame(x, z, facing, local2.X + offset, local2.Y, TORSO_Y)
+		local cf = spot * CFrame.Angles(0, lean, 0)
+		local speed = 0
 		if view.mask[i] then
-			-- Each man walks to his spot at his own pace (a turn ripples down the line instead of the
-			-- block rotating as one); a big jump (a new battle, a long hitch) snaps.
-			local prev = view.drawn[i]
-			if prev and (prev.Position - cf.Position).Magnitude < 150 then
-				cf = prev:Lerp(cf, 1 - math.exp(-follow * dt))
+			-- Each man walks to his own spot (Locomotion): speeds up and brakes, faces the way he
+			-- walks and turns to the ordered facing when there. A big jump (a new battle, a long
+			-- hitch) puts him there at once.
+			local st = view.loco[i]
+			local at = spot.Position
+			if st == nil or math.abs(st.x - at.X) + math.abs(st.z - at.Z) > 150 then
+				st = Locomotion.new(at.X, at.Z, facing + lean)
+				view.loco[i] = st
 			end
+			assert(st, "locomotion state")
+			speed = Locomotion.step(st, at.X, at.Z, facing + lean, dt, cap, ((follow - 2.6) / 2.4) * 0.3)
+			local pos = Vector3.new(st.x, TORSO_Y + HillField.height(st.x, st.z), st.z)
+			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(st.yaw), 0, math.cos(st.yaw)))
 			view.drawn[i] = cf
 			if view.fallen[i] then
 				view.fallen[i] = false -- back from the dead (a refill or a corrected mask)
@@ -294,7 +311,10 @@ function RegimentView.update(
 				else
 					if not view.shot[i] then
 						view.shot[i] = true
-						if onShot then
+						if Locomotion.offSpot(st) > 3 then
+							-- Still walking to his spot: no flash from a man visibly off it.
+							view.offSpotShots += 1
+						elseif onShot then
 							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, facing)
 						end
 					end
@@ -307,7 +327,20 @@ function RegimentView.update(
 			end
 			if pose ~= nil and nearLeft > 0 then
 				nearLeft -= 1
-				local target = Poses.sample(manPose or pose, manTime, i, span)
+				-- His legs go by his own speed: standing while he waits or has arrived, marching
+				-- in step with the ground he covers while he walks (unless he is firing).
+				local busy = manPose == "present" or manPose == "fire" or manPose == "charge"
+				if not busy then
+					if Locomotion.gait(speed) == "idle" then
+						if manPose == "march" then
+							manPose = "stand"
+						end
+					else
+						manPose = "march"
+						manTime = st.phase * Poses.period("march") - Poses.offset(i)
+					end
+				end
+				local target = Poses.sample(manPose or pose, manTime, i, if manPose == pose then span else nil)
 				-- Ease toward the pose (about 0.3 s to settle) so muskets swing up and down
 				-- instead of snapping.
 				local prevA = view.angles[i]
