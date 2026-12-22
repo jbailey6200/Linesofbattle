@@ -454,6 +454,16 @@ Each step ends with something Jeremy can play. Riskiest assumption: 1,000 animat
 
 **Realistic timeline:** about 14 to 20 weeks of part-time work to soft launch *(estimate)*, with Claude writing most code and Jeremy testing, building in Studio UI where needed and making the calls.
 
+### Decided for later (Jeremy, Dec 22)
+
+Logged now, built later:
+
+- **No climbing your own men.** Walking into your soldiers must not let the player climb onto them.
+- **The player's own kit:** a telescope, a pistol and a sword, each usable in first or third person.
+- **The player can be hurt.** He is not a target for ranged fire, but a ball can still hit him if he stands in the wrong spot. That needs life points and a hitbox. In melee he can be hit if he gets close to a unit.
+- **A minimap,** at some point (look-only, as above).
+- **When the officer is down (respawn):** he goes back to the rally point (camp), and his regiment makes an orderly retreat towards him. It doesn't rout and it doesn't stand where it was. This is part of the respawn work, which is on hold until after cavalry.
+
 ---
 
 ## 13. Open questions for Jeremy
