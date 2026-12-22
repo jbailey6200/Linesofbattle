@@ -507,13 +507,10 @@ function RegimentView.update(
 					SoldierFactory.gait(rig, "", 1)
 					local name, cu = Horses.riderClip(horse, now, i)
 					if fighter then
-						-- In a brawl: his own cuts (to the side of the man he is on) and the hits he takes.
-						local fname, fu = BrawlClips.clip(fighter, view.struck or {}, now)
-						if fname == "thrust" or fname == "butt" then
-							name = if fighter.key % 2 == 0 then "ride_cut_right" else "ride_cut_left"
-							cu = fu
-						elseif fname == "hit" then
-							name, cu = "ride_hit", fu
+						-- In a brawl: sabre up at his man, leaning out to hack down at him, the hits he takes.
+						local fname, fu = BrawlClips.ride(fighter, view.struck or {}, now)
+						if fname then
+							name, cu = fname, fu
 						end
 					end
 					SoldierFactory.playClip(rig, name, math.clamp(cu, 0, 1), now, false)

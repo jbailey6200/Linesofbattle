@@ -156,6 +156,47 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("BrawlClips", function()
+		t.it(
+			"a horseman raises his sabre near his man, hacks down on that man's side, and keeps to it riding past",
+			function()
+				local function rider(yaw: number, more: any?): any
+					local f: any = { key = 1, target = 2, mounted = true, pos = { x = 0, z = 0, yaw = yaw } }
+					for k, v in more or {} do
+						f[k] = v
+					end
+					return f
+				end
+				local man: any = { key = 2, pos = { x = -3, z = 4, yaw = 0 } }
+				-- Facing +Z his right hand is on the -X side; turned about it is the other way round.
+				for _, case in { { 0, "right" }, { math.pi, "left" } } do
+					local f = rider(case[1] :: number)
+					BrawlClips.aim({ f, man })
+					t.expect((BrawlClips.ride(f, {}, 10))).toBe("ride_raise")
+					f.blowStart = 10
+					local name, u = BrawlClips.ride(f, {}, 10.47)
+					t.expect(name).toBe("ride_hack_" .. (case[2] :: string))
+					t.expect(math.abs(u * BrawlClips.RIDE[name :: string] - 0.47) < 1e-6).toBe(true)
+				end
+				-- In passing the sabre is up already, and the side holds once the man is behind him.
+				local f = rider(0, { through = { x = 0, z = 22 }, lastCut = 2, blowStart = 5 })
+				BrawlClips.aim({ f, man })
+				local name, u = BrawlClips.ride(f, {}, 5)
+				t.expect(name).toBe("ride_hack_right")
+				t.expect(u > 0.25).toBe(true)
+				f.pos.x, f.pos.z = -8, 20
+				BrawlClips.aim({ f, man })
+				t.expect((BrawlClips.ride(f, {}, 5.3))).toBe("ride_hack_right")
+				-- Level cuts at another horseman; nothing of his own with no man near.
+				local other: any = { key = 2, mounted = true, target = 1, pos = { x = -5, z = 2, yaw = 0 } }
+				local g = rider(0, { blowStart = 7 })
+				BrawlClips.aim({ g, other })
+				t.expect((BrawlClips.ride(g, {}, 7.1))).toBe("ride_cut_right")
+				local far = rider(0)
+				BrawlClips.aim({ far, { key = 2, pos = { x = 0, z = 60, yaw = 0 } } :: any })
+				t.expect((BrawlClips.ride(far, {}, 3))).toBe(nil)
+			end
+		)
+
 		t.it("plays a move while it's under way, a reaction as it lands, guard otherwise", function()
 			local a = { key = 1001, target = 2001, blowStart = 10 }
 			local d = { key = 2001, target = 1001 }

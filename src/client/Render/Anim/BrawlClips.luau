@@ -6,6 +6,8 @@
 	- A man someone is striking reacts to it: the parry's block meets the blade as it lands
 	  (CONTACT), or the hit reaction starts as it lands.
 	- Otherwise he stands on guard (looped).
+	- A horseman (ride): sabre up as he comes at his man, then he leans out of the saddle and hacks
+	  down on the side the man is on; level cuts at another horseman.
 ]]
 
 local BrawlClips = {}
@@ -54,6 +56,91 @@ function BrawlClips.clip(f: FighterLike, struck: { [number]: FighterLike }, now:
 		end
 	end
 	return "guard", ((now + hash01(f.key, 1) * 2) % S.guard) / S.guard
+end
+
+-- Seconds of each mounted clip (RideKeys); the hacks land at CONTACT.
+BrawlClips.RIDE = (
+	{
+		ride_raise = 0.6,
+		ride_hack_right = 1.1,
+		ride_hack_left = 1.1,
+		ride_cut_right = 1.0,
+		ride_cut_left = 1.05,
+		ride_hit = 0.75,
+	} :: any
+) :: { [string]: number }
+BrawlClips.RAISE = 24 -- studs from his man a horseman's sabre goes up
+BrawlClips.PASSING = 0.34 -- a cut in passing starts this far in: the sabre is already up, and it lands at once
+
+export type RiderLike = {
+	key: number,
+	target: number?,
+	blowStart: number?,
+	mounted: boolean?,
+	through: any?,
+	lastCut: number?,
+	pos: { x: number, z: number, yaw: number },
+	prey: { right: boolean, dist: number, mounted: boolean }?, -- set by aim()
+	cut: { at: number, name: string, from: number }?, -- the cut under way, picked as it starts
+}
+
+-- Where each horseman's man is (every frame, after the brawl has moved): right or left, how far.
+function BrawlClips.aim(fighters: { RiderLike })
+	local byKey: { [number]: RiderLike } = {}
+	for _, f in fighters do
+		byKey[f.key] = f
+	end
+	for _, f in fighters do
+		if f.mounted then
+			local key = if f.through then f.lastCut else f.target
+			local e = if key then byKey[key] else nil
+			if e then
+				local dx, dz = e.pos.x - f.pos.x, e.pos.z - f.pos.z
+				local yaw = f.pos.yaw
+				f.prey = {
+					right = dz * math.sin(yaw) - dx * math.cos(yaw) >= 0, -- (facing +Z, his right is -X)
+					dist = math.sqrt(dx * dx + dz * dz),
+					mounted = e.mounted == true,
+				}
+			else
+				f.prey = nil
+			end
+		end
+	end
+end
+
+-- The mounted clip and u for horseman f at `now`, or nil to ride with his horse's gait.
+function BrawlClips.ride(f: RiderLike, struck: { [number]: FighterLike }, now: number): (string?, number)
+	local bs = f.blowStart
+	local prey = f.prey
+	if bs then
+		local cut = f.cut
+		if cut == nil or cut.at ~= bs then
+			-- One side for the whole cut, even as he rides on past the man.
+			local right = prey == nil or prey.right
+			local kind = if prey and prey.mounted then "ride_cut_" else "ride_hack_"
+			cut = {
+				at = bs,
+				name = kind .. (if right then "right" else "left"),
+				from = if f.through then BrawlClips.PASSING else 0,
+			}
+			f.cut = cut
+		end
+		local c = cut :: { at: number, name: string, from: number }
+		return c.name, math.clamp((now - bs + c.from) / BrawlClips.RIDE[c.name], 0, 1)
+	end
+	local a = struck[f.key]
+	if a and a.blowStart and hash01(a.key, a.blowStart :: number) >= 0.55 then
+		local t = now - (a.blowStart :: number) - BrawlClips.CONTACT
+		if t >= 0 then
+			return "ride_hit", math.clamp(t / BrawlClips.RIDE.ride_hit, 0, 1)
+		end
+	end
+	if prey and f.through == nil and prey.dist <= BrawlClips.RAISE then
+		local s = BrawlClips.RIDE.ride_raise
+		return "ride_raise", ((now + hash01(f.key, 1) * s) % s) / s
+	end
+	return nil, 0
 end
 
 return BrawlClips
