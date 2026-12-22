@@ -99,7 +99,10 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	-- A little spread in every reload (Balance volley.reloadJitter): two lines don't stay locked in
 	-- step, so a regiment that reloads 1% faster doesn't simply fire first every time.
 	local jitter = balance.volley.reloadJitter
-	local reload = balance.weapons[r.weapon].reload * r.stats.reload * (1 + state.rng:range(-jitter, jitter))
+	-- Discipline (Dec 22): drilled men fumble less, so their reloads keep closer to the regiment's
+	-- best pace: the spread above the fastest shrinks with the Discipline stat (to 0.8 of it maxed).
+	local spreadUp = 2 * jitter * (1 - (1 - r.stats.discipline) * 0.5)
+	local reload = balance.weapons[r.weapon].reload * r.stats.reload * (1 - jitter + state.rng:range(0, spreadUp))
 	if r.moraleState == "Shaken" then
 		reload *= balance.volley.shakenReload
 	end
