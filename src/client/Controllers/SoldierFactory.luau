@@ -1131,6 +1131,39 @@ local function settleCloth(rig: Rig)
 			end
 			local was = base :: Vector3
 			part.Size = Vector3.new(math.max(0.2, was.X - 0.1), was.Y, math.max(0.2, was.Z - 0.1))
+			-- Thigh pieces stop 0.1 short of the knee: when the knee bends their bottom edge would
+			-- swing into the boot and show as a white line through the boot's top fold.
+			if string.find(part.Name, "UpperLeg") then
+				for _, p in pieces do
+					local w = p:FindFirstChildOfClass("Weld") :: Weld
+					local bottom = w.C0.Y - p.Size.Y / 2
+					if bottom < -part.Size.Y / 2 + 0.05 and p.Size.Y > 0.3 then
+						p.Size -= Vector3.new(0, 0.1, 0)
+						w.C0 += Vector3.new(0, 0.05, 0)
+					end
+				end
+			end
+			-- A piece wholly inside another on the same part (trousers inside the boot) is hidden:
+			-- it can only show as slivers through the outer mesh's folds.
+			for _, inner in pieces do
+				for _, outer in pieces do
+					if inner ~= outer and inner.Transparency < 1 and outer.Transparency < 1 then
+						local wi = inner:FindFirstChildOfClass("Weld") :: Weld
+						local wo = outer:FindFirstChildOfClass("Weld") :: Weld
+						local di, dout = wi.C0.Position, wo.C0.Position
+						if
+							outer.Size.X > inner.Size.X
+							and outer.Size.Z > inner.Size.Z
+							and outer.Size.Y >= inner.Size.Y - 0.02
+							and math.abs(di.Y - dout.Y) < 0.03
+							and math.abs(di.X - dout.X) < 0.03
+							and math.abs(di.Z - dout.Z) < 0.03
+						then
+							inner.Transparency = 1
+						end
+					end
+				end
+			end
 			-- Layers of nearly the same size: the smaller one goes 0.04 further in.
 			for i, a in pieces do
 				for j, b in pieces do
