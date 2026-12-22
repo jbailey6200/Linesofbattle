@@ -548,6 +548,8 @@ local LEG_JOINTS: { [string]: boolean } = {
 	LeftKnee = true,
 	LeftAnkle = true,
 }
+-- Shoulder arms on the march: the left arm swings with Roblox's walk (only the musket arm is held).
+local FREE_ON_MARCH: { [string]: boolean } = { LeftShoulder = true, LeftElbow = true, LeftWrist = true }
 local RIDER_LEGS: { [string]: CFrame } = {
 	RightHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, 0.37).Unit, math.rad(38)),
 	LeftHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, -0.37).Unit, math.rad(38)),
@@ -620,7 +622,10 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 				sabre.Transform = if k >= 1 then sampled[j] else state.sabreFrom:Lerp(sampled[j], k)
 			end
 			state.out[j] = nil
-		elseif (j == last and rig.sabreGrip) or (upperOnly and LEG_JOINTS[jointName]) then
+		elseif
+			(j == last and rig.sabreGrip)
+			or (upperOnly and (LEG_JOINTS[jointName] or (name == "shoulder" and FREE_ON_MARCH[jointName])))
+		then
 			state.out[j] = nil
 		else
 			local from: CFrame = state.from[j] or CFrame.identity

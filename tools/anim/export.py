@@ -1,5 +1,5 @@
 """Exports Motor6D.Transform keys (position + quaternion xyzw) for the soldier rig as a Luau module, and checks the round trip."""
-import sys; sys.path.insert(0,'/tmp/anim')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 import numpy as np, drill
 from rig import *
 ORDER=['Root','Waist','Neck','RightShoulder','RightElbow','RightWrist','LeftShoulder','LeftElbow','LeftWrist','RightHip','RightKnee','RightAnkle','LeftHip','LeftKnee','LeftAnkle','Musket Grip']
@@ -33,7 +33,7 @@ def clip(t0,t1,fps):
             ax=rod[2]; c=rod[1]-ax*(drill.ROD_L/2-.12); r=(M.inv().pt(c), M.R.T@ax)
         fr.append((row,r,cart is not None))
     return fr,err
-CL={'port':(0,0,1),'aim':(.6,1.3,20),'fire':(2.4,3.1,20),'reload':(3.1,22.15,10)}
+CL={'port':(0,0,1),'shoulder':(drill.SHOULDER_T,drill.SHOULDER_T,1),'aim':(.6,1.3,20),'fire':(2.4,3.1,20),'reload':(3.1,22.15,10)}
 f=lambda x:('%.3f'%x).rstrip('0').rstrip('.').replace('-0.','-.').replace('0.','.',1) if abs(x)<1 and abs(x)>=.0005 else (('%.3f'%x).rstrip('0').rstrip('.') if abs(x)>=.0005 else '0')
 def fmt(x):
     s='%.3f'%x; s=s.rstrip('0').rstrip('.'); return '0' if s in('-0','') else s
@@ -46,4 +46,4 @@ if __name__=='__main__':
             j=','.join('{'+','.join(fmt(v) for v in (*p,*q))+'}' for p,q in row)
             L.append('{j={%s},rod=%s,cart=%s},'%(j,'false' if r is None else '{'+','.join(fmt(v) for v in (*r[0],*r[1]))+'}','true' if c else 'false'))
         L.append('} }')
-    L.append('return D'); open('/tmp/anim/DrillKeys.luau','w').write('\n'.join(L)+'\n')
+    L.append('return D'); open(os.path.join(HERE,'DrillKeys.luau'),'w').write('\n'.join(L)+'\n')
