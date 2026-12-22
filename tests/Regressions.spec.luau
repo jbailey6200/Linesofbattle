@@ -521,5 +521,19 @@ return function(t: TestKit.Kit)
 			t.expect(lo1).toBeNear(lo0, 0.6)
 			t.expect(hi1).toBeNear(hi0, 0.6)
 		end)
+		t.it("a player's dragged facing holds: no turning back toward the enemy 10 s later", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 120, math.pi) })
+			s.regiments[2].holdFire = true
+			-- Face away from the enemy, as a player's order does (OrderRules sets keepFacing).
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 0, facing = math.pi, keepFacing = true })
+			run(s, 300) -- 30 s
+			t.expect(math.deg(s.regiments[1].facing) % 360).toBeNear(180, 1)
+			-- An AI-style order without keepFacing still lets auto-face turn it after 10 s.
+			local a = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 120, math.pi) })
+			a.regiments[2].holdFire = true
+			Battle.order(a, 1, { kind = "Move", x = 0, z = 0, facing = math.pi })
+			run(a, 300)
+			t.expect(math.abs(math.deg(a.regiments[1].facing) % 360 - 180) > 30).toBe(true)
+		end)
 	end)
 end

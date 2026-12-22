@@ -32,7 +32,7 @@ local Orders = {}
 Orders.MAX_WAYPOINTS = 3
 
 export type Order =
-	{ kind: "Move", x: number, z: number, facing: number?, append: boolean?, files: number? }
+	{ kind: "Move", x: number, z: number, facing: number?, append: boolean?, files: number?, keepFacing: boolean? }
 	| { kind: "Halt" }
 	| { kind: "FireMode", holdFire: boolean }
 	| { kind: "FireNow" }
@@ -116,6 +116,11 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			and Orders.awayFromContact(state, r, order.x, order.z)
 		then
 			Orders.withdraw(state, r, applyHits)
+		end
+		if order.keepFacing then
+			-- A player's dragged or clicked line keeps its facing until the next order: no turning
+			-- back toward the nearest enemy (Jeremy Dec 21, like Bannerlord). AI orders don't set it.
+			r.facingKept = true
 		end
 		if order.files and r.formation ~= "Square" and r.formingTo == nil then
 			-- The dragged-out width: a line of that many files (2 = a column of twos), taken up on

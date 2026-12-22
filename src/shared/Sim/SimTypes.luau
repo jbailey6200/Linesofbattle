@@ -65,6 +65,7 @@ export type Regiment = {
 	holdFire: boolean,
 	holdFacing: boolean, -- 7B.1: no auto-face
 	lastFacingOrderAt: number,
+	facingKept: boolean?, -- a player's ordered facing holds until the next order (no auto-face)
 	loadedSince: number?, -- loaded and holding fire since (7B.21)
 	commandFireAt: number?, -- a fire-by-command volley goes off at this time
 	fireNow: boolean, -- next volley may go beyond effective range (7B.21 comes later)

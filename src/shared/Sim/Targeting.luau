@@ -209,7 +209,7 @@ end
 -- Auto-face (7B.1): turn toward `toward` (the target outside the arc), or the nearest visible enemy.
 function Targeting.autoFace(state: BattleState, r: Regiment, maxRange: number, dt: number, toward: Regiment?)
 	local balance = state.balance
-	if r.holdFacing or r.marching or r.move ~= nil then
+	if r.holdFacing or r.facingKept or r.marching or r.move ~= nil then
 		return
 	end
 	if state.time - r.lastFacingOrderAt < balance.facing.autoFaceAfterOrder then

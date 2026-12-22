@@ -102,7 +102,7 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 			local living = math.max(1, r.strength)
 			files = math.clamp(asked, math.min(2, living), math.max(2, math.ceil(living / 2)))
 		end
-		return { kind = "Move", x = x, z = z, facing = wire.facing, append = append, files = files }
+		return { kind = "Move", x = x, z = z, facing = wire.facing, append = append, files = files, keepFacing = true }
 	elseif kind == "Halt" then
 		return { kind = "Halt" }
 	elseif kind == "FireNow" then
