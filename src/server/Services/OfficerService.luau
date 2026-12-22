@@ -6,30 +6,25 @@
 	  is part of the model: horse_basic at 0.75 scale, every part massless and non-colliding, welded
 	  under the root so the rider's seat sits on its SaddleAttachment, with HipHeight raised to the
 	  saddle. He can't be hurt and blocks nothing.
-	- Command mode (default): the root is anchored, the server sets its CFrame every frame at the
-	  regiment's center rear, and the player's movement controls are off (Dev*MovementMode =
-	  Scriptable). No client physics, so no rubber-banding.
-	- Follow mode (the regiment's Follow order): the root is unanchored and owned by the player's
-	  client, WalkSpeed = the regiment's speed, controls on. Every 0.5 s the server checks the
-	  reported position (OfficerRules: speed x1.3, map clamp, no rivers), snaps him back on a
-	  violation, and feeds the checked point to the Sim (Battle.setFollowPoint). The regiment only
-	  ever follows that server copy.
-	- The mode is a server-set "OfficerMode" attribute on the Player; CameraController switches to
-	  the chase camera behind the officer in Follow mode.
+	- Free (default, Jeremy Dec 21): the officer is the player's own avatar, a normal Roblox
+	  character he walks with WASD under Roblox's own third-person camera, owned by his client so it
+	  responds at once. He starts behind his regiment at each battle and may walk anywhere; the
+	  regiment holds where it is ordered. Every 0.5 s the server checks the reported position
+	  (OfficerRules: walk speed x1.3, map clamp, no rivers) and only snaps him back on a teleport.
+	- Follow (the regiment's Follow order): the same, and the checked point feeds the Sim
+	  (Battle.setFollowPoint), so the regiment marches after him.
+	- "OfficerMode" (Free / Follow) is a server-set Player attribute.
 	AI regiments have no officer model.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
-local Movement = require(ReplicatedStorage.Shared.Sim.Movement)
 local OfficerRules = require(ReplicatedStorage.Shared.Net.OfficerRules)
-local Balance = require(ServerStorage.Balance)
 
 local OfficerService = {}
 
@@ -42,7 +37,8 @@ export type Officer = {
 	root: BasePart,
 	mounted: boolean,
 	hipHeight: number,
-	mode: "Command" | "Follow",
+	mode: "Free" | "Follow",
+	battleId: number, -- the battle he was last placed in (a new round puts him back at his regiment)
 	regimentId: number,
 }
 
@@ -124,12 +120,23 @@ local function mount(model: Model, root: BasePart): number
 	return hip
 end
 
--- Builds an officer model (exposed for checks). Yields while the default avatar loads.
-function OfficerService.build(name: string, role: string, at: CFrame): Officer?
+-- Builds an officer model (exposed for checks). Yields while the avatar loads. On foot he is the
+-- player's own avatar (R15, with Roblox's walk animations); mounted he stays R6 (the horse seat).
+function OfficerService.build(name: string, role: string, at: CFrame, userId: number?): Officer?
+	local mountedRole = OfficerRules.mounted(role)
 	local ok, model = pcall(function()
+		local description: HumanoidDescription = Instance.new("HumanoidDescription")
+		if userId and userId > 0 then
+			local got, d = pcall(function()
+				return Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+			end)
+			if got and d then
+				description = d
+			end
+		end
 		return Players:CreateHumanoidModelFromDescriptionAsync(
-			Instance.new("HumanoidDescription"),
-			Enum.HumanoidRigType.R6
+			description,
+			if mountedRole then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
 		)
 	end)
 	if not ok or model == nil then
@@ -150,18 +157,19 @@ function OfficerService.build(name: string, role: string, at: CFrame): Officer?
 		end
 	end
 	rig:PivotTo(at)
-	local mounted = OfficerRules.mounted(role)
-	local hip = if mounted then mount(rig, root) else 0
-	humanoid.HipHeight = hip
-	root.Anchored = true
+	local mounted = mountedRole
+	if mounted then
+		humanoid.HipHeight = mount(rig, root)
+	end
 	return {
 		model = rig,
 		humanoid = humanoid,
 		root = root,
 		mounted = mounted,
-		hipHeight = hip,
-		mode = "Command",
+		hipHeight = humanoid.HipHeight,
+		mode = "Free",
 		regimentId = 0,
+		battleId = -1,
 	}
 end
 
@@ -186,7 +194,7 @@ local function ensure(player: Player)
 	end
 	building[player] = true
 	task.spawn(function()
-		local officer = OfficerService.build(player.Name, r.role, CFrame.new(r.x, ROOT_UP, r.z))
+		local officer = OfficerService.build(player.Name, r.role, CFrame.new(r.x, ROOT_UP, r.z), player.UserId)
 		building[player] = nil
 		if officer == nil then
 			retryAt[player] = os.clock() + RETRY_SECONDS -- not every frame (the load may be down)
@@ -198,11 +206,15 @@ local function ensure(player: Player)
 			return
 		end
 		officer.regimentId = id
+		officer.battleId = services.BattleService.battleId()
 		officer.root.CFrame = commandCFrame(r, officer)
+		officer.humanoid.WalkSpeed = OfficerRules.WALK_SPEED
 		officer.model.Parent = Workspace
+		officer.root:SetNetworkOwner(player)
 		player.Character = officer.model
-		setControls(player, false)
-		player:SetAttribute("OfficerMode", "Command")
+		setControls(player, true)
+		player:SetAttribute("OfficerMode", "Free")
+		checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
 		officers[player] = officer
 	end)
 end
@@ -216,33 +228,20 @@ local function remove(player: Player)
 	end
 end
 
-local function setMode(player: Player, officer: Officer, r: any, mode: "Command" | "Follow")
-	officer.mode = mode
-	player:SetAttribute("OfficerMode", mode)
-	if mode == "Follow" then
-		officer.humanoid.WalkSpeed = Movement.speed(r, Balance :: any)
-		officer.root.Anchored = false
-		officer.root:SetNetworkOwner(player)
-		checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
-		setControls(player, true)
-	else
-		setControls(player, false)
-		officer.root.Anchored = true
-		checked[player] = nil
-	end
-end
-
--- Every 0.5 s in Follow mode: check the officer and feed the Sim.
-local function checkFollow(state: any, player: Player, officer: Officer, r: any, dt: number)
+-- Every 0.5 s: check where his client says he is (snap back only on a teleport), and in Follow
+-- mode feed the checked point to the Sim.
+local function checkOfficer(state: any, player: Player, officer: Officer, r: any, dt: number)
 	local last = checked[player] or { x = officer.root.Position.X, z = officer.root.Position.Z }
 	local p = officer.root.Position
-	local maxSpeed = Movement.speed(r, Balance :: any)
+	local maxSpeed = officer.humanoid.WalkSpeed
 	local nextPoint, violation = OfficerRules.check(last, p.X, p.Z, dt, maxSpeed, MAP_HALF, state.grid)
 	if violation then
 		officer.root.CFrame = CFrame.new(last.x, p.Y, last.z) * officer.root.CFrame.Rotation
 	end
 	checked[player] = nextPoint
-	Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
+	if r.following then
+		Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
+	end
 end
 
 local function step(frameDt: number)
@@ -261,15 +260,20 @@ local function step(frameDt: number)
 		elseif state then
 			local r = Battle.regiment(state, officer.regimentId)
 			if r then
-				local want: "Command" | "Follow" = if r.following then "Follow" else "Command"
-				if want ~= officer.mode then
-					setMode(player, officer, r, want)
-				end
-				if officer.mode == "Command" then
+				local bid = services.BattleService.battleId()
+				if officer.battleId ~= bid then
+					-- A new battle: back behind his regiment.
+					officer.battleId = bid
 					officer.root.CFrame = commandCFrame(r, officer)
-				elseif check then
-					officer.humanoid.WalkSpeed = Movement.speed(r, Balance :: any)
-					checkFollow(state, player, officer, r, elapsed)
+					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+				end
+				local want: "Free" | "Follow" = if r.following then "Follow" else "Free"
+				if want ~= officer.mode then
+					officer.mode = want
+					player:SetAttribute("OfficerMode", want)
+				end
+				if check then
+					checkOfficer(state, player, officer, r, elapsed)
 				end
 			end
 		end

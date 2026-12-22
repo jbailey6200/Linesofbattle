@@ -1,12 +1,14 @@
 --!strict
 --[[
-	CameraController (bible 8.6): the RTS camera.
+	CameraController (bible 8.6, Jeremy Dec 21): by default Roblox's own third-person camera close
+	behind the player's officer (wheel zoom, right-drag orbit, pinch on phones). V toggles the
+	optional overhead RTS camera below.
 	- 40 to 260 studs high, tilted 45° (low) to 70° (high); it looks at a focus point on the ground.
 	- PC: WASD to pan, wheel to zoom, Q and E to rotate. Gamepad: left stick pans, right stick rotates
 	  (x) and zooms (y), bumpers rotate. Phone: two-finger drag pans, pinch zooms, twist rotates.
 	- Snap to my regiment: Space or gamepad Y.
-	- Follow mode (8.7, OfficerMode attribute from the server): Roblox's chase camera behind the
-	  officer, and this camera's keys are switched off so they walk him instead.
+	- Third person (default) whenever the officer exists: this camera's keys are switched off so
+	  WASD walks him.
 	- Bounds: the map plus a 100-stud margin (until maps carry their size: ±1,600 studs from the origin).
 	Keys and sticks use the Input Action System (InputContext / InputAction / InputBinding); the touch
 	gestures and the mouse wheel use UserInputService's gesture and wheel events.
@@ -34,6 +36,7 @@ local snapTarget: (() -> Vector2?)? = nil
 
 local cameraContext: InputContext? = nil
 local following = false
+local overhead = false -- V: the optional overhead camera
 local pan: InputAction? = nil
 local rotate: InputAction? = nil
 local look: InputAction? = nil
@@ -142,7 +145,8 @@ local function chase(): boolean
 	local player = Players.LocalPlayer
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local want = player:GetAttribute("OfficerMode") == "Follow" and humanoid ~= nil
+	local pinned = typeof(player:GetAttribute("CameraEye")) == "Vector3"
+	local want = humanoid ~= nil and not overhead and not pinned
 	local camera = workspace.CurrentCamera
 	if want ~= following then
 		following = want
@@ -200,8 +204,22 @@ end
 
 function CameraController.init(_controllers: { [string]: any }) end
 
+-- Overhead camera on or off (V).
+function CameraController.toggleOverhead()
+	overhead = not overhead
+end
+
+function CameraController.isOverhead(): boolean
+	return overhead
+end
+
 function CameraController.start()
 	buildInputs()
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if not processed and input.KeyCode == Enum.KeyCode.V then
+			CameraController.toggleOverhead()
+		end
+	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
 		if not processed and input.UserInputType == Enum.UserInputType.MouseWheel then
 			zoomBy(1 - input.Position.Z * ZOOM_STEP)

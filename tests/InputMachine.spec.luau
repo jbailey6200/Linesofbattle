@@ -98,5 +98,27 @@ return function(t: TestKit.Kit)
 			t.expect(first("HoldFacing", true, 4).on).toBe(true)
 			t.expect(InputMachine.KEYS.F).toBe("FireNow")
 		end)
+		t.it("when selected, a press on the ground places the line there; a drag turns its front", function()
+			local m = InputMachine.new(1)
+			m.selected = 1
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0)
+			-- A tap keeps the regiment's facing.
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 10, z = 40 }, GROUND, 1)
+			local out = InputMachine.pointerUp(m, { x = 10, z = 40 }, GROUND, false, 1.1)
+			local order = (out[2] :: any).order
+			t.expect(order.kind).toBe("Move")
+			t.expect(order.x).toBe(10)
+			t.expect(order.z).toBe(40)
+			t.expect(order.facing).toBe(0)
+			t.expect(m.state).toBe("Selected")
+			-- A drag to the east faces the line east, still centred where it was pressed.
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 10, z = 40 }, GROUND, 2)
+			local ghost = InputMachine.pointerMove(m, { x = 60, y = 0 }, { x = 30, z = 40 })
+			t.expect((ghost[1] :: any).place).toBe(true)
+			out = InputMachine.pointerUp(m, { x = 30, z = 40 }, GROUND, false, 2.2)
+			order = (out[2] :: any).order
+			t.expect(order.x).toBe(10)
+			t.expect(order.facing).toBeNear(math.pi / 2, 1e-6)
+		end)
 	end)
 end

@@ -43,8 +43,6 @@ local activeTouches: { [InputObject]: boolean } = {}
 local pointer: InputObject? = nil -- the mouse button or finger driving the machine
 local lastPointerPos: Vector2? = nil
 local barKey = ""
-local ghost: Part? = nil
-local ghostArrow: Part? = nil
 local orderRemote: RemoteEvent? = nil
 local sent = 0
 local cardAt = 0
@@ -77,13 +75,35 @@ local function rosterEntry(id: number?): any
 	return nil
 end
 
--- The world point on the ground (y = 0) under a screen position, or nil (looking at the sky).
+-- What the ground rays may hit: terrain and the Ground part, never soldiers or characters.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+local function refreshGroundFilter()
+	local list: { Instance } = { Workspace.Terrain }
+	local part = Workspace:FindFirstChild("Ground")
+	if part then
+		table.insert(list, part)
+	end
+	groundParams.FilterDescendantsInstances = list
+end
+
+-- Ground height at (x, z) (terrain hills included); 0 when nothing is under it.
+local function groundY(x: number, z: number): number
+	local hit = Workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0), groundParams)
+	return if hit then hit.Position.Y else 0
+end
+
+-- The world point on the ground under a screen position, or nil (looking at the sky).
 local function groundAt(screen: Vector2): InputMachine.Ground?
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return nil
 	end
 	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 2000, groundParams)
+	if hit then
+		return { x = hit.Position.X, z = hit.Position.Z }
+	end
 	if ray.Direction.Y >= -1e-3 then
 		return nil
 	end
@@ -106,44 +126,90 @@ local function hitAt(ground: InputMachine.Ground): InputMachine.Hit
 	) :: any
 end
 
--- Ghost line from the regiment to the drag point, with a facing arrow at its end.
-local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, facing: number)
-	if ghost == nil then
-		local line = Instance.new("Part")
-		line.Name = "OrderGhost"
-		line.Anchored = true
-		line.CanCollide = false
-		line.CanQuery = false
-		line.CanTouch = false
-		line.CastShadow = false
-		line.Material = Enum.Material.Neon
-		line.Color = Theme.Colors.Ghost
-		line.Transparency = 0.35
-		ghost = line
-		local arrow = line:Clone()
-		arrow.Name = "OrderGhostArrow"
-		ghostArrow = arrow
+-- Order ghost (Jeremy Dec 21): glowing lines lying on the grass. The new front (as wide as the
+-- regiment) where the line will stand, its field of fire (±35° out to 100 studs, the musket's
+-- effective reach), and, for a drag from the regiment, a line from where it stands.
+local GHOST_ARC = math.rad(35)
+local GHOST_RANGE = 100
+local ghostParts: { Part } = {}
+local ghostUsed = 0
+
+local function ghostPart(): Part
+	ghostUsed += 1
+	local p = ghostParts[ghostUsed]
+	if p == nil then
+		p = Instance.new("Part")
+		p.Name = "OrderGhost"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = Theme.Colors.Ghost
+		ghostParts[ghostUsed] = p
 	end
-	local line, arrow = ghost :: Part, ghostArrow :: Part
-	local a, b = Vector3.new(from.x, 0.3, from.z), Vector3.new(to.x, 0.3, to.z)
-	local len = (b - a).Magnitude
-	if len < 0.1 then
-		return
+	return p
+end
+
+-- One glowing strip on the ground from a to b (x, z), following the ground's height.
+local function strip(ax: number, az: number, bx: number, bz: number, width: number, transparency: number)
+	local steps = math.max(1, math.ceil(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / 12))
+	local prev = Vector3.new(ax, groundY(ax, az) + 0.25, az)
+	for i = 1, steps do
+		local t = i / steps
+		local x, z = ax + (bx - ax) * t, az + (bz - az) * t
+		local cur = Vector3.new(x, groundY(x, z) + 0.25, z)
+		local len = (cur - prev).Magnitude
+		if len > 0.05 then
+			local p = ghostPart()
+			p.Size = Vector3.new(width, 0.15, len)
+			p.CFrame = CFrame.lookAt((prev + cur) / 2, cur)
+			p.Transparency = transparency
+			p.Parent = Workspace
+		end
+		prev = cur
 	end
-	line.Size = Vector3.new(0.6, 0.2, len)
-	line.CFrame = CFrame.lookAt((a + b) / 2, b)
-	arrow.Size = Vector3.new(8, 0.2, 1.2) -- the new front, across the facing
-	arrow.CFrame = CFrame.new(b) * CFrame.Angles(0, facing, 0)
-	line.Parent = Workspace
-	arrow.Parent = Workspace
+end
+
+local function frontage(): number
+	local pose = ownPose()
+	local strength = if pose then pose.strength else 80
+	return math.max(10, math.ceil(strength / 2) * 2.5)
+end
+
+local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, facing: number, place: boolean)
+	ghostUsed = 0
+	local fx, fz = math.sin(facing), math.cos(facing)
+	local rx, rz = math.cos(facing), -math.sin(facing)
+	local half = frontage() / 2
+	local lx, lz = to.x - rx * half, to.z - rz * half
+	local ex, ez = to.x + rx * half, to.z + rz * half
+	strip(lx, lz, ex, ez, 1.2, 0.15) -- the new front
+	-- Field of fire: out from each end of the front, ±35°, and the far edge.
+	local function out(x: number, z: number, angle: number): (number, number)
+		local h = facing + angle
+		return x + math.sin(h) * GHOST_RANGE, z + math.cos(h) * GHOST_RANGE
+	end
+	local olx, olz = out(lx, lz, -GHOST_ARC)
+	local orx, orz = out(ex, ez, GHOST_ARC)
+	strip(lx, lz, olx, olz, 0.4, 0.55)
+	strip(ex, ez, orx, orz, 0.4, 0.55)
+	strip(olx, olz, orx, orz, 0.4, 0.55)
+	-- The facing tick in the middle of the front.
+	strip(to.x, to.z, to.x + fx * 6, to.z + fz * 6, 0.6, 0.15)
+	if not place then
+		strip(from.x, from.z, to.x, to.z, 0.5, 0.35)
+	end
+	for i = ghostUsed + 1, #ghostParts do
+		ghostParts[i].Parent = nil
+	end
 end
 
 local function clearGhost()
-	if ghost then
-		ghost.Parent = nil
-	end
-	if ghostArrow then
-		ghostArrow.Parent = nil
+	ghostUsed = 0
+	for _, p in ghostParts do
+		p.Parent = nil
 	end
 end
 
@@ -195,7 +261,7 @@ local function run(intents: { InputMachine.Intent })
 		if intent.kind == "Order" and intent.order then
 			send(intent.order)
 		elseif intent.kind == "Ghost" and intent.from and intent.to then
-			showGhost(intent.from, intent.to, intent.facing or 0)
+			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true)
 		elseif intent.kind == "GhostClear" then
 			clearGhost()
 		end
@@ -406,6 +472,9 @@ end
 local function resetMachine()
 	local id = ownId()
 	machine = if id then InputMachine.new(id) else nil
+	if machine then
+		machine.selected = id -- your regiment is always the one you order (one per player)
+	end
 	following = false
 	holdFacing = false
 	clearGhost()
@@ -418,7 +487,7 @@ function InputController.update(_dt: number)
 	local info = battleInfo()
 	local pose = ownPose()
 	if m and info and pose then
-		InputMachine.setRegimentPosition(m, { x = pose.x + info.originX, z = pose.z + info.originZ })
+		InputMachine.setRegimentPosition(m, { x = pose.x + info.originX, z = pose.z + info.originZ }, pose.facing)
 	end
 	local view = InputController.view()
 	local hud = controllers.HudController
@@ -459,6 +528,8 @@ end
 
 function InputController.start()
 	orderRemote = Remotes.event("Order")
+	refreshGroundFilter()
+	Workspace.ChildAdded:Connect(refreshGroundFilter)
 	buildInputs()
 	controllers.HudController.onPress(press)
 	resetMachine()

@@ -11,7 +11,9 @@
 	 │     └─ release without moving → Selected
 	 ├─ down elsewhere → Camera (pan / pinch, handled by CameraController) → back on release
 	 └─ context button → order (Charge arms: the next enemy tapped is the target; else the nearest)
-	Selected: tapping an enemy assigns it as the target (or the charge target when Charge is armed).
+	Selected: tapping an enemy assigns it as the target (or the charge target when Charge is armed);
+	pressing the ground → Placing: the line will stand centred where you pressed; drag to turn its
+	front toward the drag (ghost shows the line and its field of fire); release sends the Move.
 	Taps closer than 150 ms to the last one are dropped (6.3). Orders go out once, on release.
 ]]
 
@@ -21,7 +23,7 @@ InputMachine.DRAG_PIXELS = 12
 InputMachine.DEBOUNCE = 0.15
 InputMachine.MAX_WAYPOINTS = 3
 
-export type State = "Idle" | "PendingDrag" | "Dragging" | "Selected" | "Camera"
+export type State = "Idle" | "PendingDrag" | "Dragging" | "Selected" | "Camera" | "Placing"
 export type Hit = { kind: "own" | "enemy" | "ground", regimentId: number? }
 export type Ground = { x: number, z: number }
 -- kind: "Order" (order), "Select" (regimentId), "Camera" (active), "Ghost" (from, to, facing), "GhostClear".
@@ -33,6 +35,7 @@ export type Intent = {
 	from: Ground?,
 	to: Ground?,
 	facing: number?,
+	place: boolean?, -- Ghost: the line standing at `to` (no line from the regiment)
 }
 
 export type Machine = {
@@ -42,6 +45,8 @@ export type Machine = {
 	downAt: Vector2Like?,
 	downGround: Ground?,
 	regimentPos: Ground?, -- where the own regiment stands (for the drag's facing)
+	regimentFacing: number?, -- and which way it faces (a tap to place keeps it)
+	placeFacing: number?, -- Placing: the facing dragged so far
 	waypoints: number, -- appended moves in the current queue
 	waypointArmed: boolean, -- phone "+ waypoint" button
 	chargeArmed: boolean,
@@ -49,6 +54,10 @@ export type Machine = {
 }
 
 export type Vector2Like = { x: number, y: number }
+
+local function heading(from: Ground, to: Ground): number
+	return math.atan2(to.x - from.x, to.z - from.z)
+end
 
 function InputMachine.new(ownRegimentId: number): Machine
 	return {
@@ -58,6 +67,8 @@ function InputMachine.new(ownRegimentId: number): Machine
 		downAt = nil,
 		downGround = nil,
 		regimentPos = nil,
+		regimentFacing = nil,
+		placeFacing = nil,
 		waypoints = 0,
 		waypointArmed = false,
 		chargeArmed = false,
@@ -66,16 +77,22 @@ function InputMachine.new(ownRegimentId: number): Machine
 end
 
 -- Where the player's regiment stands now (updated each frame by InputController).
-function InputMachine.setRegimentPosition(m: Machine, at: Ground)
+function InputMachine.setRegimentPosition(m: Machine, at: Ground, facing: number?)
 	m.regimentPos = at
+	m.regimentFacing = facing
+end
+
+-- The facing a placed line gets when the press isn't dragged: keep the regiment's own.
+local function keptFacing(m: Machine, at: Ground): number
+	if m.regimentFacing ~= nil then
+		return m.regimentFacing :: number
+	end
+	local from = m.regimentPos
+	return if from then heading(from, at) else 0
 end
 
 local function dist(a: Vector2Like, b: Vector2Like): number
 	return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
-end
-
-local function heading(from: Ground, to: Ground): number
-	return math.atan2(to.x - from.x, to.z - from.z)
 end
 
 function InputMachine.pointerDown(m: Machine, at: Vector2Like, ground: Ground, hit: Hit, now: number): { Intent }
@@ -93,6 +110,12 @@ function InputMachine.pointerDown(m: Machine, at: Vector2Like, ground: Ground, h
 		m.state = "Selected"
 		return {}
 	end
+	if m.selected ~= nil and hit.kind == "ground" then
+		m.state = "Placing"
+		m.placeFacing = nil
+		local facing = keptFacing(m, ground)
+		return { { kind = "Ghost", from = ground, to = ground, facing = facing, place = true } }
+	end
 	m.state = "Camera"
 	return { { kind = "Camera", active = true } }
 end
@@ -104,6 +127,14 @@ function InputMachine.pointerMove(m: Machine, at: Vector2Like, ground: Ground): 
 	if m.state == "Dragging" then
 		local from = m.regimentPos or m.downGround or ground
 		return { { kind = "Ghost", from = from, to = ground, facing = heading(from, ground) } }
+	end
+	if m.state == "Placing" and m.downAt and m.downGround then
+		local spot = m.downGround :: Ground
+		if m.placeFacing ~= nil or dist(at, m.downAt :: Vector2Like) > InputMachine.DRAG_PIXELS then
+			m.placeFacing = heading(spot, ground)
+		end
+		local facing = m.placeFacing or keptFacing(m, spot)
+		return { { kind = "Ghost", from = spot, to = spot, facing = facing, place = true } }
 	end
 	return {}
 end
@@ -125,6 +156,18 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 			order = { kind = "Move", x = ground.x, z = ground.z, facing = heading(from, ground), append = append },
 		})
 		m.state = "Idle"
+	elseif state == "Placing" and m.downGround then
+		local at = m.downGround :: Ground
+		local facing = m.placeFacing or keptFacing(m, at)
+		local append = shift or m.waypointArmed
+		m.waypointArmed = false
+		table.insert(out, { kind = "GhostClear" })
+		table.insert(out, {
+			kind = "Order",
+			order = { kind = "Move", x = at.x, z = at.z, facing = facing, append = append },
+		})
+		m.placeFacing = nil
+		m.state = "Selected"
 	elseif state == "PendingDrag" then
 		m.selected = m.own
 		m.state = "Selected"

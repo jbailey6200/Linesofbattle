@@ -16,6 +16,7 @@ local Visibility = require("../Sim/Visibility")
 local OfficerRules = {}
 
 OfficerRules.CHECK_SECONDS = 0.5
+OfficerRules.WALK_SPEED = 16 -- an officer on foot walks like any Roblox character
 OfficerRules.SPEED_SLACK = 1.3
 OfficerRules.REAR_GAP = 4 -- studs behind the rear rank, in Command mode
 OfficerRules.HORSE_SCALE = 0.75 -- horse_basic is 6.8 studs at the withers next to a 5-stud man
