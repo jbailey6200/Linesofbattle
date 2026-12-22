@@ -395,6 +395,20 @@ local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPoli
 	end
 end
 
+-- Walk or run (Stamina, Dec 22): the general's men walk, like a player's. It runs them only on a
+-- long march with wind to spare, and drops to the walk near its place so they arrive able to fight.
+local function pace(state: BattleState, r: Regiment, slot: AIPolicy.Slot?)
+	local s = state.balance.stamina
+	local far = slot ~= nil
+		and r.move ~= nil
+		and r.charge == nil
+		and RegimentSim.distance(r.x, r.z, slot.x, slot.z) > s.aiRunBeyond
+	local want = far and (if r.running then r.stamina > s.minRun else r.stamina >= s.aiRunAbove)
+	if want ~= r.running then
+		Battle.order(state, r.id, { kind = "Pace", run = want })
+	end
+end
+
 -- Called every tick (Battle's ai hook).
 function AIPlanner.step(p: Planner, state: BattleState)
 	local ai = state.balance.ai
@@ -443,6 +457,7 @@ function AIPlanner.step(p: Planner, state: BattleState)
 				mem.nextThinkAt = state.time + ai.thinkSeconds
 				think(p, state, r, mem, enemies)
 				position(state, r, mem, p.slots[r.id])
+				pace(state, r, p.slots[r.id])
 			end
 		end
 	end

@@ -28,6 +28,7 @@ OrderCodec.KINDS = {
 	"AutoCountercharge",
 	"AutoSkirmish",
 	"Stakes",
+	"Pace", -- arg 1 run, 0 walk (Stamina)
 }
 
 export type Wire = { kind: string, x: number, z: number, facing: number?, arg: number, spacing: number? }

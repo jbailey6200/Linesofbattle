@@ -43,6 +43,9 @@ local function flagsOf(r: Regiment, firedThisTick: boolean, now: number, inMelee
 	if r.braced then
 		flags = bit32.bor(flags, F.braced)
 	end
+	if r.running then
+		flags = bit32.bor(flags, F.running)
+	end
 	if r.following then
 		flags = bit32.bor(flags, F.following)
 	end
@@ -93,6 +96,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			targetId = r.targetId or 0,
 			files = RegimentSim.liveFiles(r :: any), -- the width it shows now (gaps closed)
 			spacing = (r :: any).spacing, -- open order (item 10)
+			stamina = r.stamina,
 		})
 		if keyframe then
 			table.insert(masks, table.clone(r.alive))

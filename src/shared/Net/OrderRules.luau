@@ -152,6 +152,7 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 		or kind == "HoldFacing"
 		or kind == "AutoCountercharge"
 		or kind == "Stakes"
+		or kind == "Pace"
 	then
 		local on = toggle(arg)
 		if on == nil then
@@ -159,6 +160,8 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 		end
 		if kind == "FireMode" then
 			return { kind = "FireMode", holdFire = on }
+		elseif kind == "Pace" then
+			return { kind = "Pace", run = on }
 		elseif kind == "Follow" then
 			return { kind = "Follow", on = on }
 		elseif kind == "HoldFacing" then

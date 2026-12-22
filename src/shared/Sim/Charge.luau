@@ -101,6 +101,9 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 	then
 		return false, "busy"
 	end
+	if r.stamina < state.balance.stamina.minRun then
+		return false, "tired" -- no wind for the run (Stamina)
+	end
 	if target == nil or target.side == r.side or not Targeting.canBeTargeted(target) then
 		return false, "invalid"
 	end

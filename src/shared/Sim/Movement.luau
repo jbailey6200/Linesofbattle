@@ -46,6 +46,10 @@ function Movement.speed(regiment: Regiment, balance: Balance): number
 	elseif regiment.formation == "Square" then
 		speed *= mv.squareSpeedMult
 	end
+	-- The walk, unless it has been told to run (Stamina, Dec 22). A routing regiment runs.
+	if not regiment.running and regiment.moraleState ~= "Broken" then
+		speed *= balance.stamina.walk
+	end
 	return speed
 end
 

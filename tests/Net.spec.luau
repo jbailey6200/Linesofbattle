@@ -37,11 +37,11 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("SnapshotCodec", function()
-		t.it("is 9 + 16 × 17 = 281 bytes per tick for 16 regiments", function()
+		t.it("is 9 + 16 × 18 = 297 bytes per tick for 16 regiments", function()
 			local state = battle()
 			Battle.step(state)
 			local b = SnapshotCodec.encode(SnapshotBuilder.snapshot(state, OPTS))
-			t.expect(buffer.len(b)).toBe(281)
+			t.expect(buffer.len(b)).toBe(297)
 		end)
 
 		t.it("adds alive bitmasks on every 20th tick (a keyframe), under the 900-byte packet limit", function()
@@ -52,7 +52,7 @@ return function(t: TestKit.Kit)
 			local snap = SnapshotBuilder.snapshot(state, OPTS)
 			t.expect(snap.masks ~= nil).toBe(true)
 			local b = SnapshotCodec.encode(snap)
-			t.expect(buffer.len(b)).toBe(281 + 16 * (1 + 11))
+			t.expect(buffer.len(b)).toBe(297 + 16 * (1 + 11))
 			t.expect(buffer.len(b) < 900).toBe(true)
 		end)
 

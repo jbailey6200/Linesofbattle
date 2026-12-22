@@ -100,6 +100,8 @@ export type Regiment = {
 	needsRepath: boolean, -- a wheel moved the front center off its path; re-plan when it steps off
 	autoColumn: boolean, -- in Column only for a narrow gap; returns to Line after (7.3)
 	marching: boolean,
+	running: boolean, -- ordered to run (Stamina): full speed, and it tires
+	stamina: number, -- 0..100
 	lastUnderFireAt: number, -- for recovery (7.5)
 	enemyNearSince: number?, -- broken: when an enemy was last within the rally radius
 	clearSince: number?,
@@ -196,6 +198,17 @@ export type BattleState = {
 export type Balance = {
 	tickets: number,
 	tickSeconds: number,
+	stamina: {
+		walk: number,
+		run: number,
+		charge: number,
+		fight: number,
+		restGain: number,
+		walkGain: number,
+		minRun: number,
+		aiRunBeyond: number,
+		aiRunAbove: number,
+	},
 	movement: {
 		speeds: { [Role]: number },
 		columnSpeedMult: number,

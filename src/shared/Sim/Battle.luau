@@ -28,6 +28,7 @@ local Respawn = require("./Respawn")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
 local Stakes = require("./Stakes")
+local Stamina = require("./Stamina")
 local Smoke = require("./Smoke")
 
 type Regiment = SimTypes.Regiment
@@ -312,6 +313,9 @@ local function step(state: BattleState): { SimTypes.Event }
 		end
 	end
 	Stakes.step(state)
+	for _, r in state.regiments do
+		Stamina.step(state, r, dt)
+	end
 	Charge.step(state, dt, applyHits)
 	BrawlSim.step(state, dt, applyHits) -- the free-for-all hand to hand (Dec 22)
 	Collisions.resolve(state, dt)

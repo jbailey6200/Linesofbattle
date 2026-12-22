@@ -90,6 +90,8 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		autoColumn = false,
 		needsRepath = false,
 		marching = false,
+		running = false,
+		stamina = 100,
 		lastUnderFireAt = -math.huge,
 		enemyNearSince = nil,
 		clearSince = nil,

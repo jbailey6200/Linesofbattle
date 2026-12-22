@@ -27,6 +27,7 @@ local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 local Stakes = require("./Stakes")
+local Stamina = require("./Stamina")
 local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
@@ -49,6 +50,7 @@ export type Order =
 	}
 	| { kind: "Halt" }
 	| { kind: "FireMode", holdFire: boolean }
+	| { kind: "Pace", run: boolean } -- walk (the default) or run (Stamina)
 	| { kind: "FireNow" }
 	| { kind: "Target", targetId: number? }
 	| { kind: "Formation", formation: SimTypes.SimFormation }
@@ -226,6 +228,8 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		end
 	elseif order.kind == "FireMode" then
 		r.holdFire = order.holdFire
+	elseif order.kind == "Pace" then
+		Stamina.order(r, order.run, state.balance)
 	elseif order.kind == "FireNow" then
 		-- Holding and loaded for 5 s: fire by command (7B.21). Otherwise fire at the next chance.
 		if not Fire.command(state, r) then

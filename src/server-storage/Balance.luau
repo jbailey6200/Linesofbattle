@@ -22,6 +22,24 @@ local Balance = {
 	tickets = 500,
 	tickSeconds = 0.1,
 
+	-- Jeremy Dec 22: men walk unless told to run. movement.speeds are the RUN; the walk is this
+	-- share of it (line 7.8 studs/s). Per second: a run spends `run` (a full bar is 25 s, about 325
+	-- studs for the line), a charge's run `charge`, hand to hand `fight`; standing gives back
+	-- `restGain` (empty to full in 25 s), walking `walkGain`. Empty, it walks, and it cannot run or
+	-- charge again under minRun. The AI runs to a place over aiRunBeyond studs off while it has
+	-- aiRunAbove left (so it arrives with wind to fight).
+	stamina = {
+		walk = 0.6,
+		run = 4,
+		charge = 6,
+		fight = 2,
+		restGain = 4,
+		walkGain = 1.5,
+		minRun = 25,
+		aiRunBeyond = 220,
+		aiRunAbove = 60,
+	},
+
 	movement = {
 		speeds = { Line = 13, Light = 16, Cavalry = 19, Artillery = 10 }, -- Jeremy Dec 21: feel first (was 8/10/12/6)
 		columnSpeedMult = 1.3,
@@ -324,7 +342,7 @@ local Balance = {
 		returnFire = 0.25, -- target value for an enemy that is firing at us
 		gunFlankDistance = 90, -- the horse's waiting point off an enemy battery's flank
 		atSlot = 10,
-		holdWhenEngaged = 20, -- a regiment with a target in range stays put unless its slot is farther
+		holdWhenEngaged = 60, -- (20 until Dec 22: at the walk two lines danced back and forth) a regiment with a target in range stays put unless its slot is farther
 		advanceFull = 100,
 		squareRange = 140, -- studs from the horse to its nearest man
 		squareFlankDeg = 40, -- horse in range and this far round from its front counts as a threat

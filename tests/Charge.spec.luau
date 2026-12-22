@@ -331,6 +331,7 @@ return function(t: TestKit.Kit)
 			local s = battle({ infantry(0), lineAt(115, 0) }) -- the target faces away
 			quiet(s)
 			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			Battle.order(s, 2, { kind = "Pace", run = true }) -- (at the walk it would be caught)
 			Battle.order(s, 2, { kind = "Move", x = 0, z = 600, facing = 0 })
 			local seen = run(s, 200, function(st: any): boolean
 				return (Battle.regiment(st, 1) :: any).charge == nil

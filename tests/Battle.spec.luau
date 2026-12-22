@@ -99,12 +99,14 @@ return function(t: TestKit.Kit)
 	t.describe("Movement", function()
 		t.it("marches a Line at its Balance speed (13 studs/s) and a Column at ×1.3", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
+			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 0, 100)
 			for _ = 1, 10 do
 				Movement.step(line, 0.1, B)
 			end
 			t.expect(line.z).toBeNear(B.movement.speeds.Line, 1e-6)
 			local col = Fixtures.regiment(2, 1, 0, 0, 0, { formation = "Column" })
+			col.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(col, 0, 100)
 			for _ = 1, 10 do
 				Movement.step(col, 0.1, B)
@@ -114,6 +116,7 @@ return function(t: TestKit.Kit)
 
 		t.it("turns in place toward a point nearer than its frontage, and gets there (no orbiting)", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
+			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 40, 40)
 			for _ = 1, 300 do
 				Movement.step(line, B.tickSeconds, B)
@@ -127,6 +130,7 @@ return function(t: TestKit.Kit)
 			-- Jeremy Dec 21: no wheel to face the march first. 40 studs back and to the right, facing
 			-- right (90°): it moves at once, at line speed, and turns at the wheel rate as it goes.
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
+			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 30, -40, math.pi / 2)
 			for _ = 1, 10 do -- 1 s
 				Movement.step(line, 0.1, B)
@@ -148,10 +152,13 @@ return function(t: TestKit.Kit)
 
 		t.it("walks backwards at the backwards speed and sideways at the sideways speed", function()
 			local back = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
+			back.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(back, 0, -30, 0)
 			local side = Fixtures.regiment(2, 1, 0, 0, 0)
+			side.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(side, 30, 0, 0)
 			local front = Fixtures.regiment(3, 1, 0, 0, 0)
+			front.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(front, 0, 30, 0)
 			for _ = 1, 10 do
 				Movement.step(back, 0.1, B)
@@ -166,6 +173,7 @@ return function(t: TestKit.Kit)
 
 		t.it("turns and marches forwards on a long move that ends facing the way it goes", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
+			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 0, -60, math.pi, nil, B) -- 60 studs straight back, to face -Z there
 			t.expect(line.move.marchForward).toBe(true)
 			for _ = 1, 40 do -- 4 s: it has turned round to march
@@ -181,6 +189,7 @@ return function(t: TestKit.Kit)
 
 		t.it("falls back facing the enemy: a long move back that keeps its front is walked backwards", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
+			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 0, -60, 0, nil, B) -- 60 back, still facing +Z
 			t.expect(line.move.marchForward).toBe(nil)
 			for _ = 1, 10 do

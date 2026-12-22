@@ -161,6 +161,9 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			return 0, nil
 		end
 		local c = ctx.balance.charge
+		if r.stamina < ctx.balance.stamina.minRun then
+			return 0, nil -- blown: no wind for the run
+		end
 		if r.role ~= "Cavalry" then
 			-- Foot (item 19, same rules as a player's charge): a formed line within reach charges
 			-- guns, a flank or rear, a regiment it outnumbers well, or one that has just fired close
