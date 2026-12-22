@@ -15,6 +15,7 @@ local FightPairs = {}
 FightPairs.CYCLE = 3.2
 FightPairs.STRIKE = 1.3 -- seconds of the striking window (the butt stroke is the longest clip)
 FightPairs.FILE = 2.5 -- studs per pairing file
+FightPairs.CONTACT = 0.47 -- seconds into the thrust (and the butt stroke) the blow lands
 FightPairs.SECONDS = (
 	{ charge = 0.62, guard = 2.0, thrust = 1.05, parry = 0.72, butt = 1.3, hit = 0.85 } :: any
 ) :: { [string]: number }
@@ -57,8 +58,14 @@ function FightPairs.clip(side: number, key: number, front: boolean, now: number)
 		local name = if r < 0.7 then "thrust" else "butt"
 		return name, math.clamp(inHalf / FightPairs.SECONDS[name], 0, 1)
 	end
+	-- Timed to the blow: the thrust and the butt land about 0.47 s in; the hit reaction starts
+	-- then, and the parry's block (0.2-0.4 s into it) meets the blade.
 	local name = if r < 0.55 then "parry" else "hit"
-	return name, math.clamp(inHalf / FightPairs.SECONDS[name], 0, 1)
+	local start = if name == "hit" then FightPairs.CONTACT else FightPairs.CONTACT - 0.3
+	if inHalf < start then
+		return loop("guard", inHalf)
+	end
+	return name, math.clamp((inHalf - start) / FightPairs.SECONDS[name], 0, 1)
 end
 
 return FightPairs

@@ -25,10 +25,10 @@ return function(t: TestKit.Kit)
 					local bStrikes = b == "thrust" or b == "butt"
 					t.expect(aStrikes and bStrikes).toBe(false)
 					if aStrikes then
-						t.expect(b == "parry" or b == "hit").toBe(true)
+						t.expect(b == "parry" or b == "hit" or b == "guard").toBe(true)
 						struck[1] += 1
 					elseif bStrikes then
-						t.expect(a == "parry" or a == "hit").toBe(true)
+						t.expect(a == "parry" or a == "hit" or a == "guard").toBe(true)
 						struck[2] += 1
 					else
 						t.expect(a).toBe("guard")
@@ -38,6 +38,19 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(struck[1] > 0 and struck[2] > 0).toBe(true)
 			t.expect(math.abs(struck[1] - struck[2]) < 0.1 * (struck[1] + struck[2])).toBe(true)
+		end)
+
+		t.it("the hit lands with the blow: no reaction before the thrust reaches him", function()
+			for step = 0, 400 do
+				local now = step * 0.02
+				for key = -6, 6 do
+					local a, au = FightPairs.clip(1, key, true, now)
+					local b = FightPairs.clip(2, key, true, now)
+					if (a == "thrust" or a == "butt") and b == "hit" then
+						t.expect(au * FightPairs.SECONDS[a] >= FightPairs.CONTACT - 0.03).toBe(true)
+					end
+				end
+			end
 		end)
 
 		t.it("rear ranks stand on guard; a regiment in melee takes the melee pose", function()

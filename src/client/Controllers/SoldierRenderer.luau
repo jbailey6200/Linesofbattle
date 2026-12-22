@@ -55,6 +55,7 @@ local activeRagdolls: { Active } = {}
 local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
 local views: { RegimentView.View } = {}
+local meleeSince: { [number]: number } = {} -- client clock each regiment's current melee began
 local byId: { [number]: RegimentView.View } = {}
 local clock = 0
 local partsList: { BasePart } = {}
@@ -324,6 +325,49 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		end
 	end
 	RegimentView.setMovers(movers)
+	-- Hand to hand (Dec 22): each regiment in melee learns the enemy it fights, so its men past
+	-- that enemy's end can curl round its flank (RegimentView.curlSpot).
+	local F0 = SnapshotCodec.FLAGS
+	for _, v in views do
+		local pose = poses[v.id]
+		local fighting = pose ~= nil and bit32.btest(pose.flags, F0.inMelee)
+		if not fighting then
+			v.curl = nil
+			meleeSince[v.id] = nil
+		else
+			meleeSince[v.id] = meleeSince[v.id] or clock
+			local best, bestD = nil, math.huge
+			for _, e in views do
+				local ep = poses[e.id]
+				if e.side ~= v.side and ep and bit32.btest(ep.flags, F0.inMelee) then
+					local d = math.abs(e.lastX - v.lastX) + math.abs(e.lastZ - v.lastZ)
+					if d < bestD then
+						best, bestD = e, d
+					end
+				end
+			end
+			if best then
+				local half, depth = 0, 0
+				for s = 1, best.slots do
+					local p = best.to[s]
+					if p and best.mask[s] and not best.fallen[s] then
+						half = math.max(half, math.abs(p.X))
+						depth = math.max(depth, p.Y)
+					end
+				end
+				v.curl = {
+					x = best.lastX,
+					z = best.lastZ,
+					facing = best.lastFacing,
+					halfWidth = half,
+					depth = depth,
+					since = meleeSince[v.id] :: number,
+				}
+			else
+				v.curl = nil
+			end
+		end
+	end
 	local camera = workspace.CurrentCamera
 	local camPos = camera.CFrame.Position
 	local nearLeft = nearBudget()
