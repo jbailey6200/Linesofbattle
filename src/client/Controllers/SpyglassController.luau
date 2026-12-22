@@ -87,10 +87,21 @@ local function overlay(): ScreenGui
 	return new
 end
 
+local zoomTween: Tween? = nil
+
 local function field(degrees: number, seconds: number)
-	TweenService
-		:Create(Workspace.CurrentCamera, TweenInfo.new(seconds, Enum.EasingStyle.Quad), { FieldOfView = degrees })
-		:Play()
+	-- One zoom at a time: a raise's longer tween still running after a quick release left the view at
+	-- about 20 degrees (ten quick taps of Shift, Dec 22 check).
+	if zoomTween then
+		zoomTween:Cancel()
+	end
+	local t = TweenService:Create(
+		Workspace.CurrentCamera,
+		TweenInfo.new(seconds, Enum.EasingStyle.Quad),
+		{ FieldOfView = degrees }
+	)
+	zoomTween = t
+	t:Play()
 	-- The view turns as slowly as it is narrow, so aiming it stays easy.
 	UserInputService.MouseDeltaSensitivity = math.clamp(degrees / 70, 0.1, 1)
 end

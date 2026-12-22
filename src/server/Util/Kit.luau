@@ -81,9 +81,20 @@ local function fromAsset(tool: Tool, name: string): boolean
 	if grip == nil or not grip:IsA("BasePart") then
 		return false
 	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			d:Destroy() -- links from the file don't survive extract; welded fresh below
+		end
+	end
 	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") then
 			dress(d)
+			if d ~= grip then
+				-- Held to the grip where the model put it (the cloned CFrames are the model's own).
+				local w = Instance.new("WeldConstraint")
+				w.Part0, w.Part1 = grip, d
+				w.Parent = d
+			end
 			d.Parent = tool
 		end
 	end
