@@ -56,16 +56,16 @@ local SOUTH_BUILDINGS: { Building } = {
 	-- Round the square: 120 studs clear between the fronts, so a 40-man line passes in line.
 	rect("house", -110, -70, -90, -70, NORTH, 1),
 	rect("townhall", 70, 120, -100, -70, NORTH, 1),
-	rect("house", -170, -140, -90, -70, NORTH, 2),
-	rect("house", 150, 180, -90, -70, NORTH, 3),
-	rect("cottage", -110, -90, -150, -130, EAST, 2),
-	rect("cottage", 80, 100, -150, -130, WEST, 1),
+	rect("house", -170, -130, -90, -70, NORTH, 2),
+	rect("house", 140, 180, -90, -70, NORTH, 3),
+	rect("cottage", -110, -90, -170, -130, EAST, 2),
+	rect("cottage", 80, 100, -170, -130, WEST, 1),
 	-- The farm.
-	rect("farmhouse", 130, 160, -330, -310, NORTH, 1),
+	rect("farmhouse", 130, 170, -340, -310, NORTH, 1),
 	rect("barn", 40, 60, -340, -310, NORTH, 1),
 }
 local LINE_BUILDINGS: { Building } = {
-	rect("church", -430, -360, -10, 10, WEST, 1), -- its tower end faces the village
+	rect("church", -440, -360, -30, 30, WEST, 1), -- its tower end faces the village
 	rect("windmill", 360, 380, -10, 10, EAST, 1),
 	rect("cottage", 430, 450, -10, 10, EAST, 3), -- the miller's
 }
@@ -249,8 +249,8 @@ end
 local LONE_TREES = {
 	{ x = -52, z = -58, s = 0.8 }, -- the square's corners
 	{ x = 52, z = -58, s = 0.8 },
-	{ x = -400, z = -45, s = 1.1 }, -- the churchyard's
-	{ x = -440, z = -30, s = 1.2 },
+	{ x = -432, z = -50, s = 1.1 }, -- the churchyard's
+	{ x = -458, z = -22, s = 1.2 },
 	{ x = -210, z = -60, s = 1.0 },
 	{ x = 215, z = -120, s = 1.1 },
 	{ x = 180, z = -250, s = 1.0 },
@@ -305,8 +305,8 @@ end
 -- Looks only: men walk between them.
 local function graves(): { { x: number, z: number } }
 	local out = {}
-	for _, z in { 24, 36, 48 } do
-		for x = -424, -376, 12 do
+	for _, z in { 40, 48, 56 } do
+		for x = -416, -376, 10 do
 			table.insert(out, { x = x, z = z })
 			table.insert(out, { x = x, z = -z })
 		end
