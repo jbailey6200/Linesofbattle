@@ -1599,6 +1599,30 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 	end
 	if on and rig.sabreGrip == nil then
 		local hand = rig.model:FindFirstChild("RightHand", true) :: BasePart?
+		-- The pack's cavalry sabre (wpn_sabre_cavalry: grip at its root, blade along -Z, edge down);
+		-- the plain two-part sabre below if the asset is missing.
+		local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+		local weapons = assets and assets:FindFirstChild("Weapons")
+		local model = weapons and weapons:FindFirstChild("wpn_sabre_cavalry")
+		if hand and model and model:IsA("Model") and model.PrimaryPart then
+			local sabre = model:Clone()
+			local grip = Instance.new("Motor6D")
+			grip.Name = "Sabre Grip"
+			grip.Part0, grip.Part1 = hand, sabre.PrimaryPart
+			grip.C0, grip.C1 = CFrame.identity, CFrame.identity
+			grip.Parent = hand
+			for _, d in sabre:GetChildren() do
+				if d:IsA("BasePart") then
+					d.Name = if d == sabre.PrimaryPart then "SabreGrip" else "Sabre_" .. d.Name
+					d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
+					d.CastShadow = false
+					d.Parent = rig.model
+				end
+			end
+			sabre:Destroy()
+			rig.sabreGrip = grip
+			hand = nil -- done
+		end
 		if hand then
 			local blade = Instance.new("Part")
 			blade.Name = "Sabre"
@@ -1628,9 +1652,10 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 			rig.sabreGrip = grip
 		end
 	end
-	for _, name in { "Sabre", "SabreGuard" } do
-		local p = rig.model:FindFirstChild(name) :: BasePart?
-		if p then
+	for _, p in rig.model:GetChildren() do
+		if
+			p:IsA("BasePart") and (p.Name == "Sabre" or p.Name == "SabreGuard" or string.sub(p.Name, 1, 6) == "Sabre_")
+		then
 			p.Transparency = if on then 0 else 1
 		end
 	end
