@@ -67,6 +67,8 @@ local GLYPHS: { [string]: string } = {
 	sabres = "Charge",
 	position = "Position",
 	line = "Line",
+	column = "Column",
+	cancel = "Cancel",
 	square = "Square",
 	wedge = "Wedge",
 	stakes = "Stakes",
@@ -559,6 +561,7 @@ end
 function BrassHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ()): Handles
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BrassHud"
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- parts of a plate stay on it
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- the ribbons hang beside Roblox's buttons
 	gui.DisplayOrder = 11

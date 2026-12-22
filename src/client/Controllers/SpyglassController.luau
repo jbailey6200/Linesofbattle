@@ -35,6 +35,7 @@ local function overlay(): ScreenGui
 	end
 	local new = Instance.new("ScreenGui")
 	new.Name = "Spyglass"
+	new.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	new.ResetOnSpawn = false
 	new.IgnoreGuiInset = true
 	new.DisplayOrder = 8 -- under the bar
