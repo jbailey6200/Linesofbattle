@@ -1089,11 +1089,15 @@ local function settleCloth(rig: Rig)
 	local head = model:FindFirstChild("Head") :: BasePart?
 	for part, pieces in onPart do
 		if part.Name ~= "Head" and not string.find(part.Name, "Hand") then
-			-- Colour: the biggest piece on it (the collar for the torso, the top piece).
+			-- Colour: the biggest piece on it; for the torso the collar (the highest piece near the
+			-- middle front to back, not the blanket roll on the pack).
 			local best, bestScore = nil :: BasePart?, -math.huge
 			for _, p in pieces do
 				local w = p:FindFirstChildOfClass("Weld") :: Weld
-				local score = if part.Name == "UpperTorso" then w.C0.Position.Y else p.Size.X * p.Size.Y * p.Size.Z
+				local at = w.C0.Position
+				local score = if part.Name == "UpperTorso"
+					then (if math.abs(at.Z) < 0.3 then at.Y else -math.huge)
+					else p.Size.X * p.Size.Y * p.Size.Z
 				if score > bestScore then
 					best, bestScore = p, score
 				end
@@ -1126,20 +1130,51 @@ local function settleCloth(rig: Rig)
 			end
 		end
 	end
-	-- Feet without a piece of their own take the boot colour above them.
-	for _, side in { "Right", "Left" } do
-		local foot = model:FindFirstChild(side .. "Foot") :: BasePart?
-		local shin = model:FindFirstChild(side .. "LowerLeg") :: BasePart?
-		if foot and shin and onPart[foot] == nil then
-			foot.Color = shin.Color
+	-- The lower torso shows between coat and trousers: the coat's own colour (its biggest piece).
+	local upper = model:FindFirstChild("UpperTorso") :: BasePart?
+	local lower = model:FindFirstChild("LowerTorso") :: BasePart?
+	if upper and lower and onPart[upper] then
+		local biggest, size = nil :: BasePart?, -1
+		for _, p in onPart[upper] do
+			local v = p.Size.X * p.Size.Y * p.Size.Z
+			if v > size then
+				biggest, size = p, v
+			end
+		end
+		if biggest then
+			lower.Color = biggest.Color
 		end
 	end
-	if head then
-		for _, name in { "RightHand", "LeftHand" } do
-			local hand = model:FindFirstChild(name) :: BasePart?
-			if hand then
-				hand.Color = head.Color
-			end
+	--[[
+		Hands and feet: the block body's own hand and foot meshes ignore a colour set here (in play
+		they kept drawing in the arm's and leg's colour, whatever Color said). So they are hidden and
+		stood in for by plain parts of the same size: a skin-coloured fist the colour of his face, and
+		a shoe the colour of the boot above it.
+	]]
+	local function standIn(part: BasePart, name: string, color: Color3)
+		part.Transparency = 1
+		local old = model:FindFirstChild(name, true)
+		if old and old:IsA("BasePart") then
+			old:Destroy()
+		end
+		local p = newPart(name, part.Size - Vector3.new(0.04, 0, 0.04))
+		p.Color = color
+		p.CastShadow = false
+		p.Parent = detail
+		local w = Instance.new("Weld")
+		w.Name = "DetailWeld"
+		w.Part0, w.Part1 = part, p
+		w.Parent = p
+	end
+	for _, side in { "Right", "Left" } do
+		local hand = model:FindFirstChild(side .. "Hand") :: BasePart?
+		if hand and head then
+			standIn(hand, side .. "Fist", head.Color)
+		end
+		local foot = model:FindFirstChild(side .. "Foot") :: BasePart?
+		local shin = model:FindFirstChild(side .. "LowerLeg") :: BasePart?
+		if foot and shin then
+			standIn(foot, side .. "Shoe", if onPart[foot] then foot.Color else Color3.fromRGB(28, 24, 22))
 		end
 	end
 end
