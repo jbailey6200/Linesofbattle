@@ -197,7 +197,7 @@ function MatchService.start()
 	end)
 	Players.PlayerAdded:Connect(function()
 		-- Someone joined a solo Deploy that was waiting for Ready: the normal clock from now.
-		if matchState == "Deploy" and endsAt - now() > timers.deploy then
+		if matchState == "Deploy" and #Players:GetPlayers() > 1 and endsAt - now() > timers.deploy then
 			endsAt = now() + timers.deploy
 			publish()
 		end
