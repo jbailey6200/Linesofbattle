@@ -23,6 +23,7 @@ local DialHud = require(script.Parent.DialHud)
 local Icons = require(script.Parent.Icons)
 local PhoneLayout = require(script.Parent.PhoneLayout)
 local Theme = require(script.Parent.Theme)
+local PhoneSmallHud = require(script.Parent.PhoneSmallHud)
 local UIConfig = require(script.Parent.UIConfig)
 
 local BeltHud = {}
@@ -186,7 +187,7 @@ local function plate(parent: Instance, spec: any, size: number, onPress: (string
 end
 
 export type DialState = {
-	dial: DialHud.Handles?,
+	dial: any?, -- DialHud.Handles or PhoneSmallHud.Handles (kind = "small")
 	formationUntil: number, -- the formation choice is open until (os.clock)
 	view: any?, -- the last bar view (InputController.view)
 	men: number,
@@ -250,6 +251,10 @@ function BeltHud.redrawDial(st: DialState)
 	local v = dialView(st)
 	local reloadSeconds = 20 -- about a musket's; the heart shows whole seconds left
 	local action, word, dim = Dial.heart(v, st.reload, (1 - st.reload) * reloadSeconds)
+	if d.kind == "small" then
+		PhoneSmallHud.update(d, v, st.reload, st.men, st.full)
+		return
+	end
 	DialHud.update(
 		d,
 		Dial.items(v),
@@ -628,8 +633,20 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		table.insert(removed, plates[spec.id].button.Parent :: Frame)
 	end
 	DialHud.connectRelease(function(): DialHud.Handles?
-		return dialState.dial
+		local d = dialState.dial
+		return if d and d.kind ~= "small" then d else nil
 	end)
+	local function dropDial()
+		local d = dialState.dial
+		if d then
+			if d.kind == "small" then
+				PhoneSmallHud.destroy(d)
+			else
+				DialHud.destroy(d)
+			end
+			dialState.dial = nil
+		end
+	end
 	-- The formation choice closes on a tap anywhere off the dial.
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if
@@ -646,15 +663,16 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		for _, e in removed do
 			e.Parent = nil
 		end
-		-- Tickets and clock: one strip hanging from the top edge, 304 x 34.
-		place(top, { x = (w - 304) / 2, y = 0, w = 304, h = 34 }, 420, 47)
-		local old = dialState.dial
-		if old then
-			DialHud.destroy(old)
-		end
-		dialState.dial = DialHud.build(screen, w, h, function(id: string)
+		-- Tickets and clock: one strip hanging from the top edge (304 x 34 with the dial; 74% of
+		-- that with the small buttons, phone layout v3).
+		local small = UIConfig.PHONE_LAYOUT == "small"
+		local k = if small then 0.74 else 1
+		place(top, { x = (w - 304 * k) / 2, y = 0, w = 304 * k, h = 34 * k }, 420, 47)
+		dropDial()
+		local function act(id: string)
 			BeltHud.dialAction(dialState, id, onPress)
-		end)
+		end
+		dialState.dial = if small then PhoneSmallHud.build(screen, w, h, act) else DialHud.build(screen, w, h, act)
 		BeltHud.redrawDial(dialState)
 		for _, f in devFrames do
 			f:Destroy()
@@ -666,13 +684,9 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		end
 		hideJump(true)
 	end
-	-- The old phone layout (UIConfig.PHONE_DIAL = false): plates by Roblox's jump button.
+	-- The old phone layout (UIConfig.PHONE_LAYOUT = "old"): plates by Roblox's jump button.
 	local function applyPhoneOld(w: number, h: number)
-		local d = dialState.dial
-		if d then
-			DialHud.destroy(d)
-			dialState.dial = nil
-		end
+		dropDial()
 		hideJump(false)
 		for e, v in saved do
 			e.Parent = v.parent
@@ -726,18 +740,14 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		end
 	end
 	local function applyPhone(w: number, h: number)
-		if UIConfig.PHONE_DIAL then
+		if UIConfig.PHONE_LAYOUT ~= "old" then
 			applyDial(w, h)
 		else
 			applyPhoneOld(w, h)
 		end
 	end
 	local function applyPC()
-		local d = dialState.dial
-		if d then
-			DialHud.destroy(d)
-			dialState.dial = nil
-		end
+		dropDial()
 		hideJump(false)
 		for e, v in saved do
 			e.Parent = v.parent
@@ -908,6 +918,10 @@ end
 
 function BeltHud.hint(h: Handles, text: string?)
 	local d = h.dial.dial
+	if d and d.kind == "small" then
+		h.hint.Text = text or rest() -- the small layout keeps no hint line (no boxes)
+		return
+	end
 	if d then
 		-- On the dial: each hint shows the first time only, as one line above the men tab.
 		if text and not h.dial.shown[text] then

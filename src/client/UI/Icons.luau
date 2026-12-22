@@ -120,6 +120,24 @@ Icons.ICONS.HoldFireOn = function(p) -- for a lit (pipeclay) segment: dark strok
 	stroke(p, 0.5, 0.55, 0.62, 0.07, -20, Color3.fromHex("15171A"))
 	stroke(p, 0.5, 0.5, 0.62, 0.06, 45, Color3.fromHex("C8433B"))
 end
+-- Phone layout v3 (Dec 22).
+Icons.ICONS.Jump = function(p) -- an arrow up with a short bar under it
+	stroke(p, 0.5, 0.48, 0.08, 0.48, 0)
+	stroke(p, 0.41, 0.33, 0.08, 0.26, 45)
+	stroke(p, 0.59, 0.33, 0.08, 0.26, -45)
+	stroke(p, 0.5, 0.84, 0.4, 0.08, 0)
+end
+Icons.ICONS.Flag = function(p) -- a planted flag (a pennant on a pole): lay out the line
+	stroke(p, 0.36, 0.5, 0.07, 0.7, 0)
+	stroke(p, 0.52, 0.26, 0.36, 0.07, 24)
+	stroke(p, 0.52, 0.46, 0.36, 0.07, -24)
+	stroke(p, 0.3, 0.85, 0.36, 0.07, 0)
+end
+Icons.ICONS.Orders = function(p) -- three bars
+	for _, y in { 0.3, 0.5, 0.7 } do
+		stroke(p, 0.5, y, 0.56, 0.07, 0)
+	end
+end
 local _ = PIPECLAY
 
 return Icons
