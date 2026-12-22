@@ -1182,11 +1182,38 @@ local function settleCloth(rig: Rig)
 			end
 		end
 	end
+	-- At a bent knee the thigh's own bottom shows: it takes the colour of the outermost piece at
+	-- the top of the shin (the boot on the red coat, the coat tail on the blue). Lower pieces
+	-- under that one stop 0.1 short of the knee, so their top edge doesn't show either.
 	for _, side in { "Right", "Left" } do
 		local thigh = model:FindFirstChild(side .. "UpperLeg") :: BasePart?
 		local shin = model:FindFirstChild(side .. "LowerLeg") :: BasePart?
-		if thigh and shin and onPart[thigh] and onPart[shin] then
-			thigh.Color = shin.Color
+		if thigh and shin and onPart[shin] then
+			local top = -math.huge
+			local tops: { [BasePart]: number } = {}
+			for _, p in onPart[shin] do
+				if p.Transparency < 1 then
+					local w = p:FindFirstChildOfClass("Weld") :: Weld
+					tops[p] = w.C0.Y + p.Size.Y / 2
+					top = math.max(top, tops[p])
+				end
+			end
+			local outer, area = nil :: BasePart?, -1
+			for p, t in tops do
+				if t > top - 0.03 and p.Size.X * p.Size.Z > area then
+					outer, area = p, p.Size.X * p.Size.Z
+				end
+			end
+			if outer then
+				thigh.Color = outer.Color
+				for p, t in tops do
+					if p ~= outer and t > top - 0.03 and p.Size.Y > 0.3 then
+						local w = p:FindFirstChildOfClass("Weld") :: Weld
+						p.Size -= Vector3.new(0, 0.1, 0)
+						w.C0 -= Vector3.new(0, 0.05, 0)
+					end
+				end
+			end
 		end
 	end
 	-- The lower torso shows between coat and trousers: the coat's own colour (its biggest piece).
