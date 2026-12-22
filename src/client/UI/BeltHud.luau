@@ -96,6 +96,7 @@ export type Handles = {
 	formations: { [string]: TextButton },
 	card: { frame: Frame, men: TextLabel, ticks: { Frame }, morale: Frame, reload: Frame, state: TextLabel },
 	top: { frame: Frame, left: Frame, right: Frame, leftText: TextLabel, rightText: TextLabel, clock: TextLabel },
+	hint: TextLabel,
 }
 
 local function label(parent: Instance, text: string, font: Enum.Font, size: number, color: Color3): TextLabel
@@ -260,6 +261,15 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		plates[spec.id] = p
 	end
 
+	-- The one hint line above the plates (what to do, or why a key did nothing).
+	local hintLabel = label(gui, (Strings.Belt :: any).Rest, LABEL, 18, C.Pipeclay)
+	hintLabel.Name = "Hint"
+	hintLabel.AnchorPoint = Vector2.new(0.5, 1)
+	hintLabel.Position = UDim2.new(0.5, 0, 1, -(plateSize + 70))
+	hintLabel.Size = UDim2.fromOffset(420, 24)
+	hintLabel.TextStrokeTransparency = 0.35
+	hintLabel.TextStrokeColor3 = C.Lacquer
+
 	-- Formation strip.
 	local strip = panel(gui, "Formations")
 	strip.AnchorPoint = if phone then Vector2.new(1, 0) else Vector2.new(1, 1)
@@ -269,6 +279,14 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	srow.FillDirection = Enum.FillDirection.Horizontal
 	srow.SortOrder = Enum.SortOrder.LayoutOrder
 	srow.Parent = strip
+	if not phone then
+		local key = label(strip, "G", TITLE, 15, C.Pipeclay)
+		key.BackgroundTransparency = 0
+		key.BackgroundColor3 = C.Lacquer
+		key.AnchorPoint = Vector2.new(0.5, 1)
+		key.Position = UDim2.new(0.5, 0, 0, -2)
+		key.Size = UDim2.fromOffset(20, 18)
+	end
 	local formations = {}
 	for i, name in FORMATIONS do
 		local b = Instance.new("TextButton")
@@ -384,6 +402,7 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		formations = formations,
 		card = { frame = cardFrame, men = men, ticks = ticks, morale = morale, reload = reload, state = state },
 		top = { frame = top, left = left, right = right, leftText = leftText, rightText = rightText, clock = clock },
+		hint = hintLabel,
 	}
 end
 
@@ -434,6 +453,11 @@ function BeltHud.card(
 	h.card.morale.Size = UDim2.fromScale(math.clamp(morale, 0, 1), 1)
 	h.card.reload.Size = UDim2.fromScale(math.clamp(reload, 0, 1), 1)
 	h.card.state.Text = (Strings.Morale :: any)[state] or state
+end
+
+-- The hint line's text (nil: the resting hint).
+function BeltHud.hint(h: Handles, text: string?)
+	h.hint.Text = text or (Strings.Belt :: any).Rest
 end
 
 -- Tickets for each side and the clock (shown in battle only).

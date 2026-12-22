@@ -405,6 +405,25 @@ local function build()
 	end)
 end
 
+-- A short hint above the plates for `seconds` (nil text: back to the resting hint).
+local hintToken = 0
+function HudController.hint(text: string?, seconds: number?)
+	local h = belt
+	if h == nil then
+		return
+	end
+	hintToken += 1
+	local token = hintToken
+	BeltHud.hint(h, text)
+	if text and seconds then
+		task.delay(seconds, function()
+			if token == hintToken then
+				BeltHud.hint(h, nil)
+			end
+		end)
+	end
+end
+
 -- What a press does (InputController sets it).
 function HudController.onPress(handler: (id: string, arg: any?) -> ())
 	pressHandler = handler

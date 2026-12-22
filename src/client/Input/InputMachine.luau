@@ -224,14 +224,15 @@ function InputMachine.button(m: Machine, name: string, arg: any?, now: number): 
 	return {}
 end
 
--- PC keys (9.2): 1-5 context buttons, F fire now, H hold fire, C charge, Z follow, X halt, Tab formations.
+-- PC keys (9.2): 1-5 context buttons, F fire now, H hold fire, C charge, Z follow, X halt, G formations
+-- (Tab is Roblox's player list).
 InputMachine.KEYS = table.freeze({
 	F = "FireNow",
 	H = "HoldFire",
 	C = "Charge",
 	Z = "Follow",
 	X = "Halt",
-	Tab = "Formation",
+	G = "Formation",
 })
 
 return InputMachine

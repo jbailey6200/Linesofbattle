@@ -98,6 +98,12 @@ local Strings = {
 		YourRegiment = "Your Regiment",
 		OfMen = "{n} of {full}",
 		Reload = "Reload",
+		Rest = "Click to move, drag to face",
+		Reloading = "Reloading",
+		TooFar = "Too far",
+		TooFarCharge = "Too far to charge",
+		NoEnemy = "No enemy in front",
+		OwnSide = "Stay on your side until the battle starts",
 	},
 
 	Orders = {

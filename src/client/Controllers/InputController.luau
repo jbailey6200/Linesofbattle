@@ -7,7 +7,7 @@
 	  Move with its facing on release (Shift or "+ Waypoint" appends). Drags on open ground pan the
 	  camera; a second finger hands over to the camera's pan and pinch.
 	- Keys and the gamepad use the Input Action System (OrdersContext in ReplicatedStorage.Inputs):
-	  F fire now, H hold fire, C charge, Z follow, X halt, Tab formation, 1 to 8 the bar's buttons;
+	  F fire now, H hold fire, C charge, Z follow, X halt, G formation, 1 to 8 the bar's buttons;
 	  gamepad d-pad up / down / left / right = fire now / halt / hold fire / charge, X formation,
 	  A moves to the point at the camera's center.
 	- The context bar (HudController) calls back here; every order goes out once through the Order
@@ -261,6 +261,11 @@ local function clearGhost()
 	end)
 end
 
+-- A short line above the plates saying why a key did nothing, or what to do (HudController).
+local function hint(text: string?, seconds: number?)
+	controllers.HudController.hint(text, seconds)
+end
+
 local function send(order: { [string]: any })
 	local info = battleInfo()
 	local remote = orderRemote
@@ -270,8 +275,21 @@ local function send(order: { [string]: any })
 	local kind = order.kind
 	local wire: OrderCodec.Wire = { kind = kind, x = 0, z = 0, facing = nil, arg = 0 }
 	if kind == "Move" then
+		local z = order.z
+		if Workspace:GetAttribute("MatchState") == "Deploy" then
+			-- Deploy (10.4): your own half only, 40 studs back from the middle. Keep the order on
+			-- your side instead of letting the server refuse it silently.
+			local entry = rosterEntry(ownId())
+			local side = if entry then entry.side else 1
+			local limit = 40
+			local clamped = if side == 1 then math.min(z, -limit) else math.max(z, limit)
+			if clamped ~= z then
+				hint((Strings.Belt :: any).OwnSide, 2.5)
+				z = clamped
+			end
+		end
 		wire.x = order.x - info.originX
-		wire.z = order.z - info.originZ
+		wire.z = z - info.originZ
 		wire.facing = order.facing
 		wire.arg = if order.append then 1 else 0
 		following = false
@@ -317,10 +335,77 @@ local function run(intents: { InputMachine.Intent })
 	barKey = ""
 end
 
+-- The nearest living enemy's distance from the own regiment (from the drawn poses).
+local function nearestEnemy(): (number?, number)
+	local info = battleInfo()
+	local own = ownPose()
+	if info == nil or own == nil then
+		return nil, math.huge
+	end
+	local mySide = nil
+	local entry = rosterEntry(ownId())
+	if entry then
+		mySide = entry.side
+	end
+	local best, bestD = nil, math.huge
+	for id, pose in controllers.SnapshotController.poses() do
+		local e = rosterEntry(id)
+		if e and e.side ~= mySide and pose.strength > 0 then
+			local d = math.sqrt((pose.x - own.x) ^ 2 + (pose.z - own.z) ^ 2)
+			if d < bestD then
+				best, bestD = id, d
+			end
+		end
+	end
+	return best, bestD
+end
+
+local CHARGE_RANGE = 60 -- infantry (7B.10); the server has the final say
+local FIRE_RANGE = 150 -- about where muskets stop reaching
+
 local function press(id: string, arg: any?)
 	local m = machine
 	if m == nil then
 		return
+	end
+	local pose = ownPose()
+	if id == "Charge" then
+		-- One press charges at once: the enemy under the mouse, else the nearest (Jeremy Dec 21).
+		local target: number? = nil
+		local mouse = UserInputService:GetMouseLocation()
+		local ground = groundAt(mouse)
+		if ground then
+			local hit = hitAt(ground)
+			if hit.kind == "enemy" then
+				target = hit.regimentId
+			end
+		end
+		local nearest, d = nearestEnemy()
+		if target == nil then
+			if nearest == nil then
+				hint((Strings.Belt :: any).NoEnemy, 2)
+				return
+			end
+			if d > CHARGE_RANGE then
+				hint((Strings.Belt :: any).TooFarCharge, 2)
+				return
+			end
+			target = nearest
+		end
+		send({ kind = "Charge", targetId = target })
+		hint(nil)
+		return
+	elseif id == "FireNow" and pose then
+		if (pose.reloadPhase or 255) < 255 then
+			hint((Strings.Belt :: any).Reloading, 1.5)
+		else
+			local _, d = nearestEnemy()
+			if d > FIRE_RANGE then
+				hint((Strings.Belt :: any).TooFar, 1.5)
+			elseif pose.targetId == 0 then
+				hint((Strings.Belt :: any).NoEnemy, 1.5)
+			end
+		end
 	end
 	run(InputMachine.button(m, id, arg, os.clock()))
 end
@@ -489,7 +574,7 @@ local function buildInputs()
 		Charge = { Enum.KeyCode.C, Enum.KeyCode.DPadRight },
 		Follow = { Enum.KeyCode.Z },
 		Halt = { Enum.KeyCode.X, Enum.KeyCode.DPadDown },
-		Formation = { Enum.KeyCode.Tab, Enum.KeyCode.ButtonX },
+		Formation = { Enum.KeyCode.G, Enum.KeyCode.ButtonX }, -- not Tab: that opens Roblox's player list
 	}
 	for _, id in ContextBar.ORDER do
 		local keys = named[id]

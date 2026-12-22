@@ -409,8 +409,12 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 			for _, part in h:GetChildren() do
 				part.Parent = holder
 			end
-			-- Sits high and a little back on the head, so the eyes and moustache show under the peak.
-			weld(head, handle, CFrame.new(0, 1.12, 0.08) * CFrame.Angles(math.rad(-9), 0, 0), att.CFrame)
+			-- Each hat sits on the head its own way: the shako high and tipped back so the eyes and
+			-- moustache show; the bearers' bicorne low on the brow (its attachment sits higher in it).
+			local place = if hatName == BEARER_HAT
+				then CFrame.new(0, 0.5, 0)
+				else CFrame.new(0, 1.12, 0.08) * CFrame.Angles(math.rad(-9), 0, 0)
+			weld(head, handle, place, att.CFrame)
 		end
 		h:Destroy()
 	end
