@@ -23,10 +23,19 @@ function OfficerPose.angles(t: number): (number, number, number)
 	end
 	local swing = ease((t - 0.5) / 0.25) -- up for half a second, then down hard to the point
 	local weight = ease(t / 0.22) * (1 - ease((t - 2.2) / 0.4))
-	return UP + (POINT - UP) * swing, WRIST * swing, weight
+	-- The blade along the arm the whole time: up at the sky, then at the enemy (Dec 22 check: with the
+	-- wrist only turned for the point, the blade lay back over his head at the top).
+	return UP + (POINT - UP) * swing, WRIST, weight
 end
 
-type Playing = { shoulder: Motor6D, wrist: Motor6D?, r6: boolean, startedAt: number }
+type Playing = {
+	shoulder: Motor6D,
+	wrist: Motor6D?,
+	grip: Weld?, -- R6 has no wrist: the tool's RightGrip turns instead
+	gripRest: CFrame?,
+	r6: boolean,
+	startedAt: number,
+}
 local playing: { [Model]: Playing } = {}
 
 function OfficerPose.point(character: Model)
@@ -40,10 +49,20 @@ function OfficerPose.point(character: Model)
 	if shoulder == nil or not shoulder:IsA("Motor6D") then
 		return
 	end
+	local going = playing[character]
+	if going and os.clock() - going.startedAt < OfficerPose.SECONDS then
+		return -- already pointing: a second start doesn't throw the arm up again
+	end
+	local r6 = upper == nil
+	local arm = character:FindFirstChild("Right Arm")
+	local grip = if r6 and arm then arm:FindFirstChild("RightGrip") else nil
+	local weld = if grip and grip:IsA("Weld") then grip else nil
 	playing[character] = {
 		shoulder = shoulder,
 		wrist = if wrist and wrist:IsA("Motor6D") then wrist else nil,
-		r6 = upper == nil,
+		grip = weld,
+		gripRest = if weld then weld.C0 else nil,
+		r6 = r6,
 		startedAt = os.clock(),
 	}
 end
@@ -53,6 +72,10 @@ function OfficerPose.step()
 	for character, p in playing do
 		local t = os.clock() - p.startedAt
 		if t >= OfficerPose.SECONDS or p.shoulder.Parent == nil then
+			local g, rest = p.grip, p.gripRest
+			if g and rest and g.Parent then
+				g.C0 = rest
+			end
 			playing[character] = nil
 			continue
 		end
@@ -62,6 +85,10 @@ function OfficerPose.step()
 		p.shoulder.Transform = p.shoulder.Transform:Lerp(raised, weight)
 		if p.wrist then
 			p.wrist.Transform = p.wrist.Transform:Lerp(CFrame.Angles(math.rad(hand), 0, 0), weight)
+		end
+		local g, rest = p.grip, p.gripRest
+		if g and rest and g.Parent then
+			g.C0 = rest:Lerp(rest * CFrame.Angles(math.rad(hand), 0, 0), weight)
 		end
 	end
 end
