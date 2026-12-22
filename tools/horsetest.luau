@@ -2,6 +2,7 @@
 --[[
 	horsetest (Jeremy Dec 22: the charge on horseback): 30 horse charge from 90 studs.
 	  lune run tools/horsetest [seeds = 200] [case]
+	"wedge" is "fresh" with the horse in a wedge.
 	Against 40 foot: fresh (loaded, steady, facing), fired (reloading), flank, march, square; and
 	horse against horse. For each: how often the horse wins (enemy wiped out, or more men left
 	after 90 s), the enemy killed by the impact (both men each horseman rides at), what each side has
@@ -23,7 +24,9 @@ type Result = { won: boolean, impact: number, left: number, enemyLeft: number, l
 local function fight(case: string, seed: number, tier: number): Result
 	local horse: any = { id = 1, side = 1, role = "Cavalry", strength = 30, x = 0, z = 0, facing = 0, tier = tier }
 	local target: any = { id = 2, side = 2, strength = 40, x = 0, z = 90, facing = math.pi, holdFire = true, tier = 1 }
-	if case == "flank" then
+	if case == "wedge" then
+		horse.formation = "Wedge"
+	elseif case == "flank" then
 		horse.x, horse.z, horse.facing = 48 + 90, 92, -math.pi / 2
 	elseif case == "square" then
 		target.formation = "Square"
@@ -34,7 +37,7 @@ local function fight(case: string, seed: number, tier: number): Result
 	local s = Battle.new({ seed = seed, balance = B, regiments = { horse, target }, statTiers = StatTiers })
 	local a, t = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
 	t.holdFacing = true
-	if case == "fresh" then
+	if case == "fresh" or case == "wedge" then
 		t.holdFire = false
 		t.reload = 0
 	elseif case == "fired" then
@@ -76,7 +79,7 @@ local function fight(case: string, seed: number, tier: number): Result
 end
 
 print(`horsetest, {SEEDS} seeds, 30 horse from 90 studs`)
-for _, case in { "fresh", "fired", "flank", "march", "square", "horse" } do
+for _, case in { "fresh", "wedge", "fired", "flank", "march", "square", "horse" } do
 	if ONLY == nil or ONLY == case then
 		local wins, impact, left, enemy, length, n = 0, 0, 0, 0, 0, 0
 		for seed = 1, SEEDS do

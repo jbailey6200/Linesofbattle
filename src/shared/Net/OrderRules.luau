@@ -25,6 +25,7 @@ export type Context = {
 	originX: number,
 	originZ: number,
 	halfSize: number, -- the map runs ±halfSize studs on x and z
+	edge: number?, -- the ground ends here: a move past it goes to the edge instead
 	deployLine: number?, -- in Deploy: side 1 stays at z ≤ -deployLine, side 2 at z ≥ deployLine
 }
 
@@ -42,7 +43,7 @@ export type Reason =
 local FORMATIONS_BY_ROLE: { [string]: { string } } = {
 	Line = { "Line", "Column", "Square" },
 	Light = { "Line", "Column", "Square" },
-	Cavalry = { "Line", "Column" },
+	Cavalry = { "Line", "Column", "Wedge" },
 	Artillery = {},
 }
 
@@ -83,6 +84,9 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 		local x, z = wire.x + ctx.originX, wire.z + ctx.originZ
 		if math.abs(x) > ctx.halfSize or math.abs(z) > ctx.halfSize then
 			return nil, "outOfBounds"
+		end
+		if ctx.edge then
+			x, z = math.clamp(x, -ctx.edge, ctx.edge), math.clamp(z, -ctx.edge, ctx.edge)
 		end
 		local line = ctx.deployLine
 		if line and ((r.side == 1 and z > -line) or (r.side == 2 and z < line)) then

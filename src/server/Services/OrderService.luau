@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -24,6 +25,7 @@ local OrderService = {}
 -- Regiments a player can command in the prototype battle, in the order they are handed out.
 local PLAYER_REGIMENTS = { 1, 2 }
 local MAP_HALF = 1600
+local EDGE_ROOM = 40 -- studs: a regiment ordered off the ground stops this far inside it
 local DEPLOY_LINE = 40 -- Deploy zones: each side's own half, 40 studs back from the middle
 local KICK_MESSAGE = "Too many orders were sent. Please rejoin."
 
@@ -99,6 +101,7 @@ local function onOrder(player: Player, payload: any)
 		originX = services.ReplicationService.originX(),
 		originZ = services.ReplicationService.originZ(),
 		halfSize = MAP_HALF,
+		edge = HillField.HALF - EDGE_ROOM,
 		deployLine = if services.MatchService.getState() == "Deploy" then DEPLOY_LINE else nil,
 	})
 	if services.MatchService.getState() == "Results" then

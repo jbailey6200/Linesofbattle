@@ -181,7 +181,7 @@ end
 
 -- The files it shows now: its depth kept, as many files as its living soldiers need (Dec 21).
 function RegimentSim.liveFiles(regiment: Regiment): number
-	if regiment.formation == "Square" then
+	if Formations.fixedShape(regiment.formation) then
 		return regiment.files
 	end
 	return Formations.liveFiles(regiment.files, RegimentSim.depth(regiment), math.max(regiment.strength, 1))

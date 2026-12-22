@@ -25,7 +25,7 @@ function HitTest.box(formation: string, slots: number): Box
 	if hit then
 		return hit
 	end
-	local name = if formation == "Column" or formation == "Square" then formation else "Line"
+	local name = if formation == "Column" or Formations.fixedShape(formation) then formation else "Line"
 	local strength = math.max(1, slots - Formations.BEARERS)
 	local layout =
 		Formations.layout(name :: any, Formations.defaultFiles(name :: any, strength), Formations.fullMask(strength))

@@ -90,7 +90,8 @@ function BrawlSim.impactChance(state: BattleState, r: Regiment, enemy: Regiment,
 		if band ~= "Front" then
 			base *= c.impactFlank
 		elseif horse and enemy.braced then
-			base *= c.impactBraced -- a steady line facing it, bayonets out
+			-- A steady line facing it, bayonets out; a wedge's point forces its way in all the same.
+			base *= if r.formation == "Wedge" then c.impactBracedWedge else c.impactBraced
 		end
 		local caught = if r.charge then r.charge.caught else nil
 		if caught == "march" then

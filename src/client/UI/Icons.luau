@@ -107,6 +107,13 @@ Icons.ICONS.Square = function(p)
 	stroke(p, 0.25, 0.5, 0.07, 0.5, 0)
 	stroke(p, 0.75, 0.5, 0.07, 0.5, 0)
 end
+Icons.ICONS.Wedge = function(p) -- a point of dots
+	for rank = 0, 2 do
+		for col = -rank, rank do
+			stroke(p, 0.5 + col * 0.17, 0.27 + rank * 0.23, 0.1, 0.1, 0)
+		end
+	end
+end
 Icons.ICONS.Place = function(p) -- a tick
 	stroke(p, 0.38, 0.58, 0.28, 0.09, 45)
 	stroke(p, 0.6, 0.48, 0.46, 0.09, -50)

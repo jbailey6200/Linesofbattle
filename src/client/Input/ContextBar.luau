@@ -39,7 +39,7 @@ local CYCLE: { [string]: { string } } = {
 	-- One formation a unit, the brass HUD's G plate (Jeremy Dec 22): press for it, again for the line.
 	Line = { "Line", "Square" },
 	Light = { "Line", "Square" },
-	Cavalry = { "Line", "Column" },
+	Cavalry = { "Line", "Wedge" },
 	Artillery = {},
 }
 

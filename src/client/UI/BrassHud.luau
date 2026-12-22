@@ -66,6 +66,9 @@ local GLYPHS: { [string]: string } = {
 	charge = "Charge",
 	sabres = "Charge",
 	position = "Position",
+	line = "Line",
+	square = "Square",
+	wedge = "Wedge",
 }
 
 type Rect = BrassLayout.Rect

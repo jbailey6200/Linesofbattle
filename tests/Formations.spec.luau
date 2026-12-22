@@ -249,9 +249,37 @@ return function(t: TestKit.Kit)
 			end)
 		end)
 
+		t.describe("Wedge (Jeremy Dec 22)", function()
+			t.it("is a point: 1, 3, 5, 7, 9 and the rest, everyone placed, nobody on the same spot", function()
+				local positions = Formations.layout("Wedge", 1, Formations.fullMask(30), nil, nil, 2.75)
+				t.expect(count(positions, 32)).toBe(32)
+				t.expect(noOverlap(positions, 32)).toBe(true)
+				local ranks: { [number]: number } = {}
+				for i = 1, 32 do
+					local rank = math.floor(positions[i].z / (R * 2.75) + 0.5)
+					ranks[rank] = (ranks[rank] or 0) + 1
+				end
+				t.expect(table.concat({ ranks[0], ranks[1], ranks[2], ranks[3], ranks[4], ranks[5] }, " "))
+					.toBe("1 3 5 7 9 7")
+				t.expect(positions[31].z).toBe(2 * R * 2.75)
+			end)
+
+			t.it("stays a point as men fall", function()
+				local mask = Formations.fullMask(30)
+				for i = 1, 23 do
+					mask[i] = false
+				end
+				local positions = Formations.layout("Wedge", 1, mask)
+				t.expect(count(positions, 32)).toBe(9)
+				t.expect(positions[24].x).toBe(0)
+				t.expect(positions[24].z).toBe(0)
+				t.expect(soldierDepth(positions, 30)).toBe(2 * R)
+			end)
+		end)
+
 		t.it("rejects unsupported formations and bad files", function()
 			t.expect(function()
-				Formations.layout("Wedge" :: any, 4, Formations.fullMask(80))
+				Formations.layout("Loose" :: any, 4, Formations.fullMask(80))
 			end).toThrow()
 			t.expect(function()
 				Formations.layout("Line", 0, Formations.fullMask(80))

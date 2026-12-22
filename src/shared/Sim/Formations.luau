@@ -16,7 +16,7 @@
 	shrinking line gets narrower, not gappy. The client eases men to the new layout over 1.5 s; the
 	server uses it at once.
 
-	M0 covers Line and Column. Square, Loose, Wedge and artillery arrive with M1/M2.
+	Wedge (horse, Jeremy Dec 22) is a point one man wide, two more in each rank behind it.
 ]]
 
 -- Sim modules require siblings by relative string path; this works the same in Lune and Roblox
@@ -26,7 +26,7 @@ local Vec2 = require("./Vec2")
 local Formations = {}
 
 export type Vec2 = Vec2.Vec2
-export type FormationName = "Line" | "Column" | "Square"
+export type FormationName = "Line" | "Column" | "Square" | "Wedge"
 
 --[[
 	Real spacing (stage 2 item 8, R7): the Sim's men stand where they are seen. Files 5 studs apart
@@ -51,7 +51,7 @@ end
 -- Bearers stand this far either side of the center line.
 Formations.BEARER_HALF_GAP = 2.5
 
-local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true }
+local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true, Wedge = true }
 
 --[[
 	Files a formation starts with for a given strength (bible 7.2):
@@ -63,6 +63,9 @@ function Formations.defaultFiles(formation: FormationName, strength: number): nu
 	assert(strength >= 1, "Formations: strength must be at least 1")
 	if formation == "Square" then
 		return math.max(1, (strength - 4) // 4) -- men per face
+	end
+	if formation == "Wedge" then
+		return 2 * math.ceil(math.sqrt(strength + Formations.BEARERS)) - 1 -- the widest rank
 	end
 	if formation == "Line" then
 		return math.ceil(strength / 2)
@@ -100,6 +103,9 @@ function Formations.layout(
 	assert(strength >= 1, "Formations: aliveMask needs at least one soldier and two bearers")
 	if formation == "Square" then
 		return Formations.squareLayout(aliveMask)
+	end
+	if formation == "Wedge" then
+		return Formations.wedgeLayout(aliveMask, rankScale)
 	end
 	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
 
@@ -232,6 +238,56 @@ function Formations.squareLayout(aliveMask: { boolean }): { [number]: Vec2 }
 		positions[strength + 2] = Vec2.new(Formations.BEARER_HALF_GAP, half)
 	end
 	return positions
+end
+
+--[[
+	Wedge: ranks of 1, 3, 5, 7... men from the point back, the colours inside the third
+	rank, a short last rank centred. Like the square it is laid out for the living, so it stays a
+	point as men fall. One rider follows straight behind another, so the files stay a horse apart.
+]]
+function Formations.wedgeLayout(aliveMask: { boolean }, rankScale: number?): { [number]: Vec2 }
+	local strength = #aliveMask - Formations.BEARERS
+	local living: { number } = {}
+	for i = 1, strength do
+		if aliveMask[i] then
+			table.insert(living, i)
+		end
+	end
+	local bearers: { number } = {}
+	for b = strength + 1, strength + Formations.BEARERS do
+		if aliveMask[b] then
+			table.insert(bearers, b)
+		end
+	end
+	local positions: { [number]: Vec2 } = {}
+	local rankSpacing = Formations.RANK_SPACING * (rankScale or 1)
+	local cells = #living + #bearers
+	local soldier, bearer, rank = 0, 0, 0
+	while cells > 0 do
+		local inRank = math.min(2 * rank + 1, cells)
+		cells -= inRank
+		for col = 0, inRank - 1 do
+			local slot: number?
+			local colours = (rank == 2 and col % 2 == 1) or soldier >= #living
+			if colours and bearer < #bearers then
+				bearer += 1
+				slot = bearers[bearer]
+			else
+				soldier += 1
+				slot = living[soldier]
+			end
+			if slot then
+				positions[slot] = Vec2.new((col - (inRank - 1) / 2) * Formations.FILE_SPACING, rank * rankSpacing)
+			end
+		end
+		rank += 1
+	end
+	return positions
+end
+
+-- A shape of its own, which a dragged-out width or open order doesn't change.
+function Formations.fixedShape(formation: string): boolean
+	return formation == "Square" or formation == "Wedge"
 end
 
 -- Front width in studs of a layout (0 when one file or fewer is left).

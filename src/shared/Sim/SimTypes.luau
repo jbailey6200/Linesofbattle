@@ -7,7 +7,7 @@
 ]]
 
 export type Role = "Line" | "Light" | "Cavalry" | "Artillery"
-export type SimFormation = "Line" | "Column" | "Square"
+export type SimFormation = "Line" | "Column" | "Square" | "Wedge"
 export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle"
@@ -321,6 +321,7 @@ export type Balance = {
 		cavalryMinRunup: number,
 		impactKillHorse: { number },
 		impactBraced: number,
+		impactBracedWedge: number,
 		reactionAim: number,
 		shockMorale: number,
 		falterShort: number,

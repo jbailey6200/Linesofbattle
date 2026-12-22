@@ -217,12 +217,12 @@ local function footprintSlots(wanted: number?, open: number?): ({ [number]: any 
 	local mask = (id and controllers.SnapshotController.alive(id)) or Formations.fullMask(slots - Formations.BEARERS)
 	local name: any = if pose then SnapshotCodec.FORMATIONS[pose.formation] or "Line" else "Line"
 	local files = Formations.defaultFiles(name, slots - Formations.BEARERS)
-	if wanted and wanted > 0 then
+	if wanted and wanted > 0 and not Formations.fixedShape(name) then
 		name, files = "Line", wanted -- the width being dragged out (the same layout the Sim will use)
 	elseif name == "Line" and pose and (pose.files or 0) > 0 then
 		files = pose.files
 	end
-	local spread = if name == "Square" then 1 else (open or (pose and pose.spacing) or 1)
+	local spread = if Formations.fixedShape(name) then 1 else (open or (pose and pose.spacing) or 1)
 	local horse = entry ~= nil and (entry :: any).role == "Cavalry" -- horses stand a length apart
 	local layout = Formations.layout(name, files, mask, nil, spread, if horse then Formations.CAVALRY_RANKS else nil)
 	local half = 0

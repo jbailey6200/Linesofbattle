@@ -180,7 +180,7 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			-- back toward the nearest enemy (Jeremy Dec 21, like Bannerlord). AI orders don't set it.
 			r.facingKept = true
 		end
-		if order.files and r.formation ~= "Square" and r.formingTo == nil then
+		if order.files and not Formations.fixedShape(r.formation) and r.formingTo == nil then
 			-- The dragged-out width: a line of that many files (2 = a column of twos), taken up on
 			-- the move rather than as a standing 6 s change (Jeremy Dec 21).
 			r.formation = "Line"
@@ -188,7 +188,7 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			r.ranks = math.ceil(math.max(r.strength, 1) / order.files) -- the depth to keep as men fall
 			r.autoColumn = false
 		end
-		if order.spacing and r.formation ~= "Square" then
+		if order.spacing and not Formations.fixedShape(r.formation) then
 			-- Open order from the drag's wheel (item 10); it stays until the next drag.
 			r.spacing = math.clamp(order.spacing, 1, Formations.MAX_SPACING)
 		end
@@ -269,7 +269,7 @@ function Orders.formationSeconds(from: string, to: string): number
 	elseif from == "Square" then
 		return 5
 	end
-	return 6 -- Line <-> Column
+	return 6 -- Line <-> Column, Line <-> Wedge
 end
 
 -- Finishes a formation change whose time is up (tick step 1).

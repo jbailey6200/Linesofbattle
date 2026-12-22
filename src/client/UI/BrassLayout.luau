@@ -123,7 +123,7 @@ end
 BrassLayout.FORMATION = {
 	Line = { formation = "Square", icon = "square" },
 	Light = { formation = "Square", icon = "square" },
-	Cavalry = { formation = "Column", icon = "column" },
+	Cavalry = { formation = "Wedge", icon = "wedge" },
 } :: { [string]: { formation: string, icon: string } }
 
 function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any): { Item }

@@ -103,6 +103,26 @@ return function(t: TestKit.Kit)
 			t.expect(back).toBeGreaterThan(4)
 		end)
 
+		t.it("a wedge forces its way into a steady line better, and keeps its shape through a move", function()
+			local BrawlSim = require("../src/shared/Sim/BrawlSim")
+			local function chance(formation: string): number
+				local s = battle({ cavalryAt(0), lineAt(90, math.pi, { strength = 40 }) })
+				local horse, foot = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
+				horse.formation = formation
+				foot.braced = true
+				horse.charge = { runup = 60 }
+				return BrawlSim.impactChance(s, horse, foot, true)
+			end
+			t.expect(chance("Wedge")).toBeGreaterThan(chance("Line") * 1.2)
+			local s = battle({ cavalryAt(0) })
+			Battle.order(s, 1, { kind = "Formation", formation = "Wedge" })
+			run(s, 70)
+			t.expect((Battle.regiment(s, 1) :: any).formation).toBe("Wedge")
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 60, facing = 0, files = 12 })
+			run(s, 80)
+			t.expect((Battle.regiment(s, 1) :: any).formation).toBe("Wedge")
+		end)
+
 		t.it("shoulders men on foot aside: no horse ends up on top of a man or another horse", function()
 			local s = goIn(math.pi, 5, 10)
 			local ps: { any } = {}

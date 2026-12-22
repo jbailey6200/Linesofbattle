@@ -231,7 +231,7 @@ function RegimentView.relayout(
 	spacing: number?
 )
 	local strength = view.slots - Formations.BEARERS
-	local name: Formations.FormationName = if formation == "Column" or formation == "Square"
+	local name: Formations.FormationName = if formation == "Column" or Formations.fixedShape(formation)
 		then formation :: any
 		else "Line"
 	local widthChanged = ((files or 0) ~= view.files or (spacing or 1) ~= view.spacing) and view.drawn[1] ~= nil
@@ -248,13 +248,17 @@ function RegimentView.relayout(
 	view.files = files or 0
 	view.spacing = spacing or 1
 	-- The width the server sends (gaps closed); a square lays itself out from the living.
-	files = if name ~= "Square" and files and files > 0 then files else Formations.defaultFiles(name, strength)
+	files = if not Formations.fixedShape(name)
+			and files
+			and files > 0
+		then files
+		else Formations.defaultFiles(name, strength)
 	local layout = Formations.layout(
 		name,
 		files,
 		mask,
 		nil,
-		if name == "Square" then 1 else view.spacing,
+		if Formations.fixedShape(name) then 1 else view.spacing,
 		if view.horses then Formations.CAVALRY_RANKS else nil
 	)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)

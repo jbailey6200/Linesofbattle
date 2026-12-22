@@ -83,6 +83,11 @@ return function(t: TestKit.Kit)
 			local s = state()
 			local _, why = OrderRules.toSim({ kind = "Move", x = 3250, z = 1600, arg = 0 }, ctx(s))
 			t.expect(why).toBe("outOfBounds")
+			local c = ctx(s)
+			c.edge = 480
+			local kept = OrderRules.toSim(wire("Move", 100, -800), c)
+			t.expect(kept.x).toBe(100)
+			t.expect(kept.z).toBe(-480) -- past the end of the ground: to its edge
 			local grid = Grid.new(20, 20, 10, -100, -100)
 			local i, j = Grid.cellAt(grid, 5, 5)
 			Grid.setCell(grid, i :: number, j :: number, "river")
@@ -119,6 +124,10 @@ return function(t: TestKit.Kit)
 			t.expect((OrderRules.toSim(wire("Formation", 0, 0, sq), ctx(s)) :: any).formation).toBe("Square")
 			local _, why = OrderRules.toSim(wire("Formation", 0, 0, sq), ctx(s, 4))
 			t.expect(why).toBe("badEnum")
+			t.expect(
+				(OrderRules.toSim(wire("Formation", 0, 0, OrderRules.formationArg("Wedge")), ctx(s, 4)) :: any).formation
+			)
+				.toBe("Wedge") -- horse only (Jeremy Dec 22)
 			_, why = OrderRules.toSim(wire("Formation", 0, 0, OrderRules.formationArg("Wedge")), ctx(s))
 			t.expect(why).toBe("badEnum")
 			_, why = OrderRules.toSim(wire("Formation", 0, 0, 200), ctx(s))

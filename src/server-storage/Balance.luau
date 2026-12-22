@@ -256,6 +256,7 @@ local Balance = {
 		-- higher; a steady line in its ranks facing them takes less.
 		impactKillHorse = { 0.42, 0.48, 0.54, 0.6, 0.66 },
 		impactBraced = 0.7,
+		impactBracedWedge = 0.95, -- ... by horse in a wedge
 		impactMinRun = 15, -- studs run before contact to get it
 		impactWindow = 3,
 		impactDefenderShare = 0.55, -- defenders surging to meet it deal this share of theirs (charge v a fresh loaded line 46%, 200 seeds)
