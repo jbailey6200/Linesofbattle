@@ -123,6 +123,9 @@ local function smokeEmitter(parent: Instance, rate: number): ParticleEmitter
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Color = ColorSequence.new(Color3.fromRGB(225, 225, 220))
+	-- Drawn a little toward the camera, so muskets and gear poking into the bank don't show
+	-- through it as grey shapes (draw order, not thinner smoke).
+	e.ZOffset = 3
 	e.Parent = parent
 	return e
 end
@@ -190,6 +193,7 @@ local function build()
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		puff.Color = ColorSequence.new(Color3.fromRGB(236, 236, 232))
+		puff.ZOffset = 3 -- in front of the musket it comes out of (see smokeEmitter)
 		puff.Parent = p
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Enabled = false
@@ -340,8 +344,10 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	-- The sim's cloud: 15 ahead, line-wide, 20 deep, for its full life.
 	local cloud = clouds[nextCloud]
 	nextCloud = nextCloud % MAX_CLOUDS + 1
-	cloud.part.Size = Vector3.new(math.max(width, 2), 4, CLOUD_DEPTH)
-	cloud.part.CFrame = front * CFrame.new(0, 1, -CLOUD_AHEAD)
+	-- Down to the grass: a bank that started knee high left the far men's legs showing beneath it
+	-- as grey shapes.
+	cloud.part.Size = Vector3.new(math.max(width, 2), 6, CLOUD_DEPTH)
+	cloud.part.CFrame = front * CFrame.new(0, -0.5, -CLOUD_AHEAD)
 	cloud.smoke.Rate = 2 * particleScale() * math.max(width, 10) / 50
 	cloud.smoke.Enabled = true
 	cloud.endsAt = clock + CLOUD_LIFE
