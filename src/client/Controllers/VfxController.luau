@@ -13,7 +13,11 @@
 ]]
 
 local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 
 local VfxController = {}
 
@@ -61,6 +65,17 @@ type Ball = {
 }
 local balls: { Ball } = {}
 local nextBall = 1
+
+-- Rolling volley (Jeremy Dec 21): a volley starts at two or three men and spreads along the line in
+-- about a second; each shot has its own flash, a warm glow at the men's feet, a few sparks and a puff
+-- that joins the bank of smoke along the front, drifting sideways and thinning over several seconds.
+local SHOT_POOL = 48
+local RIPPLE = 1.0 -- seconds for a volley to run along the line
+type Shot = { part: Part, flash: ParticleEmitter, puff: ParticleEmitter, sparks: ParticleEmitter, light: PointLight }
+local shots: { Shot } = {}
+local nextShot = 1
+type Pending = { at: number, pos: Vector3, facing: number, sound: boolean }
+local pending: { Pending } = {}
 
 local folder: Folder? = nil
 local clouds: { Cloud } = {}
@@ -135,6 +150,62 @@ local function build()
 		local p = anchoredPart("SmokeCloud")
 		table.insert(clouds, { part = p, smoke = smokeEmitter(p, 3), endsAt = 0 })
 	end
+	for _ = 1, SHOT_POOL do
+		local p = anchoredPart("Shot")
+		p.Size = Vector3.new(1, 1, 1)
+		local flash = Instance.new("ParticleEmitter")
+		flash.Texture = FLASH_TEXTURE
+		flash.Enabled = false
+		flash.Lifetime = NumberRange.new(0.06, 0.12)
+		flash.Speed = NumberRange.new(4, 8)
+		flash.SpreadAngle = Vector2.new(12, 12)
+		flash.EmissionDirection = Enum.NormalId.Front
+		flash.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 0.4) })
+		flash.LightEmission = 1
+		flash.Color = ColorSequence.new(Color3.fromRGB(255, 214, 140))
+		flash.Parent = p
+		local puff = Instance.new("ParticleEmitter")
+		puff.Texture = SMOKE_TEXTURE
+		puff.Enabled = false
+		puff.EmissionDirection = Enum.NormalId.Front
+		puff.Lifetime = NumberRange.new(6, 9)
+		puff.Speed = NumberRange.new(5, 9)
+		puff.Drag = 1.6 -- shoots forward, then hangs
+		puff.SpreadAngle = Vector2.new(18, 10)
+		puff.Acceleration = Vector3.new(0.6, 0.25, 0.2) -- a light wind drifts the bank sideways
+		puff.RotSpeed = NumberRange.new(-12, 12)
+		puff.Rotation = NumberRange.new(0, 360)
+		puff.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 2.5),
+			NumberSequenceKeypoint.new(0.2, 6),
+			NumberSequenceKeypoint.new(1, 11),
+		})
+		puff.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.5, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		puff.Color = ColorSequence.new(Color3.fromRGB(236, 236, 232))
+		puff.Parent = p
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Enabled = false
+		sparks.EmissionDirection = Enum.NormalId.Front
+		sparks.Lifetime = NumberRange.new(0.2, 0.45)
+		sparks.Speed = NumberRange.new(10, 18)
+		sparks.SpreadAngle = Vector2.new(25, 25)
+		sparks.Acceleration = Vector3.new(0, -30, 0)
+		sparks.Size = NumberSequence.new(0.12)
+		sparks.LightEmission = 1
+		sparks.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90))
+		sparks.Parent = p
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 170, 90)
+		light.Range = 10
+		light.Brightness = 0
+		light.Shadows = false
+		light.Parent = p
+		table.insert(shots, { part = p, flash = flash, puff = puff, sparks = sparks, light = light })
+	end
 	local bp = anchoredPart("VolleyBurst")
 	local flash = Instance.new("ParticleEmitter")
 	flash.Texture = FLASH_TEXTURE
@@ -175,28 +246,62 @@ local function play(set: SoundSet, at: Vector3)
 	s:Play()
 end
 
+-- One musket going off at `pos`, muzzle toward `facing`.
+local function fireShot(pos: Vector3, facing: number)
+	local s = shots[nextShot]
+	nextShot = nextShot % SHOT_POOL + 1
+	s.part.CFrame = CFrame.lookAt(pos, pos + Vector3.new(math.sin(facing), 0, math.cos(facing)))
+	local scale = particleScale()
+	s.flash:Emit(2)
+	s.sparks:Emit(math.ceil(4 * scale))
+	s.puff:Emit(math.ceil(2 * scale))
+	s.light.Brightness = 3
+	task.delay(0.09, function()
+		s.light.Brightness = 0
+	end)
+end
+
 -- A volley from a line whose front center is (x, z), facing `facing`, `width` studs wide.
 function VfxController.volley(x: number, z: number, facing: number, width: number, files: number)
 	if burst == nil then
 		return
 	end
 	local fx, fz = math.sin(facing), math.cos(facing)
-	local front = CFrame.lookAt(Vector3.new(x, 3.5, z), Vector3.new(x + fx, 3.5, z + fz))
-	local scale = particleScale()
-	burst.part.Size = Vector3.new(math.max(width, 2), 1, 1)
-	burst.part.CFrame = front * CFrame.new(0, 0, -2.5)
-	burst.flash:Emit(math.ceil(files * scale))
-	burst.smoke:Emit(math.ceil(math.min(files * 2, 60) * scale))
+	local rx, rz = math.cos(facing), -math.sin(facing)
+	local y0 = HillField.height(x, z)
+	local front = CFrame.lookAt(Vector3.new(x, y0 + 3.5, z), Vector3.new(x + fx, y0 + 3.5, z + fz))
+	-- The ripple: fire starts at two or three men and runs outward along the line in about a second.
+	local half = math.max(width, 2) / 2
+	local starts = { (math.random() - 0.5) * width, (math.random() - 0.5) * width }
+	if width > 40 then
+		table.insert(starts, (math.random() - 0.5) * width)
+	end
+	local count = math.clamp(math.ceil(files * 0.8), 1, 36)
+	local soundsLeft = 4
+	for n = 1, count do
+		local off = -half + (n - 0.5) * (width / count) + (math.random() - 0.5) * 1.2
+		local nearest = math.huge
+		for _, s in starts do
+			nearest = math.min(nearest, math.abs(off - s))
+		end
+		local delay = nearest / half * RIPPLE * 0.7 + math.random() * 0.25
+		local px, pz = x + rx * off + fx * 1.2, z + rz * off + fz * 1.2
+		local pos = Vector3.new(px, HillField.height(px, pz) + 4.2, pz)
+		local sound = soundsLeft > 0 and (n % math.max(1, count // 4) == 0)
+		if sound then
+			soundsLeft -= 1
+		end
+		table.insert(pending, { at = clock + delay, pos = pos, facing = facing, sound = sound })
+	end
 
 	-- The sim's cloud: 15 ahead, line-wide, 20 deep, for its full life.
 	local cloud = clouds[nextCloud]
 	nextCloud = nextCloud % MAX_CLOUDS + 1
 	cloud.part.Size = Vector3.new(math.max(width, 2), 4, CLOUD_DEPTH)
 	cloud.part.CFrame = front * CFrame.new(0, 1, -CLOUD_AHEAD)
-	cloud.smoke.Rate = 3 * scale * math.max(width, 10) / 50
+	cloud.smoke.Rate = 2 * particleScale() * math.max(width, 10) / 50
 	cloud.smoke.Enabled = true
 	cloud.endsAt = clock + CLOUD_LIFE
-	play(VOLLEY_SOUNDS, front.Position)
 end
 
 -- A gun or howitzer fired from (gx, gz) at (tx, tz).
@@ -282,6 +387,21 @@ end
 function VfxController.update(dt: number)
 	clock += dt
 	stepBalls(dt)
+	-- The rolling volley's shots whose moment has come.
+	local i = 1
+	while i <= #pending do
+		local p = pending[i]
+		if clock >= p.at then
+			fireShot(p.pos, p.facing)
+			if p.sound then
+				play(VOLLEY_SOUNDS, p.pos)
+			end
+			pending[i] = pending[#pending]
+			pending[#pending] = nil
+		else
+			i += 1
+		end
+	end
 	for _, c in clouds do
 		if c.smoke.Enabled and clock >= c.endsAt then
 			c.smoke.Enabled = false

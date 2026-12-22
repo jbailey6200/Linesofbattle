@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local OfficerRules = require(ReplicatedStorage.Shared.Net.OfficerRules)
 
 local OfficerService = {}
@@ -175,7 +176,8 @@ end
 
 local function commandCFrame(r: any, officer: Officer): CFrame
 	local x, z, facing = OfficerRules.commandPoint(r)
-	local pos = Vector3.new(x, ROOT_UP + officer.hipHeight, z)
+	-- Stand on the drawn ground (HillField), a little above it so he never starts inside the hill.
+	local pos = Vector3.new(x, HillField.height(x, z) + ROOT_UP + officer.hipHeight + 1, z)
 	return CFrame.lookAt(pos, pos + Vector3.new(math.sin(facing), 0, math.cos(facing)))
 end
 

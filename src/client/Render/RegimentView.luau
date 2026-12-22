@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local Poses = require(script.Parent.Poses)
 local Ragdoll = require(script.Parent.Ragdoll)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
@@ -41,7 +42,20 @@ export type View = {
 	easeStart: number,
 	formation: string,
 	nextUpdate: number,
+	drawn: { CFrame? }, -- where each man was last drawn (each follows his spot at his own pace)
+	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
+	lastNow: number,
 }
+
+-- Per-man variety, the same on every client: how quickly he follows his spot, and a small lean and
+-- offset in how he stands, so the line isn't one rigid block.
+local function quirk(slot: number): (number, number, number)
+	local a = math.sin(slot * 12.9898) * 43758.5453
+	local u = a - math.floor(a)
+	local b = math.sin(slot * 78.233) * 12345.678
+	local v = b - math.floor(b)
+	return 2.6 + u * 2.4, (v - 0.5) * math.rad(7), (u - 0.5) * 0.3
+end
 
 function RegimentView.new(id: number, side: number, slots: number): View
 	local look = SoldierFactory.sideLook(side)
@@ -72,6 +86,9 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		easeStart = -math.huge,
 		formation = "Line",
 		nextUpdate = 0,
+		drawn = {},
+		dieAt = {},
+		lastNow = 0,
 	}
 	RegimentView.relayout(view, "Line", view.mask, 0)
 	view.from = table.clone(view.to)
@@ -103,7 +120,7 @@ local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: 
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
 	local wx, wz = x + rx * lx - fx * lz, z + rz * lx - fz * lz
-	local pos = Vector3.new(wx, y, wz)
+	local pos = Vector3.new(wx, y + HillField.height(wx, wz), wz) -- stand on the drawn ground
 	return CFrame.lookAt(pos, pos + Vector3.new(fx, 0, fz))
 end
 
@@ -128,12 +145,22 @@ function RegimentView.update(
 ): (number, number)
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
+	local dt = math.clamp(now - view.lastNow, 0, 0.5)
+	view.lastNow = now
 	local moved = 0
 	for i = 1, view.slots do
 		local rig = view.rigs[i]
 		local local2 = view.from[i]:Lerp(view.to[i], alpha)
-		local cf = slotCFrame(x, z, facing, local2.X, local2.Y, TORSO_Y)
+		local follow, lean, offset = quirk(i)
+		local cf = slotCFrame(x, z, facing, local2.X + offset, local2.Y, TORSO_Y) * CFrame.Angles(0, lean, 0)
 		if view.mask[i] then
+			-- Each man walks to his spot at his own pace (a turn ripples down the line instead of the
+			-- block rotating as one); a big jump (a new battle, a long hitch) snaps.
+			local prev = view.drawn[i]
+			if prev and (prev.Position - cf.Position).Magnitude < 25 then
+				cf = prev:Lerp(cf, 1 - math.exp(-follow * dt))
+			end
+			view.drawn[i] = cf
 			if view.fallen[i] then
 				view.fallen[i] = false -- back from the dead (a refill or a corrected mask)
 				if view.ragdolled[i] then
@@ -145,6 +172,10 @@ function RegimentView.update(
 			table.insert(parts, rig.root)
 			table.insert(cframes, cf)
 			moved += 1
+			for k, hinge in rig.flagJoints do
+				-- The flag waves: each segment swings a little after the one before it.
+				hinge.Transform = CFrame.Angles(0, math.sin(now * 2.3 - k * 0.9 + i) * (0.18 + 0.1 * k), 0)
+			end
 			if pose ~= nil and nearLeft > 0 then
 				nearLeft -= 1
 				local a = Poses.sample(pose, poseTime or now, i, span)
@@ -158,9 +189,21 @@ function RegimentView.update(
 				end
 			end
 		elseif not view.fallen[i] and not view.pending[i] then
-			view.fallen[i] = true
-			table.insert(parts, rig.root)
-			table.insert(cframes, cf * FALL)
+			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
+			local at = view.dieAt[i]
+			if at == nil then
+				at = now + ((follow - 2.6) / 2.4) * 0.9
+				view.dieAt[i] = at
+			end
+			if now >= at then
+				view.fallen[i] = true
+				view.dieAt[i] = nil
+				table.insert(parts, rig.root)
+				table.insert(cframes, (view.drawn[i] or cf) * FALL)
+			else
+				table.insert(parts, rig.root)
+				table.insert(cframes, view.drawn[i] or cf)
+			end
 			moved += 1
 		end
 	end

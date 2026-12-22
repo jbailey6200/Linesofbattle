@@ -23,7 +23,7 @@ local SoldierFactory = {}
 	renderer will limit it to near soldiers once the phone numbers are in; for now every rig wears it.
 ]]
 SoldierFactory.DETAIL = true
-local SIDE_HATS = { "hat_tricorne", "hat_shako_stovepipe" }
+local SIDE_HATS = { "hat_shako_stovepipe", "hat_shako_stovepipe" } -- line infantry: shakos (Jeremy Dec 21)
 local BEARER_HAT = "hat_bicorne_athwart"
 -- Coat cuts from the uniform packs (docs/asset-intake-results.md). Until the customizer (9B) picks
 -- one per regiment, each side wears its own cut so the two read apart at a glance.
@@ -36,6 +36,7 @@ export type Rig = {
 	root: BasePart,
 	parts: { BasePart },
 	joints: { Motor6D }, -- right shoulder, left shoulder, right hip, left hip, musket grip
+	flagJoints: { Motor6D }, -- a bearer's flag cloth, in segments the renderer waves
 }
 
 local BATCH = 100
@@ -172,6 +173,16 @@ local function build(): Rig
 	table.insert(joints, grip)
 	musket.Parent = model
 	table.insert(parts, musket)
+	-- A fixed bayonet past the muzzle (the -Z end: the hand holds it 1.2 studs toward +Z).
+	local bayonet = newPart("Bayonet", Vector3.new(0.08, 0.08, 1.5))
+	bayonet.Color = Color3.fromRGB(190, 194, 200)
+	bayonet.Material = Enum.Material.Metal
+	local fix = Instance.new("Weld")
+	fix.Part0, fix.Part1 = musket, bayonet
+	fix.C0 = CFrame.new(0, 0.12, -2.25 - 0.7)
+	fix.Parent = bayonet
+	bayonet.Parent = model
+	table.insert(parts, bayonet)
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R6
@@ -189,7 +200,7 @@ local function build(): Rig
 	Instance.new("Shirt").Parent = model
 	Instance.new("Pants").Parent = model
 	model.PrimaryPart = root
-	return { model = model, root = root, parts = parts, joints = joints }
+	return { model = model, root = root, parts = parts, joints = joints, flagJoints = {} }
 end
 
 -- The default look for a side until the customizer (9B) sends real looks.
@@ -288,6 +299,43 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 	end
 end
 
+-- A bearer's flag: a tall pole at his right shoulder and a large cloth in three hinged segments in
+-- the side's colour with a pale stripe (waved by RegimentView). Lives in Detail, so a re-dress clears it.
+local function attachFlag(rig: Rig, look: Look)
+	table.clear(rig.flagJoints)
+	local holder = rig.model:FindFirstChild("Detail")
+	local torso = rig.model:FindFirstChild("Torso") :: BasePart?
+	if holder == nil or torso == nil then
+		return
+	end
+	local pole = newPart("FlagPole", Vector3.new(0.25, 13, 0.25))
+	pole.Color = Color3.fromRGB(70, 52, 36)
+	pole.Parent = holder
+	weld(torso, pole, CFrame.new(1.25, 3.5, -0.2), CFrame.identity)
+	local finial = newPart("FlagFinial", Vector3.new(0.5, 0.7, 0.5))
+	finial.Color = Color3.fromRGB(212, 178, 92)
+	finial.Material = Enum.Material.Metal
+	finial.Parent = holder
+	weld(pole, finial, CFrame.new(0, 6.85, 0), CFrame.identity)
+	local prev: BasePart = pole
+	local prevOffset = CFrame.new(0, 4.6, 0)
+	local segment = 1.9
+	for k = 1, 3 do
+		local cloth = newPart("FlagCloth", Vector3.new(segment, 3.6, 0.08))
+		cloth.Color = if k == 2 then look.coat:Lerp(Color3.new(1, 1, 1), 0.75) else look.coat
+		cloth.Material = Enum.Material.Fabric
+		cloth.Parent = holder
+		local hinge = Instance.new("Motor6D")
+		hinge.Name = `FlagHinge{k}`
+		hinge.Part0, hinge.Part1 = prev, cloth
+		hinge.C0 = prevOffset
+		hinge.C1 = CFrame.new(-segment / 2, 0, 0)
+		hinge.Parent = cloth
+		table.insert(rig.flagJoints, hinge)
+		prev, prevOffset = cloth, CFrame.new(segment / 2, 0, 0)
+	end
+end
+
 function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?)
 	local skin = SKINS[(slot - 1) % #SKINS + 1]
 	for _, p in rig.parts do
@@ -307,6 +355,11 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 			if bearer then BEARER_HAT else SIDE_HATS[side or 1] or SIDE_HATS[1],
 			SIDE_COATS[side or 1] or SIDE_COATS[1]
 		)
+	end
+	if bearer then
+		attachFlag(rig, look)
+	else
+		table.clear(rig.flagJoints)
 	end
 end
 
