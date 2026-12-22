@@ -196,6 +196,7 @@ local function plate(parent: Instance, spec: any, size: number, onPress: (string
 	end
 	if not isPhone() and spec.key ~= "" then
 		local key = label(holder, spec.key, TITLE, 15, C.Pipeclay)
+		key.Name = "Key"
 		key.BackgroundTransparency = 0
 		key.BackgroundColor3 = C.Lacquer
 		key.AnchorPoint = Vector2.new(0.5, 0)
@@ -562,6 +563,10 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 				pl.button.Size = UDim2.fromOffset(size, size)
 				pl.name.TextSize = 12
 				pl.name.Size = UDim2.new(1, 16, 0, PhoneLayout.LABEL)
+				local key = holder:FindFirstChild("Key") :: GuiObject?
+				if key then
+					key.Visible = false -- no keyboard on a phone
+				end
 			end
 		end
 		place(cardFrame, l.card, 300, 112)
@@ -595,6 +600,10 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 			pl.button.Size = UDim2.fromOffset(plateSize, plateSize * 1.08)
 			pl.name.TextSize = 18
 			pl.name.Size = UDim2.new(1, 8, 0, 18)
+			local key = (pl.button.Parent :: Frame):FindFirstChild("Key") :: GuiObject?
+			if key then
+				key.Visible = true
+			end
 		end
 		hintLabel.TextSize = 18
 		for _, f in devFrames do
@@ -610,11 +619,14 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 			local w, h = string.match(override, "^(%d+)x(%d+)$")
 			if w and h then
 				screen.Size = UDim2.fromOffset(tonumber(w) :: number, tonumber(h) :: number)
+				screen.BackgroundTransparency = 0.85 -- the previewed screen's edge shows
+				screen.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 				applyPhone(tonumber(w) :: number, tonumber(h) :: number)
 				return
 			end
 		end
 		screen.Size = UDim2.fromScale(1, 1)
+		screen.BackgroundTransparency = 1
 		if isPhone() then
 			local size = gui.AbsoluteSize
 			applyPhone(size.X, size.Y)

@@ -1,0 +1,1669 @@
+{
+ "note": "One red line soldier as spawned in play (block R15 body, SoldierFactory.SCALE 1), read over MCP on 2026-12-22 from build 2221f54. CFrames are 12 numbers (x y z R00 R01 R02 R10 R11 R12 R20 R21 R22), relative to HumanoidRootPart unless said. Pose state when read: standing, musket at the shoulder (right arm raised 34 degrees by the shouldered pose). Rest pose: set every Motor6D.Transform to identity.",
+ "scale": 1,
+ "howPosesAreApplied": "R15 men: legs and body come from Roblox's own idle/walk/run AnimationTracks (ids 913402848 walk, 913376220 run; standing men play none and stand at rest). The musket arms are written over them: SoldierFactory.pose sets each posed man's arm pose, and a RunService.PreSimulation handler (applyArms) writes Motor6D.Transform on RightShoulder, LeftShoulder, Musket Grip and the elbows after the Animator. Only men inside the near band are posed every frame (budget: 300 on PC, 120 on phones); mid-distance men are updated at 10 Hz. Keyframes as plain Luau tables of joint rotations (and positions) at 30 fps, played by writing Motor6D.Transform from Poses, will work with this renderer with no upload. Cost: about 15 joints per posed man; at 80 v 80 (164 men, all near) that is about 2,500 Transform writes a frame, well under a millisecond. Interpolating between 30 fps keys on the client is fine.",
+ "bodyParts": [
+  {
+   "cframe": [
+    0,
+    -0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LowerTorso",
+   "size": [
+    2,
+    0.4001,
+    1
+   ]
+  },
+  {
+   "cframe": [
+    -1.5,
+    -0.2241,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LeftLowerArm",
+   "size": [
+    0.9,
+    1.0519,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "HumanoidRootPart",
+   "size": [
+    2,
+    2,
+    1
+   ]
+  },
+  {
+   "cframe": [
+    1.5,
+    -0.0517,
+    -0.5573,
+    1,
+    0,
+    0,
+    0,
+    0.8253,
+    -0.5646,
+    0,
+    0.5646,
+    0.8253
+   ],
+   "name": "RightLowerArm",
+   "size": [
+    0.9,
+    1.0519,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    -1.5,
+    0.3687,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LeftUpperArm",
+   "size": [
+    0.9,
+    1.1687,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    0.5,
+    -2.85,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "RightFoot",
+   "size": [
+    0.9,
+    0.3,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    -1.5,
+    -0.85,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LeftHand",
+   "size": [
+    1,
+    0.3001,
+    1
+   ]
+  },
+  {
+   "cframe": [
+    0.5,
+    -1.4208,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "RightUpperLeg",
+   "size": [
+    0.9,
+    1.2166,
+    0.8999
+   ]
+  },
+  {
+   "cframe": [
+    1.5,
+    0.4375,
+    -0.2227,
+    1,
+    0,
+    0,
+    0,
+    0.8253,
+    -0.5646,
+    0,
+    0.5646,
+    0.8253
+   ],
+   "name": "RightUpperArm",
+   "size": [
+    0.9,
+    1.1687,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    -0.5,
+    -2.85,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LeftFoot",
+   "size": [
+    0.9,
+    0.3,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    1.5,
+    -0.5683,
+    -0.9108,
+    1,
+    0,
+    0,
+    0,
+    0.8253,
+    -0.5646,
+    0,
+    0.5646,
+    0.8253
+   ],
+   "name": "RightHand",
+   "size": [
+    1,
+    0.3001,
+    1
+   ]
+  },
+  {
+   "cframe": [
+    0,
+    0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "UpperTorso",
+   "size": [
+    1.9,
+    1.6,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    -0.5,
+    -2.2009,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LeftLowerLeg",
+   "size": [
+    0.9,
+    1.1931,
+    0.9
+   ]
+  },
+  {
+   "cframe": [
+    -0.5,
+    -1.4208,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "LeftUpperLeg",
+   "size": [
+    0.9,
+    1.2166,
+    0.8999
+   ]
+  },
+  {
+   "cframe": [
+    0,
+    1.586,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "Head",
+   "size": [
+    1.1962,
+    1.2029,
+    1.1979
+   ]
+  },
+  {
+   "cframe": [
+    0.5,
+    -2.2009,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "RightLowerLeg",
+   "size": [
+    0.9,
+    1.1931,
+    0.9
+   ]
+  }
+ ],
+ "motors": [
+  {
+   "part1": "LowerTorso",
+   "name": "Root",
+   "part0": "HumanoidRootPart",
+   "c0": [
+    0,
+    -1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    -0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "LeftLowerArm",
+   "name": "LeftElbow",
+   "part0": "LeftUpperArm",
+   "c0": [
+    0.0005,
+    -0.3341,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0.0005,
+    0.2587,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "RightLowerArm",
+   "name": "RightElbow",
+   "part0": "RightUpperArm",
+   "c0": [
+    0,
+    -0.3342,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.2586,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "LeftUpperArm",
+   "name": "LeftShoulder",
+   "part0": "UpperTorso",
+   "c0": [
+    -1,
+    0.563,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0.5,
+    0.3943,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "RightFoot",
+   "name": "RightAnkle",
+   "part0": "RightLowerLeg",
+   "c0": [
+    0,
+    -0.5472,
+    0.0001,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.1019,
+    0.0001,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "LeftHand",
+   "name": "LeftWrist",
+   "part0": "LeftLowerArm",
+   "c0": [
+    0.0005,
+    -0.5009,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0.0005,
+    0.125,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "RightUpperLeg",
+   "name": "RightHip",
+   "part0": "LowerTorso",
+   "c0": [
+    0.5,
+    -0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.4208,
+    -0.0001,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "RightUpperArm",
+   "name": "RightShoulder",
+   "part0": "UpperTorso",
+   "c0": [
+    1,
+    0.563,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    -0.5,
+    0.3943,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "LeftFoot",
+   "name": "LeftAnkle",
+   "part0": "LeftLowerLeg",
+   "c0": [
+    0,
+    -0.5472,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.1019,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "RightHand",
+   "name": "RightWrist",
+   "part0": "RightLowerArm",
+   "c0": [
+    0,
+    -0.5009,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.125,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "Musket",
+   "name": "Musket Grip",
+   "part0": "RightHand",
+   "c0": [
+    0,
+    0,
+    0,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    -1,
+    0
+   ],
+   "c1": [
+    -0.3234,
+    0.1384,
+    1.4963,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "UpperTorso",
+   "name": "Waist",
+   "part0": "LowerTorso",
+   "c0": [
+    0,
+    0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    -0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "LeftLowerLeg",
+   "name": "LeftKnee",
+   "part0": "LeftUpperLeg",
+   "c0": [
+    0,
+    -0.4011,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.379,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "LeftUpperLeg",
+   "name": "LeftHip",
+   "part0": "LowerTorso",
+   "c0": [
+    -0.5,
+    -0.2,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.4208,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "Head",
+   "name": "Neck",
+   "part0": "UpperTorso",
+   "c0": [
+    0,
+    0.8,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    -0.586,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "part1": "RightLowerLeg",
+   "name": "RightKnee",
+   "part0": "RightUpperLeg",
+   "c0": [
+    0,
+    -0.4009,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c1": [
+    0,
+    0.3792,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "musket": {
+  "rootCFrame": [
+   1.1766,
+   0.5885,
+   0.0483,
+   -1,
+   0,
+   0,
+   0,
+   0.5646,
+   -0.8253,
+   0,
+   -0.8253,
+   -0.5646
+  ],
+  "grip": {
+   "part0": "RightHand",
+   "part1": "Musket",
+   "c1": [
+    -0.3234,
+    0.1384,
+    1.4963,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "c0": [
+    0,
+    0,
+    0,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    -1,
+    0
+   ]
+  },
+  "root": "Musket",
+  "parts": [
+   {
+    "mesh": "rbxassetid://5924276055",
+    "cframe": [
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ],
+    "name": "Musket",
+    "size": [
+     0.6971,
+     0.2128,
+     6.1642
+    ]
+   }
+  ],
+  "note": "The musket is three parts under the soldier model: Musket (stock, the root, mesh rbxassetid://5924276055), MusketMetal (barrel and lock) and Bayonet, welded to Musket. Points below are in the Musket root's own space (studs); the barrel runs along the root's -Z (muzzle) to +Z (butt).",
+  "partsRelativeToHRP": [
+   {
+    "cframe": [
+     1.1776,
+     0.7869,
+     0.144,
+     -1,
+     0,
+     0,
+     0,
+     0.5646,
+     -0.8253,
+     0,
+     -0.8253,
+     -0.5646
+    ],
+    "name": "MusketMetal",
+    "size": [
+     0.7177,
+     0.3307,
+     6.6419
+    ]
+   },
+   {
+    "cframe": [
+     1.1766,
+     0.5885,
+     0.0483,
+     -1,
+     0,
+     0,
+     0,
+     0.5646,
+     -0.8253,
+     0,
+     -0.8253,
+     -0.5646
+    ],
+    "name": "Musket",
+    "size": [
+     0.6971,
+     0.2128,
+     6.1642
+    ]
+   },
+   {
+    "cframe": [
+     1.4767,
+     3.9053,
+     2.3884,
+     -1,
+     0,
+     0,
+     0,
+     0.5646,
+     -0.8253,
+     0,
+     -0.8253,
+     -0.5646
+    ],
+    "name": "Bayonet",
+    "size": [
+     0.08,
+     0.08,
+     1.5
+    ]
+   }
+  ],
+  "partsRelativeToRoot": {
+   "Musket": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "MusketMetal": "see partsRelativeToHRP (welded to Musket)",
+   "Bayonet": "see partsRelativeToHRP (welded to Musket)"
+  },
+  "muzzleDirection": [
+   0,
+   0,
+   -1
+  ],
+  "points": {
+   "_accuracy": "triggerGrip and butt/muzzle come from the grip joint and the part sizes; foreEnd, pan and ramrod are placed by eye on the mesh (about \u00b10.2 stud)",
+   "triggerGrip": [
+    -0.3234,
+    0.1384,
+    1.4963
+   ],
+   "foreEndGrip": [
+    0,
+    0.05,
+    -1.2
+   ],
+   "butt": [
+    0,
+    0,
+    3.08
+   ],
+   "muzzle": [
+    0,
+    0.1,
+    -3.08
+   ],
+   "bayonetTip": [
+    -0.3,
+    -0.06,
+    -4.8
+   ],
+   "panLock": [
+    0.25,
+    0.12,
+    1.0
+   ],
+   "ramrodTop": [
+    0,
+    -0.12,
+    -3.0
+   ],
+   "ramrodBottom": [
+    0,
+    -0.12,
+    1.0
+   ]
+  }
+ },
+ "gear": [
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    -0.0264,
+    1.2442,
+    0.7239,
+    1,
+    0,
+    0,
+    0,
+    0.9971,
+    -0.0757,
+    0,
+    0.0757,
+    0.9971
+   ],
+   "name": "MeshPart",
+   "size": [
+    2.0399,
+    0.6695,
+    0.6374
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0237,
+    0.2677,
+    0.7993,
+    1,
+    0,
+    0,
+    0,
+    0.9971,
+    -0.0757,
+    0,
+    0.0757,
+    0.9971
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.6477,
+    1.548,
+    0.6971
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    -0.0036,
+    0.5137,
+    0.8009,
+    1,
+    0,
+    0,
+    0,
+    0.9971,
+    -0.0757,
+    0,
+    0.0757,
+    0.9971
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.1402,
+    1.9485,
+    0.7619
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0237,
+    0.2212,
+    0.7594,
+    1,
+    0,
+    0,
+    0,
+    0.9971,
+    -0.0757,
+    0,
+    0.0757,
+    0.9971
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.5927,
+    2.3597,
+    0.6616
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    -0.0036,
+    0.6961,
+    1.0454,
+    1,
+    0,
+    0,
+    0,
+    0.9971,
+    -0.0757,
+    0,
+    0.0757,
+    0.9971
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.1546,
+    1.2358,
+    0.2157
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.7338,
+    0.6615,
+    -0.0112,
+    -1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "name": "Strap",
+   "size": [
+    0.6327,
+    0.815,
+    1.1369
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    -0.7322,
+    0.6432,
+    -0.0109,
+    -1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "name": "Strap",
+   "size": [
+    0.5743,
+    0.7806,
+    1.1228
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.5363,
+    -0.7613,
+    0.6376,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    -1,
+    0,
+    0
+   ],
+   "name": "Tornister bag",
+   "size": [
+    0.3734,
+    0.638,
+    0.9697
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    -0.0625,
+    0.1009,
+    -0.0234,
+    -1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "name": "Strap",
+   "size": [
+    2.0293,
+    1.9082,
+    1.1942
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0505,
+    0.0983,
+    -0.0085,
+    -1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "name": "Strap",
+   "size": [
+    1.9934,
+    1.9183,
+    1.1172
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0023,
+    1.0218,
+    -0.0045,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.26,
+    0.3612,
+    1.2299
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0023,
+    0.0017,
+    -0.0045,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    2.02,
+    2.03,
+    1.04
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0023,
+    -0.5256,
+    -0.0212,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.8955,
+    0.9577,
+    0.9677
+   ]
+  },
+  {
+   "on": "UpperTorso",
+   "cframe": [
+    0.0023,
+    0.1703,
+    -0.5323,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.6294,
+    1.568,
+    0.03
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.5719,
+    4.6869,
+    0.1832,
+    -1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "name": "Plume",
+   "size": [
+    0.5844,
+    1.0368,
+    0.6481
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.5827,
+    3.9043,
+    0.1484,
+    -1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    -1
+   ],
+   "name": "Plume",
+   "size": [
+    0.7341,
+    1.564,
+    0.7455
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.0135,
+    1.0618,
+    -0.7056,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    0.74,
+    0.3816,
+    0.1898
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.0909,
+    2.4585,
+    0.0675,
+    1,
+    0,
+    0,
+    0,
+    0.9993,
+    -0.0362,
+    0,
+    0.0362,
+    0.9993
+   ],
+   "name": "Chords",
+   "size": [
+    1.6665,
+    1.2682,
+    1.6124
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.0053,
+    2.5725,
+    0.1074,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.4531,
+    1.4429,
+    1.6731
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    0.0038,
+    2.7091,
+    -0.6161,
+    1,
+    0,
+    0,
+    0,
+    0.9993,
+    -0.0362,
+    0,
+    0.0362,
+    0.9993
+   ],
+   "name": "Plate",
+   "size": [
+    0.68,
+    0.7614,
+    0.158
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.0057,
+    1.6374,
+    -0.2533,
+    1,
+    0,
+    0,
+    0,
+    0.9646,
+    -0.2638,
+    0,
+    0.2638,
+    0.9646
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.3476,
+    1.2112,
+    0.6899
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.0053,
+    2.5951,
+    -0.0606,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "MeshPart",
+   "size": [
+    1.4531,
+    1.4903,
+    2.0077
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    -0.0013,
+    1.8969,
+    0.0018,
+    1,
+    0,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    1,
+    0
+   ],
+   "name": "Buzz",
+   "size": [
+    1.22,
+    1.22,
+    0.8925
+   ]
+  },
+  {
+   "on": "Head",
+   "cframe": [
+    0.015,
+    1.527,
+    -0.624,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "name": "Moustache",
+   "size": [
+    1,
+    1,
+    1
+   ]
+  }
+ ],
+ "gearNote": "Detail pieces welded to UpperTorso (pack, blanket roll, cartridge box 'Tornister bag', straps, coat) and Head (shako, plume, chords, plate, hair 'Buzz', moustache), as boxes relative to HumanoidRootPart, so hands and the musket don't clip them.",
+ "timings": {
+  "reloadSeconds": {
+   "musket": 20,
+   "rifle": 25,
+   "note": "Balance.weapons; Shaken x1.25, rain x1.15"
+  },
+  "posesSeconds": {
+   "makeReady": 1.0,
+   "present (aim)": 1.0,
+   "fire": 0.6,
+   "reload": "one period scaled to the reload time: bite 0-33%, ram 34-66%, return 67-100%",
+   "march cycle": 1.25,
+   "charge cycle": 0.7
+  },
+  "source": "src/client/Render/Poses.luau"
+ }
+}
