@@ -114,7 +114,9 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	local manRange = if m.longShot then weapon.maxRange else weapon.effectiveRange
 
 	-- Accuracy (aim, experience, Shaken) is in the ball's spread (Ballistics), not here.
-	local offense = m.offense or 1
+	-- The Aim stat also keeps balls from going high or low (Dec 22: against a wide line a ball off to
+	-- the side mostly finds the next man, so the spread alone left Aim nearly worthless).
+	local offense = (m.offense or 1) * (shooter.stats.aim or 1)
 	-- Only what the geometry doesn't already say: a skirmish screen and horses.
 	local takenKey = if target.role == "Cavalry" then "Cavalry" else target.formation
 	local taken = balance.volley.formationTaken[takenKey] or 1

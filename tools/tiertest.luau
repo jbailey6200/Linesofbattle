@@ -92,23 +92,35 @@ local function rateFixed(a: Side, b: Side, setup: ((any) -> ())?): number
 	return wins / (SEEDS * 2)
 end
 
-local function show(name: string, r: number)
-	if ONLY == nil or ONLY == "tactics" or string.find(name, ONLY, 1, true) then
-		print(string.format("%-46s %5.1f%%", name, r * 100))
+local function wanted(name: string): boolean
+	return ONLY == nil or ONLY == "tactics" or ONLY == "tier" or string.find(name, ONLY, 1, true) ~= nil
+end
+
+-- Runs the matchup only when it is to be shown (an `only` filter skips the rest).
+local function show(name: string, r: number | () -> number)
+	if wanted(name) then
+		local v = if type(r) == "function" then r() else r
+		print(string.format("%-46s %5.1f%%", name, v * 100))
 	end
 end
 
 print(`tiertest: 40 v 40 at 80 studs, {SEEDS} seeds x2 (sides swapped); win rate of the first named`)
 if ONLY ~= "tactics" then
-	show("tier 1 v tier 1", rate({ tier = 1 }, { tier = 1 }))
+	show("tier 1 v tier 1", function(): number
+		return rate({ tier = 1 }, { tier = 1 })
+	end)
 	for t = 2, 5 do
-		show(`tier {t} v tier 1`, rate({ tier = t }, { tier = 1 }))
+		show(`tier {t} v tier 1`, function(): number
+			return rate({ tier = t }, { tier = 1 })
+		end)
 	end
 	for _, stat in { "Aim", "Reload", "Discipline", "Stamina", "Bayonet" } do
 		if ONLY == "tier" then
 			break
 		end
-		show(`only {stat} 5 v tier 1`, rate({ tier = 1, tiers = { [stat] = 5 } }, { tier = 1 }))
+		show(`only {stat} 5 v tier 1`, function(): number
+			return rate({ tier = 1, tiers = { [stat] = 5 } }, { tier = 1 })
+		end)
 	end
 end
 
