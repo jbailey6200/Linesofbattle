@@ -49,6 +49,21 @@ function HillField.height(x: number, z: number): number
 	return hill + roll * (0.35 + 0.65 * flat)
 end
 
+-- Each side's camps (Jeremy Dec 22: a few a side, far enough from the fighting that nobody is shot
+-- as he forms up): where a wiped-out regiment comes back. Side 1 in the south, side 2 in the north.
+HillField.CAMPS = table.freeze({
+	table.freeze({
+		{ x = 0, z = -420, facing = 0 },
+		{ x = -260, z = -400, facing = 0 },
+		{ x = 260, z = -400, facing = 0 },
+	}),
+	table.freeze({
+		{ x = 0, z = 420, facing = math.pi },
+		{ x = 260, z = 400, facing = math.pi },
+		{ x = -260, z = 400, facing = math.pi },
+	}),
+})
+
 -- Bare earth patches (worn ground) and the track, as a 0..1 share at (x, z).
 function HillField.dirt(x: number, z: number): number
 	local road = math.abs(x - 40 * math.sin(z / 160) - 150) < 7 -- a track running north-south

@@ -47,7 +47,8 @@ function MatchRules.outcome(state: BattleState, watch: Watch): Outcome?
 	end
 	local down: { boolean } = {}
 	for side = 1, 2 do
-		if canFight(state, side) then
+		-- With camps a wiped-out side comes back: only losses and the clock end the battle.
+		if state.camps or canFight(state, side) then
 			watch.downSince[side] = nil
 		elseif watch.downSince[side] == nil then
 			watch.downSince[side] = state.time
@@ -66,11 +67,7 @@ end
 
 -- Soldiers each side has lost (for the Results screen).
 function MatchRules.losses(state: BattleState): { number }
-	local lost = { 0, 0 }
-	for _, r in state.regiments do
-		lost[r.side] += r.startingStrength - r.strength
-	end
-	return lost
+	return { state.lost[1], state.lost[2] }
 end
 
 return MatchRules

@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 
 local MatchService = {}
@@ -214,7 +215,17 @@ function MatchService.start()
 			-- Tickets for the HUD's top bar (twice a second).
 			Workspace:SetAttribute("Tickets1", state.tickets[1])
 			Workspace:SetAttribute("Tickets2", state.tickets[2])
-			Workspace:SetAttribute("TicketsFull", state.balance.tickets)
+			Workspace:SetAttribute("TicketsFull", state.ticketsFull)
+			-- When each wiped-out regiment is back (server time), for its player's banner.
+			for _, r in state.regiments do
+				local back = Respawn.backAt(state, r)
+				local key = `RegimentBack{r.id}`
+				if back == nil then
+					Workspace:SetAttribute(key, nil)
+				elseif Workspace:GetAttribute(key) == nil then
+					Workspace:SetAttribute(key, now() + back - state.time)
+				end
+			end
 		end
 		if matchState == "Battle" and outcome == nil then
 			local o = MatchRules.outcome(state, watch)

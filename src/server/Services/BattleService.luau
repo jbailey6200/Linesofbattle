@@ -49,6 +49,16 @@ function BattleService.applyOrder(regimentId: number, order: any)
 	end
 end
 
+-- Standard mode's loss limit: LIVES times the larger side's soldiers.
+local LIVES = 5
+local function lossLimit(regiments: { Spec }): number
+	local men = { 0, 0 }
+	for _, r in regiments do
+		men[r.side] += r.strength
+	end
+	return LIVES * math.max(men[1], men[2])
+end
+
 -- Starts a battle with these regiments. Stops any running one first.
 function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	BattleService.stopBattle()
@@ -78,6 +88,8 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		grid = grid,
 		obstacles = HillField.obstacles(), -- men walk round the trees (item 11)
 		statTiers = StatTiers, -- stat x tier (Jeremy Dec 22)
+		tickets = lossLimit(regiments),
+		camps = HillField.CAMPS :: any, -- Standard mode: the wiped out come back (Respawn)
 	})
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)

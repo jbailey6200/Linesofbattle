@@ -72,6 +72,7 @@ export type Regiment = {
 	fightingSince: number?, -- in melee since, while locked (falling back needs 3 s)
 	heldOrder: any?, -- the last order given while locked, given when the lock ends
 	disorderedUntil: number, -- 7B.9
+	goneAt: number?, -- wiped out at (battle time), waiting to come back (Respawn)
 	braced: boolean, -- for the label ("BRACED")
 	autoCountercharge: boolean,
 	waypoints: { MoveOrder }, -- appended moves (7B.18), at most 3
@@ -102,6 +103,9 @@ export type Regiment = {
 	cadence: { [string]: number }, -- "<kind>:<attackerId>" -> time of the last morale event
 	recentFire: { { from: number, dirX: number, dirZ: number, at: number } }, -- for crossfire
 }
+
+-- Where a wiped-out regiment comes back (Respawn): one spot and the way it faces.
+export type Camp = { x: number, z: number, facing: number }
 
 export type Event =
 	{
@@ -146,6 +150,9 @@ export type BattleState = {
 	rng: any, -- Rng (typed in Rng.luau; kept loose here to avoid a require cycle)
 	regiments: { Regiment },
 	tickets: { number },
+	ticketsFull: number, -- what each side started with (Standard mode: the loss limit)
+	lost: { number }, -- soldiers each side has lost so far (colours not counted)
+	camps: { { Camp } }?, -- per side; nil: a wiped-out regiment stays gone
 	orders: { { regimentId: number, kind: string, order: any } },
 	events: { Event },
 	balance: Balance,

@@ -1,0 +1,111 @@
+--!strict
+--[[
+	Respawn (Jeremy Dec 22, Standard mode): a regiment is out of the battle only when every man of it
+	is down, and SECONDS later it comes back whole at one of its side's camps. No regiment is
+	refilled before that; its commander may pull it back whenever he likes. Losses are what counts
+	(Battle takes each death off the side's tickets, the Standard mode's loss limit).
+	Off unless the battle is given camps (tests, the tutorial and the tools fight to the end).
+]]
+
+local RegimentSim = require("./RegimentSim")
+local SimTypes = require("./SimTypes")
+
+type Regiment = SimTypes.Regiment
+type BattleState = SimTypes.BattleState
+
+local Respawn = {}
+
+Respawn.SECONDS = 20
+Respawn.CAMP_ROOM = 70 -- studs: a camp with one of its own standing this near is taken last
+
+-- When a regiment comes back (battle time), or nil if it isn't down.
+function Respawn.backAt(state: BattleState, r: Regiment): number?
+	local gone = r.goneAt
+	return if gone and state.camps then gone + Respawn.SECONDS else nil
+end
+
+-- The camp of this side farthest from every enemy, one with room before one without.
+function Respawn.camp(state: BattleState, r: Regiment): SimTypes.Camp?
+	local camps = state.camps and state.camps[r.side]
+	local best: SimTypes.Camp? = nil
+	local bestScore = -math.huge
+	for _, camp in camps or {} do
+		local score = 1e6
+		for _, o in state.regiments do
+			if o ~= r and RegimentSim.isAlive(o) then
+				local d = RegimentSim.distance(camp.x, camp.z, o.x, o.z)
+				if o.side ~= r.side then
+					score = math.min(score, d)
+				elseif d < Respawn.CAMP_ROOM then
+					score -= 1e4
+				end
+			end
+		end
+		if score > bestScore then
+			best, bestScore = camp, score
+		end
+	end
+	return best
+end
+
+-- Nobody goes on aiming at, or hunting, a regiment that is gone (it comes back far away).
+local function forget(state: BattleState, id: number)
+	for _, o in state.regiments do
+		if o.targetId == id then
+			o.targetId = nil
+		end
+		if o.assignedTargetId == id then
+			o.assignedTargetId = nil
+		end
+	end
+end
+
+local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp)
+	local fresh = RegimentSim.new({
+		id = r.id,
+		side = r.side,
+		role = r.role,
+		weapon = r.weapon,
+		gunType = r.gunType,
+		guns = #r.gunReload,
+		strength = r.startingStrength,
+		x = camp.x,
+		z = camp.z,
+		facing = camp.facing,
+	}, state.balance.morale.start)
+	fresh.stats = r.stats -- its tiers stay what they were at the battle's start
+	fresh.autoCountercharge = r.autoCountercharge
+	-- The same table: everyone who holds this regiment keeps holding it.
+	table.clear(r :: any)
+	for k, v in fresh :: any do
+		(r :: any)[k] = v
+	end
+	for i = #state.orders, 1, -1 do
+		if state.orders[i].regimentId == r.id then
+			table.remove(state.orders, i) -- orders given to the dead
+		end
+	end
+	table.insert(state.events, { kind = "Respawn", regiment = r.id } :: any)
+end
+
+-- Every tick: note the regiments wiped out, bring back those whose time has come.
+function Respawn.step(state: BattleState)
+	if state.camps == nil then
+		return
+	end
+	for _, r in state.regiments do
+		if r.goneAt == nil then
+			if not RegimentSim.isAlive(r) then
+				r.goneAt = state.time
+				forget(state, r.id)
+			end
+		elseif state.time >= (r.goneAt :: number) + Respawn.SECONDS then
+			local camp = Respawn.camp(state, r)
+			if camp then
+				comeBack(state, r, camp)
+			end
+		end
+	end
+end
+
+return Respawn

@@ -382,7 +382,7 @@ function RegimentView.update(
 			-- hitch) puts him there at once.
 			local st = view.loco[i]
 			local at = spot.Position
-			if st == nil or math.abs(st.x - at.X) + math.abs(st.z - at.Z) > 150 then
+			if st == nil or view.fallen[i] or math.abs(st.x - at.X) + math.abs(st.z - at.Z) > 150 then
 				st = Locomotion.new(at.X, at.Z, facing + lean, view.horses ~= nil)
 				view.loco[i] = st
 			end

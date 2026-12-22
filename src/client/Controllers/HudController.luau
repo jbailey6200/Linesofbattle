@@ -404,6 +404,9 @@ function HudController.update()
 			end
 		end
 	end
+	-- My regiment is wiped out: when it comes back (the server sets the moment).
+	local backAt = if type(own) == "number" then Workspace:GetAttribute(`RegimentBack{own}`) else nil
+	local backIn = if type(backAt) == "number" then backAt - Workspace:GetServerTimeNow() else nil
 	local view = Banner.view({
 		state = if type(state) == "string" then state else nil,
 		secondsLeft = if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0,
@@ -416,10 +419,11 @@ function HudController.update()
 		},
 		lasted = Workspace:GetAttribute("MatchSeconds") :: number?,
 		ready = player:GetAttribute("Ready") == true,
+		backIn = backIn,
 	}, Strings)
-	-- In battle the belt's top bar (tickets and clock) replaces the banner.
+	-- In battle the belt's top bar (tickets and clock) replaces the banner, except while my regiment is down.
 	local inBattle = state == "Battle"
-	b.frame.Visible = state ~= nil and not inBattle
+	b.frame.Visible = state ~= nil and (not inBattle or (backIn ~= nil and backIn > 0))
 	if belt then
 		BeltHud.top(
 			belt,

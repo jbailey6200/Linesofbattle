@@ -19,6 +19,7 @@ export type Input = {
 	losses: { number }, -- by side
 	lasted: number?, -- seconds
 	ready: boolean,
+	backIn: number?, -- seconds until my wiped-out regiment is back
 }
 
 export type View = { title: string, lines: { string }, showReady: boolean, readyText: string }
@@ -63,6 +64,14 @@ function Banner.view(i: Input, strings: any): View
 		end
 		table.insert(lines, fmt(m.NextBattleIn, { time = clock }))
 		return { title = title, lines = lines, showReady = false, readyText = "" }
+	end
+	if i.backIn and i.backIn > 0 then
+		return {
+			title = fmt(m.RegimentDown, { time = Banner.clock(i.backIn) }),
+			lines = {},
+			showReady = false,
+			readyText = "",
+		}
 	end
 	return { title = fmt(m.BattleTime, { time = clock }), lines = {}, showReady = false, readyText = "" }
 end

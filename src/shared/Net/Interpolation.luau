@@ -29,6 +29,8 @@ function Interpolation.clockOffset(offset: number?, localNow: number, serverTime
 	return offset + (sample - offset) * Interpolation.CLOCK_FOLLOW
 end
 
+local JUMP = 60 -- studs between two snapshots: more is a new place, not a walk (Respawn)
+
 export type Pose = {
 	x: number,
 	z: number,
@@ -98,6 +100,9 @@ function Interpolation.sample(history: { SnapshotCodec.Snapshot }, renderTime: n
 		local bs = byId(b)
 		for _, ra in a.regiments do
 			local rb = bs[ra.id] or ra
+			if math.abs(rb.x - ra.x) + math.abs(rb.z - ra.z) > JUMP then
+				ra = rb -- it came back at its camp: no sliding across the field
+			end
 			out[ra.id] =
 				pose(rb, ra.x + (rb.x - ra.x) * t, ra.z + (rb.z - ra.z) * t, lerpAngle(ra.facing, rb.facing, t))
 		end
@@ -117,7 +122,7 @@ function Interpolation.sample(history: { SnapshotCodec.Snapshot }, renderTime: n
 	local span = if n >= 2 then newest.serverTime - history[n - 1].serverTime else 0
 	for _, r in newest.regiments do
 		local p = prev[r.id]
-		if p and span > 0 then
+		if p and span > 0 and math.abs(r.x - p.x) + math.abs(r.z - p.z) <= JUMP then
 			local vx, vz = (r.x - p.x) / span, (r.z - p.z) / span
 			out[r.id] = pose(r, r.x + vx * ahead, r.z + vz * ahead, r.facing)
 		else

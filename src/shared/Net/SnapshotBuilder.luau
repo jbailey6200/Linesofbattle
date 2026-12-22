@@ -102,8 +102,8 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 		battleId = opts.battleId,
 		tick = state.tick,
 		serverTime = state.time,
-		tickets1 = state.tickets[1] / balance.tickets * 255,
-		tickets2 = state.tickets[2] / balance.tickets * 255,
+		tickets1 = state.tickets[1] / state.ticketsFull * 255,
+		tickets2 = state.tickets[2] / state.ticketsFull * 255,
 		regiments = regiments,
 		masks = if keyframe then masks else nil,
 	}

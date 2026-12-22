@@ -7,7 +7,7 @@
 	Tick order:
 	  1 orders (one of each kind per regiment per tick)   2 AI (hook, every 1 s; AIPlanner later)
 	  3 movement   4 contact (Melee, later)   5 volleys   6 artillery   7 melee (later)
-	  8 morale and states   9 tickets (objectives later)   10 respawn (later)   11 events
+	  8 morale and states   9 tickets (objectives later)   10 respawn (Respawn)   11 events
 ]]
 
 local Artillery = require("./Artillery")
@@ -23,6 +23,7 @@ local Steer = require("./Steer")
 local Orders = require("./Orders")
 local RegimentSim = require("./RegimentSim")
 local Routing = require("./Routing")
+local Respawn = require("./Respawn")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
 local Smoke = require("./Smoke")
@@ -43,6 +44,8 @@ export type Config = {
 	weather: Smoke.Weather?,
 	spawns: { [number]: { x: number, z: number } }?,
 	ai: ((state: BattleState) -> ())?,
+	tickets: number?, -- each side's tickets (default: Balance.tickets)
+	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
 }
 
 export type Order = Orders.Order
@@ -55,13 +58,17 @@ function Battle.new(config: Config): BattleState
 	table.sort(regiments, function(a: Regiment, b: Regiment): boolean
 		return a.id < b.id
 	end)
+	local full = config.tickets or config.balance.tickets
 	local state: BattleState = {
 		time = 0,
 		tick = 0,
 		seed = config.seed,
 		rng = Rng.new(config.seed),
 		regiments = regiments,
-		tickets = { config.balance.tickets, config.balance.tickets },
+		tickets = { full, full },
+		ticketsFull = full,
+		lost = { 0, 0 },
+		camps = config.camps,
 		orders = {},
 		events = {},
 		balance = config.balance,
@@ -104,6 +111,7 @@ local function applyHits(
 	dirZ: number
 ): number
 	local kills = 0
+	local before = target.strength
 	for _, slot in victims do
 		if RegimentSim.kill(target, slot) then
 			kills += 1
@@ -113,8 +121,11 @@ local function applyHits(
 		end
 	end
 	if not target.spentCounted then -- a spent regiment's men were already charged at half (7.6)
-		state.tickets[target.side] = math.max(0, state.tickets[target.side] - kills)
+		-- Standard mode counts soldiers, as the Results do: the two colour-bearers are free.
+		local cost = if state.camps then before - target.strength else kills
+		state.tickets[target.side] = math.max(0, state.tickets[target.side] - cost)
 	end
+	state.lost[target.side] += before - target.strength
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)
 	Morale.apply(target, amount, state.time)
@@ -292,6 +303,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	Artillery.step(state, dt, applyHits) -- 6
 	Melee.step(state, applyHits) -- 7
 	updateMorale(state, dt) -- 8
+	Respawn.step(state) -- 10
 	return state.events -- 9 tickets are charged as deaths happen; 11 events
 end
 

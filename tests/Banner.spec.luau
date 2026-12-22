@@ -60,7 +60,7 @@ return function(t: TestKit.Kit)
 				Strings
 			)
 			t.expect(loss.title).toBe(Strings.Match.Defeat)
-			t.expect(loss.lines[1]).toBe("Your side ran out of tickets")
+			t.expect(loss.lines[1]).toBe("Your side lost too many soldiers")
 			t.expect(loss.lines[2]).toBe("Losses: 9 of yours, 5 of theirs")
 			t.expect(Banner.view(input({ state = "Results", winner = 0, reason = "time" }), Strings).title)
 				.toBe(Strings.Match.Draw)
