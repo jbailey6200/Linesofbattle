@@ -159,6 +159,20 @@ return function(t: TestKit.Kit)
 			t.expect(mean).toBeLessThan(0.5)
 		end)
 
+		t.it("item 21: a man an officer walks into steps out of his way and back when he has gone", function()
+			local s = Battle.new({ seed = 1, balance = B, regiments = { line(1, 1, 0, 0, 0) }, obstacles = {} })
+			run(s, 2)
+			local r = s.regiments[1]
+			local man = (r.men :: any)[5]
+			local x0, z0 = man.x, man.z
+			s.steer.obstacles = { { x = x0, z = z0, r = 1.4 } } -- the officer stands on him
+			run(s, 20)
+			t.expect(Steer.blocked(s.steer, man.x, man.z)).toBe(false)
+			s.steer.obstacles = {} -- he walks on
+			run(s, 30)
+			t.expect(RegimentSim.distance(man.x, man.z, x0, z0)).toBeLessThan(0.05)
+		end)
+
 		t.it("is deterministic: the same battle gives the same men", function()
 			local function final(): string
 				local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 60, math.pi) })

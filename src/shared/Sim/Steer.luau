@@ -162,10 +162,12 @@ function Steer.step(
 	end
 	local ox, oz = s.x, s.z
 	local before = math.sqrt((gx - ox) ^ 2 + (gz - oz) ^ 2)
-	local speed = Locomotion.step(s, aimX, aimZ, facing, dt, cap, delay)
+	-- Already inside something (an officer walked into him): he just walks out to his free point.
+	local inside = Steer.blocked(w, ox, oz)
+	local speed = Locomotion.step(s, aimX, aimZ, facing, dt, cap, if inside then 0 else delay)
 	local mx, mz = s.x - ox, s.z - oz
 	local len = math.sqrt(mx * mx + mz * mz)
-	if len > 1e-6 then
+	if len > 1e-6 and not inside then
 		local ux, uz = mx / len, mz / len
 		if not free(w, s.x, s.z, ux, uz) then
 			-- Turn the step by the smallest free angle, toward the goal's side first.
