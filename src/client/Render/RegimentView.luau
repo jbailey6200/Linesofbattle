@@ -13,6 +13,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
+local FightPairs = require(script.Parent.Anim.FightPairs)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
 local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
@@ -386,7 +387,7 @@ function RegimentView.update(
 				nearLeft -= 1
 				-- His legs go by his own speed: standing while he waits or has arrived, marching
 				-- in step with the ground he covers while he walks (unless he is firing).
-				local busy = manPose == "present" or manPose == "fire" or manPose == "charge"
+				local busy = manPose == "present" or manPose == "fire" or manPose == "charge" or manPose == "melee"
 				if not busy then
 					if Locomotion.gait(speed) == "idle" then
 						if manPose == "march" then
@@ -427,7 +428,18 @@ function RegimentView.update(
 					local clipName, clipU = nil, 0
 					if AnimConfig.ENABLED and not bearer and (cf.Position - camPos).Magnitude <= AnimConfig.NEAR then
 						local marching = g ~= "idle"
-						if manPose == "present" or manPose == "makeReady" then
+						if manPose == "melee" then
+							-- Hand to hand (item 19): the front rank pairs off with the men facing it.
+							local front = local2.Y < Formations.RANK_SPACING * 0.5
+							clipName, clipU = FightPairs.clip(
+								view.side,
+								FightPairs.key(cf.Position.X, cf.Position.Z, facing),
+								front,
+								now
+							)
+						elseif manPose == "charge" then
+							clipName, clipU = "charge", (now + u * 0.3) % 0.62 / 0.62
+						elseif manPose == "present" or manPose == "makeReady" then
 							view.aimSince[i] = view.aimSince[i] or now
 							clipName, clipU = "aim", (now - view.aimSince[i]) / AnimConfig.AIM_SECONDS
 						elseif manPose == "fire" then

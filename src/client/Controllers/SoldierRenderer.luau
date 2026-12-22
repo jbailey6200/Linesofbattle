@@ -389,6 +389,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					v.firedAt = clock
 				end
 				local poseName = Poses.choose({
+					inMelee = bit32.btest(pose.flags, F.inMelee),
 					charging = bit32.btest(pose.flags, F.charging),
 					firedAgo = clock - v.firedAt,
 					reloadPhase = pose.reloadPhase or 255,

@@ -83,7 +83,9 @@ local POSES: { [string]: Pose } = {
 -- The musket joint's C0 holds the gun shouldered (muzzle up along the arm), so a rig that isn't
 -- posed (mid LOD) shoulders arms; the renderer sets Transform = CFrame.Angles(m, 0, 0).
 
-Poses.NAMES = { "stand", "march", "makeReady", "present", "fire", "reload", "charge" }
+POSES.melee = POSES.charge -- hand to hand: bayonets level (near men play the fight clips instead)
+
+Poses.NAMES = { "stand", "march", "makeReady", "present", "fire", "reload", "charge", "melee" }
 
 function Poses.period(name: string): number
 	local p = POSES[name]
@@ -139,11 +141,12 @@ function Poses.sample(name: string, t: number, slot: number, span: number?): Ang
 end
 
 --[[
-	Which pose a regiment's soldiers take, from its snapshot: charging, then firing (for 0.6 s after
+	Which pose a regiment's soldiers take, from its snapshot: in melee, charging, then firing (for 0.6 s after
 	a volley), then reloading, then marching, then present when holding fire loaded on a target,
 	then stand.
 ]]
 function Poses.choose(state: {
+	inMelee: boolean?,
 	charging: boolean,
 	firedAgo: number,
 	reloadPhase: number,
@@ -151,7 +154,9 @@ function Poses.choose(state: {
 	holdFire: boolean,
 	hasTarget: boolean,
 }): string
-	if state.charging then
+	if state.inMelee then
+		return "melee"
+	elseif state.charging then
 		return "charge"
 	elseif state.firedAgo < Poses.period("fire") then
 		return "fire"
