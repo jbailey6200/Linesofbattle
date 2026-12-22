@@ -222,6 +222,24 @@ return function(t: TestKit.Kit)
 			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
 		end)
 
+		t.it("stands and fires at a full line in front of it rather than charge it (Jeremy Dec 22)", function()
+			-- Two equal lines 80 studs apart: 90 s of volleys, and neither general orders a charge.
+			local state, ai = battle(
+				{ line(1, 1, 0, 0, 0, { strength = 40 }), line(2, 2, 0, 80, math.pi, { strength = 40 }) },
+				{ 1, 2 }
+			)
+			local charged = false
+			run(state, 90, function(s: any): boolean
+				for _, r in s.regiments do
+					charged = charged or r.charge ~= nil
+				end
+				local a, b = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
+				return charged or a.strength <= 0.4 * b.strength or b.strength <= 0.4 * a.strength
+			end)
+			t.expect(charged).toBe(false)
+			t.expect(ai[1] ~= nil).toBe(true)
+		end)
+
 		t.it(
 			"rides out with its horse at steady foot and charges the flank (Dec 22: it used to stand and wait)",
 			function()

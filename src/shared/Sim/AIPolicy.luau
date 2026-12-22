@@ -187,12 +187,15 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 					-- (Above standing and firing, EngageTarget's best is about 0.85 after its weight.)
 					if e.role == "Artillery" then
 						s = 1.1
-					elseif band ~= "Front" then
-						s = 1.05
+					elseif band ~= "Front" and gap <= c.aiFlankWithin then
+						s = 1.05 -- a flank or rear, close enough that it can't turn to meet it
 					elseif e.strength <= c.aiOutnumber * r.strength then
 						s = 1.0
-					elseif inReach and e.reload > c.aiUnloaded and gap <= c.infantryLock + 15 then
-						s = 0.95
+					end
+					-- (Until Dec 22 it also charged any line that had just fired close in: with a 20 s
+					-- reload that was nearly always, and musketry did under a fifth of the killing.)
+					if s > 0 and not inReach and c.aiCloseIn <= 0 then
+						s = 0
 					end
 					if s > bestScore then
 						best, bestScore = e, s
@@ -225,8 +228,8 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 				elseif shaken then
 					s = 0 -- never into a shaken line's volleys head-on
 				else
-					-- A line's front only while it can't answer: on the march, or a slow reload to go.
-					s = if e.marching or e.reload > ctx.balance.charge.aiUnloaded then 0.8 else 0
+					-- A line's front only while it can't answer: on the march.
+					s = if e.marching then 0.8 else 0
 				end
 				if s > bestScore then
 					best, bestScore = e, s

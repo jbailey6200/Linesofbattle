@@ -343,6 +343,7 @@ export type Balance = {
 		aiOutnumber: number,
 		aiUnloaded: number,
 		aiCloseIn: number,
+		aiFlankWithin: number,
 		cavalryMinRunup: number,
 		impactKillHorse: { number },
 		impactBraced: number,

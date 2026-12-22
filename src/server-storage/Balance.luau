@@ -228,9 +228,10 @@ local Balance = {
 		missDisorder = 4, -- a missed charge re-forms
 		rushSpeed = 6, -- a locked target's foot steps in to meet the charge
 		pullBackAfter = 3, -- seconds of fighting before a locked regiment may fall back
-		aiOutnumber = 0.75, -- the AI's foot charges a regiment this share of its strength or less
+		aiOutnumber = 0.4, -- the AI's foot charges a regiment this share of its strength or less (0.75 until Dec 22: one volley got there, and every fight became a rush)
 		aiUnloaded = 6, -- ... or one with this many seconds of reloading left, close in
-		aiCloseIn = 80, -- the AI marches up to this far beyond reach to charge
+		aiCloseIn = 0, -- the AI marches up to this far beyond reach to charge (80 until Dec 22)
+		aiFlankWithin = 50, -- ... or a flank or rear within this many studs (any distance until Dec 22)
 		cavalryMinRunup = 30,
 		reactionAim = 1.2, -- the target's point-blank reaction volley
 		shockMorale = 10, -- Steady charger arriving on a Shaken target
@@ -247,7 +248,7 @@ local Balance = {
 		pursuitMult = 2,
 		pursuitDisorder = 5,
 		contactDisorder = 3,
-		cooldown = 10, -- seconds from one charge's start to the next (not in the bible: D36)
+		cooldown = 30, -- (10 until Dec 22) seconds from one charge's start to the next (not in the bible: D36)
 		-- Impact (Jeremy Dec 22: "many should die if they get charged into first"): each charger who
 		-- reaches a man at a run in the first impactWindow seconds kills him with this chance, by
 		-- the charger's Bayonet tier (aimed at 15/19/23/27/32% of an equal 40-man regiment).

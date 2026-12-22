@@ -82,6 +82,9 @@ local function play(seed: number): any
 		leads = 0, -- how often the lead changed hands
 		curve = {} :: { any }, -- the points each minute
 		reached = {} :: { any }, -- per TARGETS: { when a side first had that many, which }
+		charges = {} :: { [string]: number }, -- Charge events by what (start, locked, missed, impact)
+		deaths = {} :: { [string]: number }, -- by cause
+		volleys = 0,
 		stuck = 0, -- regiment-seconds spent far from where it was sent, not marching nor fighting
 	}
 	local lead = 0
@@ -106,6 +109,11 @@ local function play(seed: number): any
 				if back[ev.regiment] and s.time - back[ev.regiment] < EARLY then
 					m.early += 1
 				end
+				m.deaths[ev.cause or "volley"] = (m.deaths[ev.cause or "volley"] or 0) + 1
+			elseif ev.kind == "Charge" then
+				m.charges[ev.what] = (m.charges[ev.what] or 0) + 1
+			elseif ev.kind == "Volley" then
+				m.volleys += 1
 			elseif ev.kind == "Banner" and ev.what == "up" then
 				m.raised += 1
 			end
@@ -257,6 +265,37 @@ print(
 		clock(lengths[math.ceil(n / 4)]),
 		clock(lengths[math.ceil(n * 3 / 4)]),
 		byTime
+	)
+)
+local ch, de, vol, secs = {} :: { [string]: number }, {} :: { [string]: number }, 0, 0
+for _, m in matches do
+	for k, v in m.charges do
+		ch[k] = (ch[k] or 0) + v
+	end
+	for k, v in m.deaths do
+		de[k] = (de[k] or 0) + v
+	end
+	vol += m.volleys
+	secs += m.seconds
+end
+local dead = (de.volley or 0) + (de.melee or 0) + (de.charge or 0)
+print(
+	string.format(
+		"charges a match: started %.1f (one every %.0f s), locked %.1f, missed %.1f; volleys %.0f a match (%.1f a charge)",
+		(ch.start or 0) / n,
+		secs / math.max(ch.start or 0, 1),
+		(ch.locked or 0) / n,
+		(ch.missed or 0) / n,
+		vol / n,
+		vol / math.max(ch.start or 0, 1)
+	)
+)
+print(
+	string.format(
+		"men killed by: musket fire %d%%, charge impact %d%%, hand to hand %d%%",
+		math.round(100 * (de.volley or 0) / math.max(dead, 1)),
+		math.round(100 * (de.charge or 0) / math.max(dead, 1)),
+		math.round(100 * (de.melee or 0) / math.max(dead, 1))
 	)
 )
 print(string.format("wins: south %d, north %d, draws %d", wins[1], wins[2], wins[0]))
