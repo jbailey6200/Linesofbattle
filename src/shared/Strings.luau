@@ -113,6 +113,8 @@ local Strings = {
 		Position = "Position",
 		RestTouch = "Tap to move, press Position to lay out a line",
 		PositionArmed = "Drag to lay out the line",
+		PositionArmedMouse = "Drag on the ground to lay out the line. This works without the button too.",
+		DragWheel = "Mouse wheel: closer or wider. Let go to send them.",
 		-- Item 10: open order. "Spacing", never "square": the hollow Square is a formation of its own.
 		Block = "{files} × {ranks}",
 		Spacing = "Spacing {n}×",
@@ -189,6 +191,7 @@ local Strings = {
 		FormSquare = "Form Square",
 		FormWedge = "Form Wedge",
 		FormColumn = "Form Column",
+		PositionTip = "Lay out where the line will stand.",
 		FollowTip = "Your men march after you.",
 		HaltTip = "Stop where they stand.",
 		FireTip = "Fire a volley now.",

@@ -31,6 +31,7 @@ local controllers: { [string]: any } = {}
 local NEAR, MID = 120, 1400 -- one regiment a side in this scene: no far blocks within sight
 local NEAR_EAGLE = 400 -- from the eagle view (~280 high) the men still walk, within the pose budget
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
+local OFF_SCREEN_INTERVAL = 0.7 -- seconds between moves of a regiment nobody is looking at
 -- Faction colours for the far band (until sides pick theirs, 9B.2).
 local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
@@ -526,7 +527,9 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			end
 			local camera0 = controllers.CameraController
 			local near = if camera0 and camera0.isOverhead() then NEAR_EAGLE else NEAR
-			local visible = onScreen or dist < near
+			-- Out of sight it is still moved now and then: a regiment left where it was last seen
+			-- stood there frozen when the camera came back to that spot (Dec 22, the horse).
+			local visible = onScreen or dist < near or clock >= v.nextUpdate + OFF_SCREEN_INTERVAL
 			local interval = if dist < near then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
 			local far = dist >= MID
 			if far ~= v.far then

@@ -574,19 +574,29 @@ local function run(intents: { InputMachine.Intent })
 				}
 			end
 			if intent.files then
+				if
+					savedZoom == nil
+					and not dialHold
+					and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+				then
+					hint((Strings.Belt :: any).DragWheel, 4) -- a drag without the button: what the wheel does
+				end
 				lockWheel(true) -- a line is being dragged out: the wheel sets its spacing, not the zoom
 			end
 		elseif intent.kind == "GhostClear" then
-			if not (dialHold and heldMove) then
+			-- A line held for Place stays on the grass, and the wheel still sets its spacing.
+			if not dialHold then
 				clearGhost()
+				lockWheel(false)
 			end
-			lockWheel(false)
 		elseif intent.kind == "Open" and intent.open then
 			local n = string.format("%.2f", intent.open):gsub("0+$", ""):gsub("%.$", "")
 			hint(Strings.format((Strings.Belt :: any).Spacing, { n = n }), 2)
 		elseif intent.kind == "Armed" then
-			setCatcher(intent.active == true)
-			hint(if intent.active then (Strings.Belt :: any).PositionArmed else nil)
+			local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			setCatcher(intent.active == true and touch)
+			local belt = Strings.Belt :: any
+			hint(if not intent.active then nil elseif touch then belt.PositionArmed else belt.PositionArmedMouse)
 		end
 	end
 	barKey = ""
@@ -600,6 +610,18 @@ local function chargeDistances(): (number, number)
 	local lock = Workspace:GetAttribute(if horse then "ChargeLockHorse" else "ChargeLockFoot")
 	return if type(reach) == "number" then reach else (if horse then 120 else 60),
 		if type(lock) == "number" then lock else (if horse then 45 else 30)
+end
+
+-- Out of the Position menu: nothing held, nothing on the grass.
+local function stopPlacing()
+	local m = machine
+	dialHold, heldMove, heldGhost = false, nil, nil
+	if m then
+		m.hold = false
+		run(InputMachine.togglePosition(m, false))
+	end
+	clearGhost()
+	lockWheel(false)
 end
 
 -- The enemy whose nearest man is closest to my front, and that gap (item 19: what the charge
@@ -637,19 +659,24 @@ local function press(id: string, arg: any?)
 		return
 	end
 	if id == "Position" then
-		run(InputMachine.togglePosition(m))
-		-- From the phone dial the laid-out line waits for Place.
-		dialHold = m.positionArmed and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		if m.positionArmed then
+			stopPlacing()
+			return
+		end
+		-- The laid-out line waits for Place, and can be drawn again until then.
 		heldMove, heldGhost = nil, nil
+		dialHold, m.hold = true, true
+		run(InputMachine.togglePosition(m, true))
+		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+			lockWheel(true) -- the wheel is Closer and Wider now
+		end
 		return
 	end
 	if string.sub(id, 1, 5) == "Dial:" then
 		local what = string.sub(id, 6)
 		if what == "Place" or what == "Cancel" then
 			local order = heldMove
-			dialHold, heldMove, heldGhost = false, nil, nil
-			clearGhost()
-			run(InputMachine.togglePosition(m, false))
+			stopPlacing()
 			if what == "Place" and order then
 				send(order)
 			end
@@ -850,7 +877,7 @@ local function onBegan(input: InputObject, processed: boolean)
 			pointer = nil
 		end
 		if m.positionArmed then
-			run(InputMachine.togglePosition(m, false))
+			stopPlacing()
 		end
 		return
 	end
@@ -871,7 +898,13 @@ end
 
 local function onChanged(input: InputObject, _processed: boolean)
 	local m = machine
-	if m == nil or pointer == nil then
+	if m == nil then
+		return
+	end
+	if pointer == nil then
+		if dialHold and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z ~= 0 then
+			press(if input.Position.Z > 0 then "Dial:Wider" else "Dial:Closer")
+		end
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseWheel then
@@ -979,6 +1012,18 @@ local function buildInputs()
 			press("Item", k)
 		end)
 	end
+	-- Position, and Enter to place the line (the wheel is Closer and Wider meanwhile).
+	bind("OrderPosition", { Enum.KeyCode.P }, function()
+		local view = InputController.view()
+		if view and (view.positionArmed or (view.canOrder and not view.locked)) then
+			press("Position")
+		end
+	end)
+	bind("OrderPlace", { Enum.KeyCode.Return }, function()
+		if dialHold then
+			press("Dial:Place")
+		end
+	end)
 	bind("OrderMoveToFocus", { Enum.KeyCode.ButtonA }, moveToFocus)
 end
 
@@ -990,7 +1035,9 @@ local function resetMachine()
 	end
 	following = false
 	holdFacing = false
+	dialHold, heldMove, heldGhost = false, nil, nil
 	clearGhost()
+	lockWheel(false)
 	setCatcher(false)
 	barKey = ""
 end
@@ -1073,11 +1120,11 @@ function InputController.start()
 	UserInputService.InputBegan:Connect(onBegan)
 	UserInputService.InputChanged:Connect(onChanged)
 	UserInputService.InputEnded:Connect(onEnded)
-	-- Switching away from touch mid-game (a keyboard plugged into a tablet): drop a lit Position.
+	-- Switching to a gamepad mid-game, which has no menu for it: drop a lit Position.
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		local m = machine
-		if m and m.positionArmed and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
-			run(InputMachine.togglePosition(m, false))
+		if m and m.positionArmed and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			stopPlacing()
 		end
 	end)
 end

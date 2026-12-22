@@ -217,6 +217,27 @@ return function(t: TestKit.Kit)
 			t.expect((out[1] :: any).kind).toBe("Camera")
 		end)
 
+		t.it("with hold it stays armed after a drag, so the line can be drawn again; the mouse too", function()
+			local m = InputMachine.new(1)
+			m.selected = 1
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5)
+			m.hold = true
+			InputMachine.togglePosition(m, true)
+			for k = 1, 2 do
+				local own = { kind = "own", regimentId = 1 } :: any
+				InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, own, k * 2, false)
+				t.expect(m.state).toBe("Placing")
+				InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
+				local out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, k * 2 + 1)
+				local orders = 0
+				for _, i in out do
+					orders += if (i :: any).kind == "Order" then 1 else 0
+				end
+				t.expect(orders).toBe(1)
+				t.expect(m.positionArmed).toBe(true)
+			end
+		end)
+
 		t.it("touch: a tap while armed places the line as it stands; Position again cancels mid-drag", function()
 			local m = InputMachine.new(1)
 			m.selected = 1

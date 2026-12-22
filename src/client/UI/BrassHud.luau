@@ -80,6 +80,8 @@ type Plate = {
 	name: TextLabel,
 	key: ImageLabel?,
 	keyText: TextLabel?,
+	keyW: number,
+	mouse: Frame?, -- the mouse picture, while the wheel does this plate
 	item: BrassLayout.Item?,
 	wait: TextLabel,
 }
@@ -202,6 +204,47 @@ local function showTip(h: Handles, p: Plate, r: Rect)
 	h.tip = holder
 end
 
+-- A mouse with its wheel, and an arrow the way it is rolled ("Up" or "Down" shows).
+local function wheelPicture(parent: GuiObject, r: Rect, plate: Rect): Frame
+	local m = Instance.new("Frame")
+	m.Name = "Wheel"
+	m.BackgroundTransparency = 1
+	m.ZIndex = 5
+	m.Visible = false
+	place(m, { x = r.x - plate.x, y = r.y - plate.y, w = r.w, h = r.h })
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.Size = UDim2.fromScale(1, 1)
+	body.BackgroundColor3 = Color3.fromHex("241C15")
+	body.BorderSizePixel = 0
+	body.ZIndex = 5
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = body
+	local rim = Instance.new("UIStroke")
+	rim.Color = Color3.fromHex("C08C4E")
+	rim.Thickness = math.max(1.5, r.w * 0.07)
+	rim.Parent = body
+	Icons.stroke(body, 0.5, 0.36, 0.2, 0.26, 0, CREAM)
+	body.Parent = m
+	for name, dir in { Up = -1, Down = 1 } :: { [string]: number } do
+		local arrow = Instance.new("Frame")
+		arrow.Name = name
+		arrow.BackgroundTransparency = 1
+		arrow.ZIndex = 6
+		-- Beside the mouse, clear of it, so it reads at a glance.
+		arrow.Position = UDim2.fromScale(1.12, 0.2)
+		arrow.Size = UDim2.fromScale(0.7, 0.6)
+		for _, side in { -1, 1 } do
+			Icons.stroke(arrow, 0.5 + side * 0.2, 0.5 + dir * 0.3, 0.6, 0.14, side * dir * -45, CREAM)
+		end
+		Icons.stroke(arrow, 0.5, 0.5, 0.16, 0.8, 0, CREAM)
+		arrow.Parent = m
+	end
+	m.Parent = parent
+	return m
+end
+
 local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 	local r = l.plates[k]
 	local b = Instance.new("ImageButton")
@@ -244,6 +287,8 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 		name = name,
 		key = nil,
 		keyText = nil,
+		keyW = if l.keys[k] then math.round(l.keys[k].w) else 0,
+		mouse = nil,
 		item = nil,
 		wait = wait,
 	}
@@ -254,6 +299,7 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 		local kt = text(key, "", { x = 0, y = 0, w = kr.w, h = kr.h }, 10.5 * l.unit)
 		kt.ZIndex = 6
 		plate.key, plate.keyText = key, kt
+		plate.mouse = wheelPicture(b, l.wheels[k], r)
 	end
 	b.Activated:Connect(function()
 		local it = plate.item
@@ -319,6 +365,20 @@ local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number)
 		p.key.ImageTransparency = fade
 		p.keyText.TextTransparency = fade
 		p.keyText.Text = it.key or ""
+		p.key.Visible = it.key ~= nil
+		-- "Enter" needs a wider tab than a letter.
+		local wide = if #(it.key or "") > 1 then 2.1 else 1
+		p.key.Size = UDim2.fromOffset(p.keyW * wide, p.key.Size.Y.Offset)
+		p.key.Position = UDim2.fromOffset(p.frame.Size.X.Offset / 2 - p.keyW * wide / 2, p.key.Position.Y.Offset)
+		p.keyText.Size = UDim2.fromScale(1, 1)
+	end
+	if p.mouse then
+		p.mouse.Visible = it.wheel ~= nil
+		for _, c in p.mouse:GetChildren() do
+			if c:IsA("GuiObject") and c.Name ~= "Body" then
+				c.Visible = c.Name == (if it.wheel == 1 then "Up" else "Down")
+			end
+		end
 	end
 end
 

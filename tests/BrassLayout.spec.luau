@@ -29,9 +29,9 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Brass HUD", function()
-		t.it("has the six orders, and Position first on touch", function()
+		t.it("has Position and the six orders, on PC and touch", function()
 			local pc = BrassLayout.items(view(), false, 1, Strings)
-			t.expect(ids(pc)).toBe("Follow Halt FireNow HoldFire Charge Formation")
+			t.expect(ids(pc)).toBe("Position Follow Halt FireNow HoldFire Charge Formation")
 			t.expect(ids(BrassLayout.items(view(), true, 1, Strings)))
 				.toBe("Position Follow Halt FireNow HoldFire Charge Formation")
 			t.expect(ids(BrassLayout.items(view({ positionArmed = true }), true, 1, Strings)))
@@ -44,7 +44,7 @@ return function(t: TestKit.Kit)
 
 		t.it("sets the formation plate by unit and offers the line again after", function()
 			local function formation(over: any): any
-				return BrassLayout.items(view(over), false, 1, Strings)[6]
+				return BrassLayout.items(view(over), false, 1, Strings)[7]
 			end
 			t.expect(formation({}).label).toBe("Form Square")
 			t.expect(formation({}).arg).toBe("Square")
@@ -54,9 +54,9 @@ return function(t: TestKit.Kit)
 
 		t.it("dims muskets for cavalry, Fire while loading, and everything while locked", function()
 			local horse = BrassLayout.items(view({ role = "Cavalry" }), false, 1, Strings)
-			t.expect(horse[3].dim and horse[4].dim).toBe(true)
-			t.expect(horse[5].dim).toBe(false)
-			t.expect(BrassLayout.items(view(), false, 0.4, Strings)[3].dim).toBe(true)
+			t.expect(horse[4].dim and horse[5].dim).toBe(true)
+			t.expect(horse[6].dim).toBe(false)
+			t.expect(BrassLayout.items(view(), false, 0.4, Strings)[4].dim).toBe(true)
 			for _, it in BrassLayout.items(view({ locked = true }), true, 1, Strings) do
 				t.expect(it.dim).toBe(true)
 			end
@@ -97,8 +97,17 @@ return function(t: TestKit.Kit)
 				check(s[1], s[2], true, 4)
 			end
 			for _, s in SCREENS do
-				check(s[1], s[2], false, 6)
+				check(s[1], s[2], false, 7)
+				check(s[1], s[2], false, 4)
 			end
+		end)
+
+		t.it("shows the mouse wheel over Closer and Wider while a line is laid out", function()
+			local list = BrassLayout.items(view({ positionArmed = true }), false, 1, Strings)
+			t.expect(list[2].wheel).toBe(-1)
+			t.expect(list[3].wheel).toBe(1)
+			t.expect(list[1].key).toBe("P")
+			t.expect(list[4].key).toBe("Enter")
 		end)
 
 		t.it("puts north up and east right on the map, and holds the far ones on the rim", function()

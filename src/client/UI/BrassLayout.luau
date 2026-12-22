@@ -1,9 +1,10 @@
 --!strict
 --[[
 	BrassLayout: the brass HUD (Jeremy's UI concept, Dec 22) as numbers and words, tested in Lune.
-	- Six order plates in a row, bottom centre: Follow Z, Halt X, Fire F, Hold Fire H, Charge C, and
-	  one formation plate G set by the kind of unit. Touch adds Position at the front, and while a
-	  line is laid out the row is Cancel, Closer, Wider, Place.
+	- Position P, then the six orders in a row, bottom centre: Follow Z, Halt X, Fire F, Hold Fire H,
+	  Charge C, and one formation plate G set by the kind of unit. While a line is laid out the row
+	  is Cancel, Closer, Wider, Place; with a mouse, Closer and Wider wear a mouse with its wheel
+	  turning instead of a key, so players learn the wheel (Jeremy Dec 22).
 	- The three things the officer carries, 1 to 3, above it; ribbons and clock top centre; the map
 	  top right; "32 of 40 men" bottom left (touch: under the clock).
 	Rects are in pixels of the safe area. BrassHud draws them.
@@ -18,6 +19,7 @@ export type Item = {
 	label: string,
 	icon: string,
 	key: string?,
+	wheel: number?, -- the mouse wheel does this: 1 rolled up, -1 rolled down
 	on: boolean?,
 	dim: boolean?,
 	tip: string?, -- the parchment's words (Strings.Hud tips)
@@ -27,6 +29,7 @@ export type Layout = {
 	unit: number, -- pixels per unit of the concept picture
 	plates: { Rect },
 	keys: { Rect }, -- empty on touch
+	wheels: { Rect }, -- the mouse picture over a plate; empty on touch
 	rail: Rect?,
 	slots: { Rect },
 	clock: Rect,
@@ -40,6 +43,7 @@ export type Layout = {
 -- The concept's own measures (units): a plate, a key tab, an item slot.
 local PLATE_W, PLATE_H, PLATE_GAP = 83, 74, 6
 local KEY_W, KEY_H = 22, 20
+local WHEEL_W, WHEEL_H = 24, 34
 local SLOT_W, SLOT_H, SLOT_GAP = 57, 44, 5
 
 function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): Layout
@@ -54,7 +58,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		u = pw / PLATE_W
 	else
 		u = math.clamp(h / 1080 * 1.62, 0.95, 2.6)
-		u = math.min(u, (w * 0.62) / (6 * PLATE_W + 5 * PLATE_GAP))
+		u = math.min(u, (w * 0.7) / (7 * PLATE_W + 6 * PLATE_GAP))
 		left, right = 0, w
 		gap, bottom = PLATE_GAP * u, 9 * u
 		pw, ph = PLATE_W * u, PLATE_H * u
@@ -67,6 +71,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		unit = u,
 		plates = {},
 		keys = {},
+		wheels = {},
 		rail = nil,
 		slots = {},
 		clock = { x = 0, y = 0, w = 0, h = 0 },
@@ -81,6 +86,10 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		table.insert(out.plates, { x = x, y = y0, w = pw, h = ph })
 		if not touch then
 			table.insert(out.keys, { x = x + pw / 2 - KEY_W * u / 2, y = y0 - 12 * u, w = KEY_W * u, h = KEY_H * u })
+			table.insert(
+				out.wheels,
+				{ x = x + pw / 2 - WHEEL_W * u / 2, y = y0 - (WHEEL_H - 8) * u, w = WHEEL_W * u, h = WHEEL_H * u }
+			)
 		end
 	end
 	if not touch then
@@ -128,24 +137,25 @@ BrassLayout.FORMATION = {
 
 function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any): { Item }
 	local s = strings.Hud
-	if touch and v.positionArmed then
+	if v.positionArmed then
 		return {
-			{ id = "Dial:Cancel", label = s.Cancel, icon = "cancel" },
-			{ id = "Dial:Closer", label = s.Closer, icon = "column" },
-			{ id = "Dial:Wider", label = s.Wider, icon = "line" },
-			{ id = "Dial:Place", label = s.Place, icon = "position", on = true },
+			{ id = "Dial:Cancel", label = s.Cancel, icon = "cancel", key = "P" },
+			{ id = "Dial:Closer", label = s.Closer, icon = "column", wheel = -1 },
+			{ id = "Dial:Wider", label = s.Wider, icon = "line", wheel = 1 },
+			{ id = "Dial:Place", label = s.Place, icon = "position", key = "Enter", on = true },
 		}
 	end
 	local cavalry, guns = v.role == "Cavalry", v.role == "Artillery"
 	-- Locked into a charge: orders wait, so every plate is dimmed but Fall Back once it works.
 	local can = v.canOrder == true and v.locked ~= true
 	local out: { Item } = {}
-	if touch then
-		if v.locked and v.fallBack then
-			table.insert(out, { id = "Dial:FallBack", label = s.FallBack, icon = "position", on = true })
-		else
-			table.insert(out, { id = "Position", label = s.Position, icon = "position", dim = not can })
-		end
+	if touch and v.locked and v.fallBack then
+		table.insert(out, { id = "Dial:FallBack", label = s.FallBack, icon = "position", on = true })
+	else
+		table.insert(
+			out,
+			{ id = "Position", label = s.Position, icon = "position", key = "P", dim = not can, tip = s.PositionTip }
+		)
 	end
 	local muskets = can and not cavalry
 	local f = BrassLayout.FORMATION[v.role]

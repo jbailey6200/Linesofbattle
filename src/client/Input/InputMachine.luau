@@ -21,7 +21,9 @@
 	Touch (Jeremy Dec 21): a finger on the ground turns the camera and never draws a line. The
 	"Position" button arms placing (intent "Armed"); the next one-finger press on the ground is the
 	Placing press above (drag lays out the line, a tap places it as it stands), and its release sends
-	the order and disarms. Position again, or a second finger, cancels. Mouse is unchanged.
+	the order and disarms (with `hold` it stays armed until Place). Position again, or a second
+	finger, cancels. The mouse needs no button: a drag lays out a line at any time. Position works
+	with it too, so its menu can teach that (Jeremy Dec 22).
 ]]
 
 local InputMachine = {}
@@ -67,7 +69,8 @@ export type Machine = {
 	waypointArmed: boolean, -- phone "+ waypoint" button
 	chargeArmed: boolean,
 	lastTapAt: number,
-	positionArmed: boolean, -- touch: Position pressed, the next drag lays out the line
+	positionArmed: boolean, -- Position pressed, the next drag lays out the line
+	hold: boolean?, -- with Position: stay armed after the drag, so it can be drawn again until Place
 	touchPress: boolean, -- the current press is a finger
 }
 
@@ -203,6 +206,10 @@ function InputMachine.pointerDown(
 	end
 	m.downAt = at
 	m.downGround = ground
+	if m.positionArmed then
+		-- The mouse after the Position button: the press lays the line out whatever it landed on.
+		hit = { kind = "ground", regimentId = nil }
+	end
 	if hit.kind == "own" and hit.regimentId == m.own then
 		m.state = "PendingDrag"
 		return {}
@@ -352,7 +359,7 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 		m.dragged = false
 		m.front = nil
 		m.state = "Selected"
-		if m.touchPress and m.positionArmed then
+		if m.positionArmed and not m.hold then
 			m.positionArmed = false
 			table.insert(out, { kind = "Armed", active = false })
 		end
