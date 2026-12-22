@@ -382,10 +382,12 @@ function RegimentView.update(
 				end
 				view.angles[i] = a
 				if rig.r15 then
-					-- Legs and body from Roblox's own idle / walk / run at his speed; the musket arms
-					-- over them (written after the Animator, SoldierFactory.pose).
+					-- Legs and body from Roblox's own walk / run at his speed; the musket arms over
+					-- them (written after the Animator, SoldierFactory.pose). Standing, no track: Roblox's
+					-- idle bends the block body's knees apart, and a man in the ranks stands straight,
+					-- feet together (Dec 22).
 					local g = Locomotion.gait(speed)
-					local name = if g == "idle" then "idle" elseif g == "walk" then "walk" else "run"
+					local name = if g == "idle" then "" elseif g == "walk" then "walk" else "run"
 					local rate = if g == "idle" then 1 else Locomotion.rate(speed, SoldierFactory.ANIM_SPEED[name] or 8)
 					SoldierFactory.gait(rig, name, rate)
 					if i > view.slots - Formations.BEARERS then

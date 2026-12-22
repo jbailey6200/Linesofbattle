@@ -1131,15 +1131,16 @@ local function settleCloth(rig: Rig)
 			end
 			local was = base :: Vector3
 			part.Size = Vector3.new(math.max(0.2, was.X - 0.1), was.Y, math.max(0.2, was.Z - 0.1))
-			-- Thigh pieces stop 0.1 short of the knee: when the knee bends their bottom edge would
-			-- swing into the boot and show as a white line through the boot's top fold.
+			-- Thigh pieces stop 0.3 short of the knee: when the knee bends their bottom edge would
+			-- swing into the boot and show as a white line through the boot's top fold. The thigh
+			-- below them takes the boot colour (set after this loop), so the boot reads taller.
 			if string.find(part.Name, "UpperLeg") then
 				for _, p in pieces do
 					local w = p:FindFirstChildOfClass("Weld") :: Weld
 					local bottom = w.C0.Y - p.Size.Y / 2
 					if bottom < -part.Size.Y / 2 + 0.05 and p.Size.Y > 0.3 then
-						p.Size -= Vector3.new(0, 0.1, 0)
-						w.C0 += Vector3.new(0, 0.05, 0)
+						p.Size -= Vector3.new(0, 0.3, 0)
+						w.C0 += Vector3.new(0, 0.15, 0)
 					end
 				end
 			end
@@ -1179,6 +1180,13 @@ local function settleCloth(rig: Rig)
 					end
 				end
 			end
+		end
+	end
+	for _, side in { "Right", "Left" } do
+		local thigh = model:FindFirstChild(side .. "UpperLeg") :: BasePart?
+		local shin = model:FindFirstChild(side .. "LowerLeg") :: BasePart?
+		if thigh and shin and onPart[thigh] and onPart[shin] then
+			thigh.Color = shin.Color
 		end
 	end
 	-- The lower torso shows between coat and trousers: the coat's own colour (its biggest piece).
