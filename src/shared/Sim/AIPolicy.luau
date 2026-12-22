@@ -62,10 +62,19 @@ function AIPolicy.cavalryThreat(r: Regiment, e: Regiment, balance: Balance): boo
 	if e.role ~= "Cavalry" or e.moraleState == "Broken" then
 		return false
 	end
-	if dist(r, e) > balance.ai.squareRange then
+	-- Horse already charging us: seen from as far as it charges, so there may be time to form.
+	if e.charging and e.chargeTargetId == r.id then
+		return true
+	end
+	-- Otherwise by the nearest man: a horse waiting off the line's end is as near as one in front.
+	if Charge.gap(e, r) > balance.ai.squareRange then
 		return false
 	end
-	if e.charging and e.chargeTargetId == r.id then
+	-- Working round onto our flank or rear: no need to wait until it turns in.
+	-- (Forming takes 6 s and a charge gets there in 3, so it has to be seen coming.)
+	local cx, cz = RegimentSim.center(r)
+	local bearing = RegimentSim.headingTo(cx, cz, e.x, e.z)
+	if math.abs(RegimentSim.angleDiff(bearing, r.facing)) > math.rad(balance.ai.squareFlankDeg) then
 		return true
 	end
 	local h = RegimentSim.headingTo(e.x, e.z, r.x, r.z)
@@ -205,10 +214,17 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 				local s: number
 				if e.role == "Artillery" then
 					s = 0.9 -- guns can't stand a charge from any side
+				elseif e.role == "Cavalry" then
+					s = 0.85 -- horse meets horse
+				elseif e.brawl ~= nil then
+					s = 0.95 -- pinned by our own foot
+				elseif band ~= "Front" then
+					s = if shaken then 1 else 0.95
 				elseif shaken then
-					s = if band ~= "Front" then 1 else 0 -- never into a shaken line's volleys head-on
+					s = 0 -- never into a shaken line's volleys head-on
 				else
-					s = if band == "Rear" then 0.85 else 0 -- steady foot only from behind
+					-- A line's front only while it can't answer: on the march, or a slow reload to go.
+					s = if e.marching or e.reload > ctx.balance.charge.aiUnloaded then 0.8 else 0
 				end
 				if s > bestScore then
 					best, bestScore = e, s

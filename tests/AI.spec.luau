@@ -1,5 +1,6 @@
 --!strict
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
+local Arcs = require("../src/shared/Sim/Arcs")
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("./lib/Fixtures")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
@@ -219,6 +220,38 @@ return function(t: TestKit.Kit)
 			t2.moraleState = "Shaken"
 			run(sq, 6)
 			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
+		end)
+
+		t.it(
+			"rides out with its horse at steady foot and charges the flank (Dec 22: it used to stand and wait)",
+			function()
+				local state, ai = battle({
+					line(1, 1, 0, -110, 0, { strength = 40 }),
+					line(2, 2, 0, 110, math.pi, { strength = 40, holdFire = true }),
+					line(3, 1, -90, -120, 0, { role = "Cavalry", strength = 30 }),
+				}, { 1 })
+				local band = nil :: string?
+				run(state, 90, function(s: any): boolean
+					local horse, foot = Battle.regiment(s, 3) :: any, Battle.regiment(s, 2) :: any
+					if horse.charge then
+						band = Arcs.band(foot, horse.x, horse.z, B)
+					end
+					return horse.charge ~= nil
+				end)
+				t.expect(AIPlanner.actionOf(ai[1], 3)).toBe("Charge")
+				t.expect(band).toBe("Flank")
+			end
+		)
+
+		t.it("forms square when horse works round onto its flank, before it charges", function()
+			local state, ai = battle({
+				line(1, 1, -140, 60, 0, { role = "Cavalry", strength = 30 }), -- 100 studs off the end, not facing it
+				line(2, 2, 0, 60, math.pi, { strength = 40 }),
+			}, { 2 })
+			run(state, 4)
+			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("FormSquare")
+			run(state, 6)
+			t.expect((Battle.regiment(state, 2) :: any).formation).toBe("Square")
 		end)
 
 		t.it("switches at most once per 3 s, after a 0.5 to 1.5 s reaction delay", function()
