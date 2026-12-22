@@ -356,6 +356,7 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	srow.Parent = strip
 	if not phone then
 		local key = label(strip, "G", TITLE, 15, C.Pipeclay)
+		key.Name = "Key"
 		key.BackgroundTransparency = 0
 		key.BackgroundColor3 = C.Lacquer
 		key.AnchorPoint = Vector2.new(0.5, 1)
@@ -563,6 +564,10 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 				pl.button.Size = UDim2.fromOffset(size, size)
 				pl.name.TextSize = 12
 				pl.name.Size = UDim2.new(1, 16, 0, PhoneLayout.LABEL)
+				-- Readable on grass: pipeclay with a dark stroke, as the hint.
+				pl.name.TextColor3 = C.Pipeclay
+				pl.name.TextStrokeColor3 = C.Lacquer
+				pl.name.TextStrokeTransparency = 0.25
 				local key = holder:FindFirstChild("Key") :: GuiObject?
 				if key then
 					key.Visible = false -- no keyboard on a phone
@@ -572,6 +577,13 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		place(cardFrame, l.card, 300, 112)
 		place(top, l.top, 420, 52)
 		place(strip, l.strip, 330, 44)
+		local stripKey = strip:FindFirstChild("Key") :: GuiObject?
+		if stripKey then
+			stripKey.Visible = false -- no keyboard on a phone
+		end
+		if hintLabel.Text == (Strings.Belt :: any).Rest then
+			hintLabel.Text = (Strings.Belt :: any).RestTouch
+		end
 		place(hintLabel, l.hint)
 		hintLabel.TextSize = 15
 		place(open, l.spacing)
@@ -600,12 +612,21 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 			pl.button.Size = UDim2.fromOffset(plateSize, plateSize * 1.08)
 			pl.name.TextSize = 18
 			pl.name.Size = UDim2.new(1, 8, 0, 18)
+			pl.name.TextColor3 = C.Lacquer
+			pl.name.TextStrokeTransparency = 1
 			local key = (pl.button.Parent :: Frame):FindFirstChild("Key") :: GuiObject?
 			if key then
 				key.Visible = true
 			end
 		end
 		hintLabel.TextSize = 18
+		local stripKey = strip:FindFirstChild("Key") :: GuiObject?
+		if stripKey then
+			stripKey.Visible = true
+		end
+		if hintLabel.Text == (Strings.Belt :: any).RestTouch then
+			hintLabel.Text = (Strings.Belt :: any).Rest
+		end
 		for _, f in devFrames do
 			f:Destroy()
 		end

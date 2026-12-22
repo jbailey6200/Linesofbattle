@@ -107,7 +107,7 @@ local Strings = {
 		Rest = "Click to move, drag to lay out the line",
 		Size = "Regiment size",
 		Position = "Position",
-		RestTouch = "Tap Position, then drag to lay out the line",
+		RestTouch = "Tap to move, press Position to lay out a line",
 		PositionArmed = "Drag to lay out the line",
 		-- Item 10: open order. "Spacing", never "square": the hollow Square is a formation of its own.
 		Block = "{files} × {ranks}",
