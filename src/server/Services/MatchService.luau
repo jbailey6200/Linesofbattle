@@ -151,6 +151,12 @@ function MatchService.start()
 		checkReady()
 	end)
 	services.BattleService.onTick(function(state: any)
+		if state.tick % 5 == 0 then
+			-- Tickets for the HUD's top bar (twice a second).
+			Workspace:SetAttribute("Tickets1", state.tickets[1])
+			Workspace:SetAttribute("Tickets2", state.tickets[2])
+			Workspace:SetAttribute("TicketsFull", state.balance.tickets)
+		end
 		if matchState == "Battle" and outcome == nil then
 			local o = MatchRules.outcome(state, watch)
 			if o then

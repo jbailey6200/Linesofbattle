@@ -168,7 +168,7 @@ local function build()
 		puff.Texture = SMOKE_TEXTURE
 		puff.Enabled = false
 		puff.EmissionDirection = Enum.NormalId.Front
-		puff.Lifetime = NumberRange.new(6, 9)
+		puff.Lifetime = NumberRange.new(8, 12)
 		puff.Speed = NumberRange.new(5, 9)
 		puff.Drag = 1.6 -- shoots forward, then hangs
 		puff.SpreadAngle = Vector2.new(18, 10)
@@ -176,13 +176,13 @@ local function build()
 		puff.RotSpeed = NumberRange.new(-12, 12)
 		puff.Rotation = NumberRange.new(0, 360)
 		puff.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 2.5),
-			NumberSequenceKeypoint.new(0.2, 6),
-			NumberSequenceKeypoint.new(1, 11),
+			NumberSequenceKeypoint.new(0, 4),
+			NumberSequenceKeypoint.new(0.15, 9),
+			NumberSequenceKeypoint.new(1, 17),
 		})
 		puff.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.15),
-			NumberSequenceKeypoint.new(0.5, 0.55),
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.45),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		puff.Color = ColorSequence.new(Color3.fromRGB(236, 236, 232))
@@ -254,7 +254,7 @@ local function fireShot(pos: Vector3, facing: number)
 	local scale = particleScale()
 	s.flash:Emit(2)
 	s.sparks:Emit(math.ceil(4 * scale))
-	s.puff:Emit(math.ceil(2 * scale))
+	s.puff:Emit(math.ceil(5 * scale))
 	s.light.Brightness = 3
 	task.delay(0.09, function()
 		s.light.Brightness = 0

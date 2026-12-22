@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Banner = require(script.Parent.Parent.UI.Banner)
+local BeltHud = require(script.Parent.Parent.UI.BeltHud)
 local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -52,6 +53,9 @@ local banner: BannerParts? = nil
 local bannerAt = 0
 local controllers: { [string]: any } = {}
 local cardDraws = 0
+local belt: BeltHud.Handles? = nil
+local lastView: any = nil
+local lastReload = 0
 local CARD_W, CARD_ROW = 220, 22
 
 local function layout()
@@ -279,7 +283,19 @@ function HudController.update()
 		lasted = Workspace:GetAttribute("MatchSeconds") :: number?,
 		ready = player:GetAttribute("Ready") == true,
 	}, Strings)
-	b.frame.Visible = state ~= nil
+	-- In battle the belt's top bar (tickets and clock) replaces the banner.
+	local inBattle = state == "Battle"
+	b.frame.Visible = state ~= nil and not inBattle
+	if belt then
+		BeltHud.top(
+			belt,
+			inBattle,
+			(Workspace:GetAttribute("Tickets1") :: number?) or 0,
+			(Workspace:GetAttribute("Tickets2") :: number?) or 0,
+			(Workspace:GetAttribute("TicketsFull") :: number?) or 500,
+			if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0
+		)
+	end
 	b.title.Text = view.title
 	b.lines.Text = table.concat(view.lines, "\n")
 	b.lines.Visible = #view.lines > 0
@@ -376,6 +392,17 @@ local function build()
 	buildBanner(screen)
 	layout()
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
+	-- The belt HUD replaces the text bar and the old card (they stay built for the checks, hidden).
+	frame.Visible = false
+	if card then
+		card.frame.Visible = false
+	end
+	belt = BeltHud.build(screen.Parent :: Instance, function(id: string, arg: any?)
+		local handler = pressHandler
+		if handler then
+			handler(id, if arg ~= nil then arg else args[id])
+		end
+	end)
 end
 
 -- What a press does (InputController sets it).
@@ -388,10 +415,17 @@ function HudController.setVisible(visible: boolean)
 	if gui then
 		gui.Enabled = visible
 	end
+	if belt then
+		belt.gui.Enabled = visible
+	end
 end
 
 -- Redraws labels and states from the model. Cheap: call it when anything on the bar changes.
 function HudController.refresh(view: ContextBar.View)
+	lastView = view
+	if belt then
+		BeltHud.refresh(belt, view, lastReload >= 1)
+	end
 	for _, model in ContextBar.buttons(view, Strings) do
 		local b = buttons[model.id]
 		if b then
@@ -425,6 +459,21 @@ function HudController.card(view: Card.View)
 	c.moraleText.Text = `{Strings.format(strings.Morale, { n = view.moraleValue })} · {state}`
 	c.reloadFill.Size = UDim2.fromScale(view.reload, 1)
 	c.reloadText.Text = if view.reload >= 1 then strings.Loaded else strings.Reload
+	local h = belt
+	if h then
+		local id = Players.LocalPlayer:GetAttribute("RegimentId")
+		local snapshots = controllers.SnapshotController
+		local mask: { boolean }? = nil
+		if type(id) == "number" and snapshots ~= nil then
+			mask = snapshots.alive(id)
+		end
+		local full = if view.strength > 0 then math.round(view.men / view.strength) else view.men
+		BeltHud.card(h, view.men, full, mask, view.morale, view.moraleState, view.reload)
+		if (view.reload >= 1) ~= (lastReload >= 1) and lastView then
+			BeltHud.refresh(h, lastView, view.reload >= 1)
+		end
+	end
+	lastReload = view.reload
 	for _, icon in view.icons do
 		local chip = c.icons[icon.key]
 		if chip then

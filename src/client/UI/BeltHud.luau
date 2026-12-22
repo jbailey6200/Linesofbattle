@@ -1,0 +1,389 @@
+--!strict
+--[[
+	BeltHud (docs/ui-concept/SPEC.md, "belt plate" concept, Jeremy Dec 21): the battle HUD.
+	- Order belt, bottom center: brass oval plates on a strip of whitened leather, key above, name
+	  below: Follow Z, Halt X, Fire F, Hold fire H, Charge C. The active order's plate fills with red
+	  enamel; Fire is red only while a volley is loaded. Pressing dips the plate 3 px.
+	- Formation strip, bottom right: Line, Column, Square; the current one filled pipeclay.
+	- Regiment card, bottom left: name, men left of the full count, the two ranks drawn man by man (a
+	  fallen man leaves a gap), morale and reload bars.
+	- Top center: each side's tickets with the clock between them (in battle).
+	- Phone: no belt strip; the plates sit in an arc above the jump button, 56 px or larger, no keys.
+	Plates are built from UI shapes and gradients until the plate pictures are uploaded (ImageId).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+
+local BeltHud = {}
+
+local C = {
+	Pipeclay = Color3.fromHex("ECE5D3"),
+	Brass = Color3.fromHex("CFA24A"),
+	DarkBrass = Color3.fromHex("6B4C1A"),
+	Lacquer = Color3.fromHex("15171A"),
+	Red = Color3.fromHex("97302B"),
+	Blue = Color3.fromHex("2B4476"),
+	Enamel = Color3.fromHex("1C2433"),
+}
+local TITLE = Enum.Font.Bodoni
+local LABEL = Enum.Font.Garamond
+
+-- Plates in belt order: the order id (as InputController knows it), its key and its glyph.
+local PLATES = {
+	{ id = "Follow", key = "Z", glyph = "»" },
+	{ id = "Halt", key = "X", glyph = "✋" },
+	{ id = "FireNow", key = "F", glyph = "💥" },
+	{ id = "HoldFire", key = "H", glyph = "⊘" },
+	{ id = "Charge", key = "C", glyph = "⚔" },
+}
+local FORMATIONS = { "Line", "Column", "Square" }
+
+export type Handles = {
+	gui: ScreenGui,
+	plates: { [string]: { button: TextButton, fill: Frame, glyph: TextLabel, name: TextLabel } },
+	formations: { [string]: TextButton },
+	card: { frame: Frame, men: TextLabel, ticks: { Frame }, morale: Frame, reload: Frame, state: TextLabel },
+	top: { frame: Frame, left: Frame, right: Frame, leftText: TextLabel, rightText: TextLabel, clock: TextLabel },
+}
+
+local function label(parent: Instance, text: string, font: Enum.Font, size: number, color: Color3): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = font
+	l.TextSize = size
+	l.TextColor3 = color
+	l.Text = text
+	l.Parent = parent
+	return l
+end
+
+local function corner(parent: Instance, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function stroke(parent: Instance, color: Color3, thickness: number)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+end
+
+local function panel(parent: Instance, name: string): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundColor3 = C.Lacquer
+	f.BackgroundTransparency = 0.12
+	f.BorderSizePixel = 0
+	corner(f, 4)
+	stroke(f, C.DarkBrass, 1)
+	f.Parent = parent
+	return f
+end
+
+local function isPhone(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+-- One brass oval plate with its enamel, glyph, key (PC) and name.
+local function plate(parent: Instance, spec: any, size: number, onPress: (string) -> ())
+	local holder = Instance.new("Frame")
+	holder.Name = spec.id
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(size + 22, size + 42)
+	holder.Parent = parent
+	local button = Instance.new("TextButton")
+	button.Name = "Plate"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.AnchorPoint = Vector2.new(0.5, 0)
+	button.Position = UDim2.new(0.5, 0, 0, 16)
+	button.Size = UDim2.fromOffset(size, size * 1.08)
+	button.BackgroundColor3 = C.Brass
+	button.Parent = holder
+	local oval = Instance.new("UICorner")
+	oval.CornerRadius = UDim.new(1, 0)
+	oval.Parent = button
+	local shine = Instance.new("UIGradient")
+	shine.Rotation = 90
+	shine.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("F2D58A")),
+		ColorSequenceKeypoint.new(0.55, C.Brass),
+		ColorSequenceKeypoint.new(1, C.DarkBrass),
+	})
+	shine.Parent = button
+	stroke(button, C.DarkBrass, 2)
+	local fill = Instance.new("Frame")
+	fill.Name = "Enamel"
+	fill.AnchorPoint = Vector2.new(0.5, 0.5)
+	fill.Position = UDim2.fromScale(0.5, 0.5)
+	fill.Size = UDim2.fromScale(0.78, 0.78)
+	fill.BackgroundColor3 = C.Enamel
+	fill.Parent = button
+	local inner = Instance.new("UICorner")
+	inner.CornerRadius = UDim.new(1, 0)
+	inner.Parent = fill
+	local glyph = label(fill, spec.glyph, Enum.Font.GothamBold, math.floor(size * 0.42), C.Pipeclay)
+	glyph.Size = UDim2.fromScale(1, 1)
+	if not isPhone() then
+		local key = label(holder, spec.key, TITLE, 15, C.Pipeclay)
+		key.BackgroundTransparency = 0
+		key.BackgroundColor3 = C.Lacquer
+		key.AnchorPoint = Vector2.new(0.5, 0)
+		key.Position = UDim2.fromScale(0.5, 0)
+		key.Size = UDim2.fromOffset(20, 18)
+	end
+	local names = Strings.Belt :: any
+	local name = label(holder, names[spec.id] or spec.id, LABEL, 16, C.Lacquer)
+	name.Font = Enum.Font.Garamond
+	name.AnchorPoint = Vector2.new(0.5, 1)
+	name.Position = UDim2.fromScale(0.5, 1)
+	name.Size = UDim2.new(1, 8, 0, 18)
+	if isPhone() then
+		name.TextColor3 = C.Pipeclay
+		name.TextStrokeTransparency = 0.4
+	end
+	button.Activated:Connect(function()
+		button.Position = UDim2.new(0.5, 0, 0, 19) -- dips 3 px
+		task.delay(0.08, function()
+			button.Position = UDim2.new(0.5, 0, 0, 16)
+		end)
+		onPress(spec.id)
+	end)
+	return { button = button, fill = fill, glyph = glyph, name = name }
+end
+
+function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ()): Handles
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BeltHud"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.DisplayOrder = 11
+	gui.Enabled = false
+	local phone = isPhone()
+
+	-- Order belt.
+	local belt = Instance.new("Frame")
+	belt.Name = "Belt"
+	belt.BorderSizePixel = 0
+	belt.BackgroundColor3 = C.Pipeclay
+	belt.BackgroundTransparency = if phone then 1 else 0.02
+	local plateSize = if phone then 60 else 64
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0, 6)
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Parent = belt
+	if phone then
+		belt.AnchorPoint = Vector2.new(1, 1)
+		belt.Position = UDim2.new(1, -150, 1, -16)
+		belt.Size = UDim2.fromOffset(5 * (plateSize + 28), plateSize + 46)
+	else
+		belt.AnchorPoint = Vector2.new(0.5, 1)
+		belt.Position = UDim2.new(0.5, 0, 1, -10)
+		belt.Size = UDim2.fromOffset(5 * (plateSize + 28) + 24, plateSize + 56)
+		corner(belt, 3)
+		stroke(belt, Color3.fromHex("B9AF97"), 2)
+	end
+	belt.Parent = gui
+	local plates = {}
+	for i, spec in PLATES do
+		local p = plate(belt, spec, plateSize, function(id: string)
+			onPress(id, nil)
+		end);
+		(p.button.Parent :: Frame).LayoutOrder = i
+		plates[spec.id] = p
+	end
+
+	-- Formation strip.
+	local strip = panel(gui, "Formations")
+	strip.AnchorPoint = if phone then Vector2.new(1, 0) else Vector2.new(1, 1)
+	strip.Position = if phone then UDim2.new(1, -10, 0, 10) else UDim2.new(1, -12, 1, -14)
+	strip.Size = UDim2.fromOffset(330, 44)
+	local srow = Instance.new("UIListLayout")
+	srow.FillDirection = Enum.FillDirection.Horizontal
+	srow.SortOrder = Enum.SortOrder.LayoutOrder
+	srow.Parent = strip
+	local formations = {}
+	for i, name in FORMATIONS do
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.LayoutOrder = i
+		b.Size = UDim2.new(1 / 3, 0, 1, 0)
+		b.BackgroundColor3 = C.Pipeclay
+		b.BackgroundTransparency = 1
+		b.Font = LABEL
+		b.TextSize = 18
+		b.TextColor3 = C.Pipeclay
+		b.Text = (Strings.Formations :: any)[name] or name
+		b.AutoButtonColor = false
+		b.Activated:Connect(function()
+			onPress("Formation", name)
+		end)
+		b.Parent = strip
+		formations[name] = b
+	end
+
+	-- Regiment card.
+	local cardFrame = panel(gui, "RegimentCard")
+	cardFrame.AnchorPoint = if phone then Vector2.new(0, 0) else Vector2.new(0, 1)
+	cardFrame.Position = if phone then UDim2.fromOffset(10, 56) else UDim2.new(0, 12, 1, -14)
+	cardFrame.Size = UDim2.fromOffset(330, 126)
+	local title = label(cardFrame, (Strings.Belt :: any).YourRegiment, TITLE, 24, C.Pipeclay)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Position = UDim2.fromOffset(14, 8)
+	title.Size = UDim2.new(1, -28, 0, 28)
+	local men = label(cardFrame, "", TITLE, 18, C.Brass)
+	men.TextXAlignment = Enum.TextXAlignment.Right
+	men.Position = UDim2.fromOffset(14, 10)
+	men.Size = UDim2.new(1, -28, 0, 26)
+	local ticks: { Frame } = {}
+	for rank = 0, 1 do
+		for file = 0, 39 do
+			local t = Instance.new("Frame")
+			t.BorderSizePixel = 0
+			t.BackgroundColor3 = C.Red
+			t.Size = UDim2.fromOffset(5, 9)
+			t.Position = UDim2.fromOffset(14 + file * 7.5, 44 + rank * 13)
+			t.Parent = cardFrame
+			table.insert(ticks, t)
+		end
+	end
+	local function bar(x: number, color: Color3): Frame
+		local back = Instance.new("Frame")
+		back.BorderSizePixel = 0
+		back.BackgroundColor3 = Color3.fromHex("3A3C40")
+		back.Position = UDim2.fromOffset(x, 102)
+		back.Size = UDim2.fromOffset(84, 5)
+		back.Parent = cardFrame
+		local fill = Instance.new("Frame")
+		fill.BorderSizePixel = 0
+		fill.BackgroundColor3 = color
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.Parent = back
+		return fill
+	end
+	local state = label(cardFrame, "", LABEL, 17, C.Pipeclay)
+	state.TextXAlignment = Enum.TextXAlignment.Left
+	state.Position = UDim2.fromOffset(14, 94)
+	state.Size = UDim2.fromOffset(70, 20)
+	local reloadText = label(cardFrame, (Strings.Belt :: any).Reload, LABEL, 17, C.Pipeclay)
+	reloadText.TextXAlignment = Enum.TextXAlignment.Left
+	reloadText.Position = UDim2.fromOffset(176, 94)
+	reloadText.Size = UDim2.fromOffset(60, 20)
+	local morale = bar(80, C.Pipeclay)
+	local reload = bar(236, C.Brass)
+
+	-- Tickets and clock.
+	local top = Instance.new("Frame")
+	top.Name = "Tickets"
+	top.BackgroundTransparency = 1
+	top.AnchorPoint = Vector2.new(0.5, 0)
+	top.Position = UDim2.new(0.5, 0, 0, 8)
+	top.Size = UDim2.fromOffset(if phone then 420 else 680, 52)
+	top.Visible = false
+	top.Parent = gui
+	local function ticketBar(anchorX: number, color: Color3): (Frame, TextLabel)
+		local back = panel(top, "Side")
+		back.AnchorPoint = Vector2.new(anchorX, 0.5)
+		back.Position = UDim2.new(anchorX, 0, 0.5, 0)
+		back.Size = UDim2.new(0.5, -60, 0, 30)
+		local fill = Instance.new("Frame")
+		fill.BorderSizePixel = 0
+		fill.BackgroundColor3 = color
+		fill.AnchorPoint = Vector2.new(1 - anchorX, 0)
+		fill.Position = UDim2.fromScale(1 - anchorX, 0)
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.Parent = back
+		local n = label(back, "", TITLE, 20, C.Pipeclay)
+		n.ZIndex = 2
+		n.Size = UDim2.new(1, -12, 1, 0)
+		n.Position = UDim2.fromOffset(6, 0)
+		n.TextXAlignment = if anchorX == 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+		return fill, n
+	end
+	local left, leftText = ticketBar(0, C.Red)
+	local right, rightText = ticketBar(1, C.Blue)
+	local clockPanel = panel(top, "Clock")
+	clockPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	clockPanel.Position = UDim2.fromScale(0.5, 0.5)
+	clockPanel.Size = UDim2.fromOffset(120, 50)
+	stroke(clockPanel, C.Brass, 2)
+	local clock = label(clockPanel, "", TITLE, 32, C.Pipeclay)
+	clock.Size = UDim2.fromScale(1, 1)
+
+	gui.Parent = parent
+	return {
+		gui = gui,
+		plates = plates :: any,
+		formations = formations,
+		card = { frame = cardFrame, men = men, ticks = ticks, morale = morale, reload = reload, state = state },
+		top = { frame = top, left = left, right = right, leftText = leftText, rightText = rightText, clock = clock },
+	}
+end
+
+-- Plate and formation states from the context bar model (InputController.view()).
+function BeltHud.refresh(h: Handles, view: any, loaded: boolean)
+	local function set(id: string, on: boolean, enabled: boolean)
+		local p = h.plates[id]
+		if p then
+			p.fill.BackgroundColor3 = if on then C.Red else C.Enamel
+			p.button.BackgroundTransparency = if enabled then 0 else 0.5
+			p.glyph.TextTransparency = if enabled then 0 else 0.6
+		end
+	end
+	local cavalry = view.role == "Cavalry"
+	set("Follow", view.following, view.canOrder)
+	set("Halt", false, view.canOrder)
+	set("FireNow", loaded and not view.holdFire, view.canOrder and not cavalry)
+	set("HoldFire", view.holdFire, view.canOrder and not cavalry)
+	set("Charge", view.chargeArmed, view.canOrder and view.formation ~= "Square")
+	for name, b in h.formations do
+		local current = name == view.formation
+		b.BackgroundTransparency = if current then 0 else 1
+		b.TextColor3 = if current then C.Lacquer else C.Pipeclay
+	end
+end
+
+-- The regiment card: men left of full, each living man a tick (a gap where one fell).
+function BeltHud.card(
+	h: Handles,
+	men: number,
+	full: number,
+	mask: { boolean }?,
+	morale: number,
+	state: string,
+	reload: number
+)
+	h.card.men.Text = Strings.format((Strings.Belt :: any).OfMen, { n = men, full = full })
+	for i, t in h.card.ticks do
+		t.BackgroundTransparency = if mask == nil or mask[i] then 0 else 0.85
+	end
+	h.card.morale.Size = UDim2.fromScale(math.clamp(morale, 0, 1), 1)
+	h.card.reload.Size = UDim2.fromScale(math.clamp(reload, 0, 1), 1)
+	h.card.state.Text = (Strings.Morale :: any)[state] or state
+end
+
+-- Tickets for each side and the clock (shown in battle only).
+function BeltHud.top(h: Handles, visible: boolean, t1: number, t2: number, full: number, secondsLeft: number)
+	h.top.frame.Visible = visible
+	if not visible then
+		return
+	end
+	h.top.left.Size = UDim2.fromScale(math.clamp(t1 / math.max(full, 1), 0, 1), 1)
+	h.top.right.Size = UDim2.fromScale(math.clamp(t2 / math.max(full, 1), 0, 1), 1)
+	h.top.leftText.Text = tostring(math.floor(t1))
+	h.top.rightText.Text = tostring(math.floor(t2))
+	local s = math.max(0, math.floor(secondsLeft))
+	h.top.clock.Text = string.format("%d:%02d", s // 60, s % 60)
+end
+
+return BeltHud

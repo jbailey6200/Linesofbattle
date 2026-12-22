@@ -89,6 +89,17 @@ local Strings = {
 		Spent = "Spent",
 	},
 
+	Belt = { -- the battle HUD (docs/ui-concept)
+		Follow = "Follow",
+		Halt = "Halt",
+		FireNow = "Fire",
+		HoldFire = "Hold fire",
+		Charge = "Charge",
+		YourRegiment = "Your Regiment",
+		OfMen = "{n} of {full}",
+		Reload = "Reload",
+	},
+
 	Orders = {
 		Move = "Move",
 		Charge = "Charge",
@@ -183,6 +194,7 @@ return table.freeze({
 	Words = Strings.Words,
 	Card = Strings.Card,
 	Morale = Strings.Morale,
+	Belt = Strings.Belt,
 	Orders = Strings.Orders,
 	Match = Strings.Match,
 	Hud = Strings.Hud,
