@@ -75,6 +75,7 @@ export type Regiment = {
 	stakes: { x: number, z: number, facing: number, half: number }?, -- light infantry's row (Stakes)
 	staking: { on: boolean, doneAt: number }?, -- planting it, or taking it up
 	goneAt: number?, -- wiped out at (battle time), waiting to come back (Respawn)
+	respawnNode: number?, -- Take and Hold: the node its player wants to come back at (0: a camp)
 	braced: boolean, -- for the label ("BRACED")
 	autoCountercharge: boolean,
 	waypoints: { MoveOrder }, -- appended moves (7B.18), at most 3
@@ -108,6 +109,27 @@ export type Regiment = {
 
 -- Where a wiped-out regiment comes back (Respawn): one spot and the way it faces.
 export type Camp = { x: number, z: number, facing: number }
+
+-- Take and Hold (Objectives): a node's pole. rate: how fast the banner moves now, poles a second.
+export type HoldNode = {
+	id: number,
+	name: string,
+	x: number,
+	z: number,
+	worth: number,
+	musters: { { Camp } }, -- per side
+	banner: number, -- whose banner is on the pole (0: nobody's)
+	up: number, -- 0 at the bottom .. 1 at the top
+	held: boolean, -- it has been all the way up, and not all the way down since
+	contested: boolean, -- both sides are in the circle
+	rate: number,
+}
+export type Hold = {
+	nodes: { HoldNode },
+	rules: any, -- Config/TakeAndHold
+	points: { number },
+	sinceTick: number, -- battle ticks since the last scoring tick
+}
 
 export type Event =
 	{
@@ -155,6 +177,7 @@ export type BattleState = {
 	ticketsFull: number, -- what each side started with (Standard mode: the loss limit)
 	lost: { number }, -- soldiers each side has lost so far (colours not counted)
 	camps: { { Camp } }?, -- per side; nil: a wiped-out regiment stays gone
+	hold: Hold?, -- Take and Hold; nil: every other mode
 	orders: { { regimentId: number, kind: string, order: any } },
 	events: { Event },
 	balance: Balance,

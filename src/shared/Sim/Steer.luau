@@ -27,19 +27,44 @@ Steer.FREE_SEARCH = 10 -- studs: how far round a blocked spot to look for a free
 Steer.PATH_BOX = 14 -- studs: the half size of the box a stuck man's path is searched in
 
 export type Obstacle = { x: number, z: number, r: number }
-export type World = { obstacles: { Obstacle }, grid: Grid.Grid? }
+export type World = {
+	obstacles: { Obstacle },
+	grid: Grid.Grid?,
+	-- The obstacles that can block a man in each NEAR_CELL square, so a map with woods costs a man
+	-- no more than a map with a few trees.
+	near: { [number]: { Obstacle } },
+}
+local NEAR_CELL = 8
+
+local function nearKey(i: number, j: number): number
+	return i * 100003 + j
+end
 
 function Steer.world(obstacles: { Obstacle }?, grid: Grid.Grid?): World
-	return { obstacles = obstacles or {}, grid = grid }
+	local near: { [number]: { Obstacle } } = {}
+	for _, o in obstacles or {} do
+		local r = o.r + Steer.MAN_RADIUS
+		for i = math.floor((o.x - r) / NEAR_CELL), math.floor((o.x + r) / NEAR_CELL) do
+			for j = math.floor((o.z - r) / NEAR_CELL), math.floor((o.z + r) / NEAR_CELL) do
+				local k = nearKey(i, j)
+				near[k] = near[k] or {}
+				table.insert(near[k], o)
+			end
+		end
+	end
+	return { obstacles = obstacles or {}, grid = grid, near = near }
 end
 
 -- True when a man standing at (x, z) would be inside something.
 function Steer.blocked(w: World, x: number, z: number): boolean
-	for _, o in w.obstacles do
-		local dx, dz = x - o.x, z - o.z
-		local r = o.r + Steer.MAN_RADIUS
-		if dx * dx + dz * dz < r * r then
-			return true
+	local list = w.near[nearKey(math.floor(x / NEAR_CELL), math.floor(z / NEAR_CELL))]
+	if list then
+		for _, o in list do
+			local dx, dz = x - o.x, z - o.z
+			local r = o.r + Steer.MAN_RADIUS
+			if dx * dx + dz * dz < r * r then
+				return true
+			end
 		end
 	end
 	local g = w.grid

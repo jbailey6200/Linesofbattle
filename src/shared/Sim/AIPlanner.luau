@@ -18,6 +18,7 @@ local AIPolicy = require("./AIPolicy")
 local Battle = require("./Battle")
 local Charge = require("./Charge")
 local Formations = require("./Formations")
+local HoldPlanner = require("./HoldPlanner")
 local Melee = require("./Melee")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
@@ -85,6 +86,10 @@ end
 
 -- The side plan: a slot for every regiment of the side.
 function AIPlanner.plan(p: Planner, state: BattleState)
+	if state.hold then
+		HoldPlanner.plan(p :: any, state) -- Take and Hold: slots at the nodes
+		return
+	end
 	local own: { Regiment }, enemies: { Regiment } = {}, {}
 	for _, r in state.regiments do
 		if active(r) then

@@ -7,6 +7,7 @@
 	  moved by the AI. A player's Ready (the Ready remote, 1 per s) counts; once every player is
 	  ready the battle starts after 3 s.
 	- Battle: the tick runs; MatchRules says when it is over (tickets, a side routed for 10 s, 15:00).
+	  Take and Hold (Util/HoldMode) ends on points or at 25:00 and publishes its score and banners.
 	- Results (20 s): the battle is held still while clients show who won and the losses.
 	The state goes to clients as Workspace attributes (they replicate, and late joiners get them):
 	MatchState, MatchEndsAt (server time), MatchRound, and at Results MatchWinner (0 draw, 1, 2),
@@ -22,6 +23,7 @@ local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
+local HoldMode = require(game:GetService("ServerScriptService").Server.Util.HoldMode)
 
 local MatchService = {}
 
@@ -37,7 +39,7 @@ local outcome: MatchRules.Outcome? = nil
 -- Round lengths; tests shorten them (setTimers), the bible's "debug setting" (10.3).
 local timers = {
 	deploy = MatchRules.DEPLOY_SECONDS,
-	battle = MatchRules.BATTLE_SECONDS,
+	battle = HoldMode.battleSeconds() or MatchRules.BATTLE_SECONDS,
 	results = MatchRules.RESULTS_SECONDS,
 }
 local watch = MatchRules.newWatch()
@@ -221,6 +223,7 @@ function MatchService.start()
 			Workspace:SetAttribute("Tickets1", state.tickets[1])
 			Workspace:SetAttribute("Tickets2", state.tickets[2])
 			Workspace:SetAttribute("TicketsFull", state.ticketsFull)
+			HoldMode.publish(state)
 			-- When each wiped-out regiment is back (server time), for its player's banner.
 			for _, r in state.regiments do
 				local s = r.stakes

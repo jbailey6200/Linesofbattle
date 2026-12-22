@@ -17,8 +17,9 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
+local HoldMode = require(game:GetService("ServerScriptService").Server.Util.HoldMode)
 local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
@@ -66,9 +67,9 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	local battleSeed = seed or os.time()
 	local ai = services.AIService.hookFor(battleSeed, { 1, 2 }, services.OrderService.isOwned)
 	-- R8: the hill the players see is the hill the rules use (height bonus to fire and guns, sight).
-	-- 10-stud cells over the whole field; heights from the same HillField the terrain is built from.
-	local cells = math.floor(HillField.HALF * 2 / 10)
-	local grid = Grid.new(cells, cells, 10, -HillField.HALF, -HillField.HALF)
+	-- 10-stud cells over the whole field; heights from the same map the terrain is built from.
+	local cells = math.floor(Map.HALF * 2 / 10)
+	local grid = Grid.new(cells, cells, 10, -Map.HALF, -Map.HALF)
 	-- Clients show the Morale bar only when morale is on (Balance.morale.enabled).
 	workspace:SetAttribute("MoraleEnabled", (Balance :: any).morale.enabled == true)
 	-- Charge reach and lock distances for the HUD and the lines on the grass (item 19).
@@ -79,18 +80,20 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	workspace:SetAttribute("ChargeLockHorse", charge.cavalryLock)
 	-- Range by man: men fire at enemy men within this of them (the HUD's "in range" checks).
 	workspace:SetAttribute("FireRange", (Balance :: any).weapons.musket.effectiveRange)
-	Grid.setHeights(grid, HillField.height)
-	state = Battle.new({
+	Grid.setHeights(grid, Map.height)
+	local config: any = {
 		seed = battleSeed,
 		balance = Balance :: any,
 		regiments = regiments :: any,
 		ai = ai,
 		grid = grid,
-		obstacles = HillField.obstacles(), -- men walk round the trees (item 11)
+		obstacles = Map.obstacles(), -- men walk round the trees (item 11)
 		statTiers = StatTiers, -- stat x tier (Jeremy Dec 22)
 		tickets = lossLimit(regiments),
-		camps = HillField.CAMPS :: any, -- Standard mode: the wiped out come back (Respawn)
-	})
+		camps = Map.CAMPS :: any, -- Standard mode: the wiped out come back (Respawn)
+	}
+	HoldMode.battle(config) -- Take and Hold: its nodes and the village's grid
+	state = Battle.new(config)
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)
 	local dt = Balance.tickSeconds
@@ -194,7 +197,7 @@ function BattleService.startPrototype(seed: number?, size: number?, tiers: { num
 			)
 		end
 	end
-	BattleService.startBattle(specs :: any, seed)
+	BattleService.startBattle(HoldMode.roster(strength, t) or specs :: any, seed)
 	if scene == "stakes" and state then
 		Battle.order(state, 2, { kind = "Stakes", on = true })
 	end

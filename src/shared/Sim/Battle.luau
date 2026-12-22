@@ -7,7 +7,7 @@
 	Tick order:
 	  1 orders (one of each kind per regiment per tick)   2 AI (hook, every 1 s; AIPlanner later)
 	  3 movement   4 contact (Melee, later)   5 volleys   6 artillery   7 melee (later)
-	  8 morale and states   9 tickets (objectives later)   10 respawn (Respawn)   11 events
+	  8 morale and states   9 tickets, Take and Hold's nodes   10 respawn (Respawn)   11 events
 ]]
 
 local Artillery = require("./Artillery")
@@ -16,6 +16,7 @@ local Charge = require("./Charge")
 local Collisions = require("./Collisions")
 local Fire = require("./Fire")
 local Morale = require("./Morale")
+local Objectives = require("./Objectives")
 local Melee = require("./Melee")
 local Men = require("./Men")
 local Movement = require("./Movement")
@@ -47,6 +48,7 @@ export type Config = {
 	ai: ((state: BattleState) -> ())?,
 	tickets: number?, -- each side's tickets (default: Balance.tickets)
 	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
+	hold: SimTypes.Hold?, -- Take and Hold: Objectives.new(map.NODES, Config/TakeAndHold)
 }
 
 export type Order = Orders.Order
@@ -70,6 +72,7 @@ function Battle.new(config: Config): BattleState
 		ticketsFull = full,
 		lost = { 0, 0 },
 		camps = config.camps,
+		hold = config.hold,
 		orders = {},
 		events = {},
 		balance = config.balance,
@@ -305,6 +308,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	Artillery.step(state, dt, applyHits) -- 6
 	Melee.step(state, applyHits) -- 7
 	updateMorale(state, dt) -- 8
+	Objectives.step(state, dt) -- 9 (Take and Hold only)
 	Respawn.step(state) -- 10
 	return state.events -- 9 tickets are charged as deaths happen; 11 events
 end

@@ -1,7 +1,8 @@
 --!strict
 --[[
-	MapService (Jeremy Dec 21, the one-scene build): builds the HillField ground once at server start.
-	- Terrain from HillField.height with WriteVoxels in 64 × 64-cell chunks (a yield between chunks),
+	MapService (Jeremy Dec 21, the one-scene build): builds the ground of the place's map
+	(Maps/Current: HillField, or Take and Hold's village) once at server start.
+	- Terrain from its height with WriteVoxels in 64 × 64-cell chunks (a yield between chunks),
 	  grass with worn-earth patches and a track; grass blades on (Terrain.Decoration).
 	- A few simple trees (trunk and leaf balls, built from parts: no store assets).
 	- Daylight under a gray, clouded sky: Atmosphere haze, Clouds, soft shadows.
@@ -13,7 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
-local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local ServerScriptService = game:GetService("ServerScriptService")
+local Map = require(ReplicatedStorage.Shared.Maps.Current)
+local MapBuilder = require(ServerScriptService.Server.Util.MapBuilder)
 
 local MapService = {}
 
@@ -29,7 +32,7 @@ local function buildTerrain()
 	end)
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 128, 62))
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(104, 84, 62))
-	local cells = math.floor(HillField.HALF * 2 / RES)
+	local cells = math.floor(Map.HALF * 2 / RES)
 	local ny = (Y_MAX - Y_MIN) // RES
 	for ci = 0, cells - 1, CHUNK do
 		for ck = 0, cells - 1, CHUNK do
@@ -39,17 +42,17 @@ local function buildTerrain()
 			for i = 1, nx do
 				local mx, ox = {}, {}
 				materials[i], occupancy[i] = mx, ox
-				local x = -HillField.HALF + (ci + i - 0.5) * RES
+				local x = -Map.HALF + (ci + i - 0.5) * RES
 				for j = 1, ny do
 					mx[j], ox[j] = {}, {}
 				end
 				for k = 1, nz do
-					local z = -HillField.HALF + (ck + k - 0.5) * RES
+					local z = -Map.HALF + (ck + k - 0.5) * RES
 					-- Smooth terrain draws its surface 2 studs above the written fill (measured with
-					-- raycasts), so write 2 lower: the surface then sits on HillField.height, where the
+					-- raycasts), so write 2 lower: the surface then sits on Map.height, where the
 					-- soldiers, preview, smoke and officer are placed.
-					local h = HillField.height(x, z) - SURFACE_LIFT
-					local top = if HillField.dirt(x, z) > 0.5 then Enum.Material.Ground else Enum.Material.Grass
+					local h = Map.height(x, z) - SURFACE_LIFT
+					local top = if Map.dirt(x, z) > 0.5 then Enum.Material.Ground else Enum.Material.Grass
 					for j = 1, ny do
 						local bottom = Y_MIN + (j - 1) * RES
 						local occ = math.clamp((h - bottom) / RES, 0, 1)
@@ -60,7 +63,7 @@ local function buildTerrain()
 					end
 				end
 			end
-			local lo = Vector3.new(-HillField.HALF + ci * RES, Y_MIN, -HillField.HALF + ck * RES)
+			local lo = Vector3.new(-Map.HALF + ci * RES, Y_MIN, -Map.HALF + ck * RES)
 			local region = Region3.new(lo, lo + Vector3.new(nx * RES, ny * RES, nz * RES)):ExpandToGrid(RES)
 			terrain:WriteVoxels(region, RES, materials, occupancy)
 			task.wait()
@@ -86,9 +89,9 @@ end
 local function buildTrees()
 	local folder = Instance.new("Folder")
 	folder.Name = "Trees"
-	for n, t in HillField.TREES do
+	for n, t in Map.TREES do
 		local s = t.s
-		local y = HillField.height(t.x, t.z)
+		local y = Map.height(t.x, t.z)
 		local tree = Instance.new("Model")
 		tree.Name = `Tree{n}`
 		local trunk =
@@ -110,7 +113,7 @@ local function buildTrees()
 end
 
 local function buildEdgeWalls()
-	local half = HillField.HALF - 4
+	local half = Map.HALF - 4
 	for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local wall = Instance.new("Part")
 		wall.Name = "EdgeWall"
@@ -119,7 +122,7 @@ local function buildEdgeWalls()
 		wall.CanQuery = false
 		wall.CanTouch = false
 		wall.CastShadow = false
-		local along = HillField.HALF * 2
+		local along = Map.HALF * 2
 		wall.Size = if side[1] ~= 0 then Vector3.new(2, 200, along) else Vector3.new(along, 200, 2)
 		wall.CFrame = CFrame.new(side[1] * half, 80, side[2] * half)
 		wall.Parent = Workspace
@@ -237,12 +240,13 @@ function MapService.start()
 	task.spawn(buildSoldierTemplate)
 	setLighting()
 	buildTrees()
+	MapBuilder.build(Map) -- its houses, hedges and flagpoles, if it has any
 	-- The flat Ground part becomes a solid floor well below the terrain (never removed, so nobody
 	-- can fall out of the world), and invisible walls stop walkers at the map's edge.
 	local floor = Workspace:FindFirstChild("Ground")
 	if floor and floor:IsA("BasePart") then
 		floor.CFrame = CFrame.new(0, Y_MIN - 6, 0)
-		floor.Size = Vector3.new(HillField.HALF * 2 + 40, 4, HillField.HALF * 2 + 40)
+		floor.Size = Vector3.new(Map.HALF * 2 + 40, 4, Map.HALF * 2 + 40)
 	end
 	buildEdgeWalls()
 	task.spawn(function()

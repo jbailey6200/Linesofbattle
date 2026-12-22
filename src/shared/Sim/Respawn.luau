@@ -4,9 +4,11 @@
 	is down, and SECONDS later it comes back whole at one of its side's camps. No regiment is
 	refilled before that; its commander may pull it back whenever he likes. Losses are what counts
 	(Battle takes each death off the side's tickets, the Standard mode's loss limit).
+	In Take and Hold it may also come back at a node its side holds with no enemy near (Objectives).
 	Off unless the battle is given camps (tests, the tutorial and the tools fight to the end).
 ]]
 
+local Objectives = require("./Objectives")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 
@@ -18,10 +20,14 @@ local Respawn = {}
 Respawn.SECONDS = 20
 Respawn.CAMP_ROOM = 70 -- studs: a camp with one of its own standing this near is taken last
 
+local function seconds(state: BattleState): number
+	return if state.hold then state.hold.rules.respawnSeconds else Respawn.SECONDS
+end
+
 -- When a regiment comes back (battle time), or nil if it isn't down.
 function Respawn.backAt(state: BattleState, r: Regiment): number?
 	local gone = r.goneAt
-	return if gone and state.camps then gone + Respawn.SECONDS else nil
+	return if gone and state.camps then gone + seconds(state) else nil
 end
 
 -- The camp of this side farthest from every enemy, one with room before one without.
@@ -109,8 +115,8 @@ function Respawn.step(state: BattleState)
 				r.goneAt = state.time
 				forget(state, r.id)
 			end
-		elseif state.time >= (r.goneAt :: number) + Respawn.SECONDS then
-			local camp = Respawn.camp(state, r)
+		elseif state.time >= (r.goneAt :: number) + seconds(state) then
+			local camp = Objectives.respawnSpot(state, r, Respawn.CAMP_ROOM) or Respawn.camp(state, r)
 			if camp then
 				comeBack(state, r, camp)
 			end
