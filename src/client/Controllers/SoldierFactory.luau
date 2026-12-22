@@ -59,7 +59,7 @@ export type Rig = {
 
 local BATCH = 100
 local SKINS = {
-	Color3.fromRGB(255, 220, 185),
+	Color3.fromRGB(234, 192, 158), -- natural tones only: no chalk white (Dec 21)
 	Color3.fromRGB(225, 175, 135),
 	Color3.fromRGB(165, 115, 80),
 	Color3.fromRGB(95, 65, 45),
@@ -349,9 +349,12 @@ local function build(): Rig
 	grip.Name = "Musket Grip"
 	-- In the right hand (R15) or at the end of the right arm (R6), the musket along the arm.
 	local hand = if r15 then byName.RightHand else byName["Right Arm"]
-	local gripY = if r15 then -hand.Size.Y / 2 else -1
+	local gripY = if r15 then 0 else -1
 	grip.Part0, grip.Part1 = hand, musket
-	grip.C0 = CFrame.new(0, gripY, -0.55) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
+	-- R15: through the middle of the fist; R6: at the front of the arm's end.
+	grip.C0 = CFrame.new(0, gripY, if r15 then 0 else -0.55)
+		* CFrame.Angles(-math.pi / 2, 0, 0)
+		* CFrame.Angles(0, math.pi, 0)
 	grip.C1 = gripC1
 	grip.Parent = hand
 	table.insert(joints, grip)
@@ -450,7 +453,16 @@ function SoldierFactory.gait(rig: Rig, name: string, rate: number)
 	if rig.gait ~= name then
 		local old = rig.tracks[rig.gait]
 		if old then
-			old:Stop(0.2)
+			old:Stop(if name == "" then 0 else 0.2)
+		end
+		if name == "" then
+			-- No animation for him now (too far, hidden, dead): the joints go back to standing
+			-- (feet together, arms down) instead of keeping the last frame mid-stride.
+			for _, d in rig.model:GetDescendants() do
+				if d:IsA("Motor6D") and d.Name ~= "Musket Grip" and not string.find(d.Name, "FlagHinge") then
+					d.Transform = CFrame.identity
+				end
+			end
 		end
 		local new = rig.tracks[name]
 		if new then
@@ -795,12 +807,13 @@ local HAIR = {
 type Piece = { size: Vector3, at: Vector3 }
 -- Free Creator Store moustaches (scripts: none; logged in docs/asset-candidates.md), drawn as a
 -- SpecialMesh on one small part placed by the asset's FaceCenterAttachment, tinted per man.
-type MeshStyle = { mesh: string, texture: string, attach: Vector3, turn: boolean? }
+type MeshStyle = { mesh: string, texture: string, attach: Vector3, turn: boolean?, scale: number? }
 local MESH_LARGE: MeshStyle = { -- "Large Mustache" by TheCactusOverlord (15372617280)
 	mesh = "rbxassetid://15372482767",
 	texture = "rbxassetid://15372482823",
 	attach = Vector3.new(0.011, 0.109, 0.599),
 	turn = true, -- this mesh is built facing +Z: turned half round so it sits on the face (-Z)
+	scale = 0.72, -- it was oversized on the block head (Dec 21)
 }
 local MESH_FANCY: MeshStyle = { -- "Mustache" by The_ChickenMan08 (15059784032)
 	mesh = "rbxassetid://15059729581",
@@ -811,7 +824,7 @@ type Style = { pieces: { Piece }, mesh: MeshStyle? }
 local MOUSTACHES: { Style } = {
 	{ pieces = {} }, -- clean-shaven
 	{ pieces = {}, mesh = MESH_LARGE }, -- big walrus
-	{ pieces = { { size = Vector3.new(0.7, 0.12, 0.08), at = Vector3.new(0, -0.18, -0.6) } } }, -- thin
+	{ pieces = {}, mesh = MESH_FANCY }, -- (the thin flat slab didn't read as a moustache, Dec 21)
 	{ pieces = {}, mesh = MESH_FANCY }, -- curled
 	{ -- with sideburns (no free piece fitted: simple parts)
 		pieces = {
@@ -872,7 +885,10 @@ local function attachMoustache(rig: Rig, slot: number)
 		mesh.MeshId = m.mesh
 		mesh.TextureId = m.texture
 		mesh.VertexColor = Vector3.new(hair.R, hair.G, hair.B) * 2.2 -- tint a textured one too
+		mesh.Scale = Vector3.one * (m.scale or 1)
 		mesh.Parent = p
+		p.Material = Enum.Material.Fabric -- matte, not glossy
+		p.Reflectance = 0
 		p.Parent = holder
 		-- Always on the face side (-Z): the curled one used to be welded at +0.62, behind the head
 		-- (Jeremy saw it, Dec 21). `turn` only says which way the mesh itself is built.
@@ -1043,6 +1059,90 @@ local function attachFlag(rig: Rig, look: Look)
 	end
 end
 
+--[[
+	The body under the pack uniform (Jeremy Dec 21: flashing sleeves, skin at the hip, white lines on
+	the boots). Pack pieces sit only about 0.01 off the limb box, and trousers and boots about 0.01
+	off each other, so the surfaces fought ("z-fighting") and flickered. After the uniform is on:
+	- each body part under cloth is made 0.1 thinner (width and depth, not length, so the joints
+	  don't move and no gap opens at a bent elbow) and takes the colour of the cloth over it, so no
+	  skin shows where a leg swings or a shoulder lifts; the torso takes its collar's colour;
+	- where two pieces on one part are nearly the same size, the inner one (the smaller original)
+	  is pulled 0.04 further in, so the outer one (boots over trousers) wins cleanly;
+	- the hands take this man's own skin colour from his head.
+]]
+local function settleCloth(rig: Rig)
+	local model = rig.model
+	local detail = model:FindFirstChild("Detail")
+	if detail == nil then
+		return
+	end
+	local onPart: { [BasePart]: { BasePart } } = {}
+	for _, piece in detail:GetChildren() do
+		local w = piece:FindFirstChildOfClass("Weld")
+		if piece:IsA("BasePart") and w and w.Part0 then
+			local part = w.Part0 :: BasePart
+			onPart[part] = onPart[part] or {}
+			table.insert(onPart[part], piece)
+		end
+	end
+	local head = model:FindFirstChild("Head") :: BasePart?
+	for part, pieces in onPart do
+		if part.Name ~= "Head" and not string.find(part.Name, "Hand") then
+			-- Colour: the biggest piece on it (the collar for the torso, the top piece).
+			local best, bestScore = nil :: BasePart?, -math.huge
+			for _, p in pieces do
+				local w = p:FindFirstChildOfClass("Weld") :: Weld
+				local score = if part.Name == "UpperTorso" then w.C0.Position.Y else p.Size.X * p.Size.Y * p.Size.Z
+				if score > bestScore then
+					best, bestScore = p, score
+				end
+			end
+			if best then
+				part.Color = best.Color
+			end
+			-- From the part's own size, so a pooled rig dressed again doesn't shrink twice.
+			local base = part:GetAttribute("BaseSize")
+			if typeof(base) ~= "Vector3" then
+				base = part.Size
+				part:SetAttribute("BaseSize", base)
+			end
+			local was = base :: Vector3
+			part.Size = Vector3.new(math.max(0.2, was.X - 0.1), was.Y, math.max(0.2, was.Z - 0.1))
+			-- Layers of nearly the same size: the smaller one goes 0.04 further in.
+			for i, a in pieces do
+				for j, b in pieces do
+					if i < j then
+						local inner = if a.Size.X * a.Size.Z <= b.Size.X * b.Size.Z then a else b
+						local outer = if inner == a then b else a
+						if
+							math.abs(inner.Size.X - outer.Size.X) < 0.04
+							and math.abs(inner.Size.Z - outer.Size.Z) < 0.04
+						then
+							inner.Size = Vector3.new(inner.Size.X - 0.04, inner.Size.Y, inner.Size.Z - 0.04)
+						end
+					end
+				end
+			end
+		end
+	end
+	-- Feet without a piece of their own take the boot colour above them.
+	for _, side in { "Right", "Left" } do
+		local foot = model:FindFirstChild(side .. "Foot") :: BasePart?
+		local shin = model:FindFirstChild(side .. "LowerLeg") :: BasePart?
+		if foot and shin and onPart[foot] == nil then
+			foot.Color = shin.Color
+		end
+	end
+	if head then
+		for _, name in { "RightHand", "LeftHand" } do
+			local hand = model:FindFirstChild(name) :: BasePart?
+			if hand then
+				hand.Color = head.Color
+			end
+		end
+	end
+end
+
 function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?)
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
 	local skin = SKINS[(slot - 1) % #SKINS + 1]
@@ -1098,6 +1198,9 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 	end
 	attachMoustache(rig, slot)
 	attachHandsAndShoes(rig, skin, look)
+	if rig.r15 then
+		settleCloth(rig)
+	end
 	rig.model:ScaleTo(SoldierFactory.SCALE)
 end
 
