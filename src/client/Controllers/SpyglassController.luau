@@ -165,14 +165,22 @@ end
 
 -- Each frame: what he holds is at his eye, so it is out of his own view (the server swaps the sword
 -- for the spyglass meanwhile, for everyone else).
+local hidden = false
+
 function SpyglassController.update()
 	local character = Players.LocalPlayer.Character
-	local tool = character and character:FindFirstChildOfClass("Tool")
-	for _, d in if tool then tool:GetDescendants() else {} do
+	if character == nil or (not up and not hidden) then
+		return
+	end
+	-- His whole self out of his own view while it is up: the tool, and his torso, arms and mount too
+	-- (looking down from the saddle the lens showed his own torso; Dec 22 check). Roblox's first person
+	-- only hides the head and hats.
+	for _, d in character:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = if up then 1 else 0
 		end
 	end
+	hidden = up
 end
 
 function SpyglassController.init(c: { [string]: any })
