@@ -11,6 +11,8 @@ local SnapshotBuilder = require("../src/shared/Net/SnapshotBuilder")
 local SnapshotCodec = require("../src/shared/Net/SnapshotCodec")
 local Morale = require("../src/shared/Sim/Morale")
 local Fixtures = require("./lib/Fixtures")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local Formations = require("../src/shared/Sim/Formations")
 local Grid = require("../src/shared/Sim/Grid")
 local TestKit = require("./lib/TestKit")
 
@@ -475,6 +477,49 @@ return function(t: TestKit.Kit)
 			t.expect(b.regiments[1].moraleState).toBe("Broken")
 			t.expect(b.regiments[1].formation).toBe("Line")
 			t.expect(b.regiments[1].formingTo).toBe(nil)
+		end)
+		t.it(
+			"drag order: the width dragged out is the width taken, and the men stand where the preview showed",
+			function()
+				local s = battle({ line(1, 1, 0, 0, 0) })
+				Battle.order(s, 1, { kind = "Move", x = 0, z = 30, facing = 0, files = 20 })
+				run(s, 100)
+				local r = s.regiments[1]
+				t.expect(r.files).toBe(20)
+				t.expect(r.formation).toBe("Line")
+				-- The preview's slots: the same layout at the ordered centre and facing.
+				local layout = Formations.layout("Line", 20, r.alive)
+				local world = RegimentSim.worldPositions(r)
+				for i, p in layout do
+					local wx, wz = RegimentSim.toWorld(r, p.x, p.z)
+					t.expect(world[i].x).toBeNear(wx, 1e-6)
+					t.expect(world[i].z).toBeNear(wz, 1e-6)
+				end
+				t.expect(math.ceil(80 / r.files)).toBe(4) -- 20 files is 4 ranks
+			end
+		)
+
+		t.it("about-face: no wheel; the block stays where it stood, the rear rank becomes the front", function()
+			local s = battle({ line(1, 1, 0, 0, 0) })
+			local r = s.regiments[1]
+			local before = RegimentSim.worldPositions(r)
+			local function bounds(ps: { [number]: any }): (number, number)
+				local lo, hi = math.huge, -math.huge
+				for i = 1, 80 do -- the soldiers (the two bearers stand behind whichever rank is rear)
+					local p = ps[i]
+					if p then
+						lo, hi = math.min(lo, p.z), math.max(hi, p.z)
+					end
+				end
+				return lo, hi
+			end
+			local lo0, hi0 = bounds(before)
+			Battle.order(s, 1, { kind = "Move", x = r.x, z = r.z - 2.5, facing = math.pi })
+			run(s, 1)
+			t.expect(math.deg(r.facing) % 360).toBeNear(180, 1e-6) -- turned at once, no wheel
+			local lo1, hi1 = bounds(RegimentSim.worldPositions(r))
+			t.expect(lo1).toBeNear(lo0, 0.6)
+			t.expect(hi1).toBeNear(hi0, 0.6)
 		end)
 	end)
 end

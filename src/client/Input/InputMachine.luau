@@ -12,8 +12,10 @@
 	 ├─ down elsewhere → Camera (pan / pinch, handled by CameraController) → back on release
 	 └─ context button → order (Charge arms: the next enemy tapped is the target; else the nearest)
 	Selected: tapping an enemy assigns it as the target (or the charge target when Charge is armed);
-	pressing the ground → Placing: the line will stand centred where you pressed; drag to turn its
-	front toward the drag (ghost shows the line and its field of fire); release sends the Move.
+	pressing the ground → Placing (Jeremy Dec 21, drag a line out): the press is one end of the front
+	rank and the drag the other; the drag's length sets the width (files), the front faces
+	perpendicular to it (dragging left to right faces away from the camera), and a short press moves
+	the line there as it is. Release sends the Move with x, z, facing and files.
 	Taps closer than 150 ms to the last one are dropped (6.3). Orders go out once, on release.
 ]]
 
@@ -36,6 +38,7 @@ export type Intent = {
 	to: Ground?,
 	facing: number?,
 	place: boolean?, -- Ghost: the line standing at `to` (no line from the regiment)
+	files: number?, -- Ghost: the width dragged out (nil: as it stands)
 }
 
 export type Machine = {
@@ -47,6 +50,10 @@ export type Machine = {
 	regimentPos: Ground?, -- where the own regiment stands (for the drag's facing)
 	regimentFacing: number?, -- and which way it faces (a tap to place keeps it)
 	placeFacing: number?, -- Placing: the facing dragged so far
+	living: number, -- living men (for the widest and narrowest lines)
+	spacing: number, -- drawn studs between files
+	dragged: boolean, -- Placing: past the drag threshold
+	front: Front?, -- Placing: the front dragged out so far
 	waypoints: number, -- appended moves in the current queue
 	waypointArmed: boolean, -- phone "+ waypoint" button
 	chargeArmed: boolean,
@@ -54,6 +61,24 @@ export type Machine = {
 }
 
 export type Vector2Like = { x: number, y: number }
+export type Front = { x: number, z: number, facing: number, files: number }
+
+--[[
+	The line dragged out from a (one end of the front rank) to b (the other end): files from the
+	length (2 files narrowest, a double line widest; past either limit it stays anchored at a), the
+	facing perpendicular to the drag (a to b is the regiment's left to right, so it faces away from a
+	camera watching the drag left to right), and the front's centre.
+]]
+function InputMachine.front(a: Ground, b: Ground, living: number, spacing: number): Front
+	local dx, dz = b.x - a.x, b.z - a.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	local widest = math.max(2, math.ceil(living / 2))
+	local files = math.clamp(math.round(len / spacing) + 1, 2, widest)
+	local rx, rz = if len > 1e-6 then dx / len else 1, if len > 1e-6 then dz / len else 0
+	local facing = math.atan2(-rz, rx)
+	local half = (files - 1) * spacing / 2
+	return { x = a.x + rx * half, z = a.z + rz * half, facing = facing, files = files }
+end
 
 local function heading(from: Ground, to: Ground): number
 	return math.atan2(to.x - from.x, to.z - from.z)
@@ -69,6 +94,10 @@ function InputMachine.new(ownRegimentId: number): Machine
 		regimentPos = nil,
 		regimentFacing = nil,
 		placeFacing = nil,
+		living = 80,
+		spacing = 5,
+		dragged = false,
+		front = nil,
 		waypoints = 0,
 		waypointArmed = false,
 		chargeArmed = false,
@@ -77,9 +106,11 @@ function InputMachine.new(ownRegimentId: number): Machine
 end
 
 -- Where the player's regiment stands now (updated each frame by InputController).
-function InputMachine.setRegimentPosition(m: Machine, at: Ground, facing: number?)
+function InputMachine.setRegimentPosition(m: Machine, at: Ground, facing: number?, living: number?, spacing: number?)
 	m.regimentPos = at
 	m.regimentFacing = facing
+	m.living = living or m.living
+	m.spacing = spacing or m.spacing
 end
 
 -- The facing a placed line gets when the press isn't dragged: keep the regiment's own.
@@ -113,6 +144,8 @@ function InputMachine.pointerDown(m: Machine, at: Vector2Like, ground: Ground, h
 	if m.selected ~= nil and hit.kind == "ground" then
 		m.state = "Placing"
 		m.placeFacing = nil
+		m.dragged = false
+		m.front = nil
 		local facing = keptFacing(m, ground)
 		return { { kind = "Ghost", from = ground, to = ground, facing = facing, place = true } }
 	end
@@ -130,11 +163,22 @@ function InputMachine.pointerMove(m: Machine, at: Vector2Like, ground: Ground): 
 	end
 	if m.state == "Placing" and m.downAt and m.downGround then
 		local spot = m.downGround :: Ground
-		if m.placeFacing ~= nil or dist(at, m.downAt :: Vector2Like) > InputMachine.DRAG_PIXELS then
-			m.placeFacing = heading(spot, ground)
+		if m.dragged or dist(at, m.downAt :: Vector2Like) > InputMachine.DRAG_PIXELS then
+			m.dragged = true
+			local f = InputMachine.front(spot, ground, m.living, m.spacing)
+			m.front = f
+			return {
+				{
+					kind = "Ghost",
+					from = spot,
+					to = { x = f.x, z = f.z },
+					facing = f.facing,
+					place = true,
+					files = f.files,
+				},
+			}
 		end
-		local facing = m.placeFacing or keptFacing(m, spot)
-		return { { kind = "Ghost", from = spot, to = spot, facing = facing, place = true } }
+		return { { kind = "Ghost", from = spot, to = spot, facing = keptFacing(m, spot), place = true } }
 	end
 	return {}
 end
@@ -158,15 +202,25 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 		m.state = "Idle"
 	elseif state == "Placing" and m.downGround then
 		local at = m.downGround :: Ground
-		local facing = m.placeFacing or keptFacing(m, at)
 		local append = shift or m.waypointArmed
 		m.waypointArmed = false
 		table.insert(out, { kind = "GhostClear" })
-		table.insert(out, {
-			kind = "Order",
-			order = { kind = "Move", x = at.x, z = at.z, facing = facing, append = append },
-		})
+		local f = m.front
+		if m.dragged and f then
+			table.insert(out, {
+				kind = "Order",
+				order = { kind = "Move", x = f.x, z = f.z, facing = f.facing, append = append, files = f.files },
+			})
+		else
+			-- A short press: there as it stands, same width and facing, centred on the click.
+			table.insert(out, {
+				kind = "Order",
+				order = { kind = "Move", x = at.x, z = at.z, facing = keptFacing(m, at), append = append },
+			})
+		end
 		m.placeFacing = nil
+		m.dragged = false
+		m.front = nil
 		m.state = "Selected"
 	elseif state == "PendingDrag" then
 		m.selected = m.own

@@ -98,11 +98,10 @@ return function(t: TestKit.Kit)
 			t.expect(first("HoldFacing", true, 4).on).toBe(true)
 			t.expect(InputMachine.KEYS.F).toBe("FireNow")
 		end)
-		t.it("when selected, a press on the ground places the line there; a drag turns its front", function()
+		t.it("when selected, a short press moves the line there as it stands; a drag lays out a new front", function()
 			local m = InputMachine.new(1)
 			m.selected = 1
-			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0)
-			-- A tap keeps the regiment's facing.
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5)
 			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 10, z = 40 }, GROUND, 1)
 			local out = InputMachine.pointerUp(m, { x = 10, z = 40 }, GROUND, false, 1.1)
 			local order = (out[2] :: any).order
@@ -110,15 +109,53 @@ return function(t: TestKit.Kit)
 			t.expect(order.x).toBe(10)
 			t.expect(order.z).toBe(40)
 			t.expect(order.facing).toBe(0)
-			t.expect(m.state).toBe("Selected")
-			-- A drag to the east faces the line east, still centred where it was pressed.
-			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 10, z = 40 }, GROUND, 2)
-			local ghost = InputMachine.pointerMove(m, { x = 60, y = 0 }, { x = 30, z = 40 })
-			t.expect((ghost[1] :: any).place).toBe(true)
-			out = InputMachine.pointerUp(m, { x = 30, z = 40 }, GROUND, false, 2.2)
+			t.expect(order.files).toBe(nil)
+			-- Drag 100 studs along +x: 21 files, front centred on the drag, facing +z (away from a
+			-- camera looking along +z that saw the drag go left to right).
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 2)
+			local ghost = InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = 100, z = 40 })
+			t.expect((ghost[1] :: any).files).toBe(21)
+			out = InputMachine.pointerUp(m, { x = 100, z = 40 }, GROUND, false, 2.2)
 			order = (out[2] :: any).order
-			t.expect(order.x).toBe(10)
-			t.expect(order.facing).toBeNear(math.pi / 2, 1e-6)
+			t.expect(order.files).toBe(21)
+			t.expect(order.x).toBeNear(50, 1e-6)
+			t.expect(order.z).toBeNear(40, 1e-6)
+			t.expect(order.facing).toBeNear(0, 1e-6)
+		end)
+
+		t.it("front: files from the drag length, clamped to 2 .. a double line, anchored at the press", function()
+			local a = { x = 0, z = 0 }
+			-- 80 men: 40 files widest (2 ranks), 27 files is 3 ranks, 20 is 4, 2 files narrowest.
+			t.expect(InputMachine.front(a, { x = 500, z = 0 }, 80, 5).files).toBe(40)
+			t.expect(InputMachine.front(a, { x = 130, z = 0 }, 80, 5).files).toBe(27)
+			t.expect(InputMachine.front(a, { x = 95, z = 0 }, 80, 5).files).toBe(20)
+			t.expect(InputMachine.front(a, { x = 1, z = 0 }, 80, 5).files).toBe(2)
+			-- Past the widest it stays anchored at the press: centre is half of 39 × 5 from a.
+			t.expect(InputMachine.front(a, { x = 500, z = 0 }, 80, 5).x).toBeNear(97.5, 1e-6)
+			-- 57 men: widest 29; 5 men: widest 3.
+			t.expect(InputMachine.front(a, { x = 500, z = 0 }, 57, 5).files).toBe(29)
+			t.expect(InputMachine.front(a, { x = 500, z = 0 }, 5, 5).files).toBe(3)
+		end)
+
+		t.it("front: dragging the other way faces the other way", function()
+			local right = InputMachine.front({ x = 0, z = 0 }, { x = 50, z = 0 }, 80, 5)
+			local left = InputMachine.front({ x = 50, z = 0 }, { x = 0, z = 0 }, 80, 5)
+			t.expect(right.facing).toBeNear(0, 1e-6) -- +z
+			t.expect(math.abs(left.facing)).toBeNear(math.pi, 1e-6) -- -z
+		end)
+		t.it("front: a drag to the screen's right faces away from the camera at any camera yaw", function()
+			for _, deg in { 0, 90, 180, 270, 37 } do
+				local yaw = math.rad(deg)
+				-- The camera looks along (sin yaw, cos yaw); its screen-right is (cos yaw, -sin yaw).
+				local fx, fz = math.sin(yaw), math.cos(yaw)
+				local rx, rz = math.cos(yaw), -math.sin(yaw)
+				local a = { x = 10, z = 20 }
+				local b = { x = 10 + rx * 60, z = 20 + rz * 60 }
+				local away = InputMachine.front(a, b, 80, 5)
+				t.expect(math.sin(away.facing) * fx + math.cos(away.facing) * fz).toBeNear(1, 1e-6)
+				local toward = InputMachine.front(b, a, 80, 5)
+				t.expect(math.sin(toward.facing) * fx + math.cos(toward.facing) * fz).toBeNear(-1, 1e-6)
+			end
 		end)
 	end)
 end

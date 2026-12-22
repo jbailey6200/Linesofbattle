@@ -58,8 +58,11 @@ return function(t: TestKit.Kit)
 			s.grid = grid
 			_, why = OrderRules.toSim(wire("Move", 5, 5), ctx(s))
 			t.expect(why).toBe("impassable")
-			_, why = OrderRules.toSim(wire("Move", 50, 50, 2), ctx(s))
-			t.expect(why).toBe("badEnum")
+			-- Move's arg carries files (bits 1-7): never trusted, clamped to 2 .. half the living men.
+			local narrow = OrderRules.toSim(wire("Move", 50, 50, 2), ctx(s)) :: any
+			t.expect(narrow.files).toBe(2)
+			local wide = OrderRules.toSim(wire("Move", 50, 50, 254), ctx(s)) :: any
+			t.expect(wide.files).toBe(40)
 			_, why = OrderRules.toSim(wire("FireMode", 0, 0, 7), ctx(s))
 			t.expect(why).toBe("badEnum")
 		end)

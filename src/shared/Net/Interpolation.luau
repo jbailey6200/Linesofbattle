@@ -39,6 +39,7 @@ export type Pose = {
 	morale: number,
 	flags: number,
 	speed: number,
+	files: number?, -- the regiment's width (0/nil: its formation's default)
 	targetId: number,
 	reloadPhase: number,
 }
@@ -69,6 +70,7 @@ local function pose(r: SnapshotCodec.RegimentSnap, x: number, z: number, facing:
 		speed = r.speed,
 		targetId = r.targetId,
 		reloadPhase = r.reloadPhase,
+		files = r.files,
 	}
 end
 

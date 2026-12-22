@@ -76,6 +76,8 @@ local function rosterEntry(id: number?): any
 	return nil
 end
 
+local ORDER_REACH = 250 -- a click further than this from the officer is pulled in along the same line
+
 -- What the ground rays may hit: terrain and the Ground part, never soldiers or characters.
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
@@ -103,6 +105,17 @@ local function groundAt(screen: Vector2): InputMachine.Ground?
 	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
 	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 2000, groundParams)
 	if hit then
+		-- Near the horizon a pixel is many studs: keep orders within reach of the officer.
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local o = root.Position
+			local dx, dz = hit.Position.X - o.X, hit.Position.Z - o.Z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d > ORDER_REACH then
+				return { x = o.X + dx / d * ORDER_REACH, z = o.Z + dz / d * ORDER_REACH }
+			end
+		end
 		return { x = hit.Position.X, z = hit.Position.Z }
 	end
 	if ray.Direction.Y >= -1e-3 then
@@ -132,8 +145,6 @@ end
 -- match), turning live with the drag; plus the field of fire (±35° out to 100 studs, the musket's
 -- effective reach) and, for a drag from the regiment, a faint line from where it stands. On release
 -- it fades out within a second.
-local GHOST_ARC = math.rad(35)
-local GHOST_RANGE = 100
 local ghostParts: { Part } = {}
 local ghostUsed = 0
 local fadeToken = 0
@@ -182,7 +193,7 @@ local function strip(ax: number, az: number, bx: number, bz: number, width: numb
 end
 
 -- The own regiment's slots as they will stand (local x along the front, z toward the rear).
-local function footprintSlots(): ({ [number]: any }, number)
+local function footprintSlots(wanted: number?): ({ [number]: any }, number)
 	local id = ownId()
 	local entry = rosterEntry(id)
 	local pose = ownPose()
@@ -190,6 +201,11 @@ local function footprintSlots(): ({ [number]: any }, number)
 	local mask = (id and controllers.SnapshotController.alive(id)) or Formations.fullMask(slots - Formations.BEARERS)
 	local name: any = if pose then SnapshotCodec.FORMATIONS[pose.formation] or "Line" else "Line"
 	local files = Formations.defaultFiles(name, slots - Formations.BEARERS)
+	if wanted and wanted > 0 then
+		name, files = "Line", wanted -- the width being dragged out (the same layout the Sim will use)
+	elseif name == "Line" and pose and (pose.files or 0) > 0 then
+		files = pose.files
+	end
 	local layout = Formations.layout(name, files, mask)
 	local half = 0
 	for i = 1, slots - Formations.BEARERS do
@@ -201,12 +217,18 @@ local function footprintSlots(): ({ [number]: any }, number)
 	return layout, (half + Formations.FILE_SPACING / 2) * Formations.DRAW_SPREAD
 end
 
-local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, facing: number, place: boolean)
+local function showGhost(
+	from: InputMachine.Ground,
+	to: InputMachine.Ground,
+	facing: number,
+	place: boolean,
+	files: number?
+)
 	fadeToken += 1
 	ghostUsed = 0
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
-	local layout, half = footprintSlots()
+	local layout = footprintSlots(files)
 	-- One dash per man: across his file, at his spot.
 	for _, p in layout do
 		local dx, dz = Formations.drawn(p.x, p.z)
@@ -215,18 +237,12 @@ local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, fac
 		local at = Vector3.new(x, groundY(x, z) + 0.2, z)
 		lay(ghostPart(), Vector3.new(0.35, 0.12, 1.6), at, at + Vector3.new(rx, 0, rz), 0.1)
 	end
-	-- Field of fire from each end of the front, and its far edge.
-	local lx, lz = to.x - rx * half, to.z - rz * half
-	local ex, ez = to.x + rx * half, to.z + rz * half
-	local function out(x: number, z: number, angle: number): (number, number)
-		local h = facing + angle
-		return x + math.sin(h) * GHOST_RANGE, z + math.cos(h) * GHOST_RANGE
-	end
-	local olx, olz = out(lx, lz, -GHOST_ARC)
-	local orx, orz = out(ex, ez, GHOST_ARC)
-	strip(lx, lz, olx, olz, 0.35, 0.6)
-	strip(ex, ez, orx, orz, 0.35, 0.6)
-	strip(olx, olz, orx, orz, 0.35, 0.6)
+	-- A small arrow in front of the middle showing which way they will face.
+	local ax, az = to.x + fx * 4, to.z + fz * 4
+	strip(ax, az, ax + fx * 5, az + fz * 5, 0.5, 0.1)
+	local tipX, tipZ = ax + fx * 5, az + fz * 5
+	strip(tipX, tipZ, tipX - fx * 1.8 + rx * 1.4, tipZ - fz * 1.8 + rz * 1.4, 0.45, 0.1)
+	strip(tipX, tipZ, tipX - fx * 1.8 - rx * 1.4, tipZ - fz * 1.8 - rz * 1.4, 0.45, 0.1)
 	if not place then
 		strip(from.x, from.z, to.x, to.z, 0.4, 0.5)
 	end
@@ -235,12 +251,12 @@ local function showGhost(from: InputMachine.Ground, to: InputMachine.Ground, fac
 	end
 end
 
--- Fades the preview out over about a second (a new drag cancels the fade).
-local function clearGhost()
+-- Where the last ordered line will stand: its marks stay lying dim there until the men arrive.
+local pendingMarks: { x: number, z: number, at: number, used: number }? = nil
+
+local function fadeMarks(used: number)
 	fadeToken += 1
 	local token = fadeToken
-	local used = ghostUsed
-	ghostUsed = 0
 	task.spawn(function()
 		for step = 1, 10 do
 			task.wait(0.08)
@@ -261,6 +277,23 @@ local function clearGhost()
 	end)
 end
 
+-- On release: an order just went out, so the marks stay dim on the spot until the men get there
+-- (InputController.update fades them); otherwise they fade out at once.
+local function clearGhost()
+	local used = ghostUsed
+	ghostUsed = 0
+	local p = pendingMarks
+	if p and os.clock() - p.at < 0.3 then
+		fadeToken += 1
+		p.used = used
+		for i = 1, used do
+			ghostParts[i].Transparency = 0.6
+		end
+		return
+	end
+	fadeMarks(used)
+end
+
 -- A short line above the plates saying why a key did nothing, or what to do (HudController).
 local function hint(text: string?, seconds: number?)
 	controllers.HudController.hint(text, seconds)
@@ -275,6 +308,7 @@ local function send(order: { [string]: any })
 	local kind = order.kind
 	local wire: OrderCodec.Wire = { kind = kind, x = 0, z = 0, facing = nil, arg = 0 }
 	if kind == "Move" then
+		pendingMarks = { x = order.x, z = order.z, at = os.clock(), used = 0 }
 		local z = order.z
 		if Workspace:GetAttribute("MatchState") == "Deploy" then
 			-- Deploy (10.4): your own half only, 40 studs back from the middle. Keep the order on
@@ -291,7 +325,8 @@ local function send(order: { [string]: any })
 		wire.x = order.x - info.originX
 		wire.z = z - info.originZ
 		wire.facing = order.facing
-		wire.arg = if order.append then 1 else 0
+		-- bit 0: append; bits 1-7: the files dragged out (0: keep the width)
+		wire.arg = (if order.append then 1 else 0) + math.clamp(order.files or 0, 0, 127) * 2
 		following = false
 	elseif kind == "Charge" or kind == "Target" then
 		wire.arg = order.targetId or 0
@@ -327,7 +362,7 @@ local function run(intents: { InputMachine.Intent })
 		if intent.kind == "Order" and intent.order then
 			send(intent.order)
 		elseif intent.kind == "Ghost" and intent.from and intent.to then
-			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true)
+			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true, intent.files)
 		elseif intent.kind == "GhostClear" then
 			clearGhost()
 		end
@@ -620,7 +655,21 @@ function InputController.update(_dt: number)
 	local info = battleInfo()
 	local pose = ownPose()
 	if m and info and pose then
-		InputMachine.setRegimentPosition(m, { x = pose.x + info.originX, z = pose.z + info.originZ }, pose.facing)
+		InputMachine.setRegimentPosition(
+			m,
+			{ x = pose.x + info.originX, z = pose.z + info.originZ },
+			pose.facing,
+			pose.strength,
+			Formations.FILE_SPACING * Formations.DRAW_SPREAD
+		)
+	end
+	local marks = pendingMarks
+	if marks and marks.used > 0 and info and pose then
+		local px, pz = pose.x + info.originX, pose.z + info.originZ
+		if math.sqrt((px - marks.x) ^ 2 + (pz - marks.z) ^ 2) < 4 or os.clock() - marks.at > 25 then
+			pendingMarks = nil
+			fadeMarks(marks.used)
+		end
 	end
 	local view = InputController.view()
 	local hud = controllers.HudController

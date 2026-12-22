@@ -32,7 +32,7 @@ local Orders = {}
 Orders.MAX_WAYPOINTS = 3
 
 export type Order =
-	{ kind: "Move", x: number, z: number, facing: number?, append: boolean? }
+	{ kind: "Move", x: number, z: number, facing: number?, append: boolean?, files: number? }
 	| { kind: "Halt" }
 	| { kind: "FireMode", holdFire: boolean }
 	| { kind: "FireNow" }
@@ -57,6 +57,17 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 		local sx, sz, sf = Cover.snap(state.grid, x, z, facing, state.balance)
 		x, z, facing = sx, sz, sf
 		r.lastFacingOrderAt = state.time
+		if r.formation ~= "Column" then
+			-- No wheeling (Jeremy Dec 21): each man turns where he stands. A reversal is an
+			-- about-face: the rear rank becomes the front, so the front moves to where the rear was.
+			if math.abs(RegimentSim.angleDiff(facing, r.facing)) > math.rad(135) then
+				local depth = (math.ceil(r.strength / math.max(r.files, 1)) - 1) * Formations.RANK_SPACING
+				local fx, fz = RegimentSim.forward(r.facing)
+				r.x -= fx * depth
+				r.z -= fz * depth
+			end
+			r.facing = facing
+		end
 	end
 	Movement.order(r, x, z, facing, state.grid, state.balance)
 end
@@ -105,6 +116,13 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			and Orders.awayFromContact(state, r, order.x, order.z)
 		then
 			Orders.withdraw(state, r, applyHits)
+		end
+		if order.files and r.formation ~= "Square" and r.formingTo == nil then
+			-- The dragged-out width: a line of that many files (2 = a column of twos), taken up on
+			-- the move rather than as a standing 6 s change (Jeremy Dec 21).
+			r.formation = "Line"
+			r.files = order.files
+			r.autoColumn = false
 		end
 		if order.append and (r.move ~= nil or #r.waypoints > 0) then
 			if #r.waypoints < Orders.MAX_WAYPOINTS then

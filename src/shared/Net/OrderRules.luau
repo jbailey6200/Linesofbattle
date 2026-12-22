@@ -5,7 +5,7 @@
 	are OrderCodec's job; the rate limit and ownership are OrderService's): then state, ranges,
 	enums and targets.
 	The wire arg means, by kind:
-	- Move: bit 0 = append as a waypoint.
+	- Move: bit 0 = append as a waypoint; bits 1-7 = files (the width dragged out; 0 = keep).
 	- Charge, Target: an enemy regiment id (0 = nearest for Charge, clear for Target).
 	- Follow, HoldFacing, AutoCountercharge: 0 off, 1 on.
 	- FireMode: 1 hold fire, 0 fire at will.
@@ -93,10 +93,16 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 				return nil, "impassable"
 			end
 		end
-		if arg > 1 then
-			return nil, "badEnum"
+		local append = bit32.band(arg, 1) == 1
+		local files: number? = nil
+		local asked = bit32.rshift(arg, 1)
+		if asked > 0 then
+			-- Width from the drag (Jeremy Dec 21): never trusted, clamped to 2 files (a column)
+			-- up to a double line of the living men.
+			local living = math.max(1, r.strength)
+			files = math.clamp(asked, math.min(2, living), math.max(2, math.ceil(living / 2)))
 		end
-		return { kind = "Move", x = x, z = z, facing = wire.facing, append = arg == 1 }
+		return { kind = "Move", x = x, z = z, facing = wire.facing, append = append, files = files }
 	elseif kind == "Halt" then
 		return { kind = "Halt" }
 	elseif kind == "FireNow" then

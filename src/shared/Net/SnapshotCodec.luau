@@ -6,7 +6,7 @@
 	Header, 9 bytes: battleId u8, tick u16 (rolls over), serverTime f32 (seconds since the battle
 	started), tickets1 u8, tickets2 u8 (scaled 0..255 of the starting tickets; exact numbers come in
 	BattleEvent).
-	Each regiment, 15 bytes: id u8, x u16, z u16 (0.05-stud steps from the map origin), facing u8
+	Each regiment, 16 bytes (the 16th: files, the width the regiment is drawn at): id u8, x u16, z u16 (0.05-stud steps from the map origin), facing u8
 	(256 steps), formation u4 | moraleState u4 (formation in the low nibble), strength u8, morale u8,
 	orderKind u8, flags u16, reloadPhase u8, speed u8 (studs/s × 4), targetId u8 (0 = none).
 	Keyframes (every 20th tick) add, per regiment, a slot count u8 and its alive bitmask
@@ -20,7 +20,7 @@
 local SnapshotCodec = {}
 
 SnapshotCodec.HEADER_BYTES = 9
-SnapshotCodec.REGIMENT_BYTES = 15
+SnapshotCodec.REGIMENT_BYTES = 16
 SnapshotCodec.KEYFRAME_EVERY = 20
 SnapshotCodec.POSITION_STEP = 0.05
 
@@ -60,6 +60,7 @@ export type RegimentSnap = {
 	reloadPhase: number, -- 0..255
 	speed: number, -- studs/s
 	targetId: number, -- 0 = none
+	files: number?, -- the regiment's files (width); 0 or nil = the formation's default
 }
 
 export type Snapshot = {
@@ -125,6 +126,7 @@ function SnapshotCodec.encode(snap: Snapshot): buffer
 		buffer.writeu8(b, o + 12, u8(r.reloadPhase))
 		buffer.writeu8(b, o + 13, u8(r.speed * 4))
 		buffer.writeu8(b, o + 14, u8(r.targetId))
+		buffer.writeu8(b, o + 15, u8(r.files or 0))
 		o += SnapshotCodec.REGIMENT_BYTES
 	end
 	if snap.masks then
@@ -188,6 +190,7 @@ function SnapshotCodec.decode(b: buffer, regimentCount: number, full: boolean?):
 			flags = buffer.readu16(b, o + 10),
 			reloadPhase = buffer.readu8(b, o + 12),
 			speed = buffer.readu8(b, o + 13) / 4,
+			files = buffer.readu8(b, o + 15),
 			targetId = buffer.readu8(b, o + 14),
 		})
 		o += SnapshotCodec.REGIMENT_BYTES

@@ -46,6 +46,7 @@ export type View = {
 	volleyAt: number, -- the volley the shots below belong to
 	starts: { number }, -- where along the front (-1..1) this volley's fire began
 	shot: { boolean }, -- which men have fired in it
+	files: number, -- the width drawn (0: the formation's default)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
@@ -94,6 +95,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		volleyAt = -math.huge,
 		starts = {},
 		shot = {},
+		files = 0,
 		angles = {},
 		dieAt = {},
 		lastNow = 0,
@@ -104,12 +106,70 @@ function RegimentView.new(id: number, side: number, slots: number): View
 end
 
 -- New target slots for a formation and alive mask; men ease there from where they stand now.
-function RegimentView.relayout(view: View, formation: string, mask: { boolean }, now: number)
+local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: number, y: number): CFrame
+	lx, lz = Formations.drawn(lx, lz)
+	local fx, fz = math.sin(facing), math.cos(facing)
+	local rx, rz = math.cos(facing), -math.sin(facing)
+	local wx, wz = x + rx * lx - fx * lz, z + rz * lx - fz * lz
+	local pos = Vector3.new(wx, y + HillField.height(wx, wz), wz) -- stand on the drawn ground
+	return CFrame.lookAt(pos, pos + Vector3.new(fx, 0, fz))
+end
+
+--[[
+	Short paths (Jeremy Dec 21): when the line is re-formed (a new width) or turned about, the
+	living soldiers swap spots among themselves so each walks to the nearest new spot instead of
+	every man crossing the whole block. Rigs are interchangeable except the bearers, who keep theirs.
+]]
+local function remap(view: View, slotWorld: (number) -> Vector3?)
+	local strength = view.slots - Formations.BEARERS
+	local living: { number } = {}
+	for i = 1, strength do
+		if view.mask[i] and not view.fallen[i] and view.drawn[i] then
+			table.insert(living, i)
+		end
+	end
+	if #living < 2 then
+		return
+	end
+	type Pair = { d: number, rig: number, slot: number }
+	local candidates: { Pair } = {}
+	for _, from in living do
+		local at = (view.drawn[from] :: CFrame).Position
+		for _, to in living do
+			local target = slotWorld(to)
+			if target then
+				table.insert(candidates, { d = (at - target).Magnitude, rig = from, slot = to })
+			end
+		end
+	end
+	table.sort(candidates, function(a: Pair, b: Pair): boolean
+		return a.d < b.d
+	end)
+	local rigTaken: { [number]: boolean } = {}
+	local slotTaken: { [number]: boolean } = {}
+	local assign: { [number]: number } = {} -- new slot -> the old slot whose rig goes there
+	for _, p in candidates do
+		if not rigTaken[p.rig] and not slotTaken[p.slot] then
+			rigTaken[p.rig], slotTaken[p.slot] = true, true
+			assign[p.slot] = p.rig
+		end
+	end
+	local rigs, drawn, angles = table.clone(view.rigs), table.clone(view.drawn), table.clone(view.angles)
+	for slot, old in assign do
+		view.rigs[slot] = rigs[old]
+		view.drawn[slot] = drawn[old]
+		view.angles[slot] = angles[old]
+	end
+end
+
+function RegimentView.relayout(view: View, formation: string, mask: { boolean }, now: number, files: number?)
 	local strength = view.slots - Formations.BEARERS
 	local name: Formations.FormationName = if formation == "Column" or formation == "Square"
 		then formation :: any
 		else "Line"
-	local files = Formations.defaultFiles(name, strength)
+	local widthChanged = (files or 0) ~= view.files and view.drawn[1] ~= nil
+	view.files = files or 0
+	files = if name == "Line" and files and files > 0 then files else Formations.defaultFiles(name, strength)
 	local layout = Formations.layout(name, files, mask)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	for i = 1, view.slots do
@@ -122,15 +182,19 @@ function RegimentView.relayout(view: View, formation: string, mask: { boolean },
 	view.easeStart = now
 	view.formation = formation
 	view.mask = table.clone(mask)
-end
-
-local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: number, y: number): CFrame
-	lx, lz = Formations.drawn(lx, lz)
-	local fx, fz = math.sin(facing), math.cos(facing)
-	local rx, rz = math.cos(facing), -math.sin(facing)
-	local wx, wz = x + rx * lx - fx * lz, z + rz * lx - fz * lz
-	local pos = Vector3.new(wx, y + HillField.height(wx, wz), wz) -- stand on the drawn ground
-	return CFrame.lookAt(pos, pos + Vector3.new(fx, 0, fz))
+	if widthChanged then
+		-- Men walk from where they stand (their drawn spots) to the nearest new spot.
+		for i = 1, view.slots do
+			view.from[i] = view.to[i]
+		end
+		remap(view, function(slot: number): Vector3?
+			local p = view.to[slot]
+			if p == nil then
+				return nil
+			end
+			return slotCFrame(view.lastX, view.lastZ, view.lastFacing, p.X, p.Y, TORSO_Y).Position
+		end)
+	end
 end
 
 --[[
@@ -154,7 +218,18 @@ function RegimentView.update(
 	firedAt: number?, -- client clock of the regiment's last volley
 	onShot: ((Vector3, number) -> ())? -- one man's musket going off (flash, glow, smoke)
 ): (number, number)
+	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
+	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil then
+		-- An about-face: everyone turns where he stands and takes the nearest spot in the new front.
+		remap(view, function(slot: number): Vector3?
+			local p = view.to[slot]
+			if p == nil then
+				return nil
+			end
+			return slotCFrame(x, z, facing, p.X, p.Y, TORSO_Y).Position
+		end)
+	end
 	-- The rolling volley (Jeremy Dec 21): fire starts at two or three men and runs along the line in
 	-- about a second; each man levels his musket, fires at his own moment, then reloads.
 	local volleyAt = firedAt or -math.huge
@@ -187,7 +262,7 @@ function RegimentView.update(
 			-- Each man walks to his spot at his own pace (a turn ripples down the line instead of the
 			-- block rotating as one); a big jump (a new battle, a long hitch) snaps.
 			local prev = view.drawn[i]
-			if prev and (prev.Position - cf.Position).Magnitude < 25 then
+			if prev and (prev.Position - cf.Position).Magnitude < 150 then
 				cf = prev:Lerp(cf, 1 - math.exp(-follow * dt))
 			end
 			view.drawn[i] = cf
