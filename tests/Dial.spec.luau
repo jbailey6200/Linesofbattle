@@ -59,6 +59,23 @@ return function(t: TestKit.Kit)
 			end)
 		end
 
+		for _, size in SIZES do
+			local w, h = size[1], size[2]
+			t.it(`keeps a Jump button and the weapon bar's room at {w} x {h}`, function()
+				local l = Dial.layout(w, h)
+				local o = others(w, h)
+				local x, y, r = Dial.jump(l)
+				t.expect(2 * r >= 44).toBe(true) -- a thumb-sized button
+				t.expect(x + r <= w and y - r >= 0).toBe(true)
+				t.expect(y + r < l.cy - l.ro).toBe(true) -- above the disc, not on it
+				t.expect(circleRect(x, y, r, o.top)).toBe(false)
+				local bar = Dial.weaponBar(l)
+				t.expect(bar.x >= 0 and bar.y + bar.h <= h).toBe(true)
+				t.expect(bar.x + bar.w <= Dial.menTab(l).x).toBe(true)
+				t.expect(circleRect(o.stick.x, o.stick.y, o.stick.r, bar)).toBe(false) -- clear of the thumb
+			end)
+		end
+
 		t.it("hits by angle and distance: heart, each segment, the disc between, and off the dial", function()
 			local l = Dial.layout(844, 390)
 			t.expect(Dial.hit(l, l.cx, l.cy, 5)).toBe("heart")

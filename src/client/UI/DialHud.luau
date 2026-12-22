@@ -12,6 +12,8 @@
 	Built in real pixels from Dial.layout; rebuilt when the screen's size changes.
 ]]
 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Dial = require(script.Parent.Dial)
@@ -32,6 +34,7 @@ export type Handles = {
 	heart: { disc: Frame, icon: Frame, word: TextLabel, sub: TextLabel },
 	reloadArc: { right: UIGradient, left: UIGradient },
 	men: { frame: Frame, count: TextLabel, rest: TextLabel },
+	jump: TextButton,
 	hint: TextLabel,
 	hits: { GuiObject },
 	items: { Dial.Item },
@@ -224,6 +227,87 @@ function DialHud.build(parent: Instance, w: number, h: number, onAction: (id: st
 	hint.TextStrokeTransparency = 0.25
 	hint.Text = ""
 
+	-- Jump (Jeremy Dec 22: keep jump): our own button over the dial's top, in its style. Held, the
+	-- character keeps jumping as Roblox's own does (Humanoid.Jump each frame while pressed).
+	local jx, jy, jr = Dial.jump(l)
+	local jump = Instance.new("TextButton")
+	jump.Name = "Jump"
+	jump.Text = ""
+	jump.AutoButtonColor = false
+	jump.AnchorPoint = Vector2.new(0.5, 0.5)
+	jump.Position = UDim2.fromOffset(jx, jy)
+	jump.Size = UDim2.fromOffset(2 * jr, 2 * jr)
+	jump.BackgroundColor3 = C.Lacquer
+	jump.BackgroundTransparency = 0.28
+	jump.BorderSizePixel = 0
+	jump.Active = true
+	jump.ZIndex = 11
+	local jc = Instance.new("UICorner")
+	jc.CornerRadius = UDim.new(0.5, 0)
+	jc.Parent = jump
+	local js = Instance.new("UIStroke")
+	js.Color = C.Brass
+	js.Thickness = 1.6
+	js.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	js.Parent = jump
+	-- An up chevron: two brass bars meeting at the top.
+	for k = -1, 1, 2 do
+		local bar = Instance.new("Frame")
+		bar.Name = "Chevron"
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.new(0.5, k * 0.28 * jr, 0.5, 0)
+		bar.Size = UDim2.fromOffset(0.75 * jr, math.max(3, 0.16 * jr))
+		bar.Rotation = -k * 40
+		bar.BackgroundColor3 = C.Brass
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 12
+		bar.Parent = jump
+	end
+	jump.Parent = root
+	local held: RBXScriptConnection? = nil
+	local function setJump(on: boolean)
+		local character = Players.LocalPlayer and Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Jump = on
+		end
+	end
+	jump.InputBegan:Connect(function(input: InputObject)
+		if
+			input.UserInputType ~= Enum.UserInputType.Touch
+			and input.UserInputType ~= Enum.UserInputType.MouseButton1
+		then
+			return
+		end
+		jump.BackgroundColor3 = C.Pipeclay
+		setJump(true)
+		if held == nil then
+			held = RunService.Heartbeat:Connect(function()
+				setJump(true)
+			end)
+		end
+	end)
+	jump.InputEnded:Connect(function(input: InputObject)
+		if
+			input.UserInputType ~= Enum.UserInputType.Touch
+			and input.UserInputType ~= Enum.UserInputType.MouseButton1
+		then
+			return
+		end
+		jump.BackgroundColor3 = C.Lacquer
+		if held then
+			held:Disconnect()
+			held = nil
+		end
+		setJump(false)
+	end)
+	jump.Destroying:Connect(function()
+		if held then
+			held:Disconnect()
+			held = nil
+		end
+	end)
+
 	local handles: Handles = {
 		root = root,
 		layout = l,
@@ -232,6 +316,7 @@ function DialHud.build(parent: Instance, w: number, h: number, onAction: (id: st
 		heart = { disc = heart, icon = heartIcon, word = word, sub = sub },
 		reloadArc = reloadArc,
 		men = { frame = menFrame, count = count, rest = rest },
+		jump = jump,
 		hint = hint,
 		hits = {},
 		items = {},

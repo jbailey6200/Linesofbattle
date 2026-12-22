@@ -171,12 +171,15 @@ function Dial.jump(l: Layout): (number, number, number)
 	return l.cx + Dial.JUMP_DX * l.s, l.cy - Dial.JUMP_DY * l.s, Dial.JUMP_R * l.s
 end
 
--- Room kept for a later bar of three slots (pistol, sword, spyglass), 58 x 52 px each, along the
+-- Room kept for a later bar of three slots (pistol, sword, spyglass), 58 x 52 px each (50 wide on
+-- short phones), along the
 -- bottom edge against the left end of the men tab. Reserved only: nothing is drawn there yet.
 Dial.SLOT_W, Dial.SLOT_H, Dial.SLOTS = 58, 52, 3
 function Dial.weaponBar(l: Layout): { x: number, y: number, w: number, h: number }
 	local tab = Dial.menTab(l)
-	local w = Dial.SLOT_W * Dial.SLOTS
+	-- On short phones (the dial below full size) the slots narrow to 50 px, so the bar stays out
+	-- of the room a thumb drags the stick at 667 x 375.
+	local w = (if l.s < 1 then 50 else Dial.SLOT_W) * Dial.SLOTS
 	return { x = tab.x - w, y = l.h - Dial.SLOT_H, w = w, h = Dial.SLOT_H }
 end
 
