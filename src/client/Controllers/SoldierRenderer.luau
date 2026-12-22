@@ -435,7 +435,7 @@ end
 local generation = 0
 
 -- Builds the views for a new battle's roster ({ id, side, slots }).
-function SoldierRenderer.battleStarted(roster: { { id: number, side: number, slots: number } })
+function SoldierRenderer.battleStarted(roster: { { id: number, side: number, slots: number, role: string? } })
 	generation += 1
 	local mine = generation
 	SoldierRenderer.clear()
@@ -449,7 +449,7 @@ function SoldierRenderer.battleStarted(roster: { { id: number, side: number, slo
 	end
 	SoldierRenderer.clear()
 	for _, r in roster do
-		local v = RegimentView.new(r.id, r.side, r.slots)
+		local v = RegimentView.new(r.id, r.side, r.slots, r.role)
 		table.insert(views, v)
 		byId[r.id] = v
 	end

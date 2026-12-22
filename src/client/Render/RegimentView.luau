@@ -12,6 +12,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local Horses = require(script.Parent.Horses)
+
+local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD blocks)
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
@@ -58,6 +61,7 @@ export type View = {
 	spacing: number, -- open order drawn (item 10)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
+	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
@@ -83,7 +87,7 @@ local function quirk(slot: number): (number, number, number)
 	return 2.6 + u * 2.4, (v - 0.5) * math.rad(3), (u - 0.5) * 0.3
 end
 
-function RegimentView.new(id: number, side: number, slots: number): View
+function RegimentView.new(id: number, side: number, slots: number, role: string?): View
 	local look = SoldierFactory.sideLook(side)
 	local strength = slots - Formations.BEARERS
 	local rigs: { SoldierFactory.Rig } = {}
@@ -127,6 +131,16 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		offSpotShots = 0,
 		closingAt = -math.huge,
 	}
+	if role == "Cavalry" then
+		local horses = {}
+		for slot = 1, slots do
+			local h = Horses.acquire(id, slot)
+			if h then
+				horses[slot] = h
+			end
+		end
+		view.horses = horses
+	end
 	RegimentView.relayout(view, "Line", view.mask, 0)
 	view.from = table.clone(view.to)
 	return view
@@ -394,8 +408,23 @@ function RegimentView.update(
 				end
 			end
 			view.pending[i] = false
-			table.insert(parts, rig.root)
-			table.insert(cframes, cf)
+			local horse = if view.horses then view.horses[i] else nil
+			if horse then
+				-- Cavalry step 1: the horse under the man's spot, hooves on the slope; parked past
+				-- Horses.FAR. The riders come with step 3: until then the horsemen are parked.
+				local look = cf.LookVector
+				local hc = if (cf.Position - camPos).Magnitude > Horses.FAR
+					then Horses.HIDDEN
+					else Horses.stand(horse, cf.X, cf.Z, math.atan2(look.X, look.Z))
+				table.insert(parts, horse.root)
+				table.insert(cframes, hc)
+				table.insert(parts, rig.root)
+				table.insert(cframes, HIDDEN)
+				moved += 1
+			else
+				table.insert(parts, rig.root)
+				table.insert(cframes, cf)
+			end
 			moved += 1
 			for k, hinge in rig.flagJoints do
 				-- The flag waves: each segment swings a little after the one before it.
@@ -528,6 +557,11 @@ function RegimentView.update(
 			view.dieAt[i] = at
 			if now >= at then
 				view.fallen[i] = true
+				local horse = if view.horses then view.horses[i] else nil
+				if horse then
+					table.insert(parts, horse.root) -- (horse falls come with the charge work, step 5)
+					table.insert(cframes, Horses.HIDDEN)
+				end
 				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
 				view.dieAt[i] = nil
 				SoldierFactory.gait(rig, "", 1)
@@ -559,7 +593,6 @@ end
 	colour with a faction-colour cap, so two red-coated sides still differ at full zoom. The living
 	rigs are parked out of sight; the dead stay where they fell.
 ]]
-local HIDDEN = CFrame.new(0, -500, 0)
 
 local function farPart(name: string, color: Color3, size: Vector3): Part
 	local p = Instance.new("Part")
@@ -617,6 +650,10 @@ function RegimentView.setFar(
 	local moved = 0
 	if far then
 		ensureStrip(view, coat, faction)
+		for _, horse in view.horses or {} do
+			table.insert(parts, horse.root)
+			table.insert(cframes, Horses.HIDDEN)
+		end
 		for i = 1, view.slots do
 			SoldierFactory.gait(view.rigs[i], "", 1) -- hidden: no animation cost
 			if view.mask[i] then
@@ -693,6 +730,10 @@ function RegimentView.destroy(view: View)
 		SoldierFactory.release(rig)
 	end
 	table.clear(view.rigs)
+	for _, horse in view.horses or {} do
+		Horses.release(horse)
+	end
+	view.horses = nil
 end
 
 return RegimentView

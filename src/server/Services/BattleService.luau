@@ -132,15 +132,20 @@ end
 function BattleService.startPrototype(seed: number?, size: number?, tiers: { number }?)
 	local strength = if RegimentSizes.valid(size) then size :: number else RegimentSizes.DEFAULT
 	local t = tiers or { 1, 1 }
-	BattleService.startBattle(
-		{
-			-- One regiment a side on the hill scene (Jeremy Dec 21). The battery is out until it has
-			-- cannons to draw; the artillery code stays.
-			{ id = 1, side = 1, strength = strength, x = 0, z = -110, facing = 0, tier = t[1] },
-			{ id = 2, side = 2, strength = strength, x = 0, z = 110, facing = math.pi, tier = t[2] },
-		} :: any,
-		seed
-	)
+	local specs: { any } = {
+		-- One regiment a side on the hill scene (Jeremy Dec 21). The battery is out until it has
+		-- cannons to draw; the artillery code stays.
+		{ id = 1, side = 1, strength = strength, x = 0, z = -110, facing = 0, tier = t[1] },
+		{ id = 2, side = 2, strength = strength, x = 0, z = 110, facing = math.pi, tier = t[2] },
+	}
+	-- Cavalry work (Dec 22): in Studio, workspace attribute DevCavalry = n adds n horse a side on
+	-- the flank, until cavalry is in the game proper.
+	local horse = workspace:GetAttribute("DevCavalry")
+	if game:GetService("RunService"):IsStudio() and type(horse) == "number" and horse > 0 then
+		table.insert(specs, { id = 3, side = 1, role = "Cavalry", strength = horse, x = -90, z = -120, facing = 0 })
+		table.insert(specs, { id = 4, side = 2, role = "Cavalry", strength = horse, x = 90, z = 120, facing = math.pi })
+	end
+	BattleService.startBattle(specs :: any, seed)
 end
 
 function BattleService.init(s: { [string]: any })
