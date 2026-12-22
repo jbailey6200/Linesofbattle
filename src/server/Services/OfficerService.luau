@@ -127,9 +127,10 @@ function OfficerService.build(name: string, role: string, at: CFrame, userId: nu
 	local mountedRole = OfficerRules.mounted(role)
 	local ok, model = pcall(function()
 		local description: HumanoidDescription = Instance.new("HumanoidDescription")
-		if userId and userId > 0 then
+		local id: number = userId or 0
+		if id > 0 then
 			local got, d = pcall(function()
-				return Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+				return Players:GetHumanoidDescriptionFromUserIdAsync(id)
 			end)
 			if got and d then
 				description = d

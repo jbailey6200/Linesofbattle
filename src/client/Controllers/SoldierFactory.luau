@@ -23,6 +23,9 @@ local SoldierFactory = {}
 	renderer will limit it to near soldiers once the phone numbers are in; for now every rig wears it.
 ]]
 SoldierFactory.DETAIL = true
+-- Drawn soldiers are a little smaller than a Roblox character, so files 2.5 studs apart (the Sim's
+-- spacing) show clear gaps between the men instead of a wall of bodies (Jeremy Dec 21).
+SoldierFactory.SCALE = 0.8
 local SIDE_HATS = { "hat_shako_stovepipe", "hat_shako_stovepipe" } -- line infantry: shakos (Jeremy Dec 21)
 local BEARER_HAT = "hat_bicorne_athwart"
 -- Coat cuts from the uniform packs (docs/asset-intake-results.md). Until the customizer (9B) picks
@@ -318,12 +321,12 @@ local function attachFlag(rig: Rig, look: Look)
 	finial.Parent = holder
 	weld(pole, finial, CFrame.new(0, 6.85, 0), CFrame.identity)
 	local prev: BasePart = pole
-	local prevOffset = CFrame.new(0, 4.6, 0)
-	local segment = 1.9
+	local prevOffset = CFrame.new(0, 4.9, 0)
+	local segment = 1.5
 	for k = 1, 3 do
-		local cloth = newPart("FlagCloth", Vector3.new(segment, 3.6, 0.08))
+		local cloth = newPart("FlagCloth", Vector3.new(segment, 2.9, 0.06))
 		cloth.Color = if k == 2 then look.coat:Lerp(Color3.new(1, 1, 1), 0.75) else look.coat
-		cloth.Material = Enum.Material.Fabric
+		cloth.Material = Enum.Material.SmoothPlastic
 		cloth.Parent = holder
 		local hinge = Instance.new("Motor6D")
 		hinge.Name = `FlagHinge{k}`
@@ -337,6 +340,7 @@ local function attachFlag(rig: Rig, look: Look)
 end
 
 function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?)
+	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
 	local skin = SKINS[(slot - 1) % #SKINS + 1]
 	for _, p in rig.parts do
 		local name = p.Name
@@ -361,6 +365,7 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 	else
 		table.clear(rig.flagJoints)
 	end
+	rig.model:ScaleTo(SoldierFactory.SCALE)
 end
 
 -- Grows the pool to `count` rigs, 100 per frame (yields). Rigs wait in a hidden folder.

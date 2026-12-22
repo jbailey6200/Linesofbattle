@@ -19,8 +19,8 @@ local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 local RegimentView = {}
 
 local EASE = 1.5
-local TORSO_Y = 3
-local FALL = CFrame.new(0, -2.5, 0) * CFrame.Angles(math.pi / 2, 0, 0)
+local TORSO_Y = 3 * SoldierFactory.SCALE
+local FALL = CFrame.new(0, -2.5 * SoldierFactory.SCALE, 0) * CFrame.Angles(math.pi / 2, 0, 0)
 
 export type View = {
 	id: number,
@@ -190,11 +190,8 @@ function RegimentView.update(
 			end
 		elseif not view.fallen[i] and not view.pending[i] then
 			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
-			local at = view.dieAt[i]
-			if at == nil then
-				at = now + ((follow - 2.6) / 2.4) * 0.9
-				view.dieAt[i] = at
-			end
+			local at: number = view.dieAt[i] or now + ((follow - 2.6) / 2.4) * 0.9
+			view.dieAt[i] = at
 			if now >= at then
 				view.fallen[i] = true
 				view.dieAt[i] = nil
