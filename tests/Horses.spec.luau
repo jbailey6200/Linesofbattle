@@ -51,6 +51,41 @@ return function(t: TestKit.Kit)
 			t.expect(widest > 2).toBe(true) -- a real arc to one side
 		end)
 
+		t.it("turns about where it stands: no horse rides through the other rank", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, role = "Cavalry", strength = 30, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 900, facing = math.pi, holdFire = true },
+				},
+			})
+			local r = Battle.regiment(s, 1) :: any
+			for _ = 1, 20 do
+				Battle.step(s)
+			end
+			-- The new front where the second full rank stands, facing back.
+			Battle.order(s, 1, { kind = "Move", x = 0, z = -11, facing = math.pi, keepFacing = true })
+			local before = {}
+			Battle.step(s)
+			for slot, m in r.men do
+				before[slot] = { x = m.x, z = m.z }
+			end
+			local far = 0
+			for _ = 1, 100 do
+				Battle.step(s)
+			end
+			for slot, m in r.men do
+				if RegimentSim.distance(m.x, m.z, before[slot].x, before[slot].z) > 6 then
+					far += 1
+				end
+				t.expect(math.abs(wrap(m.yaw - math.pi)) < 0.05).toBe(true)
+			end
+			-- Only the two colours, the men they trade places with and the two left over behind change
+			-- ranks; it was every horse in the regiment.
+			t.expect(far).toBeLessThan(7)
+		end)
+
 		t.it("marches, wheels about and lines up again, no horse inside another", function()
 			local s = Battle.new({
 				seed = 1,

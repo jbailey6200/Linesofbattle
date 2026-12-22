@@ -21,6 +21,7 @@ local Disorder = require("./Disorder")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
 local Melee = require("./Melee")
+local Men = require("./Men")
 local Morale = require("./Morale")
 local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
@@ -71,19 +72,29 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 		r.lastFacingOrderAt = state.time
 		-- Moving like people (Jeremy Dec 21): a short adjustment is made facing the new front; a
 		-- longer move turns and marches forwards (Movement) and takes the new facing on arrival.
-		local far = RegimentSim.distance(r.x, r.z, x, z) > state.balance.movement.shortMove
+		-- A reversal is an about-face: the rear rank becomes the front, so the front moves to where
+		-- the rear was, and that much is no move at all.
+		local reversed = math.abs(RegimentSim.angleDiff(facing, r.facing)) > math.rad(135)
+		local depth = 0
+		if reversed then
+			depth = (math.ceil(r.strength / math.max(RegimentSim.liveFiles(r), 1)) - 1)
+				* Formations.RANK_SPACING
+				* r.spacing
+				* (if r.role == "Cavalry" then Formations.CAVALRY_RANKS else 1)
+		end
+		local near = state.balance.movement.shortMove + (if r.role == "Cavalry" then depth else 0)
+		local far = RegimentSim.distance(r.x, r.z, x, z) > near
 		if r.formation ~= "Column" and not far then
-			-- No wheeling (Jeremy Dec 21): each man turns where he stands. A reversal is an
-			-- about-face: the rear rank becomes the front, so the front moves to where the rear was.
-			if math.abs(RegimentSim.angleDiff(facing, r.facing)) > math.rad(135) then
-				local depth = (math.ceil(r.strength / math.max(RegimentSim.liveFiles(r), 1)) - 1)
-					* Formations.RANK_SPACING
-					* r.spacing
+			-- No wheeling (Jeremy Dec 21): each man turns where he stands.
+			if reversed then
 				local fx, fz = RegimentSim.forward(r.facing)
 				r.x -= fx * depth
 				r.z -= fz * depth
 			end
 			r.facing = facing
+			if reversed and r.role == "Cavalry" then
+				Men.aboutFace(r) -- horses turn where they stand, not ride through each other
+			end
 		end
 	end
 	Movement.order(r, x, z, facing, state.grid, state.balance)

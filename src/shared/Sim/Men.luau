@@ -48,6 +48,49 @@ local function pace(r: Regiment, speed: number): number
 end
 
 --[[
+	After an about-face: each man (the colours keep theirs) takes the nearest spot in the new front,
+	so the rear rank becomes the front rank and nobody crosses the block. Clients do the same with
+	the drawn men (RegimentView, remap). Nearest pairs first; ties go by slot, so it is deterministic.
+]]
+function Men.aboutFace(r: Regiment)
+	local men = r.men
+	if men == nil then
+		return
+	end
+	local spots = RegimentSim.worldPositions(r)
+	local pairs_: { { d: number, from: number, to: number } } = {}
+	local last = #r.alive - Formations.BEARERS
+	for from = 1, last do
+		local s = men[from]
+		if s and spots[from] then
+			for to = 1, last do
+				local p = spots[to]
+				if p and men[to] then
+					table.insert(pairs_, { d = (s.x - p.x) ^ 2 + (s.z - p.z) ^ 2, from = from, to = to })
+				end
+			end
+		end
+	end
+	table.sort(pairs_, function(a: any, b: any): boolean
+		if a.d ~= b.d then
+			return a.d < b.d
+		end
+		return if a.from ~= b.from then a.from < b.from else a.to < b.to
+	end)
+	local taken: { [number]: boolean } = {}
+	local placed: { [number]: Locomotion.State } = {}
+	for _, p in pairs_ do
+		if not taken[p.from] and placed[p.to] == nil then
+			taken[p.from] = true
+			placed[p.to] = men[p.from] :: Locomotion.State
+		end
+	end
+	for slot, s in placed do
+		men[slot] = s
+	end
+end
+
+--[[
 	Steps every living man of `r` by dt toward his spot. `speed` is the regiment's own marching speed
 	(Movement.speed). Men of the dead are dropped.
 ]]
