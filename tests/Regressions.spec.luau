@@ -561,5 +561,45 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(Visibility.ground(s, 0, -150) - Visibility.ground(s, 0, 110) > 8).toBe(true)
 		end)
+		t.it(
+			"closing gaps: a dragged two-deep line keeps two ranks and narrows as men fall; a square shrinks",
+			function()
+				local s = battle({ line(1, 1, 0, 0, 0) })
+				local r = s.regiments[1]
+				Battle.order(s, 1, { kind = "Move", x = 0, z = 0, files = 40, keepFacing = true })
+				run(s, 1)
+				t.expect(RegimentSim.liveFiles(r)).toBe(40)
+				for i = 1, 20 do
+					RegimentSim.kill(r, i * 4)
+				end
+				t.expect(RegimentSim.liveFiles(r)).toBe(30)
+				local layout = RegimentSim.layout(r)
+				local deepest = 0
+				for i = 1, 80 do
+					local p = layout[i]
+					if p then
+						deepest = math.max(deepest, p.z)
+					end
+				end
+				t.expect(deepest <= Formations.RANK_SPACING * 2 + 1e-6).toBe(true)
+				-- A hollow square of 40 is smaller than one of 80.
+				local full = Formations.squareLayout(Formations.fullMask(80))
+				local mask = Formations.fullMask(80)
+				for i = 1, 40 do
+					mask[i] = false
+				end
+				local half = Formations.squareLayout(mask)
+				local function span(ps: { [number]: any }): number
+					local lo, hi = math.huge, -math.huge
+					for i = 1, 80 do
+						if ps[i] then
+							lo, hi = math.min(lo, ps[i].x), math.max(hi, ps[i].x)
+						end
+					end
+					return hi - lo
+				end
+				t.expect(span(half) < span(full) * 0.7).toBe(true)
+			end
+		)
 	end)
 end

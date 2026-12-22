@@ -90,7 +90,7 @@ function Melee.engaged(a: Regiment, b: Regiment, balance: Balance): (number, num
 			end
 		end
 	end
-	local wrap = math.min(math.floor(a.files * balance.melee.wrapShare), front - direct)
+	local wrap = math.min(math.floor(RegimentSim.liveFiles(a) * balance.melee.wrapShare), front - direct)
 	return direct, math.max(0, wrap)
 end
 

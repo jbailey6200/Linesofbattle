@@ -52,6 +52,7 @@ export type View = {
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
 	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
+	closingAt: number, -- when men last fell: the others close the gap at their own moments
 	offSpotShots: number, -- shots not drawn because the man was still walking to his spot
 }
 
@@ -104,6 +105,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		lastNow = 0,
 		loco = {},
 		offSpotShots = 0,
+		closingAt = -math.huge,
 	}
 	RegimentView.relayout(view, "Line", view.mask, 0)
 	view.from = table.clone(view.to)
@@ -175,8 +177,19 @@ function RegimentView.relayout(view: View, formation: string, mask: { boolean },
 		then formation :: any
 		else "Line"
 	local widthChanged = (files or 0) ~= view.files and view.drawn[1] ~= nil
+	local lost = false
+	for i = 1, view.slots do
+		if view.mask[i] and not mask[i] then
+			lost = true
+			break
+		end
+	end
+	if lost then
+		view.closingAt = now -- the living close the gap, each at his own moment
+	end
 	view.files = files or 0
-	files = if name == "Line" and files and files > 0 then files else Formations.defaultFiles(name, strength)
+	-- The width the server sends (gaps closed); a square lays itself out from the living.
+	files = if name ~= "Square" and files and files > 0 then files else Formations.defaultFiles(name, strength)
 	local layout = Formations.layout(name, files, mask)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	for i = 1, view.slots do
@@ -189,7 +202,7 @@ function RegimentView.relayout(view: View, formation: string, mask: { boolean },
 	view.easeStart = now
 	view.formation = formation
 	view.mask = table.clone(mask)
-	if widthChanged then
+	if widthChanged or lost then
 		-- Men walk from where they stand (their drawn spots) to the nearest new spot.
 		for i = 1, view.slots do
 			view.from[i] = view.to[i]
@@ -279,7 +292,11 @@ function RegimentView.update(
 				view.loco[i] = st
 			end
 			assert(st, "locomotion state")
-			speed = Locomotion.step(st, at.X, at.Z, facing + lean, dt, cap, ((follow - 2.6) / 2.4) * 0.3)
+			local u = (follow - 2.6) / 2.4
+			-- After a loss each man closes up at his own moment, 0.5 to 2 s later; otherwise a
+			-- small stagger as the line steps off.
+			local delay = if now - view.closingAt < 0.3 then 0.5 + u * 1.5 else u * 0.3
+			speed = Locomotion.step(st, at.X, at.Z, facing + lean, dt, cap, delay)
 			local pos = Vector3.new(st.x, TORSO_Y + HillField.height(st.x, st.z), st.z)
 			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(st.yaw), 0, math.cos(st.yaw)))
 			view.drawn[i] = cf
@@ -300,13 +317,12 @@ function RegimentView.update(
 			end
 			local manPose, manTime = pose, poseTime or now
 			if since < 2.5 then
-				local u = (follow - 2.6) / 2.4
 				local nearest = math.huge
 				for _, s in view.starts do
 					nearest = math.min(nearest, math.abs(local2.X / halfWidth - s))
 				end
-				local delay = nearest * 0.6 + u * 0.25
-				if since < delay then
+				local fireAt = nearest * 0.6 + u * 0.25
+				if since < fireAt then
 					manPose, manTime = "present", now -- levelled, waiting for his moment
 				else
 					if not view.shot[i] then
@@ -318,10 +334,10 @@ function RegimentView.update(
 							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, facing)
 						end
 					end
-					if since - delay < 0.6 then
-						manPose, manTime = "fire", since - delay
+					if since - fireAt < 0.6 then
+						manPose, manTime = "fire", since - fireAt
 					elseif pose == "reload" then
-						manTime = (poseTime or now) - delay
+						manTime = (poseTime or now) - fireAt
 					end
 				end
 			end

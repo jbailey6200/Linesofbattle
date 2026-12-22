@@ -9,6 +9,7 @@
 local EventCodec = require("./EventCodec")
 local Movement = require("../Sim/Movement")
 local OrderCodec = require("./OrderCodec")
+local RegimentSim = require("../Sim/RegimentSim")
 local SimTypes = require("../Sim/SimTypes")
 local SnapshotCodec = require("./SnapshotCodec")
 
@@ -81,7 +82,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			reloadPhase = 255 * (1 - math.clamp(r.reload / reloadTotal, 0, 1)),
 			speed = if r.marching then Movement.speed(r, balance) else 0,
 			targetId = r.targetId or 0,
-			files = r.files,
+			files = RegimentSim.liveFiles(r :: any), -- the width it shows now (gaps closed)
 		})
 		if keyframe then
 			table.insert(masks, table.clone(r.alive))

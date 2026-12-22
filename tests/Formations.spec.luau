@@ -85,13 +85,15 @@ return function(t: TestKit.Kit)
 				t.expect(positions[41].z - positions[1].z).toBeNear(2.5)
 			end)
 
-			t.it("puts slot i at file (i-1) % files, rank floor((i-1) / files)", function()
+			t.it("fills the front rank first, left to right, around the colours (Dec 21)", function()
 				t.expect(positions[1].x).toBeNear(-48.75)
 				t.expect(positions[1].z).toBeNear(0)
-				t.expect(positions[40].x).toBeNear(48.75)
-				t.expect(positions[41].x).toBeNear(positions[1].x)
-				t.expect(positions[41].z).toBeNear(2.5)
-				t.expect(positions[80].x).toBeNear(positions[40].x)
+				t.expect(positions[38].x).toBeNear(48.75) -- the 38th soldier ends the front rank
+				t.expect(positions[38].z).toBeNear(0)
+				t.expect(positions[39].x).toBeNear(-48.75) -- the second rank starts on the left
+				t.expect(positions[39].z).toBeNear(2.5)
+				t.expect(positions[80].z).toBeNear(5) -- two men in a short third rank, centred
+				t.expect(positions[79].x + positions[80].x).toBeNear(0, 1e-6)
 			end)
 
 			t.it("is centered on x = 0", function()
@@ -122,27 +124,42 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.describe("closing ranks", function()
-			t.it("moves the rear-rank man of the same file forward when a front man dies", function()
+			-- Closing gaps (Jeremy Dec 21): the block keeps its ordered depth and loses width.
+			t.it("keeps the ordered depth and shrinks the width as men fall", function()
 				local mask = Formations.fullMask(80)
-				local before = Formations.layout("Line", 40, mask)
-				mask[1] = false
-				local after = Formations.layout("Line", 40, mask)
-				t.expect(after[1]).toBe(nil)
-				t.expect(after[41].x).toBeNear(before[1].x)
-				t.expect(after[41].z).toBeNear(0)
-				-- The file still has a man, so the width does not change.
-				t.expect(Formations.width(after, 82)).toBeNear(39 * 2.5)
+				local full = Formations.layout("Line", 40, mask, 2)
+				t.expect(Formations.width(full, 82)).toBeNear(39 * 2.5)
+				for i = 1, 20 do
+					mask[i * 3] = false -- 20 dead, anywhere in the block
+				end
+				local after = Formations.layout("Line", 40, mask, 2)
+				t.expect(Formations.width(after, 82)).toBeNear(29 * 2.5) -- 60 men two deep: 30 files
+				t.expect(soldierDepth(after, 80)).toBeNear(5) -- still two ranks (and the colours' two)
+				t.expect(noOverlap(after, 82)).toBe(true)
+				t.expect(Formations.liveFiles(40, 2, 60)).toBe(30)
 			end)
 
-			t.it("drops an empty file and closes toward the center", function()
+			t.it("fills the front rank before the rear when a man falls", function()
 				local mask = Formations.fullMask(80)
 				mask[1] = false
-				mask[41] = false
-				local after = Formations.layout("Line", 40, mask)
-				t.expect(Formations.width(after, 82)).toBeNear(38 * 2.5)
-				t.expect(after[2].x).toBeNear(-47.5)
-				t.expect(after[40].x).toBeNear(47.5)
-				t.expect(noOverlap(after, 82)).toBe(true)
+				local after = Formations.layout("Line", 40, mask, 2)
+				local front = 0
+				for i = 1, 82 do
+					local p = after[i]
+					if p and p.z < 0.01 then
+						front += 1
+					end
+				end
+				t.expect(front).toBe(40) -- the front rank stays full (79 men two deep is 40 files)
+			end)
+
+			t.it("keeps an ordered column's depth: 10 deep at any strength", function()
+				local mask = Formations.fullMask(80)
+				for i = 1, 40 do
+					mask[i] = false
+				end
+				local after = Formations.layout("Column", 8, mask, 10)
+				t.expect(Formations.width(after, 82)).toBeNear(3 * 2.5) -- 40 men 10 deep: 4 files
 			end)
 
 			t.it("keeps the line gap-free and centered as men fall at random", function()

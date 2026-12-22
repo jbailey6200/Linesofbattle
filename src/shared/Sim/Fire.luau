@@ -137,7 +137,7 @@ function Fire.record(
 		cover = coveredShare or 0,
 	}
 	table.insert(state.events, event)
-	local files = math.min(r.files, math.ceil(r.strength / 2))
+	local files = math.min(RegimentSim.liveFiles(r), math.ceil(r.strength / 2))
 	local facing = r.facing
 	if r.formation == "Square" then
 		local cx, cz = RegimentSim.center(target)

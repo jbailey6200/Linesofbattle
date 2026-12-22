@@ -11,9 +11,14 @@ local B = Fixtures.balance
 local function fileShares(distance: number, offset: number): (number, number)
 	local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
 	local enemy = Fixtures.regiment(2, 2, offset, distance, math.pi)
+	-- The front rank's soldiers (slot order fills the front rank first, around the colours).
 	local slots = {}
-	for i = 1, shooter.files do
-		table.insert(slots, i)
+	local layout = RegimentSim.layout(shooter)
+	for i = 1, #shooter.alive - 2 do
+		local p = layout[i]
+		if p and p.z < 0.01 then
+			table.insert(slots, i)
+		end
 	end
 	local w = Arcs.fileWeights(
 		RegimentSim.worldPositions(shooter),
@@ -36,15 +41,17 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Arcs", function()
-		t.it("half-offset lines at 50 studs: ~61% full, ~13% oblique (±3%)", function()
+		-- Since the colours stand in the centre of the front rank (Dec 21) its 38 soldiers are counted;
+		-- the centre two files no longer fire, so the full share is a little lower than the 40-file 61%.
+		t.it("half-offset lines at 50 studs: ~58% full, ~13% oblique (±3%)", function()
 			local full, oblique = fileShares(50, 50)
-			t.expect(full).toBeNear(0.61, 0.03)
+			t.expect(full).toBeNear(0.58, 0.03)
 			t.expect(oblique).toBeNear(0.13, 0.03)
 		end)
 
-		t.it("half-offset lines at 150 studs: ~82% full (±3%)", function()
+		t.it("half-offset lines at 150 studs: ~79% full (±3%)", function()
 			local full = fileShares(150, 50)
-			t.expect(full).toBeNear(0.82, 0.03)
+			t.expect(full).toBeNear(0.79, 0.03)
 		end)
 
 		t.it("lines squarely opposite: 100% full", function()

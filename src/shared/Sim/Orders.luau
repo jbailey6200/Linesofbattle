@@ -61,7 +61,8 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 			-- No wheeling (Jeremy Dec 21): each man turns where he stands. A reversal is an
 			-- about-face: the rear rank becomes the front, so the front moves to where the rear was.
 			if math.abs(RegimentSim.angleDiff(facing, r.facing)) > math.rad(135) then
-				local depth = (math.ceil(r.strength / math.max(r.files, 1)) - 1) * Formations.RANK_SPACING
+				local depth = (math.ceil(r.strength / math.max(RegimentSim.liveFiles(r), 1)) - 1)
+					* Formations.RANK_SPACING
 				local fx, fz = RegimentSim.forward(r.facing)
 				r.x -= fx * depth
 				r.z -= fz * depth
@@ -127,6 +128,7 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			-- the move rather than as a standing 6 s change (Jeremy Dec 21).
 			r.formation = "Line"
 			r.files = order.files
+			r.ranks = math.ceil(math.max(r.strength, 1) / order.files) -- the depth to keep as men fall
 			r.autoColumn = false
 		end
 		if order.append and (r.move ~= nil or #r.waypoints > 0) then
@@ -215,6 +217,7 @@ function Orders.updateFormation(state: BattleState, r: Regiment)
 	if to ~= nil and state.time >= (r.formingUntil or 0) then
 		r.formation = to
 		r.files = Formations.defaultFiles(to, r.startingStrength)
+		r.ranks = nil
 		r.formingTo, r.formingUntil = nil, nil
 	end
 end

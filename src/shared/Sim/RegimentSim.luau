@@ -45,6 +45,7 @@ function RegimentSim.new(spec: Spec, morale: number): Regiment
 		gunType = spec.gunType or "gun",
 		formation = formation,
 		files = Formations.defaultFiles(formation, spec.strength),
+		ranks = nil,
 		x = spec.x,
 		z = spec.z,
 		facing = spec.facing,
@@ -108,7 +109,7 @@ function RegimentSim.toWorld(regiment: Regiment, lx: number, lz: number): (numbe
 end
 
 function RegimentSim.layout(regiment: Regiment): { [number]: Vec2 }
-	return Formations.layout(regiment.formation, regiment.files, regiment.alive)
+	return Formations.layout(regiment.formation, regiment.files, regiment.alive, RegimentSim.depth(regiment))
 end
 
 -- World positions of every living slot, keyed by slot (bearers included).
@@ -161,6 +162,19 @@ function RegimentSim.hittableSlots(regiment: Regiment): { number }
 end
 
 -- Kills one slot. Returns true if it was alive.
+-- The depth a regiment keeps (its ordered ranks, else what its width made it at full strength).
+function RegimentSim.depth(regiment: Regiment): number
+	return regiment.ranks or math.ceil(regiment.startingStrength / math.max(regiment.files, 1))
+end
+
+-- The files it shows now: its depth kept, as many files as its living soldiers need (Dec 21).
+function RegimentSim.liveFiles(regiment: Regiment): number
+	if regiment.formation == "Square" then
+		return regiment.files
+	end
+	return Formations.liveFiles(regiment.files, RegimentSim.depth(regiment), math.max(regiment.strength, 1))
+end
+
 function RegimentSim.kill(regiment: Regiment, slot: number): boolean
 	if not regiment.alive[slot] then
 		return false

@@ -117,6 +117,7 @@ end
 local function setFormation(regiment: Regiment, formation: SimTypes.SimFormation, auto: boolean): Event
 	regiment.formation = formation
 	regiment.files = Formations.defaultFiles(formation, regiment.startingStrength)
+	regiment.ranks = nil
 	regiment.autoColumn = auto and formation == "Column"
 	return { kind = "Formation", regiment = regiment.id, formation = formation, auto = auto }
 end

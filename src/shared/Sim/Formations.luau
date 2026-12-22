@@ -84,7 +84,12 @@ end
 	aliveMask has one entry per slot (soldiers then the two bearers). positions[i] is slot i's
 	position, or nil when slot i is dead. Iterate it with a numeric for over 1..#aliveMask.
 ]]
-function Formations.layout(formation: FormationName, files: number, aliveMask: { boolean }): { [number]: Vec2 }
+function Formations.layout(
+	formation: FormationName,
+	files: number,
+	aliveMask: { boolean },
+	ranks: number?
+): { [number]: Vec2 }
 	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
 	local slots = #aliveMask
 	local strength = slots - Formations.BEARERS
@@ -97,31 +102,13 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 	local fileSpacing = Formations.FILE_SPACING
 	local rankSpacing = Formations.RANK_SPACING
 
-	-- Living men per file, in rank order (front first). Arrays only, for determinism.
-	local fileMembers: { { number } } = {}
-	for f = 1, files do
-		fileMembers[f] = {}
-	end
+	-- The living, in slot order (arrays only, for determinism).
+	local living: { number } = {}
 	for i = 1, strength do
 		if aliveMask[i] then
-			local f = (i - 1) % files + 1
-			table.insert(fileMembers[f], i)
+			table.insert(living, i)
 		end
 	end
-
-	-- Files that still have someone in them, left to right.
-	local occupied: { number } = {}
-	for f = 1, files do
-		if #fileMembers[f] > 0 then
-			table.insert(occupied, f)
-		end
-	end
-
-	--[[
-		Bearers (Jeremy Dec 21): in the middle of the front rank. Each takes the front spot of one of
-		the two centre files, and that file's men stand one rank further back behind him, so the
-		files stay straight and nobody leaves a hole behind the colours.
-	]]
 	local bearers: { number } = {}
 	for b = strength + 1, strength + Formations.BEARERS do
 		if aliveMask[b] then
@@ -129,30 +116,57 @@ function Formations.layout(formation: FormationName, files: number, aliveMask: {
 		end
 	end
 	local positions: { [number]: Vec2 } = {}
-	local liveFiles = #occupied
-	local centerOffset = (liveFiles - 1) / 2
-	local firstColour = liveFiles // 2 -- the centre files (1-based columns), left one first
-	local colourAt: { [number]: number } = {}
+	local n, colours = #living, #bearers
+	local cells = n + colours
+	if cells == 0 then
+		return positions
+	end
+	--[[
+		Closing gaps (Jeremy Dec 21): the block keeps its ordered depth and loses width. `ranks` is the
+		depth it was ordered at (nil: as deep as `files` makes it, which is how clients draw the width
+		the server sends); the width is as many files as that depth needs, never more than ordered.
+		Cells fill rank by rank, left to right, the front rank first; the colours hold the centre of
+		the front rank (Jeremy Dec 21); a short last rank is centred.
+	]]
+	local width = if ranks
+		then math.clamp(math.ceil(math.max(n, 1) / math.max(ranks, 1)), 1, files)
+		else math.clamp(cells, 1, files)
+	width = math.min(math.max(width, colours), cells) -- room for both colours in the front rank
+	local colourCol: { [number]: number } = {} -- column -> bearer slot
+	local first = (width - colours) // 2
 	for k, b in bearers do
-		local column = math.clamp(firstColour + k - 1, 1, math.max(1, liveFiles))
-		colourAt[column] = b
-		positions[b] = Vec2.new((column - 1 - centerOffset) * fileSpacing, 0)
+		local col = math.clamp(first + k - 1, 0, width - 1)
+		colourCol[col] = b
 	end
-	for column = 1, liveFiles do
-		local members = fileMembers[occupied[column]]
-		local x = (column - 1 - centerOffset) * fileSpacing
-		local back = if colourAt[column] then 1 else 0
-		for rank = 1, #members do
-			positions[members[rank]] = Vec2.new(x, (rank - 1 + back) * rankSpacing)
-		end
-	end
-	if liveFiles == 0 then
-		for k, b in bearers do
-			positions[b] = Vec2.new((k - 1.5) * fileSpacing, 0)
+	local totalRanks = math.ceil(cells / width)
+	local lastCount = cells - (totalRanks - 1) * width
+	local k = 0
+	for rank = 0, totalRanks - 1 do
+		local inRank = if rank == totalRanks - 1 then lastCount else width
+		local shift = (width - inRank) / 2 -- centre a short last rank
+		for col = 0, inRank - 1 do
+			local x = (col + shift - (width - 1) / 2) * fileSpacing
+			local z = rank * rankSpacing
+			local colour = if rank == 0 then colourCol[col] else nil
+			if colour then
+				positions[colour] = Vec2.new(x, z)
+			else
+				k += 1
+				local slot = living[k]
+				if slot then
+					positions[slot] = Vec2.new(x, z)
+				end
+			end
 		end
 	end
 
 	return positions
+end
+
+-- The width a regiment shows now: its ordered depth kept, as many files as its living need.
+function Formations.liveFiles(files: number, ranks: number?, living: number): number
+	local depth = ranks or math.ceil(living / math.max(files, 1))
+	return math.clamp(math.ceil(living / math.max(depth, 1)), 1, math.max(files, 1))
 end
 
 --[[
@@ -164,15 +178,25 @@ end
 ]]
 function Formations.squareLayout(aliveMask: { boolean }): { [number]: Vec2 }
 	local strength = #aliveMask - Formations.BEARERS
-	local perFace = Formations.defaultFiles("Square", strength)
-	local frontCount = strength - 4 - perFace * 3
+	-- The square re-forms smaller as men fall (Dec 21): laid out for the living, who take its spots
+	-- in slot order.
+	local living: { number } = {}
+	for i = 1, strength do
+		if aliveMask[i] then
+			table.insert(living, i)
+		end
+	end
+	local count = math.max(#living, 1)
+	local perFace = Formations.defaultFiles("Square", count)
+	local frontCount = math.max(0, count - 4 - perFace * 3)
 	local step = Formations.FILE_SPACING
 	local half = (perFace + 1) * step / 2
 	local positions: { [number]: Vec2 } = {}
-	local slot = 0
+	local spot = 0
 	local function place(x: number, z: number)
-		slot += 1
-		if aliveMask[slot] then
+		spot += 1
+		local slot = living[spot]
+		if slot then
 			positions[slot] = Vec2.new(x, z)
 		end
 	end
