@@ -154,26 +154,17 @@ end
 -- One genuine Roblox R6 character (default HumanoidDescription) that clients copy for every soldier
 -- (SoldierFactory): scripts and accessories stripped, placed in ReplicatedStorage.
 --[[
-	The soldiers' body (Jeremy Dec 21: "they don't look like my character"): the default Roblox R15
-	character's body: the same Roblox body parts and head the default avatar wears (read once from
-	Jeremy's own character in Studio, Dec 21; only these Roblox body part asset ids are kept), with
-	the head's own face. Built once here and cloned by every client (SoldierFactory); scripts and
-	accessories are stripped.
+	The soldiers' body (Jeremy Dec 21): Roblox's classic block R15 with the standard head and face,
+	which fits the pack uniforms (SoldierFactory.fitUniform). Built once here and cloned by every
+	client; scripts and accessories are stripped.
 ]]
-local BODY: { [string]: number } = {
-	Head = 10638267973,
-	Torso = 86500008,
-	LeftArm = 86500054,
-	RightArm = 86500036,
-	LeftLeg = 86500064,
-	RightLeg = 86500078,
-}
 local function buildSoldierTemplate()
 	local ok, model = pcall(function()
+		-- Roblox's classic block R15 (no body package, body type 0): its limbs are close to the R6
+		-- boxes the pack uniforms were made for, with elbows, knees and the standard head and face.
 		local description = Instance.new("HumanoidDescription")
-		for property, id in BODY do
-			(description :: any)[property] = id
-		end
+		description.BodyTypeScale = 0
+		description.ProportionScale = 0
 		return game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
 	end)
 	if not ok or model == nil then
@@ -210,6 +201,12 @@ local function buildSoldierTemplate()
 		if d:IsA("AnimationConstraint") or d:IsA("BallSocketConstraint") or d:IsA("NoCollisionConstraint") then
 			d:Destroy()
 		end
+	end
+	-- The head sits 0.15 higher so the uniform's collar shows under the chin.
+	local head = rig:FindFirstChild("Head")
+	local neck = head and head:FindFirstChild("Neck")
+	if neck and neck:IsA("Motor6D") then
+		neck.C1 = neck.C1 * CFrame.new(0, -0.15, 0)
 	end
 	rig.Name = "SoldierTemplate"
 	rig.Parent = ReplicatedStorage

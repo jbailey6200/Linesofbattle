@@ -542,89 +542,137 @@ local function mainColour(template: Model): Color3?
 end
 
 --[[
-	Fitting the pack uniform to R15 (Jeremy Dec 21: the whole pack figure, fitted, not a few pieces).
-	Each pack piece is laid out on an R6 limb box (Torso 2 x 2 x 1, arms and legs 1 x 2 x 1, centred
-	on the origin). On R15 that limb is a chain of parts top to bottom (UpperTorso, LowerTorso;
-	UpperArm, LowerArm, Hand; UpperLeg, LowerLeg, Foot). A piece's height on the R6 box maps to a
-	distance down the R15 chain (the sleeve part of an arm to the upper and lower arm, its last bit to
-	the hand; likewise trouser and shoe), and the piece goes on each part it covers enough of, cut to
-	that part's share and scaled to its width and depth, so elbows and knees bend with the cloth.
+	The pack uniform on the R15 block body (Jeremy Dec 21: "use the free packs, rig them the same
+	way"). Each side wears one whole figure from a pack (Assets/Uniforms), in its maker's colours:
+	coat, belts, pack, blanket, hat and plume, nothing recoloured and none of our own boxes. The
+	figure is an R6 character with its pieces welded to its limbs; on the R15 block body:
+	- the torso (UpperTorso over LowerTorso) is exactly the R6 torso box, so torso pieces go on
+	  unscaled where the maker put them;
+	- an arm or leg is a chain (upper, lower, hand or foot) a little longer than the R6 limb: each
+	  piece goes on the part(s) it covers, cut to that part's share, so elbows and knees bend with
+	  the cloth; pieces above the shoulder or hip go on the top part unscaled;
+	- the head gear goes on the head (raised 0.15 in the template so the collar shows).
 ]]
-type Chain = { names: { string }, split: number? } -- split: R6 height where the last part begins
-local CHAINS: { [string]: (string) -> Chain } = {
-	Torso = function(_side: string): Chain
-		return { names = { "UpperTorso", "LowerTorso" } }
-	end,
-	Arm = function(side: string): Chain
-		return { names = { side .. "UpperArm", side .. "LowerArm", side .. "Hand" }, split = -0.85 }
-	end,
-	Leg = function(side: string): Chain
-		return { names = { side .. "UpperLeg", side .. "LowerLeg", side .. "Foot" }, split = -0.7 }
-	end,
+SoldierFactory.SIDE_UNIFORMS = { "uniform_red_swiss", "uniform_borodino_bearskin" }
+local LIMB_CHAINS: { [string]: { names: { string }, split: number } } = {
+	["Left Arm"] = { names = { "LeftUpperArm", "LeftLowerArm", "LeftHand" }, split = -0.85 },
+	["Right Arm"] = { names = { "RightUpperArm", "RightLowerArm", "RightHand" }, split = -0.85 },
+	["Left Leg"] = { names = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" }, split = -0.7 },
+	["Right Leg"] = { names = { "RightUpperLeg", "RightLowerLeg", "RightFoot" }, split = -0.7 },
 }
 
-local function fitR15(rig: Rig, limbName: string, piece: BasePart, holder: Instance, colour: Color3?): number
-	local side = if string.find(limbName, "Right") then "Right" elseif string.find(limbName, "Left") then "Left" else ""
-	local kind = if limbName == "Torso" then "Torso" elseif string.find(limbName, "Arm") then "Arm" else "Leg"
-	local chain = CHAINS[kind](side)
-	local parts: { BasePart } = {}
-	for _, name in chain.names do
-		local p = rig.model:FindFirstChild(name) :: BasePart?
-		if p == nil then
-			return 0
+local function wearPiece(part: BasePart, piece: BasePart, holder: Instance, c0: CFrame, size: Vector3?): BasePart
+	local copy = piece:Clone()
+	for _, c in copy:GetChildren() do
+		if c:IsA("JointInstance") or c:IsA("WeldConstraint") then
+			c:Destroy()
 		end
-		table.insert(parts, p)
 	end
-	local r6Width = if kind == "Torso" then 2 else 1
-	-- Distance down the chain for an R6 height y (1 at the top of the box, -1 at the bottom).
-	local lengths: { number } = {}
-	local total = 0
-	for _, p in parts do
-		table.insert(lengths, p.Size.Y)
-		total += p.Size.Y
+	copy.Anchored = false
+	copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.Massless = false, false, false, true
+	if size then
+		copy.Size = size
 	end
-	local split = chain.split
-	local function down(y: number): number
-		if split == nil then
-			return (1 - y) / 2 * total
+	copy.Parent = holder
+	local w = Instance.new("Weld")
+	w.Name = "DetailWeld"
+	w.Part0, w.Part1, w.C0 = part, copy, c0
+	w.Parent = copy
+	return copy
+end
+
+-- How tall a piece is along its limb (it may be turned).
+local function alongLimb(rel: CFrame, size: Vector3): number
+	local r = rel.Rotation
+	return math.abs(r:VectorToWorldSpace(Vector3.new(0, 1, 0)).Y) * size.Y
+		+ math.abs(r:VectorToWorldSpace(Vector3.new(1, 0, 0)).Y) * size.X
+		+ math.abs(r:VectorToWorldSpace(Vector3.new(0, 0, 1)).Y) * size.Z
+end
+
+local function fitUniform(rig: Rig, figure: Model, holder: Instance)
+	local model = rig.model
+	local upperTorso = model:FindFirstChild("UpperTorso") :: BasePart?
+	local lowerTorso = model:FindFirstChild("LowerTorso") :: BasePart?
+	local torso = figure:FindFirstChild("Torso") :: BasePart?
+	if upperTorso and lowerTorso and torso then
+		local drop = CFrame.new(0, -lowerTorso.Size.Y / 2, 0)
+		for _, piece in torso:GetDescendants() do
+			if piece:IsA("BasePart") then
+				wearPiece(upperTorso, piece, holder, drop * torso.CFrame:ToObjectSpace(piece.CFrame))
+			end
 		end
-		local upper = total - lengths[#lengths]
-		if y >= split then
-			return (1 - y) / (1 - split) * upper
-		end
-		return upper + (split - y) / (split + 1) * lengths[#lengths]
 	end
-	local pos = piece.CFrame.Position
-	local d0, d1 = down(pos.Y + piece.Size.Y / 2), down(pos.Y - piece.Size.Y / 2)
-	local made = 0
-	local start = 0
-	for k, part in parts do
-		local s0, s1 = start, start + lengths[k]
-		start = s1
-		local o0, o1 = math.max(d0, s0), math.min(d1, s1)
-		local share = o1 - o0
-		if share > 0.05 and (share >= 0.5 * (s1 - s0) or share >= 0.5 * (d1 - d0)) then
-			local wx, wz = part.Size.X / r6Width, part.Size.Z
-			local copy = piece:Clone()
-			for _, c in copy:GetChildren() do
-				if not c:IsA("SpecialMesh") then
-					c:Destroy()
+	for limbName, chain in LIMB_CHAINS do
+		local limb = figure:FindFirstChild(limbName) :: BasePart?
+		local parts: { BasePart } = {}
+		for _, n in chain.names do
+			local p = model:FindFirstChild(n) :: BasePart?
+			if p then
+				table.insert(parts, p)
+			end
+		end
+		if limb and #parts == #chain.names then
+			local lengths: { number } = {}
+			local total = 0
+			for _, p in parts do
+				table.insert(lengths, p.Size.Y)
+				total += p.Size.Y
+			end
+			local upper = total - lengths[#lengths]
+			local split = chain.split
+			local function down(y: number): number
+				if y >= split then
+					return (1 - y) / (1 - split) * upper
+				end
+				return upper + (split - y) / (split + 1) * lengths[#lengths]
+			end
+			for _, piece in limb:GetDescendants() do
+				if piece:IsA("BasePart") then
+					local rel = limb.CFrame:ToObjectSpace(piece.CFrame)
+					local pos = rel.Position
+					local h = alongLimb(rel, piece.Size)
+					if pos.Y > 0.95 or pos.Y + h / 2 > 1.15 then
+						wearPiece(parts[1], piece, holder, CFrame.new(0, lengths[1] / 2 - 1, 0) * rel)
+					else
+						local d0, d1 = down(math.min(1, pos.Y + h / 2)), down(math.max(-1, pos.Y - h / 2))
+						local start = 0
+						for k, part in parts do
+							local s0, s1 = start, start + lengths[k]
+							start = s1
+							local o0, o1 = math.max(d0, s0), math.min(d1, s1)
+							local share = o1 - o0
+							if share > 0.04 and (share >= 0.5 * (s1 - s0) or share >= 0.5 * (d1 - d0)) then
+								local sy = share / math.max(h, 1e-3)
+								local axis = rel.Rotation:VectorToObjectSpace(Vector3.new(0, 1, 0))
+								local size = Vector3.new(
+									piece.Size.X * (1 + (sy - 1) * math.abs(axis.X)),
+									piece.Size.Y * (1 + (sy - 1) * math.abs(axis.Y)),
+									piece.Size.Z * (1 + (sy - 1) * math.abs(axis.Z))
+								)
+								local y = (s0 + s1) / 2 - (o0 + o1) / 2
+								wearPiece(part, piece, holder, CFrame.new(pos.X, y, pos.Z) * rel.Rotation, size)
+							end
+						end
+					end
 				end
 			end
-			copy.Anchored = false
-			copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.Massless = false, false, false, true
-			copy.Size = Vector3.new(piece.Size.X * wx, share, piece.Size.Z * wz)
-			if colour then
-				copy.Color = colour
+			for _, p in parts do
+				p.Color = limb.Color -- the body under the cloth in the figure's own colour
 			end
-			local y = (s0 + s1) / 2 - (o0 + o1) / 2
-			local at = CFrame.new(pos.X * wx, y, pos.Z * wz) * piece.CFrame.Rotation
-			copy.Parent = holder
-			weld(part, copy, at, CFrame.identity)
-			made += 1
 		end
 	end
-	return made
+	local head = model:FindFirstChild("Head") :: BasePart?
+	local figureHead = figure:FindFirstChild("Head") :: BasePart?
+	if head and figureHead then
+		for _, piece in figureHead:GetDescendants() do
+			if piece:IsA("BasePart") then
+				wearPiece(head, piece, holder, CFrame.new(0, 0.1, 0) * figureHead.CFrame:ToObjectSpace(piece.CFrame))
+			end
+		end
+	end
+	if upperTorso and lowerTorso and torso then
+		upperTorso.Color, lowerTorso.Color = torso.Color, torso.Color
+	end
 end
 
 -- The body part the uniform hangs on, and where the R6-shaped pieces' centre sits on it: R6 has one
@@ -657,22 +705,18 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 	for _, p in rig.parts do
 		byName[p.Name] = p
 	end
+	if rig.r15 then
+		-- The whole pack figure for this side, hat and all, in its maker's colours (fitUniform).
+		local figure = asset("Uniforms", coatName or SoldierFactory.SIDE_UNIFORMS[1])
+		if figure then
+			fitUniform(rig, figure, holder)
+		end
+		return
+	end
 	local coat = asset("Coats", coatName or SIDE_COATS[1])
 	if coat then
 		local main = mainColour(coat)
 		for _, limb in coat:GetChildren() do
-			if rig.r15 then
-				-- The whole pack figure, fitted part by part (fitR15).
-				for _, piece in limb:GetChildren() do
-					if piece:IsA("BasePart") then
-						local recolour = if main and piece.BrickColor.Name == BrickColor.new(main).Name
-							then look.coat
-							else nil
-						fitR15(rig, limb.Name, piece, holder, recolour)
-					end
-				end
-				continue
-			end
 			-- R6: only the coat's body (lapels, turnbacks, buttons): the arm and leg pieces bulked the
 			-- man into a box, so arms and legs stay the plain Roblox body in the coat colour.
 			local target, shift = nil, CFrame.identity
@@ -739,13 +783,14 @@ end
 	along the line and every client sees the same men. One to three tiny parts per man, on the head's
 	front below the hat brim.
 ]]
+-- Dark enough to read on every skin tone (a light blond vanished on the face, Dec 21).
 local HAIR = {
-	Color3.fromRGB(40, 28, 20),
-	Color3.fromRGB(78, 52, 32),
-	Color3.fromRGB(120, 84, 48),
-	Color3.fromRGB(160, 118, 66),
-	Color3.fromRGB(110, 104, 98),
-	Color3.fromRGB(150, 64, 36),
+	Color3.fromRGB(28, 20, 14),
+	Color3.fromRGB(52, 34, 22),
+	Color3.fromRGB(74, 48, 28),
+	Color3.fromRGB(40, 36, 34),
+	Color3.fromRGB(90, 40, 22),
+	Color3.fromRGB(60, 44, 30),
 }
 type Piece = { size: Vector3, at: Vector3 }
 -- Free Creator Store moustaches (scripts: none; logged in docs/asset-candidates.md), drawn as a
@@ -845,6 +890,22 @@ local PIPECLAY = Color3.fromRGB(232, 226, 210)
 local function attachHandsAndShoes(rig: Rig, skin: Color3, look: Look)
 	local holder = rig.model:FindFirstChild("Detail")
 	if holder == nil then
+		return
+	end
+	if rig.r15 then
+		-- The pack uniform has its own belts, collar and cuffs: only bare hands and dark shoes here.
+		for _, name in { "RightHand", "LeftHand" } do
+			local p = rig.model:FindFirstChild(name) :: BasePart?
+			if p then
+				p.Color = skin
+			end
+		end
+		for _, name in { "RightFoot", "LeftFoot" } do
+			local p = rig.model:FindFirstChild(name) :: BasePart?
+			if p then
+				p.Color = SHOES
+			end
+		end
 		return
 	end
 	local torso, shift = torsoOf(rig)
@@ -1009,12 +1070,18 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		end
 	end
 	if SoldierFactory.DETAIL then
-		SoldierFactory.attachDetail(
-			rig,
-			look,
-			if bearer then BEARER_HAT else SIDE_HATS[side or 1] or SIDE_HATS[1],
-			SIDE_COATS[side or 1] or SIDE_COATS[1]
-		)
+		if rig.r15 then
+			-- Bearers wear the same uniform and hat as their side (Dec 21).
+			local uniforms = SoldierFactory.SIDE_UNIFORMS
+			SoldierFactory.attachDetail(rig, look, "", uniforms[side or 1] or uniforms[1])
+		else
+			SoldierFactory.attachDetail(
+				rig,
+				look,
+				if bearer then BEARER_HAT else SIDE_HATS[side or 1] or SIDE_HATS[1],
+				SIDE_COATS[side or 1] or SIDE_COATS[1]
+			)
+		end
 	end
 	-- A bearer carries the colours and no musket (Jeremy Dec 21).
 	rig.model:SetAttribute("Bearer", bearer)
