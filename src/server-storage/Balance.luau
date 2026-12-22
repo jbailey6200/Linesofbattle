@@ -211,10 +211,13 @@ local Balance = {
 
 	charge = {
 		-- Reach: the nearest enemy man within this of the charger's front, and visible (7B.10, item 19).
-		infantryRange = 60,
-		infantrySpeed = 14,
-		infantryMaxRun = 10, -- seconds of wind (÷ the Stamina stat)
-		infantryMaxRunStuds = 120, -- a charge that hasn't locked by then has missed
+		-- Foot may charge from 120 studs (Dec 22): it marches quick (the march speed) until the
+		-- gap is runAt, then breaks into the run, so a target that moves off in time gets clear.
+		infantryRange = 120,
+		infantrySpeed = 18, -- the run
+		infantryRunAt = 60,
+		infantryMaxRun = 10, -- seconds of wind in the run (÷ the Stamina stat)
+		infantryMaxRunStuds = 200, -- a charge that hasn't locked by then has missed
 		infantryLock = 30, -- gap at which both sides are committed (item 19; 20-40 tested)
 		cavalryRange = 120,
 		cavalrySpeed = 32,
@@ -308,6 +311,9 @@ local Balance = {
 		leaveSquareRange = 150,
 		leaveSquareSeconds = 6,
 		withdrawStrength = 0.35,
+		meleeLosing = 0.5, -- in melee: gives up only under this share of the enemy's men in the fight
+		meleeHoldMin = 6, -- ... and not before 6-10 s of fighting (each regiment its own)
+		meleeHoldMax = 10,
 		withdrawDistance = 150,
 		gunsFleeCavalry = 100,
 		weights = {

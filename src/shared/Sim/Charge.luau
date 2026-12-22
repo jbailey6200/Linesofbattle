@@ -18,8 +18,9 @@
 	Any charge contact leaves both sides disordered for 3 s.
 
 	Lock distance (item 19, Dec 22; replaces the 6 s / 4 s run limits and the start-of-charge reaction
-	volley): a charge may start when the nearest enemy man is within reach (infantry 60, cavalry 120
-	studs from the charger's front). It runs at the target. Once the gap closes to the lock distance
+	volley): a charge may start when the nearest enemy man is within reach (infantry 120, cavalry 120
+	studs from the charger's front). It goes at the target, foot at the quick march until 60 studs
+	off and then at the run. Once the gap closes to the lock distance
 	(infantry 30, cavalry 45) both regiments are locked: the target stops where it is and its foot
 	rushes in to meet the charge, the target fires a point-blank volley if loaded, and the two will
 	fight hand to hand. Orders wait while locked (the last one is kept and given when the lock ends);
@@ -390,9 +391,16 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				if not charge.locked and gap <= lockAt then
 					lock(state, r, target, applyHits)
 				end
+				-- Foot marches quick until the gap is runAt, then runs; horse runs all the way.
+				local running = cavalry or charge.locked == true or gap <= c.infantryRunAt
+				if running and charge.runFrom == nil then
+					charge.runFrom = state.time
+				end
+				local stepSpeed = if running then speed else balance.movement.speeds[r.role]
 				-- Out of wind: the run lasts at most maxRun seconds, longer for fitter men.
 				local maxRun = (if cavalry then c.cavalryMaxRun else c.infantryMaxRun) / r.stats.stamina
 				local maxStuds = if cavalry then c.cavalryMaxRunStuds else c.infantryMaxRunStuds
+				local ranFor = state.time - (charge.runFrom or state.time)
 				if not charge.locked and not cavalry and r.moraleState == "Shaken" then
 					local h = RegimentSim.headingTo(cx, cz, r.x, r.z)
 					local fx, fz = RegimentSim.forward(h)
@@ -401,7 +409,7 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					event(state, r, target.id, "faltered")
 				elseif Melee.inContact(r, target, balance) then
 					impact(state, r, target, speed, applyHits)
-				elseif not charge.locked and (charge.runup >= maxStuds or state.time - charge.startedAt > maxRun) then
+				elseif not charge.locked and (charge.runup >= maxStuds or ranFor > maxRun) then
 					-- Missed: the target kept out of reach. It stops and re-forms.
 					finish(r)
 					Disorder.set(r, state.time, c.missDisorder)
@@ -410,9 +418,9 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					local h = RegimentSim.headingTo(r.x, r.z, ax, az)
 					local fx, fz = RegimentSim.forward(h)
 					r.facing = h
-					r.x += fx * speed * dt
-					r.z += fz * speed * dt
-					charge.runup += speed * dt
+					r.x += fx * stepSpeed * dt
+					r.z += fz * stepSpeed * dt
+					charge.runup += stepSpeed * dt
 					r.marching = true
 				end
 			elseif charge.phase == "Melee" then

@@ -17,6 +17,7 @@ local AIPolicy = require("./AIPolicy")
 local Battle = require("./Battle")
 local Charge = require("./Charge")
 local Formations = require("./Formations")
+local Melee = require("./Melee")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -36,6 +37,8 @@ type Memory = {
 	cavalryClearSince: number,
 	issuedSlot: AIPolicy.Slot?,
 	issuedTargetId: number?,
+	meleeSince: number?, -- in hand to hand since (Dec 22)
+	meleeHold: number?, -- its own 6-10 s before giving up a losing fight
 }
 
 export type Planner = {
@@ -265,12 +268,30 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 			end
 		end
 	end
+	local inMelee = state.inMelee[r.id] == true
+	local contact = 0
+	if inMelee then
+		m.meleeSince = m.meleeSince or state.time
+		if m.meleeHold == nil then
+			m.meleeHold = p.rng:range(ai.meleeHoldMin, ai.meleeHoldMax)
+		end
+		for _, e in enemies do
+			if Melee.inContact(e, r, balance) then
+				contact += e.strength
+			end
+		end
+	else
+		m.meleeSince, m.meleeHold = nil, nil
+	end
 	local ctx: AIPolicy.Context = {
 		r = r,
 		now = state.time,
 		slot = p.slots[r.id],
 		enemies = enemies,
-		inMelee = state.inMelee[r.id] == true,
+		inMelee = inMelee,
+		meleeSeconds = if m.meleeSince then state.time - m.meleeSince else 0,
+		contactStrength = contact,
+		meleeHoldSeconds = m.meleeHold,
 		cavalryClearSince = m.cavalryClearSince,
 		balance = balance,
 	}
@@ -324,8 +345,8 @@ end
 
 -- Keep walking to the slot (unless charging, withdrawing or in square).
 local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPolicy.Slot?)
-	if slot == nil or r.charge ~= nil or r.formation == "Square" then
-		return
+	if slot == nil or r.charge ~= nil or r.formation == "Square" or state.inMelee[r.id] then
+		return -- (in hand to hand it stays in the fight: only Withdraw takes it out)
 	end
 	if m.action == "Withdraw" or m.action == "Charge" or m.action == "FormSquare" then
 		return

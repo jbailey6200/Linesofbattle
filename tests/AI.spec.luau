@@ -100,30 +100,58 @@ return function(t: TestKit.Kit)
 				end
 				t.expect(seen).toBe(true)
 				t.expect(ai ~= nil).toBe(true)
-				-- 100 studs off, beyond reach: it marches up first, then charges from inside the reach.
+				-- 170 studs off, beyond reach: it marches up first, then charges from inside the reach.
 				local near, ai2 = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
-					line(2, 2, 0, 100, math.pi, { holdFire = true }),
+					line(2, 2, 0, 170, math.pi, { holdFire = true }),
 				}, { 2 })
 				local started: number? = nil
-				for _ = 1, 150 do
+				for _ = 1, 250 do
 					run(near, 0.1)
 					local r = Battle.regiment(near, 2) :: any
 					if started == nil and r.charge ~= nil then
 						started = r.z
 					end
 				end
-				t.expect(started ~= nil and started <= 60 + 1).toBe(true)
+				t.expect(started ~= nil and started <= 120 + 1).toBe(true)
 				t.expect(ai2 ~= nil).toBe(true)
-				-- Far off (250 studs): no charge.
+				-- Far off (350 studs): no charge.
 				local far, ai3 = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
-					line(2, 2, 0, 250, math.pi, { holdFire = true }),
+					line(2, 2, 0, 350, math.pi, { holdFire = true }),
 				}, { 2 })
 				run(far, 3)
 				t.expect(AIPlanner.actionOf(ai3[2], 2) ~= "Charge").toBe(true)
 			end
 		)
+
+		t.it("stays in hand to hand unless clearly losing, and then not before 6 s (Dec 22)", function()
+			local function charged(strength: number): (any, any)
+				local state, ai = battle({
+					line(1, 1, 0, 0, 0, { holdFire = true }),
+					line(2, 2, 0, 40, math.pi, { holdFire = true, strength = strength }),
+				}, { 2 })
+				Battle.order(state, 1, { kind = "Charge", targetId = 2 })
+				run(state, 3, function(st: any): boolean
+					return st.inMelee[2] == true
+				end)
+				return state, ai
+			end
+			-- An even fight: still in it 20 s later.
+			local even, ai1 = charged(80)
+			run(even, 20)
+			t.expect(even.inMelee[2] == true).toBe(true)
+			t.expect(AIPlanner.actionOf(ai1[2], 2) ~= "Withdraw").toBe(true)
+			-- Losing badly (20 men against 80): still fighting at 5 s, falling back by 14 s, and it
+			-- doesn't charge back in.
+			local losing, ai2 = charged(20)
+			run(losing, 5)
+			t.expect(losing.inMelee[2] == true).toBe(true)
+			run(losing, 9)
+			t.expect(AIPlanner.actionOf(ai2[2], 2)).toBe("Withdraw")
+			run(losing, 15)
+			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
+		end)
 
 		t.it("charges a shaken enemy's flank with cavalry, never a square", function()
 			local state, ai = battle({

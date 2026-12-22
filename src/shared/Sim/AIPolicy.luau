@@ -44,6 +44,9 @@ export type Context = {
 	slot: Slot?,
 	enemies: { Regiment }, -- alive, not Spent, in id order
 	inMelee: boolean,
+	meleeSeconds: number?, -- how long it has been in this fight
+	contactStrength: number?, -- men of the enemies in contact with it
+	meleeHoldSeconds: number?, -- this regiment's own 6-10 s before it may give up a losing fight
 	cavalryClearSince: number, -- last time an enemy horse was within the "leave square" range
 	balance: Balance,
 }
@@ -110,6 +113,15 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		if strengthShare < ai.withdrawStrength and not ctx.inMelee then
 			return 1, nil
 		end
+		-- In hand to hand (Dec 22): it stays in the fight unless clearly losing (under half the
+		-- enemy's men in the fight), and then only after its own 6-10 s.
+		if
+			ctx.inMelee
+			and (ctx.meleeSeconds or 0) >= (ctx.meleeHoldSeconds or 8)
+			and r.strength < ai.meleeLosing * (ctx.contactStrength or 0)
+		then
+			return 1.2, nil
+		end
 		if r.role == "Artillery" then
 			for _, e in ctx.enemies do
 				if e.role == "Cavalry" and dist(r, e) <= ai.gunsFleeCavalry then
@@ -150,7 +162,14 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			for _, e in ctx.enemies do
 				local gap = Charge.gap(r, e)
 				-- Within reach, or close enough to march into reach first (AIPlanner closes in).
-				if gap <= c.infantryRange + c.aiCloseIn and e.formation ~= "Square" and e.role ~= "Cavalry" then
+				-- Never into a regiment twice its size (guns aside).
+				local outmatched = e.role ~= "Artillery" and r.strength < 0.5 * e.strength
+				if
+					gap <= c.infantryRange + c.aiCloseIn
+					and e.formation ~= "Square"
+					and e.role ~= "Cavalry"
+					and not outmatched
+				then
 					local inReach = gap <= c.infantryRange
 					local band = Arcs.band(e, r.x, r.z, ctx.balance)
 					local s = 0

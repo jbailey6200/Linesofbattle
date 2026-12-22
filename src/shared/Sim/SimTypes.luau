@@ -23,6 +23,7 @@ export type ChargeState = {
 	startZ: number,
 	contactAt: number?,
 	runup: number, -- studs run before contact (for the charge bonus)
+	runFrom: number?, -- when the foot broke from the quick march into the run (wind counts from it)
 	locked: boolean?, -- the gap closed to the lock distance (item 19)
 	lockedAt: number?,
 }
@@ -274,6 +275,7 @@ export type Balance = {
 		infantrySpeed: number,
 		infantryMaxRun: number,
 		infantryMaxRunStuds: number,
+		infantryRunAt: number,
 		infantryLock: number,
 		cavalryRange: number,
 		cavalrySpeed: number,
@@ -356,6 +358,9 @@ export type Balance = {
 		leaveSquareRange: number,
 		leaveSquareSeconds: number,
 		withdrawStrength: number,
+		meleeLosing: number,
+		meleeHoldMin: number,
+		meleeHoldMax: number,
 		withdrawDistance: number,
 		gunsFleeCavalry: number,
 		weights: { [string]: number },
