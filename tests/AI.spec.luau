@@ -229,7 +229,8 @@ return function(t: TestKit.Kit)
 					line(1, 1, 0, -110, 0, { strength = 40 }),
 					line(2, 2, 0, 110, math.pi, { strength = 40, holdFire = true }),
 					line(3, 1, -90, -120, 0, { role = "Cavalry", strength = 30 }),
-				}, { 1 })
+				}, { 1 });
+				(Battle.regiment(state, 2) :: any).holdFacing = true -- (it would turn to meet the horse before the order comes)
 				local band = nil :: string?
 				run(state, 90, function(s: any): boolean
 					local horse, foot = Battle.regiment(s, 3) :: any, Battle.regiment(s, 2) :: any
