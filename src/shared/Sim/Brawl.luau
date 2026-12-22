@@ -386,7 +386,8 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 				-- Pulls up, then stands turning to face his man.
 				local v = math.sqrt((p :: any).vx ^ 2 + (p :: any).vz ^ 2)
 				if v > Locomotion.HORSE_SHUFFLE_SPEED then
-					local stop = v * v / (2 * Locomotion.HORSE_BRAKE)
+					-- (Half his braking distance: at the whole of it, asked anew every step, he never slows.)
+					local stop = v * v / (4 * Locomotion.HORSE_BRAKE)
 					Locomotion.ride(
 						p :: any,
 						p.x + math.sin(p.yaw) * stop,

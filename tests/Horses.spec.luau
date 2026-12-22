@@ -86,6 +86,33 @@ return function(t: TestKit.Kit)
 			t.expect(far).toBeLessThan(7)
 		end)
 
+		t.it("keeps its colours near the fight: they pull up, not ride on across the field", function()
+			local s = Battle.new({
+				seed = 3,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, role = "Cavalry", strength = 30, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 90, facing = math.pi, holdFire = true },
+				},
+			})
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			local r = Battle.regiment(s, 1) :: any
+			local farthest = 0
+			for _ = 1, 200 do
+				Battle.step(s)
+				if r.brawl then
+					for _, slot in { 31, 32 } do
+						local m = r.men[slot]
+						if m then
+							farthest = math.max(farthest, math.sqrt(m.x ^ 2 + (m.z - 90) ^ 2))
+						end
+					end
+				end
+			end
+			t.expect(farthest > 0).toBe(true)
+			t.expect(farthest).toBeLessThan(70)
+		end)
+
 		t.it("marches, wheels about and lines up again, no horse inside another", function()
 			local s = Battle.new({
 				seed = 1,
