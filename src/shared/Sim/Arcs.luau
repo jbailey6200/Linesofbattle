@@ -155,7 +155,7 @@ function Arcs.firingSlots(regiment: Regiment, balance: Balance): { number }
 	local ranks = balance.volley.firingRanks[regiment.formation] or 1
 	local layout = RegimentSim.layout(regiment)
 	local out: { number } = {}
-	local limit = (ranks - 0.5) * Formations.RANK_SPACING
+	local limit = (ranks - 0.5) * Formations.RANK_SPACING * regiment.spacing
 	for i = 1, regiment.startingStrength do
 		local p = layout[i]
 		if p and p.z < limit then

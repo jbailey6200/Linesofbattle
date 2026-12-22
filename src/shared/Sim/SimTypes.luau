@@ -34,6 +34,7 @@ export type Regiment = {
 	formation: SimFormation,
 	files: number, -- the width ordered (the most files the block shows)
 	ranks: number?, -- the depth ordered: as men fall the block keeps it and loses width (Dec 21)
+	spacing: number, -- open order, 1 normal .. Formations.MAX_SPACING (item 10)
 	-- Center of the front rank, in studs. facing in radians: 0 faces +z, pi/2 faces +x.
 	x: number,
 	z: number,

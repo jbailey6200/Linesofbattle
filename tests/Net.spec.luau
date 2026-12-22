@@ -36,11 +36,11 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("SnapshotCodec", function()
-		t.it("is 9 + 16 × 16 = 265 bytes per tick for 16 regiments", function()
+		t.it("is 9 + 16 × 17 = 281 bytes per tick for 16 regiments", function()
 			local state = battle()
 			Battle.step(state)
 			local b = SnapshotCodec.encode(SnapshotBuilder.snapshot(state, OPTS))
-			t.expect(buffer.len(b)).toBe(265)
+			t.expect(buffer.len(b)).toBe(281)
 		end)
 
 		t.it("adds alive bitmasks on every 20th tick (a keyframe), under the 900-byte packet limit", function()
@@ -51,7 +51,7 @@ return function(t: TestKit.Kit)
 			local snap = SnapshotBuilder.snapshot(state, OPTS)
 			t.expect(snap.masks ~= nil).toBe(true)
 			local b = SnapshotCodec.encode(snap)
-			t.expect(buffer.len(b)).toBe(265 + 16 * (1 + 11))
+			t.expect(buffer.len(b)).toBe(281 + 16 * (1 + 11))
 			t.expect(buffer.len(b) < 900).toBe(true)
 		end)
 
@@ -157,9 +157,9 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("OrderCodec", function()
-		t.it("is 7 bytes and round-trips kind, position, facing and arg", function()
+		t.it("is 8 bytes and round-trips kind, position, facing, arg and spacing", function()
 			local b = OrderCodec.encode({ kind = "Move", x = 812.4, z = 33.3, facing = 1.2, arg = 1 })
-			t.expect(buffer.len(b)).toBe(7)
+			t.expect(buffer.len(b)).toBe(8)
 			local o = OrderCodec.decode(b) :: OrderCodec.Wire
 			t.expect(o.kind).toBe("Move")
 			t.expect(o.x).toBeNear(812.4, 0.025)
@@ -169,11 +169,15 @@ return function(t: TestKit.Kit)
 			local none =
 				OrderCodec.decode(OrderCodec.encode({ kind = "Halt", x = 0, z = 0, arg = 0 })) :: OrderCodec.Wire
 			t.expect(none.facing).toBe(nil)
+			t.expect(none.spacing).toBe(nil) -- a plain order keeps the regiment's own spacing
+			local open =
+				OrderCodec.decode(OrderCodec.encode({ kind = "Move", x = 0, z = 0, arg = 0, spacing = 1.75 })) :: OrderCodec.Wire
+			t.expect(open.spacing :: number).toBeNear(1.75, 0.005)
 		end)
 
 		t.it("rejects wrong lengths, unknown kinds and non-buffers", function()
 			t.expect(OrderCodec.decode(buffer.create(6))).toBe(nil)
-			local b = buffer.create(7)
+			local b = buffer.create(8)
 			buffer.writeu8(b, 0, 200)
 			t.expect(OrderCodec.decode(b)).toBe(nil)
 			t.expect(OrderCodec.decode("hello")).toBe(nil)

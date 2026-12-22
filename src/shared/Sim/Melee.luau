@@ -79,7 +79,7 @@ function Melee.engaged(a: Regiment, b: Regiment, balance: Balance): (number, num
 	local front, direct = 0, 0
 	for i = 1, a.startingStrength do
 		local p = layout[i]
-		if p and p.z < Formations.RANK_SPACING / 2 then
+		if p and p.z < Formations.RANK_SPACING * a.spacing / 2 then
 			front += 1
 			local w = positions[i]
 			-- A man engages if the line from him straight ahead meets B's box within reach.

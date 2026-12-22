@@ -6,6 +6,7 @@ local OfficerRules = require("../src/shared/Net/OfficerRules")
 local OrderCodec = require("../src/shared/Net/OrderCodec")
 local OrderRules = require("../src/shared/Net/OrderRules")
 local RateLimiter = require("../src/server/Util/RateLimiter")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
@@ -46,6 +47,26 @@ return function(t: TestKit.Kit)
 			t.expect(o.append).toBe(true)
 			t.expect(o.facing).toBeNear(math.pi / 2, 0.03)
 			t.expect((OrderRules.toSim(wire("Move", 0, 0, 0), ctx(s)) :: any).append).toBe(false)
+		end)
+
+		t.it("item 10: a drag's open order is clamped and kept until the next drag; a plain click keeps it", function()
+			local s = state()
+			local w = OrderCodec.decode(
+				OrderCodec.encode({ kind = "Move", x = 40 - ORIGIN, z = -20 - ORIGIN, arg = 20 * 2, spacing = 2.55 })
+			)
+			local o = OrderRules.toSim(w, ctx(s)) :: any
+			t.expect(o.spacing).toBe(2.5) -- the server's clamp
+			t.expect((OrderRules.toSim(wire("Move", 0, 0, 0), ctx(s)) :: any).spacing).toBe(nil)
+			Battle.order(s, 1, o)
+			Battle.step(s)
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(r.spacing).toBe(2.5)
+			-- Its men stand 2.5x apart along the front and between ranks.
+			local layout = RegimentSim.layout(r)
+			t.expect(math.abs(layout[2].x - layout[1].x)).toBeNear(2.5 * 2.5, 1e-6)
+			Battle.order(s, 1, OrderRules.toSim(wire("Move", 0, -10, 0), ctx(s)) :: any)
+			Battle.step(s)
+			t.expect(r.spacing).toBe(2.5) -- a plain click keeps it
 		end)
 
 		t.it("refuses moves off the map or into a river, and bad enums", function()

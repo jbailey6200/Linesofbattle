@@ -109,6 +109,11 @@ local Strings = {
 		Position = "Position",
 		RestTouch = "Tap Position, then drag to lay out the line",
 		PositionArmed = "Drag to lay out the line",
+		-- Item 10: open order. "Spacing", never "square": the hollow Square is a formation of its own.
+		Block = "{files} × {ranks}",
+		Spacing = "Spacing {n}×",
+		SpacingHint = "Wheel: spacing",
+		SpacingTouch = "+ and − set the spacing",
 		Reloading = "Reloading",
 		TooFar = "Too far",
 		TooFarCharge = "Too far to charge",

@@ -100,6 +100,7 @@ export type Handles = {
 	card: { frame: Frame, men: TextLabel, ticks: { Frame }, morale: Frame, reload: Frame, state: TextLabel },
 	top: { frame: Frame, left: Frame, right: Frame, leftText: TextLabel, rightText: TextLabel, clock: TextLabel },
 	hint: TextLabel,
+	open: Frame, -- item 10: the phone's spacing − and + over the Position plate, while it is lit
 }
 
 local function label(parent: Instance, text: string, font: Enum.Font, size: number, color: Color3): TextLabel
@@ -302,6 +303,36 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 	fit()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 
+	-- Item 10 on phones: two small buttons over the Position plate while it is lit, closing (−) or
+	-- opening (+) the spacing of the line about to be dragged out.
+	local open = Instance.new("Frame")
+	open.Name = "Spacing"
+	open.BackgroundTransparency = 1
+	open.AnchorPoint = Vector2.new(0.5, 1)
+	open.Position = UDim2.new(0.5, 0, 0, -4)
+	open.Size = UDim2.fromOffset(plateSize + 24, 40)
+	open.Visible = false
+	open.Parent = plates["Position"].button.Parent :: Frame
+	for k, spec in { { id = "OpenMinus", text = "−" }, { id = "OpenPlus", text = "+" } } do
+		local b = Instance.new("TextButton")
+		b.Name = spec.id
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromScale(if k == 1 then 0.22 else 0.78, 0.5)
+		b.Size = UDim2.fromOffset(38, 38)
+		b.BackgroundColor3 = C.Enamel
+		b.AutoButtonColor = true
+		b.Font = TITLE
+		b.TextSize = 26
+		b.TextColor3 = C.Pipeclay
+		b.Text = spec.text
+		corner(b, 19)
+		stroke(b, C.Brass, 2)
+		b.Parent = open
+		b.Activated:Connect(function()
+			onPress(spec.id, nil)
+		end)
+	end
+
 	-- The one hint line above the plates (what to do, or why a key did nothing).
 	local hintLabel =
 		label(gui, if phone then (Strings.Belt :: any).RestTouch else (Strings.Belt :: any).Rest, LABEL, 18, C.Pipeclay)
@@ -457,6 +488,7 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		card = { frame = cardFrame, men = men, ticks = ticks, morale = morale, reload = reload, state = state },
 		top = { frame = top, left = left, right = right, leftText = leftText, rightText = rightText, clock = clock },
 		hint = hintLabel,
+		open = open,
 	}
 end
 
@@ -484,6 +516,7 @@ function BeltHud.refresh(h: Handles, view: any, loaded: boolean)
 	set("HoldFire", view.holdFire, view.canOrder and not cavalry)
 	set("Charge", view.chargeArmed, view.canOrder and view.formation ~= "Square")
 	set("Position", view.positionArmed == true, view.canOrder)
+	h.open.Visible = view.positionArmed == true and view.canOrder
 	for name, b in h.formations do
 		local current = name == view.formation
 		b.BackgroundTransparency = if current then 0 else 1

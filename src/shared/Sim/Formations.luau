@@ -30,6 +30,8 @@ export type FormationName = "Line" | "Column" | "Square"
 
 Formations.FILE_SPACING = 2.5
 Formations.RANK_SPACING = 2.5
+-- Open order (item 10): the drag's wheel spreads files and ranks alike, from 1 (normal) to this.
+Formations.MAX_SPACING = 2.5
 Formations.BEARERS = 2
 --[[
 	Drawing spread (Jeremy Dec 21): the Sim keeps files 2.5 studs apart, but a full-size R6 soldier is
@@ -88,7 +90,8 @@ function Formations.layout(
 	formation: FormationName,
 	files: number,
 	aliveMask: { boolean },
-	ranks: number?
+	ranks: number?,
+	spacing: number?
 ): { [number]: Vec2 }
 	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
 	local slots = #aliveMask
@@ -99,8 +102,9 @@ function Formations.layout(
 	end
 	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
 
-	local fileSpacing = Formations.FILE_SPACING
-	local rankSpacing = Formations.RANK_SPACING
+	local open = math.clamp(spacing or 1, 1, Formations.MAX_SPACING)
+	local fileSpacing = Formations.FILE_SPACING * open
+	local rankSpacing = Formations.RANK_SPACING * open
 
 	-- The living, in slot order (arrays only, for determinism).
 	local living: { number } = {}

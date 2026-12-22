@@ -1,8 +1,9 @@
 --!strict
 --[[
-	OrderCodec (bible 6.1 Order remote): one order from a client as 7 bytes.
+	OrderCodec (bible 6.1 Order remote): one order from a client as 8 bytes.
 	kind u8 (index into KINDS), x u16, z u16 (0.05-stud steps from the map origin), facing u8, arg u8
-	(target id, formation index, or a toggle / append flag). Facing 0..254 is an angle (255 steps over a
+	(target id, formation index, or a toggle / append flag), spacing u8 (a Move's open order × 100,
+	0 = keep the regiment's own; item 10). Facing 0..254 is an angle (255 steps over a
 	full turn); 255 means "no facing".
 	The server validates everything after decoding (ownership, state, map bounds).
 ]]
@@ -11,7 +12,7 @@ local SnapshotCodec = require("./SnapshotCodec")
 
 local OrderCodec = {}
 
-OrderCodec.BYTES = 7
+OrderCodec.BYTES = 8
 OrderCodec.KINDS = {
 	"Move",
 	"Charge",
@@ -28,7 +29,7 @@ OrderCodec.KINDS = {
 	"AutoSkirmish",
 }
 
-export type Wire = { kind: string, x: number, z: number, facing: number?, arg: number }
+export type Wire = { kind: string, x: number, z: number, facing: number?, arg: number, spacing: number? }
 
 function OrderCodec.encode(o: Wire): buffer
 	local b = buffer.create(OrderCodec.BYTES)
@@ -42,6 +43,7 @@ function OrderCodec.encode(o: Wire): buffer
 	end
 	buffer.writeu8(b, 5, f)
 	buffer.writeu8(b, 6, math.clamp(o.arg, 0, 255))
+	buffer.writeu8(b, 7, if o.spacing then math.clamp(math.round(o.spacing * 100), 1, 255) else 0)
 	return b
 end
 
@@ -62,6 +64,7 @@ function OrderCodec.decode(b: any): Wire?
 		z = buffer.readu16(b, 3) * step,
 		facing = if f == 255 then nil else f / 255 * 2 * math.pi,
 		arg = buffer.readu8(b, 6),
+		spacing = if buffer.readu8(b, 7) == 0 then nil else buffer.readu8(b, 7) / 100,
 	}
 end
 

@@ -40,6 +40,7 @@ export type Pose = {
 	flags: number,
 	speed: number,
 	files: number?, -- the regiment's width (0/nil: its formation's default)
+	spacing: number?, -- open order (item 10); nil = 1
 	targetId: number,
 	reloadPhase: number,
 }
@@ -71,6 +72,7 @@ local function pose(r: SnapshotCodec.RegimentSnap, x: number, z: number, facing:
 		targetId = r.targetId,
 		reloadPhase = r.reloadPhase,
 		files = r.files,
+		spacing = r.spacing,
 	}
 end
 

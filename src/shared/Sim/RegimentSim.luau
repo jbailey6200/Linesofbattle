@@ -46,6 +46,7 @@ function RegimentSim.new(spec: Spec, morale: number): Regiment
 		formation = formation,
 		files = Formations.defaultFiles(formation, spec.strength),
 		ranks = nil,
+		spacing = 1,
 		x = spec.x,
 		z = spec.z,
 		facing = spec.facing,
@@ -109,7 +110,13 @@ function RegimentSim.toWorld(regiment: Regiment, lx: number, lz: number): (numbe
 end
 
 function RegimentSim.layout(regiment: Regiment): { [number]: Vec2 }
-	return Formations.layout(regiment.formation, regiment.files, regiment.alive, RegimentSim.depth(regiment))
+	return Formations.layout(
+		regiment.formation,
+		regiment.files,
+		regiment.alive,
+		RegimentSim.depth(regiment),
+		regiment.spacing
+	)
 end
 
 -- World positions of every living slot, keyed by slot (bearers included).

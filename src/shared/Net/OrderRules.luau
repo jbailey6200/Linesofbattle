@@ -13,6 +13,7 @@
 	Refill, Garrison and AutoSkirmish come with their systems; until then they are refused.
 ]]
 
+local Formations = require("../Sim/Formations")
 local Grid = require("../Sim/Grid")
 local SnapshotCodec = require("./SnapshotCodec")
 
@@ -102,7 +103,19 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 			local living = math.max(1, r.strength)
 			files = math.clamp(asked, math.min(2, living), math.max(2, math.ceil(living / 2)))
 		end
-		return { kind = "Move", x = x, z = z, facing = wire.facing, append = append, files = files, keepFacing = true }
+		-- Open order from the drag's wheel (item 10): clamped to normal .. MAX_SPACING; nil keeps
+		-- the regiment's own (a plain click).
+		local spacing: number? = if wire.spacing then math.clamp(wire.spacing, 1, Formations.MAX_SPACING) else nil
+		return {
+			kind = "Move",
+			x = x,
+			z = z,
+			facing = wire.facing,
+			append = append,
+			files = files,
+			keepFacing = true,
+			spacing = spacing,
+		}
 	elseif kind == "Halt" then
 		return { kind = "Halt" }
 	elseif kind == "FireNow" then

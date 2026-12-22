@@ -83,6 +83,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			speed = if r.marching then Movement.speed(r, balance) else 0,
 			targetId = r.targetId or 0,
 			files = RegimentSim.liveFiles(r :: any), -- the width it shows now (gaps closed)
+			spacing = (r :: any).spacing, -- open order (item 10)
 		})
 		if keyframe then
 			table.insert(masks, table.clone(r.alive))

@@ -145,7 +145,7 @@ local function onEvents(b: buffer)
 					p.x + meta.originX,
 					p.z + meta.originZ,
 					p.facing,
-					files * Formations.FILE_SPACING * Formations.DRAW_SPREAD, -- as drawn
+					files * Formations.FILE_SPACING * (p.spacing or 1) * Formations.DRAW_SPREAD, -- as drawn
 					files
 				)
 			end

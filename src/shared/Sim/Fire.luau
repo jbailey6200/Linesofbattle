@@ -143,7 +143,16 @@ function Fire.record(
 		local cx, cz = RegimentSim.center(target)
 		facing = RegimentSim.headingTo(r.x, r.z, cx, cz) -- the face toward the target
 	end
-	Smoke.add(state.clouds, r.x, r.z, facing, files * Formations.FILE_SPACING, state.time, state.weather, state.balance)
+	Smoke.add(
+		state.clouds,
+		r.x,
+		r.z,
+		facing,
+		files * Formations.FILE_SPACING * r.spacing,
+		state.time,
+		state.weather,
+		state.balance
+	)
 end
 
 function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)

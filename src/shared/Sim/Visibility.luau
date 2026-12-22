@@ -31,7 +31,7 @@ function Visibility.footprint(r: Regiment): LineOfSight.Box
 	return {
 		cx = r.x - fx * (halfDepth - 1),
 		cz = r.z - fz * (halfDepth - 1),
-		halfWidth = maxX + Formations.FILE_SPACING / 2,
+		halfWidth = maxX + Formations.FILE_SPACING * r.spacing / 2,
 		halfDepth = halfDepth,
 		facing = r.facing,
 	}

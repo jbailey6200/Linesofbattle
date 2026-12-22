@@ -34,7 +34,7 @@ export type State = "Idle" | "PendingDrag" | "Dragging" | "Selected" | "Camera" 
 export type Hit = { kind: "own" | "enemy" | "ground", regimentId: number? }
 export type Ground = { x: number, z: number }
 -- kind: "Order" (order), "Select" (regimentId), "Camera" (active), "Ghost" (from, to, facing), "GhostClear",
--- "Armed" (active: the touch Position button lit or not).
+-- "Armed" (active: the touch Position button lit or not), "Open" (open: the open order picked, item 10).
 export type Intent = {
 	kind: string,
 	order: { [string]: any }?,
@@ -45,6 +45,7 @@ export type Intent = {
 	facing: number?,
 	place: boolean?, -- Ghost: the line standing at `to` (no line from the regiment)
 	files: number?, -- Ghost: the width dragged out (nil: as it stands)
+	open: number?, -- Ghost: the open order shown (item 10)
 }
 
 export type Machine = {
@@ -57,7 +58,9 @@ export type Machine = {
 	regimentFacing: number?, -- and which way it faces (a tap to place keeps it)
 	placeFacing: number?, -- Placing: the facing dragged so far
 	living: number, -- living men (for the widest and narrowest lines)
-	spacing: number, -- drawn studs between files
+	spacing: number, -- drawn studs between files (normal order)
+	open: number, -- open order for the next drag: 1 normal .. MAX_OPEN (item 10)
+	lastGround: Ground?, -- Placing: where the pointer last was on the ground (to redraw on the wheel)
 	dragged: boolean, -- Placing: past the drag threshold
 	front: Front?, -- Placing: the front dragged out so far
 	waypoints: number, -- appended moves in the current queue
@@ -70,6 +73,11 @@ export type Machine = {
 
 export type Vector2Like = { x: number, y: number }
 export type Front = { x: number, z: number, facing: number, files: number }
+
+-- Open order (item 10): the wheel during a drag, or the phone's + and -, step it by OPEN_STEP
+-- between 1 (normal) and MAX_OPEN (Formations.MAX_SPACING; the server clamps it again).
+InputMachine.MAX_OPEN = 2.5
+InputMachine.OPEN_STEP = 0.25
 
 --[[
 	The line dragged out from a (one end of the front rank) to b (the other end): files from the
@@ -106,6 +114,8 @@ function InputMachine.new(ownRegimentId: number): Machine
 		placeFacing = nil,
 		living = 80,
 		spacing = 5,
+		open = 1,
+		lastGround = nil,
 		dragged = false,
 		front = nil,
 		waypoints = 0,
@@ -118,11 +128,22 @@ function InputMachine.new(ownRegimentId: number): Machine
 end
 
 -- Where the player's regiment stands now (updated each frame by InputController).
-function InputMachine.setRegimentPosition(m: Machine, at: Ground, facing: number?, living: number?, spacing: number?)
+function InputMachine.setRegimentPosition(
+	m: Machine,
+	at: Ground,
+	facing: number?,
+	living: number?,
+	spacing: number?,
+	open: number?
+)
 	m.regimentPos = at
 	m.regimentFacing = facing
 	m.living = living or m.living
 	m.spacing = spacing or m.spacing
+	-- The regiment's own open order, until a drag (or the phone's + and -) picks another.
+	if open and m.state ~= "Placing" and not m.positionArmed then
+		m.open = open
+	end
 end
 
 -- The facing a placed line gets when the press isn't dragged: keep the regiment's own.
@@ -215,12 +236,13 @@ function InputMachine.pointerMove(m: Machine, at: Vector2Like, ground: Ground): 
 		local spot = m.downGround :: Ground
 		if m.dragged or dist(at, m.downAt :: Vector2Like) > InputMachine.DRAG_PIXELS then
 			m.dragged = true
-			local f = InputMachine.front(spot, ground, m.living, m.spacing)
+			m.lastGround = ground
+			local f = InputMachine.front(spot, ground, m.living, m.spacing * m.open)
 			-- B5, steady near the horizon: there a pixel is many studs, and a drag shorter on the
 			-- ground than one file's spacing has no trustworthy direction. Until it is longer, keep
 			-- the facing it had (the last steady one, or the regiment's own) instead of spinning.
 			local dx, dz = ground.x - spot.x, ground.z - spot.z
-			if dx * dx + dz * dz < m.spacing * m.spacing then
+			if dx * dx + dz * dz < (m.spacing * m.open) ^ 2 then
 				f.facing = if m.front then m.front.facing else keptFacing(m, spot)
 			end
 			m.front = f
@@ -232,12 +254,55 @@ function InputMachine.pointerMove(m: Machine, at: Vector2Like, ground: Ground): 
 					facing = f.facing,
 					place = true,
 					files = f.files,
+					open = m.open,
 				},
 			}
 		end
 		return { { kind = "Ghost", from = spot, to = spot, facing = keptFacing(m, spot), place = true } }
 	end
 	return {}
+end
+
+--[[
+	Open order (item 10). The mouse wheel while a line is being dragged out, or the phone's + and -
+	while Position is lit (or during the drag): steps the spacing between 1 and MAX_OPEN. The same men
+	then fill a bigger rectangle; the drag's length still sets the width, so the files are counted at
+	the new spacing. Returns the redrawn preview while dragging, else the value picked.
+]]
+function InputMachine.open(m: Machine, steps: number): { Intent }
+	local dragging = m.state == "Placing" and m.dragged and m.downGround ~= nil and m.lastGround ~= nil
+	if not dragging and not (m.positionArmed and m.state ~= "Placing") then
+		return {}
+	end
+	local was = m.open
+	m.open = math.clamp(
+		math.round((m.open + steps * InputMachine.OPEN_STEP) / InputMachine.OPEN_STEP) * InputMachine.OPEN_STEP,
+		1,
+		InputMachine.MAX_OPEN
+	)
+	if m.open == was then
+		return {}
+	end
+	if dragging then
+		local spot = m.downGround :: Ground
+		local f = InputMachine.front(spot, m.lastGround :: Ground, m.living, m.spacing * m.open)
+		if m.front then
+			f.facing = m.front.facing -- the wheel opens the line; it doesn't turn it
+		end
+		m.front = f
+		return {
+			{
+				kind = "Ghost",
+				from = spot,
+				to = { x = f.x, z = f.z },
+				facing = f.facing,
+				place = true,
+				files = f.files,
+				open = m.open,
+			},
+		}
+	end
+	return { { kind = "Open", open = m.open } }
 end
 
 function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boolean, now: number): { Intent }
@@ -266,7 +331,15 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 		if m.dragged and f then
 			table.insert(out, {
 				kind = "Order",
-				order = { kind = "Move", x = f.x, z = f.z, facing = f.facing, append = append, files = f.files },
+				order = {
+					kind = "Move",
+					x = f.x,
+					z = f.z,
+					facing = f.facing,
+					append = append,
+					files = f.files,
+					spacing = m.open,
+				},
 			})
 		else
 			-- A short press: there as it stands, same width and facing, centred on the click.

@@ -208,7 +208,7 @@ local function strip(
 end
 
 -- The own regiment's slots as they will stand (local x along the front, z toward the rear).
-local function footprintSlots(wanted: number?): ({ [number]: any }, number)
+local function footprintSlots(wanted: number?, open: number?): ({ [number]: any }, number)
 	local id = ownId()
 	local entry = rosterEntry(id)
 	local pose = ownPose()
@@ -221,7 +221,8 @@ local function footprintSlots(wanted: number?): ({ [number]: any }, number)
 	elseif name == "Line" and pose and (pose.files or 0) > 0 then
 		files = pose.files
 	end
-	local layout = Formations.layout(name, files, mask)
+	local spread = if name == "Square" then 1 else (open or (pose and pose.spacing) or 1)
+	local layout = Formations.layout(name, files, mask, nil, spread)
 	local half = 0
 	for i = 1, slots - Formations.BEARERS do
 		local p = layout[i]
@@ -229,7 +230,66 @@ local function footprintSlots(wanted: number?): ({ [number]: any }, number)
 			half = math.max(half, math.abs(p.x))
 		end
 	end
-	return layout, (half + Formations.FILE_SPACING / 2) * Formations.DRAW_SPREAD
+	return layout, (half + Formations.FILE_SPACING * spread / 2) * Formations.DRAW_SPREAD
+end
+
+--[[
+	Item 10: the "20 × 4" label over a line being dragged out (and its spacing when opened), on a
+	small billboard at the front's centre.
+]]
+local blockLabel: BillboardGui? = nil
+local blockAnchor: Part? = nil
+local function showBlockLabel(at: Vector3?, files: number?, open: number?)
+	if at == nil or files == nil then
+		if blockLabel then
+			blockLabel.Enabled = false
+		end
+		return
+	end
+	local gui = blockLabel
+	if gui == nil then
+		local g = Instance.new("BillboardGui")
+		g.Name = "BlockLabel"
+		g.Size = UDim2.fromOffset(140, 40)
+		g.AlwaysOnTop = true
+		g.LightInfluence = 0
+		local text = Instance.new("TextLabel")
+		text.Name = "Text"
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.Font = Enum.Font.GothamBold
+		text.TextSize = 18
+		text.TextColor3 = Color3.fromRGB(246, 236, 205)
+		text.TextStrokeTransparency = 0.3
+		text.Parent = g
+		local anchor = Instance.new("Part")
+		anchor.Name = "BlockLabelAnchor"
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+		anchor.Parent = Workspace
+		blockAnchor = anchor
+		g.Adornee = anchor
+		g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		blockLabel = g
+		gui = g
+	end
+	local g = gui :: BillboardGui
+	local living = machine and machine.living or 80
+	local ranks = math.ceil(math.max(living, 1) / math.max(files, 1))
+	local text = Strings.format((Strings.Belt :: any).Block, { files = files, ranks = ranks })
+	if open and open > 1 then
+		local n = string.format("%.2f", open):gsub("0+$", ""):gsub("%.$", "")
+		text ..= "  ·  " .. Strings.format((Strings.Belt :: any).Spacing, { n = n })
+	end
+	(g:FindFirstChild("Text") :: TextLabel).Text = text
+	if blockAnchor then
+		blockAnchor.CFrame = CFrame.new(at + Vector3.new(0, 4, 0))
+	end
+	g.Enabled = true
 end
 
 -- True when a line at `at` facing (fx, fz) would have an enemy within musket range behind its
@@ -270,13 +330,15 @@ local function showGhost(
 	to: InputMachine.Ground,
 	facing: number,
 	place: boolean,
-	files: number?
+	files: number?,
+	open: number?
 )
 	fadeToken += 1
 	ghostUsed = 0
 	local fx, fz = math.sin(facing), math.cos(facing)
 	local rx, rz = math.cos(facing), -math.sin(facing)
-	local layout = footprintSlots(files)
+	local layout = footprintSlots(files, open)
+	showBlockLabel(if files then Vector3.new(to.x, groundY(to.x, to.z), to.z) else nil, files, open)
 	-- One dash per man: across his file, at his spot.
 	for _, p in layout do
 		local dx, dz = Formations.drawn(p.x, p.z)
@@ -333,6 +395,7 @@ end
 -- On release: an order just went out, so the marks stay dim on the spot until the men get there
 -- (InputController.update fades them); otherwise they fade out at once.
 local function clearGhost()
+	showBlockLabel(nil, nil, nil)
 	local used = ghostUsed
 	ghostUsed = 0
 	local p = pendingMarks
@@ -380,6 +443,7 @@ local function send(order: { [string]: any })
 		wire.facing = order.facing
 		-- bit 0: append; bits 1-7: the files dragged out (0: keep the width)
 		wire.arg = (if order.append then 1 else 0) + math.clamp(order.files or 0, 0, 127) * 2
+		wire.spacing = order.spacing -- item 10: nil on a plain click (the regiment keeps its own)
 		following = false
 	elseif kind == "Charge" or kind == "Target" then
 		wire.arg = order.targetId or 0
@@ -450,14 +514,47 @@ local function setCatcher(on: boolean)
 	end
 end
 
+--[[
+	While a line is dragged out the mouse wheel opens or closes its spacing (item 10) and must not
+	zoom: the overhead camera checks wheelLocked, and Roblox's own chase camera is held at its
+	current zoom by pinning the player's zoom limits until the drag ends.
+]]
+local savedZoom: { min: number, max: number }? = nil
+local function lockWheel(on: boolean)
+	local player = Players.LocalPlayer
+	controllers.CameraController.wheelLocked = on
+	if on and savedZoom == nil then
+		local saved = { min = player.CameraMinZoomDistance, max = player.CameraMaxZoomDistance }
+		savedZoom = saved
+		local cam = Workspace.CurrentCamera
+		local char = player.Character
+		local head = char and char:FindFirstChild("Head") :: BasePart?
+		local d = if cam and head then (cam.CFrame.Position - head.Position).Magnitude else 15
+		local z = math.clamp(d, saved.min, saved.max)
+		player.CameraMaxZoomDistance = z
+		player.CameraMinZoomDistance = z
+	elseif not on and savedZoom then
+		player.CameraMaxZoomDistance = savedZoom.max
+		player.CameraMinZoomDistance = savedZoom.min
+		savedZoom = nil
+	end
+end
+
 local function run(intents: { InputMachine.Intent })
 	for _, intent in intents do
 		if intent.kind == "Order" and intent.order then
 			send(intent.order)
 		elseif intent.kind == "Ghost" and intent.from and intent.to then
-			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true, intent.files)
+			showGhost(intent.from, intent.to, intent.facing or 0, intent.place == true, intent.files, intent.open)
+			if intent.files then
+				lockWheel(true) -- a line is being dragged out: the wheel sets its spacing, not the zoom
+			end
 		elseif intent.kind == "GhostClear" then
 			clearGhost()
+			lockWheel(false)
+		elseif intent.kind == "Open" and intent.open then
+			local n = string.format("%.2f", intent.open):gsub("0+$", ""):gsub("%.$", "")
+			hint(Strings.format((Strings.Belt :: any).Spacing, { n = n }), 2)
 		elseif intent.kind == "Armed" then
 			setCatcher(intent.active == true)
 			hint(if intent.active then (Strings.Belt :: any).PositionArmed else nil)
@@ -501,6 +598,10 @@ local function press(id: string, arg: any?)
 	end
 	if id == "Position" then
 		run(InputMachine.togglePosition(m))
+		return
+	end
+	if id == "OpenPlus" or id == "OpenMinus" then
+		run(InputMachine.open(m, if id == "OpenPlus" then 1 else -1)) -- item 10, phones
 		return
 	end
 	local pose = ownPose()
@@ -637,6 +738,14 @@ local function onChanged(input: InputObject, _processed: boolean)
 	if m == nil or pointer == nil then
 		return
 	end
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		-- Item 10: while a line is dragged out, a notch opens (up) or closes (down) its spacing.
+		local z = input.Position.Z
+		if z ~= 0 then
+			run(InputMachine.open(m, if z > 0 then 1 else -1))
+		end
+		return
+	end
 	local moving = input == pointer
 		or (
 			input.UserInputType == Enum.UserInputType.MouseMovement
@@ -770,7 +879,8 @@ function InputController.update(_dt: number)
 			{ x = pose.x + info.originX, z = pose.z + info.originZ },
 			pose.facing,
 			pose.strength,
-			Formations.FILE_SPACING * Formations.DRAW_SPREAD
+			Formations.FILE_SPACING * Formations.DRAW_SPREAD,
+			pose.spacing or 1
 		)
 	end
 	local marks = pendingMarks

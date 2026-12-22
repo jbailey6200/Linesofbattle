@@ -48,6 +48,7 @@ export type View = {
 	starts: { number }, -- where along the front (-1..1) this volley's fire began
 	shot: { boolean }, -- which men have fired in it
 	files: number, -- the width drawn (0: the formation's default)
+	spacing: number, -- open order drawn (item 10)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
@@ -105,6 +106,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		starts = {},
 		shot = {},
 		files = 0,
+		spacing = 1,
 		angles = {},
 		dieAt = {},
 		lastNow = 0,
@@ -176,12 +178,19 @@ local function remap(view: View, slotWorld: (number) -> Vector3?)
 	end
 end
 
-function RegimentView.relayout(view: View, formation: string, mask: { boolean }, now: number, files: number?)
+function RegimentView.relayout(
+	view: View,
+	formation: string,
+	mask: { boolean },
+	now: number,
+	files: number?,
+	spacing: number?
+)
 	local strength = view.slots - Formations.BEARERS
 	local name: Formations.FormationName = if formation == "Column" or formation == "Square"
 		then formation :: any
 		else "Line"
-	local widthChanged = (files or 0) ~= view.files and view.drawn[1] ~= nil
+	local widthChanged = ((files or 0) ~= view.files or (spacing or 1) ~= view.spacing) and view.drawn[1] ~= nil
 	local lost = false
 	for i = 1, view.slots do
 		if view.mask[i] and not mask[i] then
@@ -193,9 +202,10 @@ function RegimentView.relayout(view: View, formation: string, mask: { boolean },
 		view.closingAt = now -- the living close the gap, each at his own moment
 	end
 	view.files = files or 0
+	view.spacing = spacing or 1
 	-- The width the server sends (gaps closed); a square lays itself out from the living.
 	files = if name ~= "Square" and files and files > 0 then files else Formations.defaultFiles(name, strength)
-	local layout = Formations.layout(name, files, mask)
+	local layout = Formations.layout(name, files, mask, nil, if name == "Square" then 1 else view.spacing)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	for i = 1, view.slots do
 		local current = if view.from[i] and view.to[i] then view.from[i]:Lerp(view.to[i], alpha) else nil

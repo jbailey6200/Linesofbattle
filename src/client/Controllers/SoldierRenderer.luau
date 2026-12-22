@@ -315,7 +315,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			local formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line"
 			if mask then
 				local files = pose.files or 0
-				local changed = formation ~= v.formation or files ~= v.files
+				local spacing = pose.spacing or 1
+				local changed = formation ~= v.formation or files ~= v.files or spacing ~= v.spacing
 				for i = 1, v.slots do
 					if mask[i] ~= v.mask[i] then
 						changed = true
@@ -323,7 +324,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					end
 				end
 				if changed then
-					RegimentView.relayout(v, formation, mask, clock, files)
+					RegimentView.relayout(v, formation, mask, clock, files, spacing)
 				end
 			end
 			local center = Vector3.new(x, 3, z)

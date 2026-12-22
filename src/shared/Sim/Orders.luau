@@ -32,7 +32,16 @@ local Orders = {}
 Orders.MAX_WAYPOINTS = 3
 
 export type Order =
-	{ kind: "Move", x: number, z: number, facing: number?, append: boolean?, files: number?, keepFacing: boolean? }
+	{
+		kind: "Move",
+		x: number,
+		z: number,
+		facing: number?,
+		append: boolean?,
+		files: number?,
+		keepFacing: boolean?,
+		spacing: number?,
+	}
 	| { kind: "Halt" }
 	| { kind: "FireMode", holdFire: boolean }
 	| { kind: "FireNow" }
@@ -66,6 +75,7 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 			if math.abs(RegimentSim.angleDiff(facing, r.facing)) > math.rad(135) then
 				local depth = (math.ceil(r.strength / math.max(RegimentSim.liveFiles(r), 1)) - 1)
 					* Formations.RANK_SPACING
+					* r.spacing
 				local fx, fz = RegimentSim.forward(r.facing)
 				r.x -= fx * depth
 				r.z -= fz * depth
@@ -133,6 +143,10 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			r.files = order.files
 			r.ranks = math.ceil(math.max(r.strength, 1) / order.files) -- the depth to keep as men fall
 			r.autoColumn = false
+		end
+		if order.spacing and r.formation ~= "Square" then
+			-- Open order from the drag's wheel (item 10); it stays until the next drag.
+			r.spacing = math.clamp(order.spacing, 1, Formations.MAX_SPACING)
 		end
 		if order.append and (r.move ~= nil or #r.waypoints > 0) then
 			if #r.waypoints < Orders.MAX_WAYPOINTS then

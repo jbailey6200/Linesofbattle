@@ -165,7 +165,7 @@ local function autoColumn(r: Regiment, heading: number, remaining: number, grid:
 	if grid == nil or r.role == "Artillery" then
 		return nil
 	end
-	local lineFront = Formations.defaultFiles("Line", r.startingStrength) * Formations.FILE_SPACING
+	local lineFront = Formations.defaultFiles("Line", r.startingStrength) * Formations.FILE_SPACING * r.spacing
 	local need = lineFront + balance.paths.widthMargin
 	-- Look no further than the move's end (the map edge beyond it is not a gap).
 	local ahead = math.min(balance.paths.lookAhead, remaining)
@@ -174,7 +174,7 @@ local function autoColumn(r: Regiment, heading: number, remaining: number, grid:
 			return setFormation(r, "Column", true)
 		end
 	elseif r.autoColumn then
-		local depth = (r.startingStrength / r.files) * Formations.RANK_SPACING
+		local depth = (r.startingStrength / r.files) * Formations.RANK_SPACING * r.spacing
 		if not narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
 			return setFormation(r, "Line", false)
 		end
