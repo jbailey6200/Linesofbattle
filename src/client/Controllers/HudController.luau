@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Banner = require(script.Parent.Parent.UI.Banner)
 local BeltHud = require(script.Parent.Parent.UI.BeltHud)
@@ -48,7 +49,14 @@ type CardParts = {
 	icons: { [string]: TextLabel },
 }
 local card: CardParts? = nil
-type BannerParts = { frame: Frame, title: TextLabel, lines: TextLabel, ready: TextButton }
+type BannerParts = {
+	frame: Frame,
+	title: TextLabel,
+	lines: TextLabel,
+	ready: TextButton,
+	sizes: Frame,
+	sizeButtons: { [number]: TextButton },
+}
 local banner: BannerParts? = nil
 local bannerAt = 0
 local controllers: { [string]: any } = {}
@@ -242,8 +250,55 @@ local function buildBanner(screen: ScreenGui)
 		Remotes.event("Ready"):FireServer()
 	end)
 	ready.Parent = frame
+	-- Regiment size (Jeremy Dec 21): alone in Deploy, four buttons restart the scene at that size.
+	local sizes = Instance.new("Frame")
+	sizes.Name = "Sizes"
+	sizes.LayoutOrder = 4
+	sizes.BackgroundTransparency = 1
+	sizes.Size = UDim2.new(1, 0, 0, Theme.Touch.Battle + 22)
+	sizes.Visible = false
+	local caption = Instance.new("TextLabel")
+	caption.BackgroundTransparency = 1
+	caption.Size = UDim2.new(1, 0, 0, 20)
+	caption.Font = Enum.Font.Garamond
+	caption.TextSize = Theme.TextSizes.Body
+	caption.TextColor3 = Color3.fromHex("ECE5D3")
+	caption.Text = (Strings.Belt :: any).Size
+	caption.Parent = sizes
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(0, 22)
+	row.Size = UDim2.new(1, 0, 0, Theme.Touch.Battle)
+	row.Parent = sizes
+	local rowList = Instance.new("UIListLayout")
+	rowList.FillDirection = Enum.FillDirection.Horizontal
+	rowList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	rowList.Padding = UDim.new(0, 8)
+	rowList.SortOrder = Enum.SortOrder.LayoutOrder
+	rowList.Parent = row
+	local sizeButtons: { [number]: TextButton } = {}
+	for i, n in RegimentSizes.SIZES do
+		local b = Instance.new("TextButton")
+		b.Name = tostring(n)
+		b.LayoutOrder = i
+		b.Size = UDim2.fromOffset(Theme.Touch.Battle + 8, Theme.Touch.Battle)
+		b.BackgroundColor3 = Color3.fromHex("2A2C30")
+		b.Font = Enum.Font.Bodoni
+		b.TextSize = Theme.TextSizes.Body
+		b.TextColor3 = Color3.fromHex("ECE5D3")
+		b.Text = tostring(n)
+		local bc = Instance.new("UICorner")
+		bc.CornerRadius = Theme.Corner
+		bc.Parent = b
+		b.Activated:Connect(function()
+			Remotes.event("RegimentSize"):FireServer(n)
+		end)
+		b.Parent = row
+		sizeButtons[n] = b
+	end
+	sizes.Parent = frame
 	frame.Parent = screen
-	banner = { frame = frame, title = title, lines = lines, ready = ready }
+	banner = { frame = frame, title = title, lines = lines, ready = ready, sizes = sizes, sizeButtons = sizeButtons }
 end
 
 -- The match banner (10.1), four times a second (its own Heartbeat: it must keep counting down
@@ -302,6 +357,14 @@ function HudController.update()
 	b.ready.Visible = view.showReady
 	b.ready.Text = view.readyText
 	b.ready.Active = view.readyText == Strings.Match.Ready
+	local alone = #Players:GetPlayers() <= 1
+	b.sizes.Visible = state == "Deploy" and alone
+	local current = Workspace:GetAttribute("RegimentSize")
+	for n, button in b.sizeButtons do
+		local on = n == current
+		button.BackgroundColor3 = if on then Color3.fromHex("CFA24A") else Color3.fromHex("2A2C30")
+		button.TextColor3 = if on then Color3.fromHex("15171A") else Color3.fromHex("ECE5D3")
+	end
 end
 
 -- For checks: how often the loop has asked for the banner.

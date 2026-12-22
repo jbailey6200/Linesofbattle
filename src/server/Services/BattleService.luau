@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
+local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local Balance = require(ServerStorage.Balance)
 
@@ -114,14 +115,15 @@ function BattleService.stopBattle()
 	running = false
 end
 
--- The M1 prototype battle (MatchService starts one for every round).
-function BattleService.startPrototype(seed: number?)
+-- The M1 prototype battle (MatchService starts one for every round), at the battle's regiment size.
+function BattleService.startPrototype(seed: number?, size: number?)
+	local strength = if RegimentSizes.valid(size) then size :: number else RegimentSizes.DEFAULT
 	BattleService.startBattle(
 		{
 			-- One regiment a side on the hill scene (Jeremy Dec 21). The battery is out until it has
 			-- cannons to draw; the artillery code stays.
-			{ id = 1, side = 1, strength = 80, x = 0, z = -110, facing = 0 },
-			{ id = 2, side = 2, strength = 80, x = 0, z = 110, facing = math.pi },
+			{ id = 1, side = 1, strength = strength, x = 0, z = -110, facing = 0 },
+			{ id = 2, side = 2, strength = strength, x = 0, z = 110, facing = math.pi },
 		} :: any,
 		seed
 	)

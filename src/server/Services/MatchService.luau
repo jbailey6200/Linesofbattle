@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 
 local MatchService = {}
 
@@ -54,6 +55,8 @@ local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
+local regimentSize = RegimentSizes.DEFAULT -- the battle's infantry size, both sides (Jeremy Dec 21)
+local lastSize: { [Player]: number } = {}
 local SOLO_DEPLOY = 10 -- one human in the server: a short Deploy (Jeremy Dec 21); full lobbies keep 45 s
 
 local function enterDeploy()
@@ -71,7 +74,8 @@ local function enterDeploy()
 	for _, key in { "MatchWinner", "MatchReason", "MatchLosses1", "MatchLosses2", "MatchSeconds" } do
 		Workspace:SetAttribute(key, nil)
 	end
-	services.BattleService.startPrototype(os.time() + round)
+	Workspace:SetAttribute("RegimentSize", regimentSize)
+	services.BattleService.startPrototype(os.time() + round, regimentSize)
 	services.BattleService.current().deploying = true
 	services.BattleService.setRunning(true)
 	publish()
@@ -151,9 +155,25 @@ function MatchService.start()
 			checkReady()
 		end
 	end)
+	-- A player alone picks the regiment size on the Deploy screen: the scene restarts at that size.
+	Remotes.event("RegimentSize").OnServerEvent:Connect(function(player: Player, size: any)
+		local t = os.clock()
+		if t - (lastSize[player] or -math.huge) < 1 then
+			return
+		end
+		lastSize[player] = t
+		if matchState ~= "Deploy" or #Players:GetPlayers() > 1 or not RegimentSizes.valid(size) then
+			return
+		end
+		if size ~= regimentSize then
+			regimentSize = size
+			enterDeploy()
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ready[player] = nil
 		lastReady[player] = nil
+		lastSize[player] = nil
 		checkReady()
 	end)
 	services.BattleService.onTick(function(state: any)

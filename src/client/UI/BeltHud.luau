@@ -349,55 +349,67 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		formations[name] = b
 	end
 
-	-- Regiment card.
+	-- Regiment card (Jeremy Dec 21): the regiment's icon, its count as "32/40", and two labelled
+	-- bars, Morale (with its state as a word when Shaken or worse) and Reload. One component for
+	-- every size; more cards can stand side by side later (cardFor builds one into any parent).
 	local cardFrame = panel(gui, "RegimentCard")
 	cardFrame.AnchorPoint = if phone then Vector2.new(0, 0) else Vector2.new(0, 1)
 	cardFrame.Position = if phone then UDim2.fromOffset(10, 56) else UDim2.new(0, 12, 1, -14)
-	cardFrame.Size = UDim2.fromOffset(330, 126)
-	local title = label(cardFrame, (Strings.Belt :: any).YourRegiment, TITLE, 24, C.Pipeclay)
+	cardFrame.Size = UDim2.fromOffset(300, 112)
+	local badge = Instance.new("Frame")
+	badge.Name = "Icon"
+	badge.Position = UDim2.fromOffset(12, 12)
+	badge.Size = UDim2.fromOffset(48, 48)
+	badge.BackgroundColor3 = C.Brass
+	corner(badge, 24)
+	stroke(badge, C.DarkBrass, 2)
+	badge.Parent = cardFrame
+	local enamel = Instance.new("Frame")
+	enamel.AnchorPoint = Vector2.new(0.5, 0.5)
+	enamel.Position = UDim2.fromScale(0.5, 0.5)
+	enamel.Size = UDim2.fromScale(0.8, 0.8)
+	enamel.BackgroundColor3 = C.Enamel
+	corner(enamel, 19)
+	enamel.Parent = badge
+	-- Infantry: two crossed muskets with bayonets (shapes in the belt-plate style).
+	stroke1(enamel, 0.5, 0.5, 0.09, 0.78, 32)
+	stroke1(enamel, 0.5, 0.5, 0.09, 0.78, -32)
+	local title = label(cardFrame, (Strings.Belt :: any).YourRegiment, TITLE, 22, C.Pipeclay)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Position = UDim2.fromOffset(14, 8)
-	title.Size = UDim2.new(1, -28, 0, 28)
-	local men = label(cardFrame, "", TITLE, 18, C.Brass)
+	title.Position = UDim2.fromOffset(70, 10)
+	title.Size = UDim2.new(1, -150, 0, 26)
+	local men = label(cardFrame, "", TITLE, 26, C.Brass)
+	men.Name = "Count"
 	men.TextXAlignment = Enum.TextXAlignment.Right
-	men.Position = UDim2.fromOffset(14, 10)
-	men.Size = UDim2.new(1, -28, 0, 26)
-	local ticks: { Frame } = {}
-	for rank = 0, 1 do
-		for file = 0, 39 do
-			local t = Instance.new("Frame")
-			t.BorderSizePixel = 0
-			t.BackgroundColor3 = C.Red
-			t.Size = UDim2.fromOffset(5, 9)
-			t.Position = UDim2.fromOffset(14 + file * 7.5, 44 + rank * 13)
-			t.Parent = cardFrame
-			table.insert(ticks, t)
-		end
-	end
-	local function bar(x: number, color: Color3): Frame
+	men.Position = UDim2.new(1, -92, 0, 8)
+	men.Size = UDim2.fromOffset(80, 30)
+	local function bar(y: number, name: string, color: Color3): (Frame, TextLabel)
+		local caption = label(cardFrame, name, LABEL, 17, C.Pipeclay)
+		caption.TextXAlignment = Enum.TextXAlignment.Left
+		caption.Position = UDim2.fromOffset(70, y - 2)
+		caption.Size = UDim2.fromOffset(62, 20)
 		local back = Instance.new("Frame")
 		back.BorderSizePixel = 0
 		back.BackgroundColor3 = Color3.fromHex("3A3C40")
-		back.Position = UDim2.fromOffset(x, 102)
-		back.Size = UDim2.fromOffset(84, 5)
+		back.Position = UDim2.fromOffset(134, y)
+		back.Size = UDim2.new(1, -146, 0, 16)
 		back.Parent = cardFrame
+		stroke(back, C.DarkBrass, 1)
 		local fill = Instance.new("Frame")
 		fill.BorderSizePixel = 0
 		fill.BackgroundColor3 = color
 		fill.Size = UDim2.fromScale(1, 1)
 		fill.Parent = back
-		return fill
+		local word = label(back, "", LABEL, 15, C.Lacquer)
+		word.Size = UDim2.new(1, -6, 1, 0)
+		word.TextXAlignment = Enum.TextXAlignment.Right
+		word.TextStrokeTransparency = 1
+		word.ZIndex = 2
+		return fill, word
 	end
-	local state = label(cardFrame, "", LABEL, 17, C.Pipeclay)
-	state.TextXAlignment = Enum.TextXAlignment.Left
-	state.Position = UDim2.fromOffset(14, 94)
-	state.Size = UDim2.fromOffset(70, 20)
-	local reloadText = label(cardFrame, (Strings.Belt :: any).Reload, LABEL, 17, C.Pipeclay)
-	reloadText.TextXAlignment = Enum.TextXAlignment.Left
-	reloadText.Position = UDim2.fromOffset(176, 94)
-	reloadText.Size = UDim2.fromOffset(60, 20)
-	local morale = bar(80, C.Pipeclay)
-	local reload = bar(236, C.Brass)
+	local morale, state = bar(48, (Strings.Belt :: any).Morale, C.Pipeclay)
+	local reload = bar(78, (Strings.Belt :: any).Reload, C.Brass)
+	local ticks: { Frame } = {}
 
 	-- Tickets and clock.
 	local top = Instance.new("Frame")
@@ -489,13 +501,25 @@ function BeltHud.card(
 	state: string,
 	reload: number
 )
-	h.card.men.Text = Strings.format((Strings.Belt :: any).OfMen, { n = men, full = full })
-	for i, t in h.card.ticks do
-		t.BackgroundTransparency = if mask == nil or mask[i] then 0 else 0.85
+	local _ = mask
+	local count = h.card.men
+	local before = count:GetAttribute("Men")
+	count.Text = Strings.format((Strings.Belt :: any).OfMen, { n = men, full = full })
+	count:SetAttribute("Men", men)
+	if type(before) == "number" and men < before then
+		-- Men fell: the count pulses red and swells for a moment.
+		count.TextColor3 = C.Red
+		count.TextSize = 32
+		task.delay(0.35, function()
+			count.TextColor3 = C.Brass
+			count.TextSize = 26
+		end)
 	end
 	h.card.morale.Size = UDim2.fromScale(math.clamp(morale, 0, 1), 1)
 	h.card.reload.Size = UDim2.fromScale(math.clamp(reload, 0, 1), 1)
-	h.card.state.Text = (Strings.Morale :: any)[state] or state
+	-- The state as a word on the morale bar, only when it matters (Shaken, Broken, Spent...).
+	local word = if state == "Steady" then "" else (Strings.Morale :: any)[state] or state
+	h.card.state.Text = word
 end
 
 -- The hint line's text (nil: the resting hint).

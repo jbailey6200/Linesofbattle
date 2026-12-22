@@ -212,6 +212,38 @@ return function(t: TestKit.Kit)
 			end)
 		end)
 
+		t.describe("regiment sizes (Jeremy Dec 21: 25, 40, 60, 80)", function()
+			for _, size in { 25, 40, 60, 80 } do
+				t.it(`{size} men: every formation places everyone, nobody on the same spot`, function()
+					local mask = Formations.fullMask(size)
+					for _, formation: Formations.FormationName in { "Line", "Column", "Square" } do
+						local files = Formations.defaultFiles(formation, size)
+						local positions = Formations.layout(formation, files, mask)
+						t.expect(count(positions, #mask)).toBe(size + 2)
+						t.expect(noOverlap(positions, #mask)).toBe(true)
+					end
+				end)
+			end
+
+			t.it("25 men two deep: 13 files, a front of 13 (with the colours) and a second rank of 12", function()
+				local mask = Formations.fullMask(25)
+				local files = Formations.defaultFiles("Line", 25)
+				t.expect(files).toBe(13)
+				local positions = Formations.layout("Line", files, mask, 2)
+				local ranks: { [number]: number } = {}
+				for i = 1, 27 do
+					local p = positions[i]
+					if p then
+						local r = math.floor(p.z / Formations.RANK_SPACING + 0.5)
+						ranks[r] = (ranks[r] or 0) + 1
+					end
+				end
+				t.expect(ranks[0]).toBe(13)
+				t.expect(ranks[1]).toBe(13)
+				t.expect(ranks[2]).toBe(1) -- 25 soldiers + 2 colours = 27 = 13 + 13 + 1, centred
+			end)
+		end)
+
 		t.it("rejects unsupported formations and bad files", function()
 			t.expect(function()
 				Formations.layout("Wedge" :: any, 4, Formations.fullMask(80))
