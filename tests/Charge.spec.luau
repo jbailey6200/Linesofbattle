@@ -340,10 +340,12 @@ return function(t: TestKit.Kit)
 			run(s, 1)
 			t.expect(target.move).toBe(nil)
 			t.expect(target.heldOrder ~= nil).toBe(true)
-			local seen = run(s, 40, function(st: any): boolean
-				return (Battle.regiment(st, 1) :: any).charge.contactAt ~= nil
+			run(s, 40, function(st: any): boolean
+				return (Battle.regiment(st, 1) :: any).brawl ~= nil
 			end)
-			t.expect(seen.impact).toBe(1)
+			-- Inside 20 studs both blocks dissolve into one brawl (Dec 22).
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(r.brawl ~= nil and target.brawl == r.brawl).toBe(true)
 		end)
 
 		t.it("orders spammed while locked wait; falling back works after 3 s of fighting", function()
@@ -368,7 +370,9 @@ return function(t: TestKit.Kit)
 			run(s, math.ceil((start + B.charge.pullBackAfter - s.time) / B.tickSeconds) + 3)
 			Battle.order(s, 1, { kind = "Move", x = 0, z = -100 })
 			run(s, 1)
-			t.expect(r.withdrawing).toBe(true)
+			-- Out of the brawl, its block re-formed where the men were, marching back.
+			t.expect(r.brawl).toBe(nil)
+			t.expect(r.move ~= nil).toBe(true)
 			t.expect(r.charge).toBe(nil)
 		end)
 

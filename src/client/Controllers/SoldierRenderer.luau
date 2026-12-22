@@ -18,6 +18,9 @@ local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Poses = require(script.Parent.Parent.Render.Poses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
+local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
+local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 
@@ -57,7 +60,7 @@ local activeRagdolls: { Active } = {}
 local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
 local views: { RegimentView.View } = {}
-local meleeSince: { [number]: number } = {} -- client clock each regiment's current melee began
+local brawlSince: { [number]: number } = {} -- client clock each regiment's current brawl began
 local byId: { [number]: RegimentView.View } = {}
 local clock = 0
 local partsList: { BasePart } = {}
@@ -299,6 +302,119 @@ function SoldierRenderer.slotWorld(regimentId: number, slot: number): Vector3?
 	return RegimentView.slotPosition(v, slot)
 end
 
+--[[
+	The clash (Jeremy Dec 22): regiments the server has in a brawl (snapshot flag) are drawn as one:
+	every drawn man becomes a Brawl fighter (his own Locomotion state is his position) and the same
+	Brawl rules move him, pick his man and time his moves; RegimentView plays his clip from it
+	(BrawlClips). Who dies comes from the server's Death records, as always.
+]]
+local BRAWL_NEAR = 150 -- studs: brawling regiments this close are one brawl
+local function stepBrawls(poses: { [number]: any }, dt: number)
+	local F = SnapshotCodec.FLAGS
+	local brawling: { RegimentView.View } = {}
+	for _, v in views do
+		local pose = poses[v.id]
+		local on = pose ~= nil and bit32.btest(pose.flags, F.brawl)
+		if not on then
+			v.brawl = nil
+			v.struck = nil
+			brawlSince[v.id] = nil
+		else
+			brawlSince[v.id] = brawlSince[v.id] or clock
+			if v.brawl == nil then
+				-- Every drawn man becomes a fighter; the colour party hangs back.
+				local fighters = {}
+				local charging = bit32.btest(pose.flags, F.charging)
+				local speed = if charging then 18 else Brawl.SURGE
+				local bearers: { [number]: boolean } = {}
+				local bx, bz, bn = 0, 0, 0
+				for slot = v.slots - Formations.BEARERS + 1, v.slots do
+					local st = v.loco[slot]
+					if st and v.mask[slot] then
+						bearers[slot] = true
+						bx += st.x
+						bz += st.z
+						bn += 1
+					end
+				end
+				local near = {}
+				for slot = 1, v.slots - Formations.BEARERS do
+					local st = v.loco[slot]
+					if st and v.mask[slot] and bn > 0 then
+						table.insert(near, { slot = slot, d = (st.x - bx / bn) ^ 2 + (st.z - bz / bn) ^ 2 })
+					end
+				end
+				table.sort(near, function(a: any, b: any): boolean
+					return a.d < b.d
+				end)
+				for k = 1, math.min(Brawl.GUARD, #near) do
+					bearers[near[k].slot] = true
+				end
+				for slot = 1, v.slots do
+					local st = v.loco[slot]
+					if st and v.mask[slot] then
+						local f = Brawl.newFighter(v.id, slot, v.side, st, speed, bearers[slot] == true, clock)
+						if charging and not bearers[slot] then
+							f.impact = 1 -- a move the moment he reaches a man (the server says who dies)
+							f.impactUntil = clock + 3
+						end
+						fighters[slot] = f
+					end
+				end
+				v.brawl = fighters
+			end
+			local fs = v.brawl :: { [number]: any }
+			for slot, _ in fs do
+				if not v.mask[slot] then
+					fs[slot] = nil
+				end
+			end
+			table.insert(brawling, v)
+		end
+	end
+	-- One drawn brawl per cluster of brawling regiments with both sides in it.
+	local done: { [number]: boolean } = {}
+	for _, v in brawling do
+		if not done[v.id] then
+			local group = { v }
+			done[v.id] = true
+			local k = 1
+			while k <= #group do
+				local g = group[k]
+				for _, o in brawling do
+					if not done[o.id] and math.abs(o.lastX - g.lastX) + math.abs(o.lastZ - g.lastZ) < BRAWL_NEAR then
+						done[o.id] = true
+						table.insert(group, o)
+					end
+				end
+				k += 1
+			end
+			local fighters = {}
+			local join: { [number]: boolean } = {}
+			for _, g in group do
+				local own, total = 0, 0
+				for slot = 1, g.slots do
+					local f = (g.brawl :: any)[slot]
+					if f then
+						table.insert(fighters, f)
+						total += 1
+						if not f.colours then
+							own += 1
+						end
+					end
+				end
+				join[g.id] = own <= 0.25 * (g.slots - Formations.BEARERS)
+					or clock - (brawlSince[g.id] or clock) >= Brawl.JOIN_LATE
+			end
+			Brawl.step(fighters, dt, clock, join)
+			local struck = BrawlClips.struck(fighters :: any)
+			for _, g in group do
+				g.struck = struck
+			end
+		end
+	end
+end
+
 function SoldierRenderer.clear()
 	table.clear(pendingShots)
 	table.clear(pendingBalls)
@@ -358,49 +474,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		end
 	end
 	RegimentView.setMovers(movers)
-	-- Hand to hand (Dec 22): each regiment in melee learns the enemy it fights, so its men past
-	-- that enemy's end can curl round its flank (RegimentView.curlSpot).
-	local F0 = SnapshotCodec.FLAGS
-	for _, v in views do
-		local pose = poses[v.id]
-		local fighting = pose ~= nil and bit32.btest(pose.flags, F0.inMelee)
-		if not fighting then
-			v.curl = nil
-			meleeSince[v.id] = nil
-		else
-			meleeSince[v.id] = meleeSince[v.id] or clock
-			local best, bestD = nil, math.huge
-			for _, e in views do
-				local ep = poses[e.id]
-				if e.side ~= v.side and ep and bit32.btest(ep.flags, F0.inMelee) then
-					local d = math.abs(e.lastX - v.lastX) + math.abs(e.lastZ - v.lastZ)
-					if d < bestD then
-						best, bestD = e, d
-					end
-				end
-			end
-			if best then
-				local half, depth = 0, 0
-				for s = 1, best.slots do
-					local p = best.to[s]
-					if p and best.mask[s] and not best.fallen[s] then
-						half = math.max(half, math.abs(p.X))
-						depth = math.max(depth, p.Y)
-					end
-				end
-				v.curl = {
-					x = best.lastX,
-					z = best.lastZ,
-					facing = best.lastFacing,
-					halfWidth = half,
-					depth = depth,
-					since = meleeSince[v.id] :: number,
-				}
-			else
-				v.curl = nil
-			end
-		end
-	end
+	stepBrawls(poses, dt)
 	local camera = workspace.CurrentCamera
 	local camPos = camera.CFrame.Position
 	local nearLeft = nearBudget()

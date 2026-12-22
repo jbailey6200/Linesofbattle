@@ -11,6 +11,7 @@
 ]]
 
 local Artillery = require("./Artillery")
+local BrawlSim = require("./BrawlSim")
 local Charge = require("./Charge")
 local Collisions = require("./Collisions")
 local Fire = require("./Fire")
@@ -189,7 +190,8 @@ local function markContacts(state: BattleState)
 			local a, b = list[i], list[j]
 			-- A spent regiment is out of the fight: it neither holds nor is held in melee (7.5).
 			local fighting = a.moraleState ~= "Spent" and b.moraleState ~= "Spent"
-			if fighting and a.side ~= b.side and Melee.inContact(a, b, state.balance) then
+			local brawling = a.brawl ~= nil or b.brawl ~= nil
+			if fighting and not brawling and a.side ~= b.side and Melee.inContact(a, b, state.balance) then
 				inMelee[a.id] = true
 				inMelee[b.id] = true
 				sides[a.id] = sides[a.id] or {}
@@ -198,6 +200,18 @@ local function markContacts(state: BattleState)
 				sides[b.id][a.side] = true
 				stopAt(a, b)
 				stopAt(b, a)
+			end
+		end
+	end
+	-- Regiments in a brawl are in melee with every enemy regiment in it (so friends don't fire into it).
+	for _, a in list do
+		if a.brawl then
+			inMelee[a.id] = true
+			for _, b in list do
+				if b.brawl == a.brawl and b.side ~= a.side then
+					sides[a.id] = sides[a.id] or {}
+					sides[a.id][b.side] = true
+				end
 			end
 		end
 	end
@@ -270,6 +284,7 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 		end
 	end
 	Charge.step(state, dt, applyHits)
+	BrawlSim.step(state, dt, applyHits) -- the free-for-all hand to hand (Dec 22)
 	Collisions.resolve(state, dt)
 	stepMen(state, dt) -- item 11: each man walks to his spot; balls and melee use where he is
 	markContacts(state) -- 4

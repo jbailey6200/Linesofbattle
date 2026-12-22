@@ -2,7 +2,7 @@
 --[[
 	EventCodec (bible 6.1 BattleEvent, 6.2): the reliable per-tick batch of battle events, as a buffer.
 	Header: battleId u8, tick u16, count u16. Then `count` records, each kind u8 + a fixed payload:
-	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister)
+	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister, 4 melee, 5 charge impact)
 	  2 Volley      from u8, to u8, hits u8, band u8 (0 front, 1 flank, 2 rear), cover u8 (the target's
 	                covered share × 255): for FLANKED!, ENFILADE! and IN COVER (7B.20, 7B.23),
 	                spread u8 (the ball spread in 0.1° steps), seed u16 (item 9: the clients' misses)
@@ -67,7 +67,7 @@ local KIND_IDS: { [string]: number } = {
 }
 local PAYLOAD: { number } = { 3, 8, 13, 3, 2, 3, 4, 3, 8 }
 local BANDS: { string } = { "Front", "Flank", "Rear" } -- bytes after the kind byte, by kind id
-local CAUSES: { string } = { "volley", "ball", "shell", "canister" }
+local CAUSES: { string } = { "volley", "ball", "shell", "canister", "melee", "charge" }
 -- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
 EventCodec.CHARGE_WHAT =
 	table.freeze({ "start", "impact", "braced", "bounce", "faltered", "pursuit", "end", "refused" })

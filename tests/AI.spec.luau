@@ -142,13 +142,15 @@ return function(t: TestKit.Kit)
 			run(even, 20)
 			t.expect(even.inMelee[2] == true).toBe(true)
 			t.expect(AIPlanner.actionOf(ai1[2], 2) ~= "Withdraw").toBe(true)
-			-- Losing badly (20 men against 80): still fighting at 5 s, falling back by 14 s, and it
-			-- doesn't charge back in.
-			local losing, ai2 = charged(20)
+			-- Losing badly (40 men against 80): still fighting at 5 s, and by 14 s it has fallen back
+			-- (or been cut down in the brawl, Dec 22); it doesn't charge back in.
+			local losing, ai2 = charged(40)
 			run(losing, 5)
 			t.expect(losing.inMelee[2] == true).toBe(true)
 			run(losing, 9)
-			t.expect(AIPlanner.actionOf(ai2[2], 2)).toBe("Withdraw")
+			local lr = Battle.regiment(losing, 2) :: any
+			local done = lr.strength == 0 or lr.moraleState == "Spent" or lr.moraleState == "Broken"
+			t.expect(AIPlanner.actionOf(ai2[2], 2) == "Withdraw" or done).toBe(true)
 			run(losing, 15)
 			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
 		end)

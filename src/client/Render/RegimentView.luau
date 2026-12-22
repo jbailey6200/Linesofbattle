@@ -13,7 +13,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
-local FightPairs = require(script.Parent.Anim.FightPairs)
+local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
 local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
@@ -58,9 +58,9 @@ export type View = {
 	spacing: number, -- open order drawn (item 10)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
-	curled: { [number]: boolean }, -- in melee, past the enemy's end and gone round to fight its flank
+	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
+	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
-	curl: Curl?, -- the enemy this regiment is in hand to hand with (SoldierRenderer sets it)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
 	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
@@ -120,7 +120,6 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		spacing = 1,
 		angles = {},
 		aimSince = {},
-		curled = {},
 		smokeFade = 0,
 		dieAt = {},
 		lastNow = 0,
@@ -134,54 +133,9 @@ function RegimentView.new(id: number, side: number, slots: number): View
 end
 
 -- New target slots for a formation and alive mask; men ease there from where they stand now.
---[[
-	Curling in (Dec 22): in hand to hand with a shorter enemy, the men of the front ranks past its
-	end go round, a few at a time (the nearest first), and stand along its flank facing in, so they
-	fight instead of standing on guard facing nothing.
-]]
-export type Curl = {
-	x: number, -- the enemy's front centre (world)
-	z: number,
-	facing: number,
-	halfWidth: number, -- half its frontage (to its end men)
-	depth: number, -- its depth front rank to rear
-	since: number, -- when the fight began (client clock)
-}
-
 RegimentView.SMOKE_LIFE = 12 -- seconds a volley's smoke bank lasts (VfxController CLOUD_LIFE)
 RegimentView.SMOKE_AHEAD = 20 -- the camera this far in front of the regiment: the bank is between
 RegimentView.SMOKE_FAR = 90 -- and this far away
-RegimentView.MELEE_GAP = 3.6 -- studs between the two front ranks in hand to hand (a bayonet's reach)
-RegimentView.CURL_FIRST = 0.8 -- seconds before the first man goes round
-RegimentView.CURL_EACH = 0.6 -- and between one file and the next
-RegimentView.CURL_STEP = 2.4 -- studs between men down the enemy's flank
-
--- Where a man at world (wx, wz) goes when he curls in, and the way he faces; nil if he stays.
-function RegimentView.curlSpot(c: Curl, wx: number, wz: number, rank: number, now: number): (number?, number?, number?)
-	local rx, rz = math.cos(c.facing), -math.sin(c.facing)
-	local fx, fz = math.sin(c.facing), math.cos(c.facing)
-	local u = (wx - c.x) * rx + (wz - c.z) * rz
-	local beyond = math.abs(u) - c.halfWidth - 1.5
-	if beyond <= 0 or rank > 1 then
-		return nil, nil, nil
-	end
-	local k = math.floor(beyond / Formations.FILE_SPACING) -- 0: the file next to the enemy's end
-	if now - c.since < RegimentView.CURL_FIRST + k * RegimentView.CURL_EACH then
-		return nil, nil, nil
-	end
-	local side = if u > 0 then 1 else -1
-	-- Down the enemy's flank from its front, a man every CURL_STEP; once the flank is lined, the
-	-- next stand a row further out.
-	local j = k * 2 + rank
-	local perRow = math.max(1, math.floor((c.depth + 2) / RegimentView.CURL_STEP) + 1)
-	local row, at = j // perRow, j % perRow
-	local out = c.halfWidth + 2.4 + row * 2.6
-	local back = at * RegimentView.CURL_STEP
-	local px = c.x + rx * side * out - fx * back
-	local pz = c.z + rz * side * out - fz * back
-	local face = math.atan2(-rx * side, -rz * side)
-	return px, pz, face
-end
 
 local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: number, y: number): CFrame
 	lx, lz = Formations.drawn(lx, lz)
@@ -332,17 +286,6 @@ function RegimentView.update(
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
-	local c0 = view.curl
-	if c0 then
-		-- In hand to hand the two front ranks stand a bayonet's reach apart (the sim lets the
-		-- fronts meet): each side steps back half of what is missing. (lastX keeps the sim's
-		-- spot, so the other side measures from it, not from this shifted one.)
-		local efx, efz = math.sin(c0.facing), math.cos(c0.facing)
-		local ahead = (x - c0.x) * efx + (z - c0.z) * efz
-		local shift = math.max(0, (RegimentView.MELEE_GAP - ahead) / 2)
-		x -= math.sin(facing) * shift
-		z -= math.cos(facing) * shift
-	end
 	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil then
 		-- An about-face: everyone turns where he stands and takes the nearest spot in the new front.
 		remap(view, function(slot: number): Vector3?
@@ -408,18 +351,7 @@ function RegimentView.update(
 		local follow, lean, offset = quirk(i)
 		local spot = slotCFrame(x, z, facing, local2.X + offset, local2.Y, TORSO_Y)
 		local manFacing = facing
-		view.curled[i] = nil
-		local curl = view.curl
-		if curl and local2 then
-			local rank = math.floor(local2.Y / Formations.RANK_SPACING + 0.5)
-			local cx, cz, face = RegimentView.curlSpot(curl, spot.Position.X, spot.Position.Z, rank, now)
-			if cx and cz and face then
-				local pos = Vector3.new(cx, spot.Position.Y, cz)
-				spot = CFrame.lookAt(pos, pos + Vector3.new(math.sin(face), 0, math.cos(face)))
-				manFacing = face
-				view.curled[i] = true
-			end
-		end
+		local fighter = if view.brawl then view.brawl[i] else nil
 		local cf = spot * CFrame.Angles(0, lean, 0)
 		local speed = 0
 		if view.mask[i] then
@@ -437,8 +369,16 @@ function RegimentView.update(
 			-- After a loss each man closes up at his own moment, 0.5 to 2 s later; otherwise a
 			-- small stagger as the line steps off.
 			local delay = if now - view.closingAt < 0.3 then 0.5 + u * 1.5 else u * 0.3
-			-- Round trees the same way the Sim's men go (Steer, item 11).
-			speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, cap, delay)
+			if fighter then
+				-- In a brawl the drawn brawl moves him (SoldierRenderer steps it); his speed from
+				-- how far he went.
+				local lx, lz = fighter.lastX or st.x, fighter.lastZ or st.z
+				speed = if dt > 0 then math.sqrt((st.x - lx) ^ 2 + (st.z - lz) ^ 2) / dt else 0
+				fighter.lastX, fighter.lastZ = st.x, st.z
+			else
+				-- Round trees the same way the Sim's men go (Steer, item 11).
+				speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, cap, delay)
+			end
 			local pos = Vector3.new(st.x, TORSO_Y + HillField.height(st.x, st.z), st.z)
 			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(st.yaw), 0, math.cos(st.yaw)))
 			view.drawn[i] = cf
@@ -532,15 +472,11 @@ function RegimentView.update(
 					local clipName, clipU = nil, 0
 					if AnimConfig.ENABLED and not bearer and (cf.Position - camPos).Magnitude <= AnimConfig.NEAR then
 						local marching = g ~= "idle"
-						if manPose == "melee" then
-							-- Hand to hand (item 19): the front rank pairs off with the men facing it.
-							local front = local2.Y < Formations.RANK_SPACING * 0.5 or view.curled[i] == true
-							clipName, clipU = FightPairs.clip(
-								view.side,
-								FightPairs.key(cf.Position.X, cf.Position.Z, facing),
-								front,
-								now
-							)
+						if fighter then
+							-- The clash (Dec 22): his own fight with the man he is on.
+							clipName, clipU = BrawlClips.clip(fighter, view.struck or {}, now)
+						elseif manPose == "melee" then
+							clipName, clipU = "guard", ((now + u) % 2) / 2 -- hand to hand with horse
 						elseif manPose == "charge" then
 							clipName, clipU = "charge", (now + u * 0.3) % 0.62 / 0.62
 						elseif manPose == "present" or manPose == "makeReady" then
