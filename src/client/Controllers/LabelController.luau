@@ -6,7 +6,8 @@
 	  follows the regiment's center each frame, and a word fades out with a Quad tween.
 	- SnapshotController feeds it Charge and MoraleState records and each snapshot's flags, and
 	  calls update() from the one RenderStepped loop.
-	The floating "Player's X" name labels come with slot owners and looks (9B).
+	- Name plates (bible 1.1, 8.5, Jeremy Dec 21): over every regiment its name in the side's colour
+	  ("Jeremy's Regiment" for a player's, a plain name for the AI's) with a small strength bar.
 ]]
 
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -28,6 +30,11 @@ local FADE = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 type Label = { attachment: Attachment, gui: BillboardGui, text: TextLabel, shownAt: number, tween: Tween? }
 
 local labels: { [number]: Label } = {}
+type Plate = { attachment: Attachment, gui: BillboardGui, fill: Frame, full: number }
+local plates: { [number]: Plate } = {}
+local SIDE_COLOURS = { Color3.fromHex("C8433B"), Color3.fromHex("4A6FB5") }
+local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th" }
+
 local throttle: Words.Throttle = {}
 local morale: { [number]: string } = {}
 local flags: { [number]: number } = {}
@@ -43,6 +50,54 @@ local function container(): Folder
 		folder = f
 	end
 	return folder :: Folder
+end
+
+local function plate(r: any, owners: { any }?): Plate
+	local a = Instance.new("Attachment")
+	a.Name = `Plate{r.id}`
+	a.Parent = Workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = `Plate{r.id}`
+	gui.Adornee = a
+	gui.Size = UDim2.fromOffset(220, 34)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 900
+	gui.ResetOnSpawn = false
+	local name = Instance.new("TextLabel")
+	name.BackgroundTransparency = 1
+	name.Size = UDim2.new(1, 0, 0, 22)
+	name.Font = Enum.Font.Bodoni
+	name.TextSize = 18
+	name.TextColor3 = SIDE_COLOURS[r.side] or Theme.Colors.Text
+	name.TextStrokeTransparency = 0.3
+	local who: string? = nil
+	for _, o in owners or {} do
+		if o.regiment == r.id then
+			local player = Players:GetPlayerByUserId(o.userId)
+			who = if player then player.DisplayName else nil
+		end
+	end
+	local labelsStrings = Strings.Labels :: any
+	name.Text = if who
+		then Strings.format(labelsStrings.Owned, { name = who })
+		else Strings.format(labelsStrings.Ai, { n = ORDINALS[r.id] or tostring(r.id) })
+	name.Parent = gui
+	local back = Instance.new("Frame")
+	back.BorderSizePixel = 0
+	back.BackgroundColor3 = Color3.fromHex("15171A")
+	back.BackgroundTransparency = 0.3
+	back.AnchorPoint = Vector2.new(0.5, 0)
+	back.Position = UDim2.new(0.5, 0, 0, 24)
+	back.Size = UDim2.fromOffset(90, 5)
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.BorderSizePixel = 0
+	fill.BackgroundColor3 = SIDE_COLOURS[r.side] or Theme.Colors.Text
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.Parent = back
+	gui.Parent = container()
+	return { attachment = a, gui = gui, fill = fill, full = math.max(1, (r.slots or 82) - 2) }
 end
 
 local function make(regimentId: number): Label
@@ -94,18 +149,24 @@ function LabelController.say(regimentId: number, key: Words.Key)
 	Players.LocalPlayer:SetAttribute("LastCombatWord", `{regimentId}:{key}`)
 end
 
-function LabelController.battleStarted(regiments: { any })
+function LabelController.battleStarted(regiments: { any }, owners: { any }?)
 	for _, label in labels do
 		label.gui:Destroy()
 		label.attachment:Destroy()
 	end
 	table.clear(labels)
+	for _, p in plates do
+		p.gui:Destroy()
+		p.attachment:Destroy()
+	end
+	table.clear(plates)
 	table.clear(throttle)
 	table.clear(morale)
 	table.clear(flags)
 	table.clear(status)
 	for _, r in regiments do
 		labels[r.id] = make(r.id)
+		plates[r.id] = plate(r, owners)
 	end
 end
 
@@ -156,6 +217,15 @@ end
 -- Each frame: follow the regiments, fade words that have been up long enough.
 function LabelController.update(poses: { [number]: any }, info: any)
 	local now = os.clock()
+	for id, p in plates do
+		local pose = poses[id]
+		if pose then
+			local x, z = pose.x + info.originX, pose.z + info.originZ
+			p.attachment.Position = Vector3.new(x, HillField.height(x, z), z)
+			p.fill.Size = UDim2.fromScale(math.clamp(pose.strength / p.full, 0, 1), 1)
+			p.gui.Enabled = pose.strength > 0
+		end
+	end
 	for id, label in labels do
 		if label.gui.Enabled then
 			local pose = poses[id]

@@ -226,7 +226,7 @@ function SnapshotController.start()
 			return if pose then Vector2.new(pose.x + p.originX, pose.z + p.originZ) else nil
 		end)
 		task.spawn(controllers.SoldierRenderer.battleStarted, p.regiments)
-		controllers.LabelController.battleStarted(p.regiments)
+		controllers.LabelController.battleStarted(p.regiments, p.owners)
 	end)
 	Remotes.event("FullState").OnClientEvent:Connect(function(b: buffer)
 		onSnapshot(b, true)

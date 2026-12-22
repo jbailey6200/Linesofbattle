@@ -105,19 +105,10 @@ end
 function BattleService.startPrototype(seed: number?)
 	BattleService.startBattle(
 		{
+			-- One regiment a side on the hill scene (Jeremy Dec 21). The battery is out until it has
+			-- cannons to draw; the artillery code stays.
 			{ id = 1, side = 1, strength = 80, x = 0, z = -110, facing = 0 },
 			{ id = 2, side = 2, strength = 80, x = 0, z = 110, facing = math.pi },
-			-- A battery off the blue line's flank, to rake it (and show cannonballs and ragdolls).
-			{
-				id = 3,
-				side = 1,
-				role = "Artillery",
-				strength = 20,
-				guns = 5,
-				x = 120,
-				z = 61,
-				facing = -math.pi / 2,
-			},
 		} :: any,
 		seed
 	)

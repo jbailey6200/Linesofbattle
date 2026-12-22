@@ -54,10 +54,16 @@ local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
+local SOLO_DEPLOY = 10 -- one human in the server: a short Deploy (Jeremy Dec 21); full lobbies keep 45 s
+
 local function enterDeploy()
 	round += 1
 	matchState = "Deploy"
-	endsAt = now() + timers.deploy
+	local deploy = timers.deploy
+	if #Players:GetPlayers() <= 1 then
+		deploy = math.min(deploy, SOLO_DEPLOY)
+	end
+	endsAt = now() + deploy
 	table.clear(ready)
 	outcome = nil
 	watch = MatchRules.newWatch()

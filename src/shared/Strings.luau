@@ -89,6 +89,11 @@ local Strings = {
 		Spent = "Spent",
 	},
 
+	Labels = { -- name plates over regiments (bible 1.1)
+		Owned = "{name}'s Regiment",
+		Ai = "{n} Line",
+	},
+
 	Belt = { -- the battle HUD (docs/ui-concept)
 		Follow = "Follow",
 		Halt = "Halt",
@@ -201,6 +206,7 @@ return table.freeze({
 	Card = Strings.Card,
 	Morale = Strings.Morale,
 	Belt = Strings.Belt,
+	Labels = Strings.Labels,
 	Orders = Strings.Orders,
 	Match = Strings.Match,
 	Hud = Strings.Hud,
