@@ -164,4 +164,20 @@ function Dial.hintLine(l: Layout): { x: number, y: number, w: number, h: number 
 	return { x = math.max(8, tab.x + tab.w - w), y = tab.y - 26, w = w, h = 22 }
 end
 
+-- Jump (Jeremy Dec 22: keep jump): our own button in the dial's style, hugging the top of the dial,
+-- 24 px right of its centre and 188 px above it at scale 1, 54 px across. Roblox's own stays hidden.
+Dial.JUMP_DX, Dial.JUMP_DY, Dial.JUMP_R = 24, 188, 27
+function Dial.jump(l: Layout): (number, number, number)
+	return l.cx + Dial.JUMP_DX * l.s, l.cy - Dial.JUMP_DY * l.s, Dial.JUMP_R * l.s
+end
+
+-- Room kept for a later bar of three slots (pistol, sword, spyglass), 58 x 52 px each, along the
+-- bottom edge against the left end of the men tab. Reserved only: nothing is drawn there yet.
+Dial.SLOT_W, Dial.SLOT_H, Dial.SLOTS = 58, 52, 3
+function Dial.weaponBar(l: Layout): { x: number, y: number, w: number, h: number }
+	local tab = Dial.menTab(l)
+	local w = Dial.SLOT_W * Dial.SLOTS
+	return { x = tab.x - w, y = l.h - Dial.SLOT_H, w = w, h = Dial.SLOT_H }
+end
+
 return Dial
