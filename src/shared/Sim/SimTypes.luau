@@ -168,6 +168,7 @@ export type Balance = {
 		shakenReload: number,
 		rainReload: number,
 		firingRanks: { [string]: number },
+		ball: { errorDeg: number, bodyRadius: number, strike: number, strikeMax: number },
 	},
 	arcs: {
 		regimentHalfDeg: number,

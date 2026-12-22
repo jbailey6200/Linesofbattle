@@ -28,28 +28,27 @@ local Formations = {}
 export type Vec2 = Vec2.Vec2
 export type FormationName = "Line" | "Column" | "Square"
 
-Formations.FILE_SPACING = 2.5
-Formations.RANK_SPACING = 2.5
+--[[
+	Real spacing (stage 2 item 8, R7): the Sim's men stand where they are seen. Files 5 studs apart
+	(a full-size soldier is about 4 across the arms), ranks 4 apart. Before, the Sim kept 2.5 x 2.5
+	and clients drew the men 2x wider and 1.6x deeper (DRAW_SPREAD, DRAW_DEPTH); now both are 1, so
+	balls, flanks, cover and cannon fire meet the men where the player sees them.
+]]
+Formations.FILE_SPACING = 5
+Formations.RANK_SPACING = 4
 -- Open order (item 10): the drag's wheel spreads files and ranks alike, from 1 (normal) to this.
 Formations.MAX_SPACING = 2.5
 Formations.BEARERS = 2
---[[
-	Drawing spread (Jeremy Dec 21): the Sim keeps files 2.5 studs apart, but a full-size R6 soldier is
-	4 studs across the arms, so clients draw the men this much further apart along the front (and
-	DRAW_DEPTH between ranks), keeping the front rank on the Sim's front line. Formations.drawn is the
-	one slot-to-local function every drawing uses (soldiers, order preview, flashes, smoke, hit areas).
-	The drawn footprint is wider than the Sim's: flanks and cover near the ends won't line up exactly.
-	The real spacing is to be settled once the look is approved (it would shift cannon balance).
-]]
-Formations.DRAW_SPREAD = 2
-Formations.DRAW_DEPTH = 1.6
+-- Kept for the drawing code: the drawn spot is the Sim's spot.
+Formations.DRAW_SPREAD = 1
+Formations.DRAW_DEPTH = 1
 
 -- A slot's local position as drawn (x along the front, z toward the rear).
 function Formations.drawn(x: number, z: number): (number, number)
 	return x * Formations.DRAW_SPREAD, z * Formations.DRAW_DEPTH
 end
 -- Bearers stand this far either side of the center line.
-Formations.BEARER_HALF_GAP = 1.25
+Formations.BEARER_HALF_GAP = 2.5
 
 local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true }
 

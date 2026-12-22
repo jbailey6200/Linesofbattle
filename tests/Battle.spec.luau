@@ -164,9 +164,9 @@ return function(t: TestKit.Kit)
 			t.expect(RegimentSim.distance(0, 0, back.x, back.z)).toBeNear(v * B.movement.backwardsMult, 1e-6)
 		end)
 
-		t.it("turns and marches forwards on a long move, taking the asked facing at the end", function()
+		t.it("turns and marches forwards on a long move that ends facing the way it goes", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
-			Movement.order(line, 0, -60, 0, nil, B) -- 60 studs straight back, keep facing +Z
+			Movement.order(line, 0, -60, math.pi, nil, B) -- 60 studs straight back, to face -Z there
 			t.expect(line.move.marchForward).toBe(true)
 			for _ = 1, 40 do -- 4 s: it has turned round to march
 				Movement.step(line, 0.1, B)
@@ -177,7 +177,17 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(line.move).toBe(nil)
 			t.expect(line.z).toBeNear(-60, 1e-6)
+		end)
+
+		t.it("falls back facing the enemy: a long move back that keeps its front is walked backwards", function()
+			local line = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
+			Movement.order(line, 0, -60, 0, nil, B) -- 60 back, still facing +Z
+			t.expect(line.move.marchForward).toBe(nil)
+			for _ = 1, 10 do
+				Movement.step(line, 0.1, B)
+			end
 			t.expect(math.deg(RegimentSim.angleDiff(line.facing, 0))).toBeNear(0, 1e-6)
+			t.expect(-line.z).toBeNear(B.movement.speeds.Line * B.movement.backwardsMult, 1e-6)
 		end)
 
 		t.it("turns to the ordered facing on arrival, then clears the order", function()

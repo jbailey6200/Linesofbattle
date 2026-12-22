@@ -63,11 +63,15 @@ return function(t: TestKit.Kit)
 				{ id = 3, side = 2, strength = 80, x = 0, z = 101, facing = math.pi },
 			})
 			t.expect((Targeting.update(s, Battle.regiment(s, 1) :: any, 200) :: any).id).toBe(3)
+			-- R7: a 40-man line is now half as wide as an 80-man one, so fewer files reach it and the
+			-- files rule decides first; equal lines, one of them Shaken, test "then the weaker".
 			local w = battle({
 				me(),
 				{ id = 2, side = 2, strength = 80, x = 0, z = 100, facing = math.pi },
-				{ id = 3, side = 2, strength = 40, x = 0, z = 102, facing = math.pi },
+				{ id = 3, side = 2, strength = 80, x = 0, z = 102, facing = math.pi },
 			})
+			local shaken = Battle.regiment(w, 3) :: any
+			shaken.moraleState = "Shaken"
 			t.expect((Targeting.update(w, Battle.regiment(w, 1) :: any, 200) :: any).id).toBe(3)
 		end)
 

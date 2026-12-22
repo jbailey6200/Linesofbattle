@@ -25,8 +25,9 @@ return function(t: TestKit.Kit)
 				n += 1
 			end
 			t.expect(n).toBe(82)
-			t.expect(p[81].z).toBeNear(25)
-			t.expect(math.abs(p[81].x)).toBeNear(1.25)
+			-- R7: 5-stud files, so the square (and its middle) is twice the size it was.
+			t.expect(p[81].z).toBeNear(50)
+			t.expect(math.abs(p[81].x)).toBeNear(Formations.BEARER_HALF_GAP)
 		end)
 
 		t.it("has no flank or rear (fire into it is always Front) and moves at ×0.3", function()

@@ -34,31 +34,68 @@ return function(t: TestKit.Kit)
 				t.expect(Combat.baseHit(201, 200, B)).toBe(0)
 			end)
 
-			t.it("80 shooters at 100 studs average about 6.8 hits over 10,000 seeded volleys", function()
+			-- Item 7: a ball per shooter. The strike chance was calibrated so two 80-man lines at 80
+			-- studs lose men at the old rate (tools/firetest); 100 studs is now about 7.3 a volley.
+			t.it("78 balls at 100 studs average about 7.3 hits over 2,000 seeded volleys", function()
 				local rng = Rng.new(2026)
 				local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
-				-- The target's center is 100 studs from the shooter's front center.
-				local target = Fixtures.regiment(2, 2, 0, 98.75, math.pi) -- center 1.25 behind its front
+				local target = Fixtures.regiment(2, 2, 0, 98.75, math.pi)
 				local total, shooters = 0, 0
-				for _ = 1, 10000 do
+				for _ = 1, 2000 do
 					local r = Combat.volley(shooter, target, rng, B)
 					total += r.hits
 					shooters = r.shooters
 				end
 				t.expect(shooters).toBe(78) -- two men stand behind the colours in a third rank (Dec 21)
-				t.expect(total / 10000).toBeNear(6.8 * 78 / 80, 0.1)
+				t.expect(total / 2000).toBeNear(7.3, 0.3)
 			end)
 
 			t.it("caps hits at the target's strength and never hits bearers while soldiers live", function()
 				local rng = Rng.new(5)
 				local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
 				local target = Fixtures.regiment(2, 2, 0, 20, math.pi, { strength = 6 })
-				local hi = Fixtures.balanceWith({ clamps = { pMin = 1, pMax = 1 } })
+				-- Every ball that passes a man strikes him.
+				local sure = table.clone(B.volley) :: any
+				sure.ball = { errorDeg = 2, bodyRadius = 1, strike = 1000, strikeMax = 1 }
+				local hi = Fixtures.balanceWith({ volley = sure })
 				local r = Combat.volley(shooter, target, rng, hi)
 				t.expect(r.hits).toBe(6)
 				for _, slot in r.victims do
 					t.expect(RegimentSim.isBearer(target, slot)).toBe(false)
 				end
+			end)
+
+			t.it("Jeremy's rule: bunched-up men lose more than men in open order to the same fire", function()
+				local function mean(spacing: number): number
+					local rng = Rng.new(77)
+					local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
+					local target = Fixtures.regiment(2, 2, 0, 80, math.pi)
+					target.spacing = spacing
+					local total = 0
+					for _ = 1, 1000 do
+						total += Combat.volley(shooter, target, rng, B).hits
+					end
+					return total / 1000
+				end
+				local packed, open, wide = mean(1), mean(1.5), mean(2.5)
+				t.expect(packed).toBeGreaterThan(open * 1.15)
+				t.expect(open).toBeGreaterThan(wide * 1.3)
+			end)
+
+			t.it("a deep column loses more to the same fire than a line (balls fly on through the ranks)", function()
+				local rng = Rng.new(8)
+				local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
+				local lineT = Fixtures.regiment(2, 2, 0, 80, math.pi)
+				local column = Fixtures.regiment(3, 2, 0, 80, math.pi, { formation = "Column" })
+				local a, b = 0, 0
+				for _ = 1, 1000 do
+					a += Combat.volley(shooter, lineT, rng, B).hits
+					b += Combat.volley(shooter, column, rng, B).hits
+				end
+				-- Fewer of the shooter's files bear on a narrow column, but each ball finds more men.
+				local lineShooters = Combat.volley(shooter, lineT, rng, B).shooters
+				local columnShooters = Combat.volley(shooter, column, rng, B).shooters
+				t.expect(b / columnShooters).toBeGreaterThan(a / lineShooters)
 			end)
 
 			t.it("keeps the best and worst stacked cases inside the clamps", function()
@@ -71,23 +108,38 @@ return function(t: TestKit.Kit)
 				t.expect(Combat.hitChance(0.13, 1, 0.1, B)).toBeNear(0.13 * 0.30)
 			end)
 
-			t.it("hits ×1.5 harder from the flank (enfilade)", function()
+			-- Item 7: no flat ×1.5 any more; from the flank each ball runs down the length of the
+			-- line, so it finds a man more often than a ball fired at its face.
+			t.it("hits harder from the flank by itself: balls rake down the line", function()
 				local rng = Rng.new(9)
 				local target = Fixtures.regiment(2, 2, 0, 0, 0)
-				-- Shooter 100 studs off the target's right flank, facing it.
-				local flank = Fixtures.regiment(1, 1, 100, -1.25, -math.pi / 2)
-				local front = Fixtures.regiment(3, 1, 0, 98.75, math.pi)
-				local f = Combat.volley(flank, target, rng, B)
-				local s = Combat.volley(front, target, rng, B)
-				t.expect(f.band).toBe("Flank")
-				t.expect(s.band).toBe("Front")
-				t.expect(f.p / s.p).toBeNear(1.5, 0.05)
+				-- Shooters 150 studs from the target's centre: one off its right flank, one in front.
+				local flank = Fixtures.regiment(1, 1, 150, -2, -math.pi / 2)
+				local front = Fixtures.regiment(3, 1, 0, 150, math.pi)
+				local fh, fs, sh, ss = 0, 0, 0, 0
+				local band, bandS
+				for _ = 1, 500 do
+					local f = Combat.volley(flank, target, rng, B)
+					local s = Combat.volley(front, target, rng, B)
+					fh += f.hits
+					fs += f.shooters
+					sh += s.hits
+					ss += s.shooters
+					band, bandS = f.band, s.band
+				end
+				t.expect(band).toBe("Flank")
+				t.expect(bandS).toBe("Front")
+				-- About ×1.1 at 150 studs (it was a flat ×1.5): an 8° error takes most balls out of a
+				-- 2-rank line before they pass many men.
+				t.expect((fh / fs) / (sh / ss)).toBeGreaterThan(1.05)
 			end)
 		end)
 
+		-- R7: ranks are 4 studs apart (they were 2.5), so a ball "on the line" between the two ranks
+		-- runs at z = -2 (was -1.25).
 		t.describe("round shot", function()
 			local frontal, frontalMax = ballStats(0, 300, 10000)
-			local raking, rakingMax, rakingShare = ballStats(300, -1.25, 10000, 0)
+			local raking, rakingMax, rakingShare = ballStats(300, -2, 10000, 0)
 			print(
 				string.format("        frontal %.2f kills/ball, raking %.2f (x%.2f)", frontal, raking, raking / frontal)
 			)
@@ -107,9 +159,9 @@ return function(t: TestKit.Kit)
 			t.it(
 				"raking with the real aim error pays up close (×2.5 to ×4 at 60 studs, still ×1.5+ at 100)",
 				function()
-					local close = ballStats(60, -1.25, 10000)
-					local mid = ballStats(100, -1.25, 10000)
-					local front60 = ballStats(0, 58.75, 10000)
+					local close = ballStats(60, -2, 10000)
+					local mid = ballStats(100, -2, 10000)
+					local front60 = ballStats(0, 58, 10000)
 					t.expect(close / front60 >= 2.5 and close / front60 <= 4).toBe(true)
 					t.expect(mid / front60).toBeGreaterThan(1.5)
 				end
@@ -120,12 +172,14 @@ return function(t: TestKit.Kit)
 				local target = Fixtures.regiment(2, 2, 0, 0, 0)
 				local misses = 0
 				for _ = 1, 5000 do
-					local shot = Combat.roundShot(300, -1.25, target, rng, B) :: any
+					local shot = Combat.roundShot(300, -2, target, rng, B) :: any
 					if #shot.victims == 0 then
 						misses += 1
 					end
 				end
-				t.expect(misses / 5000).toBeGreaterThan(0.6)
+				-- R7 retune: the kill radius is 2.2 (was 1.5) to keep kills per minute at today's on the
+				-- wider-spaced men, so a slightly smaller share misses: about 59%.
+				t.expect(misses / 5000).toBeGreaterThan(0.55)
 			end)
 
 			t.it("never kills more than 4 with one ball", function()
@@ -139,7 +193,7 @@ return function(t: TestKit.Kit)
 					local target = Fixtures.regiment(2, 2, 0, 0, 0)
 					local killed = 0
 					for _ = 1, 5 do
-						local shot = Combat.roundShot(300, -1.25, target, rng, B, 0) :: any
+						local shot = Combat.roundShot(300, -2, target, rng, B, 0) :: any
 						for _, slot in shot.victims do
 							if RegimentSim.kill(target, slot) then
 								killed += 1
@@ -155,7 +209,7 @@ return function(t: TestKit.Kit)
 				local target = Fixtures.regiment(2, 2, 0, 0, 0)
 				local bearerDeaths = 0
 				for i = 1, 10000 do
-					local gx, gz = if i % 2 == 0 then 300 else 0, if i % 2 == 0 then -1.25 else 300
+					local gx, gz = if i % 2 == 0 then 300 else 0, if i % 2 == 0 then -2 else 300
 					local shot = Combat.roundShot(gx, gz, target, rng, B) :: any
 					for _, slot in shot.victims do
 						local hadSoldiers = target.strength > 0

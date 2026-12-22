@@ -89,7 +89,9 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it("bounces off a square: volley and melee, disordered 8 s, back 40 studs", function()
-			local s = battle({ cavalryAt(0), lineAt(90, math.pi, { formation = "Square" }) })
+			-- R7: a square is twice as wide (5-stud files); its front face 65 out keeps its centre where
+			-- a front face 90 out had it.
+			local s = battle({ cavalryAt(0), lineAt(65, math.pi, { formation = "Square" }) })
 			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
 			local seen = run(s, 60, function(st: any): boolean
 				return (Battle.regiment(st, 1) :: any).charge == nil and st.tick > 2

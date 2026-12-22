@@ -41,6 +41,7 @@ export type State = {
 	trip: number, -- studs walked since he last stood still
 	path: { { x: number, z: number } }?, -- Steer: waypoints round an obstacle while unstuck
 	stuck: number?, -- Steer: seconds far off his goal without getting closer
+	held: boolean?, -- this trip's start delay has been taken (so a spot moving every step doesn't renew it)
 }
 
 export type Gait = "idle" | "walk" | "jog"
@@ -90,8 +91,11 @@ function Locomotion.step(
 	local jump = math.sqrt((tx - s.tx) ^ 2 + (tz - s.tz) ^ 2)
 	if jump > 0.5 then
 		local speed0 = math.sqrt(s.vx * s.vx + s.vz * s.vz)
-		if speed0 < Locomotion.IDLE_BELOW then
+		if speed0 < Locomotion.IDLE_BELOW and not s.held then
+			-- One start delay per trip: a marching block moves his spot every step, and renewing
+			-- the delay each time would keep him waiting for ever.
 			s.wait = delay
+			s.held = true
 		end
 		local trip = math.sqrt((tx - s.x) ^ 2 + (tz - s.z) ^ 2)
 		s.walkFacing = s.walkFacing or trip >= Locomotion.SIDESTEP
@@ -134,6 +138,7 @@ function Locomotion.step(
 		s.x, s.z = tx, tz
 		s.vx, s.vz = 0, 0
 		speed = 0
+		s.held = false -- arrived: the next trip gets its own start delay
 	end
 	s.phase = (s.phase + stepLen / Locomotion.STRIDE) % 1
 	-- Facing by travel, not by how far the spot jumped (Dec 21): a marching regiment moves its

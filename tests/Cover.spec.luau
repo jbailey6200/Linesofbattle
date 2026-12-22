@@ -29,14 +29,14 @@ return function(t: TestKit.Kit)
 	t.describe("Cover", function()
 		t.it("a wall in front gives ×0.5; the same wall seen from behind gives ×1.0", function()
 			local g = withRow("wall")
-			local r = regimentAt(3)
+			local r = regimentAt(9) -- R7: ranks 4 apart; all three ranks (z 9, 5, 1) stand in the cover row
 			t.expect((coverOf(g, r, 0, 150))).toBeNear(0.5)
 			t.expect((coverOf(g, r, 0, -150))).toBeNear(1.0)
 		end)
 
 		t.it("a hedge gives ×0.75 within ±70° of its outward direction only", function()
 			local g = withRow("hedge")
-			local r = regimentAt(3)
+			local r = regimentAt(9) -- R7: ranks 4 apart; all three ranks (z 9, 5, 1) stand in the cover row
 			t.expect((coverOf(g, r, 100, 150))).toBeNear(0.75) -- 34° off
 			t.expect((coverOf(g, r, 300, 30))).toBeNear(1.0) -- about 84° off
 		end)
@@ -48,7 +48,7 @@ return function(t: TestKit.Kit)
 					Grid.setCell(g, i, j, "wood", "woods")
 				end
 			end
-			local r = regimentAt(3)
+			local r = regimentAt(9) -- R7: ranks 4 apart; all three ranks (z 9, 5, 1) stand in the cover row
 			t.expect((coverOf(g, r, 0, 150))).toBeNear(0.6)
 			t.expect((coverOf(g, r, 0, -150))).toBeNear(0.6)
 		end)
@@ -57,7 +57,7 @@ return function(t: TestKit.Kit)
 			"a regiment half behind a wall gets half the benefit, and fire costs morale ×0.7 once half are covered",
 			function()
 				local g = withRow("wall", 0, 19) -- x -200..0 only
-				local r = regimentAt(3)
+				local r = regimentAt(9) -- R7: ranks 4 apart; all three ranks (z 9, 5, 1) stand in the cover row
 				local cover, share = coverOf(g, r, 0, 150)
 				t.expect(cover).toBeNear(0.75, 0.02)
 				t.expect(share).toBeNear(0.5, 0.02)

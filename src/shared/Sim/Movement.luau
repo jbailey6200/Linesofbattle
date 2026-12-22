@@ -113,9 +113,17 @@ local function unreachable(grid: Grid.Grid, sx: number, sz: number, tx: number, 
 end
 
 function Movement.order(regiment: Regiment, x: number, z: number, facing: number?, grid: Grid.Grid?, balance: Balance?)
+	-- A long move turns and marches forwards, unless it is asked to end facing back the way it
+	-- came (falling back facing the enemy): that is walked backwards, at the backwards pace.
+	local heading = RegimentSim.headingTo(regiment.x, regiment.z, x, z)
+	local endFacing = facing or regiment.facing
 	local far = balance ~= nil
 		and RegimentSim.distance(regiment.x, regiment.z, x, z) > (balance :: any).movement.shortMove
-	regiment.move = { x = x, z = z, facing = facing, marchForward = far or nil }
+		and math.abs(RegimentSim.angleDiff(endFacing, heading)) <= math.pi / 2
+	-- A long move marches facing the way it goes; with no facing asked it turns back to the front
+	-- it had when it arrives (an AI move into a slot beside it mustn't end up facing sideways).
+	regiment.move =
+		{ x = x, z = z, facing = facing or (if far then regiment.facing else nil), marchForward = far or nil }
 	regiment.pathIndex = 1
 	regiment.path = if grid and balance then Path.find(grid, regiment.x, regiment.z, x, z, balance) else nil
 	if grid and regiment.path == nil and unreachable(grid, regiment.x, regiment.z, x, z) then

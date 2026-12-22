@@ -68,6 +68,9 @@ local Balance = {
 		shakenReload = 1.25,
 		rainReload = 1.15,
 		firingRanks = { Line = 2, Column = 1 },
+		-- A ball per shooter (stage 2 item 7): angle error, body radius, and the chance a ball
+		-- that passes within the radius strikes (going high or low), times base(range).
+		ball = { errorDeg = 8, bodyRadius = 1, strike = 1.55, strikeMax = 0.9 },
 	},
 
 	arcs = {
@@ -98,8 +101,8 @@ local Balance = {
 		interval = 15,
 		grazeShort = 30,
 		pathLength = 60,
-		killRadius = 1.5,
-		killChance = 0.6,
+		killRadius = 2.2,
+		killChance = 0.85,
 		killDecay = 0.65,
 		maxKills = 4,
 		errorDeg = 3,

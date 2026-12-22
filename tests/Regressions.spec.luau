@@ -247,9 +247,10 @@ return function(t: TestKit.Kit)
 			end
 			local frontA, frontB = exchange(0, 3, math.pi)
 			t.expect(frontA).toBeNear(frontB, 1e-9)
-			local flankA, flankB = exchange(-53, -1, math.pi / 2)
+			-- R7: the target is ~200 wide (its left end at -97.5) with ranks 4 apart (third rank at -8).
+			local flankA, flankB = exchange(-103, -2, math.pi / 2)
 			t.expect(flankA).toBeGreaterThan(flankB * 10)
-			local rearA, rearB = exchange(0, -9, 0)
+			local rearA, rearB = exchange(0, -12, 0)
 			t.expect(rearA).toBeGreaterThan(0.5)
 			t.expect(rearB).toBe(0)
 		end)
@@ -389,7 +390,8 @@ return function(t: TestKit.Kit)
 			t.expect(volleys).toBe(1)
 			t.expect(#s.clouds).toBeGreaterThan(0)
 
-			local q = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 90, math.pi) })
+			-- R7: a square is ~100 across now; a front face 65 out keeps its centre within the horse's reach.
+			local q = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 65, math.pi) })
 			q.regiments[2].formation = "Square"
 			q.regiments[2].files = 19
 			q.regiments[2].holdFire = true
@@ -417,7 +419,7 @@ return function(t: TestKit.Kit)
 				end
 			end
 			t.expect(#s.clouds).toBeGreaterThan(0)
-			t.expect(s.clouds[1].halfWidth * 2).toBeLessThan(8 * 2.5 + 0.01)
+			t.expect(s.clouds[1].halfWidth * 2).toBeLessThan(8 * Formations.FILE_SPACING + 0.01)
 		end)
 		t.it("G3g. snapshots carry Follow and Hold facing, so the bar shows the server's state", function()
 			local s = battle({ line(1, 1, 0, 0, 0) })

@@ -149,8 +149,13 @@ return function(t: TestKit.Kit)
 		t.it("counts the front-rank men whose own sight line is partial", function()
 			-- A low bank in front of the left half of the target only.
 			local g = Grid.new(60, 60, 10, -300, -300)
+			-- R7: the line is now ~200 studs wide; its far-left men's sight lines cross the bank at a
+			-- slant, and a one-corner ridge was thin enough for the sight-line samples to step over
+			-- it. A bank three corners deep (z 70..90) is solid for every man.
 			for i = 0, 30 do
-				Grid.setCorner(g, i, 38, 3.5) -- z = 80, x -300..0
+				for j = 37, 39 do
+					Grid.setCorner(g, i, j, 3.5) -- z = 70..90, x -300..0
+				end
 			end
 			local state = Battle.new({
 				seed = 1,

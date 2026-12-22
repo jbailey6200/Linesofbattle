@@ -296,6 +296,7 @@ function Orders.afterMovement(state: BattleState, r: Regiment)
 			if r.move then
 				if r.followMarching then
 					r.move.marchForward = true
+					r.move.facing = nil -- keeps facing the way it marched after him
 				else
 					r.move.slide = true
 					r.move.marchForward = nil

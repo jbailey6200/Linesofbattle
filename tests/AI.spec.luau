@@ -89,7 +89,7 @@ return function(t: TestKit.Kit)
 		t.it("charges a shaken enemy's flank with cavalry, never a square", function()
 			local state, ai = battle({
 				line(1, 1, 0, 0, 0, { holdFire = true }),
-				line(2, 2, 90, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }),
+				line(2, 2, 102, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }), -- R7: just off the 200-stud line's end, inside 120 centre to centre
 			}, { 2 })
 			local target = Battle.regiment(state, 1) :: any
 			target.morale = 40
@@ -101,12 +101,12 @@ return function(t: TestKit.Kit)
 				logged = logged or string.find(entry, "r2 Charge 1", 1, true) ~= nil
 			end
 			t.expect(logged).toBe(true)
-			run(state, 6)
+			run(state, 60) -- R7: the flank it rides round is twice as far out (a 200-stud line)
 			t.expect(target.strength).toBeLessThan(80) -- it hit home
 
 			local sq, ai2 = battle({
 				line(1, 1, 0, 0, 0, { holdFire = true, formation = "Square" }),
-				line(2, 2, 90, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }),
+				line(2, 2, 102, 0, -math.pi / 2, { role = "Cavalry", strength = 40 }), -- R7: just off the 200-stud line's end, inside 120 centre to centre
 			}, { 2 })
 			local t2 = Battle.regiment(sq, 1) :: any
 			t2.morale = 40

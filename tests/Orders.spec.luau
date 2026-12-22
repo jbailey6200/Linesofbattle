@@ -1,6 +1,7 @@
 --!strict
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("./lib/Fixtures")
+local Formations = require("../src/shared/Sim/Formations")
 local Grid = require("../src/shared/Sim/Grid")
 local OfficerRules = require("../src/shared/Net/OfficerRules")
 local OrderCodec = require("../src/shared/Net/OrderCodec")
@@ -63,7 +64,7 @@ return function(t: TestKit.Kit)
 			t.expect(r.spacing).toBe(2.5)
 			-- Its men stand 2.5x apart along the front and between ranks.
 			local layout = RegimentSim.layout(r)
-			t.expect(math.abs(layout[2].x - layout[1].x)).toBeNear(2.5 * 2.5, 1e-6)
+			t.expect(math.abs(layout[2].x - layout[1].x)).toBeNear(2.5 * Formations.FILE_SPACING, 1e-6)
 			Battle.order(s, 1, OrderRules.toSim(wire("Move", 0, -10, 0), ctx(s)) :: any)
 			Battle.step(s)
 			t.expect(r.spacing).toBe(2.5) -- a plain click keeps it
@@ -193,9 +194,10 @@ return function(t: TestKit.Kit)
 				local r = Fixtures.regiment(1, 1, 10, 20, 0) -- facing +z: the rear is toward -z
 				local x, z, facing = OfficerRules.commandPoint(r)
 				t.expect(x).toBeNear(10)
-				-- Behind the rear rank (2.5 back) and the bearers, with the 4-stud gap, but close.
-				t.expect(z).toBeLessThan(20 - 2.5 - 4 + 0.01)
-				t.expect(z).toBeGreaterThan(8)
+				-- Behind the rear rank (4 back since R7) and the colour files' third rank (8 back), with
+				-- the 4-stud gap, but close.
+				t.expect(z).toBeLessThan(20 - 4 - 4 + 0.01)
+				t.expect(z).toBeGreaterThan(6)
 				t.expect(facing).toBe(0)
 				local turned = Fixtures.regiment(2, 1, 0, 0, math.pi / 2)
 				local tx, tz = OfficerRules.commandPoint(turned)

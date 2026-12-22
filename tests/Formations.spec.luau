@@ -3,6 +3,9 @@ local Formations = require("../src/shared/Sim/Formations")
 local Rng = require("../src/shared/Sim/Rng")
 local TestKit = require("./lib/TestKit")
 
+-- R7 (stage 2 item 8): the real spacing; every distance below is in these.
+local F, R = Formations.FILE_SPACING, Formations.RANK_SPACING
+
 type Vec2 = Formations.Vec2
 
 local function count(positions: { [number]: Vec2 }, slots: number): number
@@ -77,22 +80,22 @@ return function(t: TestKit.Kit)
 			local mask = Formations.fullMask(80)
 			local positions = Formations.layout("Line", 40, mask)
 
-			t.it("is 40 files of 2 ranks, 2.5 studs apart (about 100 studs wide)", function()
-				t.expect(Formations.width(positions, 82)).toBeNear(39 * 2.5)
+			t.it("is 40 files of 2 ranks, files 5 and ranks 4 studs apart (about 200 studs wide, R7)", function()
+				t.expect(Formations.width(positions, 82)).toBeNear(39 * F)
 				-- 2 ranks, plus the two men of the colour files standing behind the bearers (Dec 21).
-				t.expect(soldierDepth(positions, 80)).toBeNear(5)
-				t.expect(positions[2].x - positions[1].x).toBeNear(2.5)
-				t.expect(positions[41].z - positions[1].z).toBeNear(2.5)
+				t.expect(soldierDepth(positions, 80)).toBeNear(2 * R)
+				t.expect(positions[2].x - positions[1].x).toBeNear(F)
+				t.expect(positions[41].z - positions[1].z).toBeNear(R)
 			end)
 
 			t.it("fills the front rank first, left to right, around the colours (Dec 21)", function()
-				t.expect(positions[1].x).toBeNear(-48.75)
+				t.expect(positions[1].x).toBeNear(-19.5 * F)
 				t.expect(positions[1].z).toBeNear(0)
-				t.expect(positions[38].x).toBeNear(48.75) -- the 38th soldier ends the front rank
+				t.expect(positions[38].x).toBeNear(19.5 * F) -- the 38th soldier ends the front rank
 				t.expect(positions[38].z).toBeNear(0)
-				t.expect(positions[39].x).toBeNear(-48.75) -- the second rank starts on the left
-				t.expect(positions[39].z).toBeNear(2.5)
-				t.expect(positions[80].z).toBeNear(5) -- two men in a short third rank, centred
+				t.expect(positions[39].x).toBeNear(-19.5 * F) -- the second rank starts on the left
+				t.expect(positions[39].z).toBeNear(R)
+				t.expect(positions[80].z).toBeNear(2 * R) -- two men in a short third rank, centred
 				t.expect(positions[79].x + positions[80].x).toBeNear(0, 1e-6)
 			end)
 
@@ -108,7 +111,7 @@ return function(t: TestKit.Kit)
 				t.expect(positions[81].z).toBeNear(0)
 				t.expect(positions[82].z).toBeNear(0)
 				t.expect(positions[81].x + positions[82].x).toBeNear(0)
-				t.expect(positions[82].x - positions[81].x).toBeNear(2.5)
+				t.expect(positions[82].x - positions[81].x).toBeNear(F)
 			end)
 		end)
 
@@ -117,8 +120,8 @@ return function(t: TestKit.Kit)
 			local positions = Formations.layout("Column", 8, mask)
 
 			t.it("is 8 files, 10 ranks deep", function()
-				t.expect(Formations.width(positions, 82)).toBeNear(7 * 2.5)
-				t.expect(soldierDepth(positions, 80)).toBeNear(10 * 2.5) -- colour files one rank deeper
+				t.expect(Formations.width(positions, 82)).toBeNear(7 * F)
+				t.expect(soldierDepth(positions, 80)).toBeNear(10 * R) -- colour files one rank deeper
 				t.expect(positions[81].z).toBeNear(0) -- the colours lead the column
 			end)
 		end)
@@ -128,13 +131,13 @@ return function(t: TestKit.Kit)
 			t.it("keeps the ordered depth and shrinks the width as men fall", function()
 				local mask = Formations.fullMask(80)
 				local full = Formations.layout("Line", 40, mask, 2)
-				t.expect(Formations.width(full, 82)).toBeNear(39 * 2.5)
+				t.expect(Formations.width(full, 82)).toBeNear(39 * F)
 				for i = 1, 20 do
 					mask[i * 3] = false -- 20 dead, anywhere in the block
 				end
 				local after = Formations.layout("Line", 40, mask, 2)
-				t.expect(Formations.width(after, 82)).toBeNear(29 * 2.5) -- 60 men two deep: 30 files
-				t.expect(soldierDepth(after, 80)).toBeNear(5) -- still two ranks (and the colours' two)
+				t.expect(Formations.width(after, 82)).toBeNear(29 * F) -- 60 men two deep: 30 files
+				t.expect(soldierDepth(after, 80)).toBeNear(2 * R) -- still two ranks (and the colours' two)
 				t.expect(noOverlap(after, 82)).toBe(true)
 				t.expect(Formations.liveFiles(40, 2, 60)).toBe(30)
 			end)
@@ -159,7 +162,7 @@ return function(t: TestKit.Kit)
 					mask[i] = false
 				end
 				local after = Formations.layout("Column", 8, mask, 10)
-				t.expect(Formations.width(after, 82)).toBeNear(3 * 2.5) -- 40 men 10 deep: 4 files
+				t.expect(Formations.width(after, 82)).toBeNear(3 * F) -- 40 men 10 deep: 4 files
 			end)
 
 			t.it("keeps the line gap-free and centered as men fall at random", function()
@@ -172,7 +175,7 @@ return function(t: TestKit.Kit)
 					until mask[victim]
 					mask[victim] = false
 					local positions = Formations.layout("Line", 40, mask)
-					-- Front x positions form an unbroken 2.5-stud row centered on 0.
+					-- Front x positions form an unbroken row, one file spacing apart, centered on 0.
 					local xs: { number } = {} -- the front rank, colours included
 					for i = 1, 82 do
 						local p = positions[i]
@@ -182,7 +185,7 @@ return function(t: TestKit.Kit)
 					end
 					table.sort(xs)
 					for k = 2, #xs do
-						t.expect(xs[k] - xs[k - 1]).toBeNear(2.5, 1e-6)
+						t.expect(xs[k] - xs[k - 1]).toBeNear(F, 1e-6)
 					end
 					t.expect(xs[1] + xs[#xs]).toBeNear(0, 1e-6)
 					t.expect(noOverlap(positions, 82)).toBe(true)

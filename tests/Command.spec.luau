@@ -140,7 +140,7 @@ return function(t: TestKit.Kit)
 			local target = Fixtures.regiment(2, 2, 0, 0, 0)
 			local positions = RegimentSim.worldPositions(target)
 			-- Ball from the right flank along the ranks: graze at x = 30, skip zone x in [-18, -10].
-			local shot = Combat.roundShot(300, -1.25, target, rng, sure, 0) :: any
+			local shot = Combat.roundShot(300, -2, target, rng, sure, 0) :: any -- between the ranks (R7: 4 apart)
 			local inGap, outside = 0, 0
 			for _, slot in shot.victims do
 				local x = positions[slot].x
@@ -151,7 +151,9 @@ return function(t: TestKit.Kit)
 				end
 			end
 			t.expect(inGap).toBe(0)
-			t.expect(outside).toBeGreaterThan(30)
+			-- R7: files are 5 studs apart (were 2.5), so the 52 studs of path outside the skip pass
+			-- about 20 men in the two ranks, not 40.
+			t.expect(outside).toBeGreaterThan(14)
 		end)
 	end)
 end

@@ -85,9 +85,20 @@ local function pick(pool: { number }, count: number, rng: Rng): { number }
 	return out
 end
 
+--[[
+	A volley, one real ball per shooter (stage 2 item 7). Each firing man aims at the enemy man most
+	nearly straight in front of him; the ball leaves with an angle error (Balance volley.ball.errorDeg,
+	a bell from two uniform draws), so it spreads wider with range. Its line of flight is walked
+	through the living enemy, nearest first: each man within ball.bodyRadius of it is struck with the
+	strike chance (balls going high or low: base(range) × ball.strike × offense × defense), else the
+	ball flies on to the next. Packed and deep formations lose more, open order less, and fire down
+	a flank rakes the line by itself, so formationTaken and enfilade only remain where the geometry
+	doesn't say it (Loose, Cavalry). Bearers are skipped while soldiers live. Seeded, deterministic.
+]]
 function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: Balance, mods: Modifiers?): VolleyResult
 	local m: Modifiers = mods or {}
 	local weapon = balance.weapons[shooter.weapon]
+	local ball = balance.volley.ball
 	local cx, cz = RegimentSim.center(target)
 	local range = RegimentSim.distance(shooter.x, shooter.z, cx, cz)
 	local band = Arcs.band(target, shooter.x, shooter.z, balance)
@@ -97,37 +108,91 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 		return result
 	end
 
-	local offense = shooter.aim * Arcs.enfilade(band, balance) * (m.offense or 1)
+	local offense = shooter.aim * (m.offense or 1)
 	if shooter.moraleState == "Shaken" then
 		offense *= balance.volley.shakenAim
 	end
-	-- Cavalry takes its own ×1.1 whatever its formation (its formations are named Line and Column).
+	-- Only what the geometry doesn't already say: a skirmish screen and horses.
 	local takenKey = if target.role == "Cavalry" then "Cavalry" else target.formation
 	local taken = balance.volley.formationTaken[takenKey] or 1
 	local defense = taken * (m.cover or 1) * (m.defense or 1)
-	local pFull = Combat.hitChance(base, offense, defense, balance)
-	local pOblique = Combat.hitChance(base, offense * balance.arcs.obliqueAim, defense, balance)
+	local strike = math.clamp(base * ball.strike * offense * defense, 0, ball.strikeMax)
 
 	local slots = Arcs.firingSlots(shooter, balance)
 	local fireFacing = shooter.facing
 	if shooter.formation == "Square" then
 		slots, fireFacing = Arcs.squareFace(shooter, cx, cz)
 	end
+	local shooters = Men.positions(shooter)
 	local enemies = Men.positions(target)
-	local weights = Arcs.fileWeights(Men.positions(shooter), slots, fireFacing, enemies, #target.alive, balance)
-	local hits = 0
+	local weights = Arcs.fileWeights(shooters, slots, fireFacing, enemies, #target.alive, balance)
+	type Man = { slot: number, x: number, z: number, down: boolean }
+	local men: { Man } = {}
+	for _, slot in RegimentSim.hittableSlots(target) do
+		local p = enemies[slot]
+		if p then
+			table.insert(men, { slot = slot, x = p.x, z = p.z, down = false })
+		end
+	end
+	if #men == 0 then
+		return result
+	end
+	local errRad = math.rad(ball.errorDeg)
+	local radius2 = ball.bodyRadius * ball.bodyRadius
+	type Hit = { man: Man, t: number }
 	for _, slot in slots do
 		local w = weights[slot]
-		if w > 0 then
+		local from = shooters[slot]
+		if w > 0 and from then
 			result.shooters += 1
-			if rng:next() < (if w >= 1 then pFull else pOblique) then
-				hits += 1
+			-- His mark: the enemy most nearly straight ahead of him (nearest on a tie).
+			local mark: Man? = nil
+			local bestScore = math.huge
+			for _, e in men do
+				if e.down then
+					continue -- nobody aims at a man already down
+				end
+				local off = math.abs(RegimentSim.angleDiff(RegimentSim.headingTo(from.x, from.z, e.x, e.z), fireFacing))
+				local score = off + RegimentSim.distance(from.x, from.z, e.x, e.z) * 1e-4
+				if score < bestScore then
+					mark, bestScore = e, score
+				end
+			end
+			if mark == nil then
+				break -- every man in the target is down
+			end
+			local aimAt = mark :: Man
+			local heading = RegimentSim.headingTo(from.x, from.z, aimAt.x, aimAt.z)
+				+ (rng:next() + rng:next() - 1) * errRad
+			local dx, dz = RegimentSim.forward(heading)
+			-- Walk the line of flight, nearest first.
+			local along: { Hit } = {}
+			for _, e in men do
+				if not e.down then
+					local px, pz = e.x - from.x, e.z - from.z
+					local t = px * dx + pz * dz
+					if t > 0 and t <= weapon.maxRange then
+						local lx, lz = px - dx * t, pz - dz * t
+						if lx * lx + lz * lz <= radius2 then
+							table.insert(along, { man = e, t = t })
+						end
+					end
+				end
+			end
+			table.sort(along, function(a: Hit, b: Hit): boolean
+				return a.t < b.t
+			end)
+			local chance = if w >= 1 then strike else strike * balance.arcs.obliqueAim
+			for _, h in along do
+				if rng:next() < chance then
+					h.man.down = true
+					table.insert(result.victims, h.man.slot)
+					break
+				end
 			end
 		end
 	end
-	result.p = pFull
-	local pool = RegimentSim.hittableSlots(target)
-	result.victims = pick(pool, hits, rng)
+	result.p = strike
 	result.hits = #result.victims
 	return result
 end

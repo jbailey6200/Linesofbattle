@@ -25,7 +25,7 @@ return function(t: TestKit.Kit)
 	t.describe("Sim modules", function()
 		t.it("load a module that requires a sibling (Formations -> ./Vec2)", function()
 			local positions = Formations.layout("Line", 40, Formations.fullMask(80))
-			t.expect(Vec2.distance(positions[1], positions[2])).toBeNear(2.5)
+			t.expect(Vec2.distance(positions[1], positions[2])).toBeNear(Formations.FILE_SPACING)
 		end)
 
 		local files: { string } = {}

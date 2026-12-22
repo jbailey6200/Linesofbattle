@@ -8,7 +8,8 @@ local SnapshotCodec = require("../src/shared/Net/SnapshotCodec")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
-local OPTS = { battleId = 7, originX = -800, originZ = -600 }
+-- R7: lines are ~200 studs wide, so the 8 a side stand 220 apart and the origin is further out.
+local OPTS = { battleId = 7, originX = -1600, originZ = -600 }
 
 local function battle()
 	local regiments = {}
@@ -18,14 +19,14 @@ local function battle()
 			id = i,
 			side = side,
 			strength = 80,
-			x = (i % 8) * 110 - 400,
+			x = (i % 8) * 220 - 800,
 			z = if side == 1 then -120 else 120,
 			facing = if side == 1 then 0 else math.pi,
 		})
 	end
 	local state = Battle.new({ seed = 3, balance = B, regiments = regiments })
 	for i = 1, 16 do
-		Battle.order(state, i, { kind = "Move", x = (i % 8) * 110 - 400, z = 0 })
+		Battle.order(state, i, { kind = "Move", x = (i % 8) * 220 - 800, z = 0 })
 	end
 	return state
 end

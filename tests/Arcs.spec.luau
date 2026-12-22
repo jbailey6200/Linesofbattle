@@ -7,7 +7,8 @@ local TestKit = require("./lib/TestKit")
 local B = Fixtures.balance
 
 -- Share of the shooter's front-rank files that fire fully and obliquely at an enemy line `distance`
--- ahead, offset sideways by `offset` studs. Both lines are 80 men (40 files, ~100 studs).
+-- ahead, offset sideways by `offset` studs. Both lines are 80 men (40 files, ~200 studs at R7's
+-- real 5-stud spacing: every distance here is twice what it was, so the shares are unchanged).
 local function fileShares(distance: number, offset: number): (number, number)
 	local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
 	local enemy = Fixtures.regiment(2, 2, offset, distance, math.pi)
@@ -43,14 +44,14 @@ return function(t: TestKit.Kit)
 	t.describe("Arcs", function()
 		-- Since the colours stand in the centre of the front rank (Dec 21) its 38 soldiers are counted;
 		-- the centre two files no longer fire, so the full share is a little lower than the 40-file 61%.
-		t.it("half-offset lines at 50 studs: ~58% full, ~13% oblique (±3%)", function()
-			local full, oblique = fileShares(50, 50)
+		t.it("half-offset lines at 100 studs: ~58% full, ~13% oblique (±3%)", function()
+			local full, oblique = fileShares(100, 100)
 			t.expect(full).toBeNear(0.58, 0.03)
 			t.expect(oblique).toBeNear(0.13, 0.03)
 		end)
 
-		t.it("half-offset lines at 150 studs: ~79% full (±3%)", function()
-			local full = fileShares(150, 50)
+		t.it("half-offset lines at 300 studs: ~79% full (±3%)", function()
+			local full = fileShares(300, 100)
 			t.expect(full).toBeNear(0.79, 0.03)
 		end)
 
