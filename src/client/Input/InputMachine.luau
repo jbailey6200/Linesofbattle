@@ -75,7 +75,9 @@ function InputMachine.front(a: Ground, b: Ground, living: number, spacing: numbe
 	local widest = math.max(2, math.ceil(living / 2))
 	local files = math.clamp(math.round(len / spacing) + 1, 2, widest)
 	local rx, rz = if len > 1e-6 then dx / len else 1, if len > 1e-6 then dz / len else 0
-	local facing = math.atan2(-rz, rx)
+	-- In Roblox's world a camera looking along (sin y, cos y) has its screen-right along
+	-- (-cos y, sin y); a drag that way must face along the camera, i.e. forward = (dz, -dx).
+	local facing = math.atan2(rz, -rx)
 	local half = (files - 1) * spacing / 2
 	return { x = a.x + rx * half, z = a.z + rz * half, facing = facing, files = files }
 end

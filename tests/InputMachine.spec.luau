@@ -110,15 +110,15 @@ return function(t: TestKit.Kit)
 			t.expect(order.z).toBe(40)
 			t.expect(order.facing).toBe(0)
 			t.expect(order.files).toBe(nil)
-			-- Drag 100 studs along +x: 21 files, front centred on the drag, facing +z (away from a
-			-- camera looking along +z that saw the drag go left to right).
+			-- Drag 100 studs along -x (screen left to right for a camera looking along +z): 21 files,
+			-- front centred on the drag, facing +z, away from that camera.
 			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 2)
-			local ghost = InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = 100, z = 40 })
+			local ghost = InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
 			t.expect((ghost[1] :: any).files).toBe(21)
-			out = InputMachine.pointerUp(m, { x = 100, z = 40 }, GROUND, false, 2.2)
+			out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, 2.2)
 			order = (out[2] :: any).order
 			t.expect(order.files).toBe(21)
-			t.expect(order.x).toBeNear(50, 1e-6)
+			t.expect(order.x).toBeNear(-50, 1e-6)
 			t.expect(order.z).toBeNear(40, 1e-6)
 			t.expect(order.facing).toBeNear(0, 1e-6)
 		end)
@@ -138,17 +138,18 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it("front: dragging the other way faces the other way", function()
-			local right = InputMachine.front({ x = 0, z = 0 }, { x = 50, z = 0 }, 80, 5)
-			local left = InputMachine.front({ x = 50, z = 0 }, { x = 0, z = 0 }, 80, 5)
-			t.expect(right.facing).toBeNear(0, 1e-6) -- +z
-			t.expect(math.abs(left.facing)).toBeNear(math.pi, 1e-6) -- -z
+			local towardMinusX = InputMachine.front({ x = 0, z = 0 }, { x = -50, z = 0 }, 80, 5)
+			local towardPlusX = InputMachine.front({ x = 0, z = 0 }, { x = 50, z = 0 }, 80, 5)
+			t.expect(towardMinusX.facing).toBeNear(0, 1e-6) -- +z
+			t.expect(math.abs(towardPlusX.facing)).toBeNear(math.pi, 1e-6) -- -z
 		end)
 		t.it("front: a drag to the screen's right faces away from the camera at any camera yaw", function()
 			for _, deg in { 0, 90, 180, 270, 37 } do
 				local yaw = math.rad(deg)
-				-- The camera looks along (sin yaw, cos yaw); its screen-right is (cos yaw, -sin yaw).
+				-- A Roblox camera looking along (sin yaw, cos yaw) has its screen-right along
+				-- (-cos yaw, sin yaw) (looking +Z, screen right is -X), checked in Studio.
 				local fx, fz = math.sin(yaw), math.cos(yaw)
-				local rx, rz = math.cos(yaw), -math.sin(yaw)
+				local rx, rz = -math.cos(yaw), math.sin(yaw)
 				local a = { x = 10, z = 20 }
 				local b = { x = 10 + rx * 60, z = 20 + rz * 60 }
 				local away = InputMachine.front(a, b, 80, 5)
