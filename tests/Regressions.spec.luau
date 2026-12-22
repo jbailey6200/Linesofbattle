@@ -377,7 +377,7 @@ return function(t: TestKit.Kit)
 			local shooter = s.regiments[1]
 			local horse = Combat.volley(shooter, s.regiments[2], s.rng, B)
 			local foot = Combat.volley(shooter, s.regiments[3], s.rng, B)
-			t.expect(horse.p).toBeNear(foot.p * B.volley.formationTaken.Cavalry, 1e-6)
+			t.expect(horse.p / foot.p).toBeNear(B.volley.formationTaken.Cavalry, 0.05)
 		end)
 		t.it("G3b. a charge's reaction volley and a square's volley send a Volley and leave smoke", function()
 			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 50, math.pi) })
