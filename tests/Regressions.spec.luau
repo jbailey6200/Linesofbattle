@@ -14,6 +14,8 @@ local Fixtures = require("./lib/Fixtures")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local Formations = require("../src/shared/Sim/Formations")
 local Grid = require("../src/shared/Sim/Grid")
+local HillField = require("../src/shared/Maps/HillField")
+local Visibility = require("../src/shared/Sim/Visibility")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
@@ -534,6 +536,16 @@ return function(t: TestKit.Kit)
 			Battle.order(a, 1, { kind = "Move", x = 0, z = 0, facing = math.pi })
 			run(a, 300)
 			t.expect(math.abs(math.deg(a.regiments[1].facing) % 360 - 180) > 30).toBe(true)
+		end)
+		t.it("R8: the hill scene's rules use the drawn hill's heights", function()
+			local cells = math.floor(HillField.HALF * 2 / 10)
+			local grid = Grid.new(cells, cells, 10, -HillField.HALF, -HillField.HALF)
+			Grid.setHeights(grid, HillField.height)
+			local s = Battle.new({ seed = 1, balance = B, regiments = { line(1, 1, 0, -110, 0) }, grid = grid })
+			for _, at in { { 0, -150 }, { 0, -110 }, { 40, -130 }, { 0, 110 } } do
+				t.expect(Visibility.ground(s, at[1], at[2])).toBeNear(HillField.height(at[1], at[2]), 0.6)
+			end
+			t.expect(Visibility.ground(s, 0, -150) - Visibility.ground(s, 0, 110) > 8).toBe(true)
 		end)
 	end)
 end

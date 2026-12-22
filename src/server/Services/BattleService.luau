@@ -15,6 +15,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
+local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
@@ -51,7 +53,18 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	battleId = (battleId + 1) % 256
 	local battleSeed = seed or os.time()
 	local ai = services.AIService.hookFor(battleSeed, { 1, 2 }, services.OrderService.isOwned)
-	state = Battle.new({ seed = battleSeed, balance = Balance :: any, regiments = regiments :: any, ai = ai })
+	-- R8: the hill the players see is the hill the rules use (height bonus to fire and guns, sight).
+	-- 10-stud cells over the whole field; heights from the same HillField the terrain is built from.
+	local cells = math.floor(HillField.HALF * 2 / 10)
+	local grid = Grid.new(cells, cells, 10, -HillField.HALF, -HillField.HALF)
+	Grid.setHeights(grid, HillField.height)
+	state = Battle.new({
+		seed = battleSeed,
+		balance = Balance :: any,
+		regiments = regiments :: any,
+		ai = ai,
+		grid = grid,
+	})
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)
 	local dt = Balance.tickSeconds
