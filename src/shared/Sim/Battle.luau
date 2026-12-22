@@ -138,6 +138,7 @@ local function updateMorale(state: BattleState, dt: number)
 			table.insert(state.events, event)
 			if changed == "Broken" or changed == "Spent" then
 				r.commandFireAt = nil -- a fire command doesn't outlast a rout
+				r.formingTo, r.formingUntil = nil, nil -- nor a formation change
 			end
 			if changed == "Broken" or changed == "Spent" then
 				Movement.halt(r)
@@ -160,11 +161,11 @@ end
 
 -- Which regiments touch an enemy this tick (they fight in melee, and don't volley).
 -- A regiment marching into an enemy stops there and fights (no walking through lines). Only a move
--- whose destination lies on the enemy's side counts (not one turning away, which may brush it), and
--- not a withdrawal by order, a charge or a rout.
+-- whose destination lies on the enemy's side counts (not one turning away, which may brush it, nor
+-- a withdrawal, which goes away by definition), and not a charge or a rout.
 local function stopAt(r: Regiment, enemy: Regiment)
 	local move = r.move
-	if move == nil or r.withdrawing or r.charge ~= nil or r.moraleState == "Broken" then
+	if move == nil or r.charge ~= nil or r.moraleState == "Broken" then
 		return
 	end
 	local ex, ez = RegimentSim.center(enemy)

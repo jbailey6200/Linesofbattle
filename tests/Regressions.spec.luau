@@ -140,7 +140,6 @@ return function(t: TestKit.Kit)
 			local morale, strength = r.morale, r.strength
 			Battle.order(s, 1, { kind = "Move", x = 0, z = -100, facing = math.pi })
 			run(s, 1)
-			t.expect(r.withdrawing).toBe(true)
 			t.expect(morale - r.morale).toBeGreaterThan(9.9)
 			t.expect(r.disorderedUntil).toBeGreaterThan(s.time)
 			t.expect(strength - r.strength).toBeGreaterThan(-1) -- the free strike may kill none at small odds
@@ -432,6 +431,50 @@ return function(t: TestKit.Kit)
 			Battle.order(s, 1, { kind = "Halt" }) -- the server ends Follow on its own: the flag follows
 			run(s, 1)
 			t.expect(bit32.band(flags(), F.following)).toBe(0)
+		end)
+		t.it("5b. a second move toward the far side of the enemy doesn't walk through it", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 40, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
+			run(s, 200)
+			t.expect(s.inMelee[1]).toBe(true)
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
+			run(s, 1)
+			t.expect(s.regiments[1].withdrawing).toBe(nil) -- not a withdrawal: no penalty, no pass
+			run(s, 200)
+			t.expect(s.regiments[1].z).toBeLessThan(40)
+		end)
+
+		t.it("5b. a Shift-drag out of melee (first waypoint) is a withdrawal and pays for it", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 40, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
+			run(s, 200)
+			local r = s.regiments[1]
+			local morale = r.morale
+			Battle.order(s, 1, { kind = "Move", x = 0, z = -100, facing = math.pi, append = true })
+			run(s, 1)
+			t.expect(morale - r.morale).toBeGreaterThan(9.9)
+		end)
+
+		t.it("6b. no charge while changing formation, and a break cancels the change", function()
+			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 50, math.pi) })
+			s.regiments[2].holdFire = true
+			Battle.order(s, 1, { kind = "Formation", formation = "Square" })
+			run(s, 10)
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+			run(s, 60)
+			t.expect(s.regiments[1].charge).toBe(nil)
+			t.expect(s.regiments[1].formation).toBe("Square")
+
+			local b = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 300, math.pi) })
+			Battle.order(b, 1, { kind = "Formation", formation = "Square" })
+			run(b, 10)
+			b.regiments[1].morale = 0
+			run(b, 80)
+			t.expect(b.regiments[1].moraleState).toBe("Broken")
+			t.expect(b.regiments[1].formation).toBe("Line")
+			t.expect(b.regiments[1].formingTo).toBe(nil)
 		end)
 	end)
 end

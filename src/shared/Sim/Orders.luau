@@ -61,6 +61,19 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 	Movement.order(r, x, z, facing, state.grid, state.balance)
 end
 
+-- Is (x, z) away from every enemy r is in contact with?
+function Orders.awayFromContact(state: BattleState, r: Regiment, x: number, z: number): boolean
+	for _, e in state.regiments do
+		if e.side ~= r.side and RegimentSim.isAlive(e) and Melee.inContact(e, r, state.balance) then
+			local ex, ez = RegimentSim.center(e)
+			if (x - r.x) * (ex - r.x) + (z - r.z) * (ez - r.z) > 0 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- An ordered withdrawal from melee (7B.11): every enemy in contact gets one free strike, the
 -- regiment loses 10 morale (cavalry 5) and is disordered (7B.9). Contact then doesn't stop it.
 function Orders.withdraw(state: BattleState, r: Regiment, applyHits: Melee.ApplyHits)
@@ -81,7 +94,16 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		if r.charge then
 			Charge.cancel(r)
 		end
-		if state.inMelee[r.id] and not r.withdrawing and not order.append then
+		-- Leaving melee by order: a plain move, or a first waypoint (an append with nothing queued),
+		-- that goes away from every enemy in contact. A move toward one is no withdrawal: contact
+		-- stops it (Battle's stopAt) and the fight goes on.
+		local first = not order.append or (r.move == nil and #r.waypoints == 0)
+		if
+			state.inMelee[r.id]
+			and not r.withdrawing
+			and first
+			and Orders.awayFromContact(state, r, order.x, order.z)
+		then
 			Orders.withdraw(state, r, applyHits)
 		end
 		if order.append and (r.move ~= nil or #r.waypoints > 0) then
@@ -91,6 +113,10 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		else
 			table.clear(r.waypoints)
 			startMove(state, r, order.x, order.z, order.facing)
+		end
+		if r.withdrawing and r.move then
+			-- Fall back facing the enemy (no wheeling about through it); it turns at the end.
+			r.move.slide = true
 		end
 	elseif order.kind == "Halt" then
 		Movement.halt(r)

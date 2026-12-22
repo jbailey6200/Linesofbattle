@@ -64,8 +64,8 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 	if r.role == "Artillery" or r.moraleState == "Broken" or r.moraleState == "Spent" or r.strength <= 0 then
 		return false
 	end
-	if r.formation == "Square" then
-		return false
+	if r.formation == "Square" or r.formingTo ~= nil then
+		return false -- no charge from a square, nor while changing formation (7B.19)
 	end
 	-- One charge at a time: not while charging or in contact, and not again within the cooldown
 	-- (repeated orders re-ran the impact and the run limit).
