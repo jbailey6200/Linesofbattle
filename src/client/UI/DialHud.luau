@@ -255,9 +255,9 @@ function DialHud.build(parent: Instance, w: number, h: number, onAction: (id: st
 		local bar = Instance.new("Frame")
 		bar.Name = "Chevron"
 		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.Position = UDim2.new(0.5, k * 0.28 * jr, 0.5, 0)
-		bar.Size = UDim2.fromOffset(0.75 * jr, math.max(3, 0.16 * jr))
-		bar.Rotation = -k * 40
+		bar.Position = UDim2.new(0.5, k * 0.24 * jr, 0.5, -0.04 * jr)
+		bar.Size = UDim2.fromOffset(0.66 * jr, math.max(3, 0.16 * jr))
+		bar.Rotation = k * 40 -- left bar rises to the right, right bar falls: an up chevron
 		bar.BackgroundColor3 = C.Brass
 		bar.BorderSizePixel = 0
 		bar.ZIndex = 12
