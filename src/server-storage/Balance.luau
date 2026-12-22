@@ -30,6 +30,11 @@ local Balance = {
 		wheelDegPerSec = 50, -- was 15
 		columnTurnDegPerSec = 90,
 		arriveDistance = 0.5,
+		-- Moving like people (Jeremy Dec 21): speed by direction against the facing, and how far a
+		-- move may be before the men turn and march forwards instead of stepping sideways or back.
+		sidewaysMult = 0.6,
+		backwardsMult = 0.45,
+		shortMove = 15,
 		terrain = { wood = 0.5, ford = 0.5, roadColumn = 1.25, uphill = 0.8 },
 	},
 

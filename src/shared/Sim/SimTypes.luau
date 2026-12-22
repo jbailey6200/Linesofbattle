@@ -12,7 +12,8 @@ export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle"
 
-export type MoveOrder = { x: number, z: number, facing: number?, slide: boolean? } -- slide: keep facing (Follow)
+-- slide: keep facing (Follow); marchForward: a long move, walked facing the way of travel
+export type MoveOrder = { x: number, z: number, facing: number?, slide: boolean?, marchForward: boolean? }
 
 export type ChargeState = {
 	targetId: number,
@@ -138,6 +139,9 @@ export type Balance = {
 		wheelDegPerSec: number,
 		columnTurnDegPerSec: number,
 		arriveDistance: number,
+		sidewaysMult: number,
+		backwardsMult: number,
+		shortMove: number,
 		terrain: { wood: number, ford: number, roadColumn: number, uphill: number },
 	},
 	paths: {

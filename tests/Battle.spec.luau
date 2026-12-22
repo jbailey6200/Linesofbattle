@@ -132,7 +132,10 @@ return function(t: TestKit.Kit)
 				Movement.step(line, 0.1, B)
 			end
 			t.expect(line.marching).toBe(true)
-			t.expect(RegimentSim.distance(0, 0, line.x, line.z)).toBeNear(B.movement.speeds.Line, 1e-6)
+			-- Moving like people (Jeremy Dec 21): back and sideways is slower than forwards.
+			local went = RegimentSim.distance(0, 0, line.x, line.z)
+			t.expect(went < B.movement.speeds.Line * B.movement.sidewaysMult).toBe(true)
+			t.expect(went > B.movement.speeds.Line * B.movement.backwardsMult - 1e-6).toBe(true)
 			t.expect(math.deg(line.facing)).toBeNear(B.movement.wheelDegPerSec, 1e-6)
 			for _ = 1, 100 do
 				Movement.step(line, 0.1, B)
@@ -141,6 +144,40 @@ return function(t: TestKit.Kit)
 			t.expect(line.x).toBeNear(30, 1e-6)
 			t.expect(line.z).toBeNear(-40, 1e-6)
 			t.expect(math.deg(line.facing)).toBeNear(90, 1e-6)
+		end)
+
+		t.it("walks backwards at the backwards speed and sideways at the sideways speed", function()
+			local back = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
+			Movement.order(back, 0, -30, 0)
+			local side = Fixtures.regiment(2, 1, 0, 0, 0)
+			Movement.order(side, 30, 0, 0)
+			local front = Fixtures.regiment(3, 1, 0, 0, 0)
+			Movement.order(front, 0, 30, 0)
+			for _ = 1, 10 do
+				Movement.step(back, 0.1, B)
+				Movement.step(side, 0.1, B)
+				Movement.step(front, 0.1, B)
+			end
+			local v = B.movement.speeds.Line
+			t.expect(RegimentSim.distance(0, 0, front.x, front.z)).toBeNear(v, 1e-6)
+			t.expect(RegimentSim.distance(0, 0, side.x, side.z)).toBeNear(v * B.movement.sidewaysMult, 1e-6)
+			t.expect(RegimentSim.distance(0, 0, back.x, back.z)).toBeNear(v * B.movement.backwardsMult, 1e-6)
+		end)
+
+		t.it("turns and marches forwards on a long move, taking the asked facing at the end", function()
+			local line = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
+			Movement.order(line, 0, -60, 0, nil, B) -- 60 studs straight back, keep facing +Z
+			t.expect(line.move.marchForward).toBe(true)
+			for _ = 1, 40 do -- 4 s: it has turned round to march
+				Movement.step(line, 0.1, B)
+			end
+			t.expect(math.abs(math.deg(RegimentSim.angleDiff(line.facing, math.pi)))).toBeNear(0, 1e-6)
+			for _ = 1, 600 do
+				Movement.step(line, 0.1, B)
+			end
+			t.expect(line.move).toBe(nil)
+			t.expect(line.z).toBeNear(-60, 1e-6)
+			t.expect(math.deg(RegimentSim.angleDiff(line.facing, 0))).toBeNear(0, 1e-6)
 		end)
 
 		t.it("turns to the ordered facing on arrival, then clears the order", function()

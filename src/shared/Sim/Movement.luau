@@ -25,6 +25,19 @@ type Event = SimTypes.Event
 
 local Movement = {}
 
+--[[
+	Direction of travel against the way the regiment faces (Jeremy Dec 21): forwards at full speed,
+	sideways about 0.6 of it, backwards about 0.45, smoothly in between.
+]]
+function Movement.directionMult(facing: number, heading: number, balance: Balance): number
+	local mv = balance.movement
+	local off = math.abs(RegimentSim.angleDiff(heading, facing)) / math.pi -- 0 forwards .. 1 backwards
+	if off <= 0.5 then
+		return 1 + (mv.sidewaysMult - 1) * (off / 0.5)
+	end
+	return mv.sidewaysMult + (mv.backwardsMult - mv.sidewaysMult) * ((off - 0.5) / 0.5)
+end
+
 function Movement.speed(regiment: Regiment, balance: Balance): number
 	local mv = balance.movement
 	local speed = mv.speeds[regiment.role]
@@ -100,7 +113,9 @@ local function unreachable(grid: Grid.Grid, sx: number, sz: number, tx: number, 
 end
 
 function Movement.order(regiment: Regiment, x: number, z: number, facing: number?, grid: Grid.Grid?, balance: Balance?)
-	regiment.move = { x = x, z = z, facing = facing }
+	local far = balance ~= nil
+		and RegimentSim.distance(regiment.x, regiment.z, x, z) > (balance :: any).movement.shortMove
+	regiment.move = { x = x, z = z, facing = facing, marchForward = far or nil }
 	regiment.pathIndex = 1
 	regiment.path = if grid and balance then Path.find(grid, regiment.x, regiment.z, x, z, balance) else nil
 	if grid and regiment.path == nil and unreachable(grid, regiment.x, regiment.z, x, z) then
@@ -203,9 +218,14 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 			if event then
 				return event
 			end
-			turnToward(regiment, move.facing or regiment.facing, rate)
+			-- A long way: face the march and walk forwards; the last stretch (or a short move) is
+			-- walked facing the new front.
+			local marching = move.marchForward and remaining > balance.movement.shortMove * 0.5
+			turnToward(regiment, if marching then heading else (move.facing or regiment.facing), rate)
 		end
-		local speed = Movement.speed(regiment, balance) * Movement.terrainMult(grid, regiment, heading, balance)
+		local speed = Movement.speed(regiment, balance)
+			* Movement.terrainMult(grid, regiment, heading, balance)
+			* Movement.directionMult(regiment.facing, heading, balance)
 		if move.slide then
 			speed *= balance.follow.slide
 		end

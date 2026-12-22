@@ -57,7 +57,10 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 		local sx, sz, sf = Cover.snap(state.grid, x, z, facing, state.balance)
 		x, z, facing = sx, sz, sf
 		r.lastFacingOrderAt = state.time
-		if r.formation ~= "Column" then
+		-- Moving like people (Jeremy Dec 21): a short adjustment is made facing the new front; a
+		-- longer move turns and marches forwards (Movement) and takes the new facing on arrival.
+		local far = RegimentSim.distance(r.x, r.z, x, z) > state.balance.movement.shortMove
+		if r.formation ~= "Column" and not far then
 			-- No wheeling (Jeremy Dec 21): each man turns where he stands. A reversal is an
 			-- about-face: the rear rank becomes the front, so the front moves to where the rear was.
 			if math.abs(RegimentSim.angleDiff(facing, r.facing)) > math.rad(135) then
