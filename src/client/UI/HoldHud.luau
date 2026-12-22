@@ -18,6 +18,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrassLayout = require(script.Parent.BrassLayout)
 local HoldModel = require(script.Parent.HoldModel)
 local Icons = require(script.Parent.Icons)
+local Sheet = require(script.Parent.Sheet)
 
 local HoldHud = {}
 
@@ -51,7 +52,7 @@ export type Handles = {
 	badges: { [number]: Badge },
 	scores: { TextLabel },
 	status: TextLabel?,
-	panel: Frame?,
+	panel: ImageLabel?,
 	title: TextLabel?,
 	cards: { [number]: Card },
 	chosen: number?,
@@ -169,6 +170,19 @@ local DRAW: { [string]: (Instance) -> () } = {
 	end,
 }
 
+-- The sheet's picture, or the icon out of plain pieces while the sheet has none.
+local function show(parent: Instance, icon: string)
+	if Sheet.has(icon) then
+		local o = Instance.new("ImageLabel")
+		o.BackgroundTransparency = 1
+		o.Size = UDim2.fromScale(1, 1)
+		Sheet.cut(o, icon)
+		o.Parent = parent
+	else
+		DRAW[icon](parent)
+	end
+end
+
 local function badge(parent: Instance, icon: string, r: Rect): Badge
 	local face = Instance.new("Frame")
 	face.Name = "Badge"
@@ -187,8 +201,19 @@ local function badge(parent: Instance, icon: string, r: Rect): Badge
 	picture.Position = UDim2.fromScale(0.12, 0.1)
 	picture.Size = UDim2.fromScale(0.76, 0.76)
 	picture.ZIndex = 2
-	DRAW[icon](picture)
+	show(picture, icon)
 	picture.Parent = face
+	if Sheet.has("ring") then
+		-- The brass ring takes the plain rim's place; that then only lights up for a contested node.
+		local ring = Instance.new("ImageLabel")
+		ring.Name = "Ring"
+		ring.BackgroundTransparency = 1
+		ring.Position = UDim2.fromScale(-0.07, -0.07)
+		ring.Size = UDim2.fromScale(1.14, 1.14)
+		ring.ZIndex = 3
+		Sheet.cut(ring, "ring")
+		ring.Parent = face
+	end
 	-- The arrow and the cross sit on the rim, top right.
 	local function mark(name: string): Frame
 		local m = Instance.new("Frame")
@@ -243,15 +268,19 @@ local function setBadge(b: Badge, n: HoldModel.Node?)
 end
 
 local function buildPanel(h: Handles, at: HoldModel.Layout, size: number)
-	local panel = Instance.new("Frame")
+	local panel = Instance.new("ImageLabel")
 	panel.Name = "Back"
 	panel.BackgroundColor3 = Color3.fromHex("DCC394")
 	panel.BorderSizePixel = 0
 	panel.Active = true -- presses don't fall through to the field
 	panel.Visible = false
 	place(panel, at.panel)
-	corner(panel, UDim.new(0, 8))
-	rim(panel, BRASS, 3)
+	if Sheet.has("panelParchment") then
+		Sheet.slice(panel, "panelParchment", size * 1.6)
+	else
+		corner(panel, UDim.new(0, 8))
+		rim(panel, BRASS, 3)
+	end
 	local function inside(r: Rect): Rect
 		return { x = r.x - at.panel.x, y = r.y - at.panel.y, w = r.w, h = r.h }
 	end
@@ -267,6 +296,9 @@ local function buildPanel(h: Handles, at: HoldModel.Layout, size: number)
 		b.BorderSizePixel = 0
 		place(b, inside(r))
 		corner(b, UDim.new(0, 5))
+		if Sheet.has("panelNavy") then
+			Sheet.back(b, "panelNavy", size * 1.1)
+		end
 		local edge = rim(b, GOLD, 3)
 		edge.Enabled = false
 		local d = r.h * 0.4
@@ -276,7 +308,7 @@ local function buildPanel(h: Handles, at: HoldModel.Layout, size: number)
 			local tent = Instance.new("Frame")
 			tent.BackgroundTransparency = 1
 			place(tent, spot)
-			DRAW.camp(tent)
+			show(tent, "camp")
 			tent.Parent = b
 		else
 			face = badge(b, HoldModel.ICON[id], spot)
@@ -460,7 +492,12 @@ function HoldHud.update(h: Handles, s: State): boolean
 				card.name.Text, card.note.Text = c.name, c.note
 				card.button.Active, card.button.AutoButtonColor = c.open, c.open
 				card.button.Interactable = c.open
-				card.button.BackgroundTransparency = if c.open then 0 else 0.45
+				local back = card.button:FindFirstChild("Back") :: ImageLabel?
+				if back then
+					back.ImageTransparency = if c.open then 0 else 0.45
+				else
+					card.button.BackgroundTransparency = if c.open then 0 else 0.45
+				end
 				card.name.TextTransparency = if c.open then 0 else 0.35
 				card.note.TextTransparency = if c.open then 0 else 0.35
 				if card.badge then

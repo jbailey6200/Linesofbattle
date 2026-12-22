@@ -12,5 +12,7 @@ UIConfig.PHONE_LAYOUT = "small" :: "small" | "dial" | "old"
 UIConfig.HUD = "brass" :: "brass" | "belt"
 -- The brass HUD's picture sheet (docs/ui/brass/hud_sheet.png) once it is uploaded: "rbxassetid://...".
 UIConfig.HUD_SHEET = "rbxassetid://75484770753765" -- docs/ui/brass/hud_sheet.png, uploaded private (Jeremy Dec 22)
+-- Is it the sheet with the ForgeGUI frames? They have parts the brass one doesn't (UI/Sheet).
+UIConfig.HUD_FORGE = false :: boolean
 
 return UIConfig

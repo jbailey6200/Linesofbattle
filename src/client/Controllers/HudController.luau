@@ -29,6 +29,7 @@ local BeltHud: any = if UIConfig.HUD == "brass" then BrassHud else require(scrip
 local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local HudController = {}
@@ -53,7 +54,7 @@ type CardParts = {
 }
 local card: CardParts? = nil
 type BannerParts = {
-	frame: Frame,
+	frame: ImageLabel,
 	title: TextLabel,
 	lines: TextLabel,
 	ready: TextButton,
@@ -202,8 +203,23 @@ local function buildCard(screen: ScreenGui)
 	}
 end
 
+local TITLE_FONT = if Sheet.has("panelNavy") then Enum.Font.Merriweather else Enum.Font.Bodoni
+local BODY_FONT = if Sheet.has("panelNavy") then Enum.Font.Merriweather else Enum.Font.Garamond
+
+-- A button of the banner: brass when it is the one picked, dark when not; with the ForgeGUI sheet
+-- its red and navy frames.
+local function skin(b: TextButton, on: boolean)
+	if Sheet.has("buttonNavy") then
+		Sheet.back(b, if on then "buttonRed" else "buttonNavy", 16)
+		b.TextColor3 = Color3.fromHex("ECE5D3")
+	else
+		b.BackgroundColor3 = if on then Color3.fromHex("CFA24A") else Color3.fromHex("2A2C30")
+		b.TextColor3 = if on then Color3.fromHex("15171A") else Color3.fromHex("ECE5D3")
+	end
+end
+
 local function buildBanner(screen: ScreenGui)
-	local frame = Instance.new("Frame")
+	local frame = Instance.new("ImageLabel")
 	frame.Name = "MatchBanner"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.Position = UDim2.new(0.5, 0, 0, Theme.Padding)
@@ -215,14 +231,21 @@ local function buildBanner(screen: ScreenGui)
 	limit.MinSize = Vector2.new(260, 0)
 	limit.MaxSize = Vector2.new(520, math.huge)
 	limit.Parent = frame
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = Theme.Corner
-	corner.Parent = frame
+	-- With the ForgeGUI sheet: its navy panel, and its buttons (skin).
+	local forge = Sheet.has("panelNavy")
+	local inset = if forge then 20 else Theme.Padding
+	if forge then
+		Sheet.slice(frame, "panelNavy", 26)
+	else
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = Theme.Corner
+		corner.Parent = frame
+	end
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, Theme.Padding)
-	pad.PaddingBottom = UDim.new(0, Theme.Padding)
-	pad.PaddingLeft = UDim.new(0, Theme.Padding)
-	pad.PaddingRight = UDim.new(0, Theme.Padding)
+	pad.PaddingTop = UDim.new(0, inset)
+	pad.PaddingBottom = UDim.new(0, inset)
+	pad.PaddingLeft = UDim.new(0, inset)
+	pad.PaddingRight = UDim.new(0, inset)
 	pad.Parent = frame
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
@@ -234,7 +257,7 @@ local function buildBanner(screen: ScreenGui)
 	title.LayoutOrder = 1
 	title.Size = UDim2.new(1, 0, 0, 30)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.Bodoni
+	title.Font = TITLE_FONT
 	title.TextSize = Theme.TextSizes.Title
 	title.TextColor3 = Color3.fromHex("ECE5D3")
 	title.Text = ""
@@ -245,7 +268,7 @@ local function buildBanner(screen: ScreenGui)
 	lines.Size = UDim2.new(1, 0, 0, 0)
 	lines.AutomaticSize = Enum.AutomaticSize.Y
 	lines.BackgroundTransparency = 1
-	lines.Font = Enum.Font.Garamond
+	lines.Font = BODY_FONT
 	lines.TextSize = Theme.TextSizes.Body
 	lines.TextColor3 = Color3.fromHex("ECE5D3")
 	lines.TextWrapped = true
@@ -257,7 +280,7 @@ local function buildBanner(screen: ScreenGui)
 	ready.LayoutOrder = 3
 	ready.Size = UDim2.new(0, 160, 0, Theme.Touch.Battle)
 	ready.BackgroundColor3 = Color3.fromHex("CFA24A") -- brass
-	ready.Font = Enum.Font.Bodoni
+	ready.Font = TITLE_FONT
 	ready.TextSize = Theme.TextSizes.Body
 	ready.TextColor3 = Color3.fromHex("15171A")
 	ready.Text = Strings.Match.Ready
@@ -268,6 +291,7 @@ local function buildBanner(screen: ScreenGui)
 	ready.Activated:Connect(function()
 		Remotes.event("Ready"):FireServer()
 	end)
+	skin(ready, true)
 	ready.Parent = frame
 	-- Regiment size (Jeremy Dec 21): alone in Deploy, four buttons restart the scene at that size.
 	local sizes = Instance.new("Frame")
@@ -279,7 +303,7 @@ local function buildBanner(screen: ScreenGui)
 	local caption = Instance.new("TextLabel")
 	caption.BackgroundTransparency = 1
 	caption.Size = UDim2.new(1, 0, 0, 20)
-	caption.Font = Enum.Font.Garamond
+	caption.Font = BODY_FONT
 	caption.TextSize = Theme.TextSizes.Body
 	caption.TextColor3 = Color3.fromHex("ECE5D3")
 	caption.Text = (Strings.Belt :: any).Size
@@ -302,7 +326,7 @@ local function buildBanner(screen: ScreenGui)
 		b.LayoutOrder = i
 		b.Size = UDim2.fromOffset(Theme.Touch.Battle + 8, Theme.Touch.Battle)
 		b.BackgroundColor3 = Color3.fromHex("2A2C30")
-		b.Font = Enum.Font.Bodoni
+		b.Font = TITLE_FONT
 		b.TextSize = Theme.TextSizes.Body
 		b.TextColor3 = Color3.fromHex("ECE5D3")
 		b.Text = tostring(n)
@@ -312,6 +336,7 @@ local function buildBanner(screen: ScreenGui)
 		b.Activated:Connect(function()
 			Remotes.event("RegimentSize"):FireServer(n)
 		end)
+		skin(b, false)
 		b.Parent = row
 		sizeButtons[n] = b
 	end
@@ -338,7 +363,7 @@ local function buildBanner(screen: ScreenGui)
 		cap.BackgroundTransparency = 1
 		cap.LayoutOrder = 0
 		cap.Size = UDim2.fromOffset(170, Theme.Touch.Battle)
-		cap.Font = Enum.Font.Garamond
+		cap.Font = BODY_FONT
 		cap.TextSize = Theme.TextSizes.Body
 		cap.TextColor3 = Color3.fromHex("ECE5D3")
 		cap.TextXAlignment = Enum.TextXAlignment.Right
@@ -351,7 +376,7 @@ local function buildBanner(screen: ScreenGui)
 			b.LayoutOrder = tier
 			b.Size = UDim2.fromOffset(Theme.Touch.Battle, Theme.Touch.Battle)
 			b.BackgroundColor3 = Color3.fromHex("2A2C30")
-			b.Font = Enum.Font.Bodoni
+			b.Font = TITLE_FONT
 			b.TextSize = Theme.TextSizes.Body
 			b.TextColor3 = Color3.fromHex("ECE5D3")
 			b.Text = tostring(tier)
@@ -363,6 +388,7 @@ local function buildBanner(screen: ScreenGui)
 				local side = if which == 1 then mine else 3 - mine
 				Remotes.event("RegimentTier"):FireServer(side, tier)
 			end)
+			skin(b, false)
 			b.Parent = holder
 			tierRow[tier] = b
 		end
@@ -492,15 +518,13 @@ function HudController.update()
 		local current = Workspace:GetAttribute(`Tier{side}`)
 		for tier, button in b.tierButtons[which] do
 			local on = tier == current
-			button.BackgroundColor3 = if on then Color3.fromHex("CFA24A") else Color3.fromHex("2A2C30")
-			button.TextColor3 = if on then Color3.fromHex("15171A") else Color3.fromHex("ECE5D3")
+			skin(button, on)
 		end
 	end
 	local current = Workspace:GetAttribute("RegimentSize")
 	for n, button in b.sizeButtons do
 		local on = n == current
-		button.BackgroundColor3 = if on then Color3.fromHex("CFA24A") else Color3.fromHex("2A2C30")
-		button.TextColor3 = if on then Color3.fromHex("15171A") else Color3.fromHex("ECE5D3")
+		skin(button, on)
 	end
 end
 
@@ -554,6 +578,7 @@ local function build()
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "BattleHud"
 	screen.DisplayOrder = Theme.DisplayOrder.Hud
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.ResetOnSpawn = false
 	screen.IgnoreGuiInset = false
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets

@@ -1,8 +1,8 @@
 --!strict
 --[[
 	BrassHud: Jeremy's UI concept (Dec 22), drawn from BrassLayout (what is where, what it says).
-	- One sheet of pictures, our own art (docs/ui/brass, 1024 x 1024), cut with ImageRectOffset.
-	  Until it is uploaded (UIConfig.HUD_SHEET is empty) plain framed shapes and Icons stand in.
+	- One sheet of pictures, cut by UI/Sheet (our own brass art, or the ForgeGUI frames).
+	  Without one (UIConfig.HUD_SHEET is empty) plain framed shapes and Icons stand in.
 	- The same calls as BeltHud (build, refresh, card, hint, top) plus map, so HudController can
 	  use either (UIConfig.HUD).
 	- Nothing is rebuilt while playing except when the screen, the input or the row of plates
@@ -16,40 +16,12 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrassLayout = require(script.Parent.BrassLayout)
 local Icons = require(script.Parent.Icons)
+local Sheet = require(script.Parent.Sheet)
 local Theme = require(script.Parent.Theme)
 local UIConfig = require(script.Parent.UIConfig)
 
 local BrassHud = {}
 
--- Where each picture is on the sheet: x, y, width, height.
-local SHEET: { [string]: { number } } = {
-	plateLit = { 4, 4, 309, 282 },
-	plate = { 320, 4, 249, 222 },
-	parchment = { 576, 4, 390, 171 },
-	clock = { 4, 292, 282, 120 },
-	ribbonRed = { 292, 292, 429, 104 },
-	ribbonBlue = { 4, 418, 429, 104 },
-	key = { 728, 292, 66, 60 },
-	men = { 440, 418, 240, 60 },
-	slot = { 800, 292, 186, 144 },
-	follow = { 4, 730, 128, 128 },
-	halt = { 138, 730, 128, 128 },
-	fire = { 272, 730, 128, 128 },
-	charge = { 406, 730, 128, 128 },
-	hold = { 540, 730, 128, 128 },
-	square = { 674, 730, 128, 128 },
-	line = { 808, 730, 128, 128 },
-	column = { 4, 864, 128, 128 },
-	wedge = { 138, 864, 128, 128 },
-	stakes = { 272, 864, 128, 128 },
-	position = { 406, 864, 128, 128 },
-	sabres = { 540, 864, 128, 128 },
-	compass = { 850, 445, 170, 170 },
-	cancel = { 674, 864, 128, 128 },
-	sabre = { 4, 580, 186, 144 },
-	pistol = { 196, 580, 186, 144 },
-	telescope = { 388, 580, 186, 144 },
-}
 local GLOW = { x = 30 / 249, y = 30 / 222, w = 309 / 249, h = 282 / 222 } -- plateLit's glow round it
 local CREAM = Color3.fromHex("EFE6D0")
 local INK = Color3.fromHex("3A2412")
@@ -125,13 +97,7 @@ local function place(o: GuiObject, r: Rect)
 	o.Size = UDim2.fromOffset(math.round(r.w), math.round(r.h))
 end
 
-local function cut(o: ImageLabel | ImageButton, name: string)
-	local s = SHEET[name]
-	local sheet: string = UIConfig.HUD_SHEET
-	o.Image = sheet
-	o.ImageRectOffset = Vector2.new(s[1], s[2])
-	o.ImageRectSize = Vector2.new(s[3], s[4])
-end
+local cut = Sheet.cut
 
 -- One picture of the sheet (or a plain framed box in its place).
 local function picture(parent: Instance, name: string, r: Rect, plain: Color3?): ImageLabel
@@ -408,7 +374,7 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		local back = add(picture(h.root, "men", r, Color3.fromHex("241C15")))
 		if k == 2 then
 			-- The right one mirrored: the sheet cut from its other edge.
-			local s = SHEET.men
+			local s = Sheet.rect("men")
 			back.ImageRectOffset = Vector2.new(s[1] + s[3], s[2])
 			back.ImageRectSize = Vector2.new(-s[3], s[4])
 		end
@@ -442,7 +408,7 @@ local function buildMap(h: Handles, l: BrassLayout.Layout)
 	face.Parent = h.root
 	local rim = picture(h.root, "compass", r, nil)
 	rim.ZIndex = 4
-	for _, c in { { "N", 0.5, 0.06 }, { "E", 0.94, 0.5 }, { "S", 0.5, 0.94 }, { "W", 0.06, 0.5 } } do
+	for _, c in { { "N", 0.5, 0.068 }, { "E", 0.932, 0.5 }, { "S", 0.5, 0.932 }, { "W", 0.068, 0.5 } } do
 		local s = r.w * 0.16
 		local at = { x = r.w * (c[2] :: number) - s / 2, y = r.h * (c[3] :: number) - s / 2, w = s, h = s }
 		-- At least 10 px and outlined: 6 px cream on the green face was unreadable on a phone.
