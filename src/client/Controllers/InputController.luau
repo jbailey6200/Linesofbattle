@@ -787,7 +787,10 @@ function InputController.update(_dt: number)
 	local id = ownId()
 	if pose and id and now - cardAt >= 0.2 then
 		cardAt = now
-		fullStrength[id] = math.max(fullStrength[id] or 0, pose.strength)
+		-- Full strength is what he deployed with: the size can still change (down too) in Deploy.
+		fullStrength[id] = if Workspace:GetAttribute("MatchState") == "Deploy"
+			then pose.strength
+			else math.max(fullStrength[id] or 0, pose.strength)
 		hud.card(Card.view({
 			strength = pose.strength,
 			full = fullStrength[id],
