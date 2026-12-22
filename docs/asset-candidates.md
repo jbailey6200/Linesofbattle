@@ -138,3 +138,16 @@ Free Creator Store moustaches used by SoldierFactory (SpecialMesh ids in code; n
 | Mustache | 15059784032 (mesh 15059729581) | The_ChickenMan08 | curled style |
 
 Looked at and not used: "Walrus Mustache" / "Handlebar Mustache" by The Gottwald Family (described as copies of avatar-shop items), "Mustache_BrushAccessory" (looks like an exported catalog item). Thin and sideburn styles are simple parts (no free piece fitted). Faces are the built-in classic Roblox face (rbxasset://textures/face.png). Triangle counts not measured yet.
+
+## Sounds (Dec 21, hill scene)
+
+Free Creator Store audio. Each one was checked to load and play in a test place (IsLoaded, TimeLength). Audio assets carry no scripts.
+
+| Id | Name | Creator | Length | Use | Licence |
+|---|---|---|---|---|---|
+| 130729359112925 | Musket Single Shot Close | ruqyv | 2.6 s | each man's shot, near | Free on the Creator Store, public audio |
+| 129944384098631 | Musket Single Shot Distant | ruqyv | 3.4 s | shots heard from 150 studs or more | Free on the Creator Store, public audio |
+| 1842279455 | Tenor Drum Sounds (b) | APMOfficial | 21.4 s | drum loop while a nearby regiment marches | APM Music library, licensed for use in Roblox experiences |
+| 86035037107172 | Footsteps on the grass | tempgz | 6.2 s | feet loop while marching | Free on the Creator Store, public audio |
+
+The cannon sound is still the client's built-in placeholder. The artillery is out of the hill scene anyway.

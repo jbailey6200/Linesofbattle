@@ -32,6 +32,12 @@ local BEARER_HAT = "hat_bicorne_athwart"
 -- one per regiment, each side wears its own cut so the two read apart at a glance.
 SoldierFactory.COATS = table.freeze({ "coat_borodino_line", "coat_austrian_line", "coat_swiss_line", "coat_grenadier" })
 local SIDE_COATS = { "coat_borodino_line", "coat_austrian_line" }
+-- Cuts whose body already carries white crossbelts: no code-built belts on top of them.
+local COAT_HAS_BELTS = { coat_swiss_line = true, coat_grenadier = true }
+-- R4 part budget: at most this many coat pieces (the biggest; buttons and tiny trim go), and the
+-- shako's two tiniest bits (the battalion dot and the raised chinstrap) are left off.
+local COAT_PIECES = 6
+local HAT_SKIP = { BattalionDot = true, ChinstrapUp = true }
 
 export type Look = { coat: Color3, trousers: Color3, facings: Color3 }
 export type Rig = {
@@ -374,6 +380,7 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 	local holder = Instance.new("Model")
 	holder.Name = "Detail"
 	holder.Parent = rig.model
+	rig.model:SetAttribute("Coat", coatName or SIDE_COATS[1])
 	local byName: { [string]: BasePart } = {}
 	for _, p in rig.parts do
 		byName[p.Name] = p
@@ -386,8 +393,22 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 			-- into a box, so arms and legs stay the plain Roblox body in the coat colour.
 			local target = if limb.Name == "Torso" then byName[limb.Name] else nil
 			if target then
+				local pieces: { BasePart } = {}
 				for _, piece in limb:GetChildren() do
 					if piece:IsA("BasePart") then
+						table.insert(pieces, piece)
+					end
+				end
+				local function area(p: BasePart): number
+					local s = { p.Size.X, p.Size.Y, p.Size.Z }
+					table.sort(s)
+					return s[2] * s[3]
+				end
+				table.sort(pieces, function(a, b)
+					return area(a) > area(b)
+				end)
+				for i, piece in pieces do
+					if i <= COAT_PIECES then
 						local p = piece:Clone()
 						if main and p.BrickColor.Name == BrickColor.new(main).Name then
 							p.Color = look.coat
@@ -407,7 +428,11 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 		local att = handle and handle:FindFirstChild("HatAttachment") :: Attachment?
 		if handle and att then
 			for _, part in h:GetChildren() do
-				part.Parent = holder
+				if HAT_SKIP[part.Name] then
+					part:Destroy()
+				else
+					part.Parent = holder
+				end
 			end
 			-- Each hat sits on the head its own way: the shako high and tipped back so the eyes and
 			-- moustache show; the bearers' bicorne low on the brow (its attachment sits higher in it).
@@ -488,11 +513,7 @@ local function attachMoustache(rig: Rig, slot: number)
 		eye.CastShadow = false
 		eye.Parent = holder
 		weld(head, eye, CFrame.new(side * 0.24, 0.08, -0.6), CFrame.identity)
-		local brow = newPart("Brow", Vector3.new(0.26, 0.06, 0.05))
-		brow.Color = hair
-		brow.CastShadow = false
-		brow.Parent = holder
-		weld(head, brow, CFrame.new(side * 0.24, 0.24, -0.6) * CFrame.Angles(0, 0, side * math.rad(8)), CFrame.identity)
+		-- No brow parts (R4 part budget): under the shako brim they didn't read past a few studs.
 	end
 	if #style.pieces == 0 and style.mesh == nil then
 		local mouth = newPart("Mouth", Vector3.new(0.34, 0.05, 0.05))
@@ -527,12 +548,29 @@ local function attachMoustache(rig: Rig, slot: number)
 	end
 end
 
--- Skin-coloured hands at the cuffs and dark shoes under the trousers (R6 limbs are one colour).
+-- Skin-coloured hands with facing-coloured cuffs, dark shoes under the trousers (R6 limbs are one
+-- colour), and the uniform's pipeclay crossbelts and a facing-coloured collar (R4, bible 8.2).
+-- Each belt is one band through the torso, so it crosses on the chest and on the back alike.
 local SHOES = Color3.fromRGB(34, 28, 24)
-local function attachHandsAndShoes(rig: Rig, skin: Color3)
+local PIPECLAY = Color3.fromRGB(232, 226, 210)
+local function attachHandsAndShoes(rig: Rig, skin: Color3, look: Look)
 	local holder = rig.model:FindFirstChild("Detail")
 	if holder == nil then
 		return
+	end
+	local torso = rig.model:FindFirstChild("Torso") :: BasePart?
+	local coatName = rig.model:GetAttribute("Coat")
+	if torso and not COAT_HAS_BELTS[coatName :: any] then
+		for _, side in { -1, 1 } do
+			local belt = newPart("Crossbelt", Vector3.new(0.2, 2.1, 1.48)) -- as deep as the thickest coat cut, so it shows over it
+			belt.Color = PIPECLAY
+			belt.Parent = holder
+			weld(torso, belt, CFrame.Angles(0, 0, side * math.rad(45)), CFrame.identity)
+		end
+		local collar = newPart("Collar", Vector3.new(1.3, 0.22, 1.36))
+		collar.Color = look.facings
+		collar.Parent = holder
+		weld(torso, collar, CFrame.new(0, 0.9, 0), CFrame.identity)
 	end
 	for _, name in { "Right Arm", "Left Arm" } do
 		local arm = rig.model:FindFirstChild(name) :: BasePart?
@@ -541,6 +579,10 @@ local function attachHandsAndShoes(rig: Rig, skin: Color3)
 			hand.Color = skin
 			hand.Parent = holder
 			weld(arm, hand, CFrame.new(0, -0.84, 0), CFrame.identity)
+			local cuff = newPart("Cuff", Vector3.new(1.06, 0.24, 1.06))
+			cuff.Color = look.facings
+			cuff.Parent = holder
+			weld(arm, cuff, CFrame.new(0, -0.56, 0), CFrame.identity)
 		end
 	end
 	for _, name in { "Right Leg", "Left Leg" } do
@@ -636,7 +678,7 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		table.clear(rig.flagJoints)
 	end
 	attachMoustache(rig, slot)
-	attachHandsAndShoes(rig, skin)
+	attachHandsAndShoes(rig, skin, look)
 	rig.model:ScaleTo(SoldierFactory.SCALE)
 end
 

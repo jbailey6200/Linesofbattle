@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Poses = require(script.Parent.Parent.Render.Poses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
@@ -176,10 +177,19 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	local camPos = camera.CFrame.Position
 	local nearLeft = nearBudget()
 	local moved = 0
+	local marchAt: Vector3? = nil
+	local marchDist = 160
 	for _, v in views do
 		local pose = poses[v.id]
 		if pose then
 			local x, z = pose.x + info.originX, pose.z + info.originZ
+			if pose.speed > 0 and pose.strength > 0 then
+				local d = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
+				if d < marchDist then
+					marchDist = d
+					marchAt = Vector3.new(x, HillField.height(x, z) + 3, z)
+				end
+			end
 			local mask = masks[v.id]
 			local formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line"
 			if mask then
@@ -254,6 +264,10 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				moved += m
 			end
 		end
+	end
+	local march: ((Vector3?) -> ())? = controllers.VfxController and (controllers.VfxController :: any).march
+	if march then
+		march(marchAt)
 	end
 	stepRagdolls(camPos)
 	if #partsList > 0 then

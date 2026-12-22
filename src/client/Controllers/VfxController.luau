@@ -28,15 +28,14 @@ local CLOUD_AHEAD, CLOUD_DEPTH = 15, 20
 local MAX_CLOUDS = 40
 local MAX_SOUNDS = 24
 -- Sound ids by distance band (near < 150, mid < 400, far beyond), with a playback speed so far
--- shots sound duller. PLACEHOLDERS: sounds that ship with every Roblox client (rbxasset://sounds),
--- so they always load and cost no asset rights. Swap for real musket and cannon recordings at the
--- sound intake; the code doesn't change.
+-- shots sound duller. Muskets and the march are free Creator Store audio (docs/asset-candidates.md,
+-- "Sounds"); the cannon is still a placeholder from the client's own rbxasset://sounds.
 type SoundSet = { near: string, mid: string, far: string, speed: { near: number, mid: number, far: number } }
 local VOLLEY_SOUNDS: SoundSet = {
-	near = "rbxasset://sounds/snap.wav",
-	mid = "rbxasset://sounds/snap.wav",
-	far = "rbxasset://sounds/bass.wav",
-	speed = { near = 0.8, mid = 0.6, far = 0.7 },
+	near = "rbxassetid://130729359112925", -- "Musket Single Shot Close" (ruqyv)
+	mid = "rbxassetid://129944384098631", -- "Musket Single Shot Distant" (ruqyv)
+	far = "rbxassetid://129944384098631",
+	speed = { near = 1, mid = 1, far = 0.85 },
 }
 local CANNON_SOUNDS: SoundSet = {
 	near = "rbxasset://sounds/impact_explosion_03.mp3",
@@ -44,6 +43,12 @@ local CANNON_SOUNDS: SoundSet = {
 	far = "rbxasset://sounds/bass.wav",
 	speed = { near = 0.9, mid = 0.75, far = 0.5 },
 }
+
+-- The march: a tenor drum and feet on grass, looped at the nearest marching regiment.
+local DRUM = "rbxassetid://1842279455" -- "Tenor Drum Sounds (b)" (APM Music, licensed for Roblox)
+local FEET = "rbxassetid://86035037107172" -- "Footsteps on the grass" (tempgz)
+local MARCH_VOLUME = { drum = 0.45, feet = 0.6 }
+local march: { part: Part, drum: Sound, feet: Sound }? = nil
 
 type Cloud = { part: Part, smoke: ParticleEmitter, endsAt: number }
 
@@ -227,6 +232,47 @@ local function build()
 		s.RollOffMaxDistance = 1500
 		s.Parent = anchoredPart("SoundSource")
 		table.insert(sounds, s)
+	end
+end
+
+-- The march sound sits at `at` (the nearest marching regiment) or fades out when `at` is nil.
+function VfxController.march(at: Vector3?)
+	local m = march
+	if m == nil then
+		local part = Instance.new("Part")
+		part.Name = "MarchSound"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.Transparency = 1
+		part.Size = Vector3.one
+		part.Parent = workspace
+		local function loop(id: string): Sound
+			local s = Instance.new("Sound")
+			s.SoundId = id
+			s.Looped = true
+			s.Volume = 0
+			s.RollOffMaxDistance = 220
+			s.Parent = part
+			return s
+		end
+		m = { part = part, drum = loop(DRUM), feet = loop(FEET) }
+		march = m
+	end
+	assert(m)
+	if at then
+		m.part.CFrame = CFrame.new(at)
+		if not m.drum.IsPlaying then
+			m.drum:Play()
+			m.feet:Play()
+		end
+	end
+	local k = 0.08
+	m.drum.Volume += ((if at then MARCH_VOLUME.drum else 0) - m.drum.Volume) * k
+	m.feet.Volume += ((if at then MARCH_VOLUME.feet else 0) - m.feet.Volume) * k
+	if at == nil and m.drum.IsPlaying and m.drum.Volume < 0.01 then
+		m.drum:Stop()
+		m.feet:Stop()
 	end
 end
 
