@@ -54,6 +54,7 @@ type CardParts = {
 }
 local card: CardParts? = nil
 type BannerParts = {
+	scale: UIScale, -- under 1 where the box would run over the order plates (a phone in Deploy)
 	frame: ImageLabel,
 	title: TextLabel,
 	lines: TextLabel,
@@ -84,6 +85,8 @@ local cardDraws = 0
 local belt: any = nil
 local lastView: any = nil
 local lastReload = 0
+-- The setup box in Deploy is this tall with everything in it, and leaves this much for the plates.
+local DEPLOY_TALL, DEPLOY_BELOW = 345, 95
 local CARD_W, CARD_ROW = 220, 22
 
 local function layout()
@@ -396,8 +399,11 @@ local function buildBanner(screen: ScreenGui)
 		tierRows[which] = holder
 		tierButtons[which] = tierRow
 	end
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
 	frame.Parent = screen
 	banner = {
+		scale = scale,
 		frame = frame,
 		title = title,
 		lines = lines,
@@ -511,6 +517,10 @@ function HudController.update()
 	b.ready.Active = view.readyText == Strings.Match.Ready
 	local alone = #Players:GetPlayers() <= 1
 	b.sizes.Visible = state == "Deploy" and alone
+	local view3d = Workspace.CurrentCamera
+	b.scale.Scale = if b.sizes.Visible and view3d
+		then math.clamp((view3d.ViewportSize.Y - DEPLOY_BELOW) / DEPLOY_TALL, 0.7, 1)
+		else 1
 	local mine = ownSide or 1
 	for which = 1, 2 do
 		b.tierRows[which].Visible = state == "Deploy" and alone

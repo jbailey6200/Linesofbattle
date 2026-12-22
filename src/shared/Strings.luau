@@ -219,6 +219,7 @@ local Strings = {
 	Hold = {
 		Gain = "+{n} every {t} s",
 		GainShort = "+{n}",
+		Even = "even",
 		ToPoints = "first to {n}",
 		ToPointsShort = "to {n}",
 		Raising = "Raising your banner  {n} s",

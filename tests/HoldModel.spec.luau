@@ -46,7 +46,7 @@ return function(t: TestKit.Kit)
 			local b = HoldModel.under(1, 2, 5, 240, true, W)
 			t.expect(b[1]).toBe("to 240")
 			t.expect(b[2]).toBe("+1")
-			t.expect(HoldModel.under(3, 3, 5, 240, false, W)[1]).toBe("")
+			t.expect(HoldModel.under(3, 3, 5, 240, false, W)[1]).toBe("even")
 		end)
 
 		t.it("says what happens where my regiment stands", function()

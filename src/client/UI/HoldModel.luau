@@ -60,12 +60,12 @@ function HoldModel.upAt(n: Node, seconds: number): number
 end
 
 -- The words under the ribbons: what the leading side gets, on its own plate, and the goal on the
--- other. Nobody ahead: only the goal, on the right.
+-- other. Nobody ahead: "even" on the left, the goal on the right.
 function HoldModel.under(worth1: number, worth2: number, tick: number, goal: number, short: boolean, s: any): { string }
 	local diff = worth1 - worth2
 	local first = (string.gsub(if short then s.ToPointsShort else s.ToPoints, "{n}", tostring(goal)))
 	if diff == 0 then
-		return { "", first }
+		return { s.Even, first }
 	end
 	local gain = string.gsub(if short then s.GainShort else s.Gain, "{n}", tostring(math.abs(diff)))
 	gain = string.gsub(gain, "{t}", tostring(tick))
