@@ -222,7 +222,7 @@ local function build(): Horse?
 		-- The tail: narrower (the pack's reads as a board at a gallop).
 		local tail = m:FindFirstChild("tail") :: BasePart?
 		if tail then
-			tail.Size = Vector3.new(tail.Size.X * 0.7, tail.Size.Y * 0.9, tail.Size.Z * 0.55)
+			tail.Size = Vector3.new(tail.Size.X * 0.55, tail.Size.Y * 0.88, tail.Size.Z * 0.4)
 		end
 	end
 	m.Parent = home()

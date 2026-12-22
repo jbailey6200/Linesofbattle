@@ -140,6 +140,25 @@ function OrderService.start()
 			assign(player)
 		end
 	end
+	-- Studio checks only (cavalry work): workspace DevCommand = a regiment id hands the first player
+	-- that regiment (the AI then leaves it alone); nil gives the usual one back.
+	if game:GetService("RunService"):IsStudio() then
+		workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
+			local player = Players:GetPlayers()[1]
+			local id = workspace:GetAttribute("DevCommand")
+			if player == nil then
+				return
+			end
+			if type(id) == "number" then
+				owners[player] = id
+				player:SetAttribute("RegimentId", id)
+				publishOwners()
+			else
+				owners[player] = nil
+				assign(player)
+			end
+		end)
+	end
 end
 
 return OrderService

@@ -548,6 +548,14 @@ local LEG_JOINTS: { [string]: boolean } = {
 	LeftKnee = true,
 	LeftAnkle = true,
 }
+local RIDER_LEGS: { [string]: CFrame } = {
+	RightHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, 0.31).Unit, math.rad(38)),
+	LeftHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, -0.31).Unit, math.rad(38)),
+	RightKnee = CFrame.Angles(math.rad(-46), 0, 0),
+	LeftKnee = CFrame.Angles(math.rad(-46), 0, 0),
+	RightAnkle = CFrame.Angles(math.rad(10), 0, 0),
+	LeftAnkle = CFrame.Angles(math.rad(10), 0, 0),
+}
 local clipped: { Rig } = {}
 local sampled: { CFrame } = {}
 
@@ -588,6 +596,17 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		state.changedAt = now
 	end
 	local rod, cart = KeyClips.sample(name, u, sampled)
+	if KeyClips.isRide(name) then
+		-- The rider's legs (Dec 22): thigh down and a little forward round the barrel, the lower leg
+		-- hanging down the horse's side, heel under the hip, toe forward (the clips' own legs stick
+		-- the boot out ahead).
+		for j, jointName in KeyClips.JOINTS do
+			local leg = RIDER_LEGS[jointName]
+			if leg then
+				sampled[j] = leg
+			end
+		end
+	end
 	local k = math.clamp((now - state.changedAt) / AnimConfig.BLEND, 0, 1)
 	local ride = KeyClips.isRide(name)
 	local last = #KeyClips.JOINTS
