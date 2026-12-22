@@ -146,7 +146,13 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 			return nil, "badEnum"
 		end
 		return { kind = "Formation", formation = name }
-	elseif kind == "FireMode" or kind == "Follow" or kind == "HoldFacing" or kind == "AutoCountercharge" then
+	elseif
+		kind == "FireMode"
+		or kind == "Follow"
+		or kind == "HoldFacing"
+		or kind == "AutoCountercharge"
+		or kind == "Stakes"
+	then
 		local on = toggle(arg)
 		if on == nil then
 			return nil, "badEnum"
@@ -157,6 +163,11 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 			return { kind = "Follow", on = on }
 		elseif kind == "HoldFacing" then
 			return { kind = "HoldFacing", on = on }
+		elseif kind == "Stakes" then
+			if r.role ~= "Light" then
+				return nil, "cannotOrder"
+			end
+			return { kind = "Stakes", on = on }
 		end
 		if r.role ~= "Cavalry" then
 			return nil, "cannotOrder"

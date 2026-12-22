@@ -157,7 +157,12 @@ function BattleService.startPrototype(seed: number?, size: number?, tiers: { num
 		table.insert(specs, { id = 3, side = 1, role = "Cavalry", strength = horse, x = -90, z = -120, facing = 0 })
 		table.insert(specs, { id = 4, side = 2, role = "Cavalry", strength = horse, x = 90, z = 120, facing = math.pi })
 	end
-	-- Studio scenes for the cavalry checks (Dec 22): workspace DevScene = "hack" (8 horse at the end
+	-- Studio, DevLight = true: both foot regiments are light infantry (their stakes, Dec 22).
+	if game:GetService("RunService"):IsStudio() and workspace:GetAttribute("DevLight") == true then
+		specs[1].role, specs[2].role = "Light", "Light"
+	end
+	-- Studio scenes for the cavalry checks (Dec 22): workspace DevScene = "stakes" (30
+	-- horse facing light infantry behind its stakes), "hack" (8 horse at the end
 	-- of a 10-man line), "flank" (30 horse beside a 40-man line), "square" (30 horse facing a square).
 	-- Regiment 3 is the horse (DevCommand = 3 hands it to the player); 1 stands well back.
 	local scene = workspace:GetAttribute("DevScene")
@@ -174,9 +179,10 @@ function BattleService.startPrototype(seed: number?, size: number?, tiers: { num
 				z = 60,
 				facing = math.pi,
 				formation = if scene == "square" then "Square" else nil,
+				role = if scene == "stakes" then "Light" else nil,
 			},
 		}
-		if scene == "square" then
+		if scene == "square" or scene == "stakes" then
 			table.insert(
 				specs,
 				{ id = 3, side = 1, role = "Cavalry", strength = horseCount, x = 0, z = -40, facing = 0 }
@@ -189,6 +195,9 @@ function BattleService.startPrototype(seed: number?, size: number?, tiers: { num
 		end
 	end
 	BattleService.startBattle(specs :: any, seed)
+	if scene == "stakes" and state then
+		Battle.order(state, 2, { kind = "Stakes", on = true })
+	end
 	if scene == "hack" and state then
 		for _, r in state.regiments do
 			if r.id == 2 then

@@ -128,10 +128,10 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 end
 
 -- The formation each kind of unit has on its plate besides the plain line; the plate then turns
--- into Form Line. `built` guards what the Sim doesn't know yet.
+-- into Form Line. Light infantry plants stakes instead, and the plate then takes them up.
 BrassLayout.FORMATION = {
 	Line = { formation = "Square", icon = "square" },
-	Light = { formation = "Square", icon = "square" },
+	Light = { formation = "Stakes", icon = "stakes" },
 	Cavalry = { formation = "Wedge", icon = "wedge" },
 } :: { [string]: { formation: string, icon: string } }
 
@@ -159,7 +159,11 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 	end
 	local muskets = can and not cavalry
 	local f = BrassLayout.FORMATION[v.role]
-	local target = if f == nil then nil elseif v.formation == f.formation then "Line" else f.formation
+	local target = if f == nil
+		then nil
+		elseif v.role == "Light" then (if v.stakes then "NoStakes" else "Stakes")
+		elseif v.formation == f.formation then "Line"
+		else f.formation
 	local rest: { Item } = {
 		{
 			id = "Follow",
@@ -196,6 +200,7 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			id = "Formation",
 			arg = target,
 			label = if target then s["Form" .. target] else s.FormLine,
+			on = v.staking == true,
 			icon = if target == nil or target == "Line" then "line" else (f :: any).icon,
 			key = "G",
 			dim = not can or target == nil,

@@ -72,6 +72,8 @@ export type Regiment = {
 	fightingSince: number?, -- in melee since, while locked (falling back needs 3 s)
 	heldOrder: any?, -- the last order given while locked, given when the lock ends
 	disorderedUntil: number, -- 7B.9
+	stakes: { x: number, z: number, facing: number, half: number }?, -- light infantry's row (Stakes)
+	staking: { on: boolean, doneAt: number }?, -- planting it, or taking it up
 	goneAt: number?, -- wiped out at (battle time), waiting to come back (Respawn)
 	braced: boolean, -- for the label ("BRACED")
 	autoCountercharge: boolean,

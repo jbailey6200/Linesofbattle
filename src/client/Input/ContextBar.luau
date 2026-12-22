@@ -30,6 +30,8 @@ export type View = {
 	locked: boolean?, -- locked into a charge: orders wait
 	marching: boolean?, -- moving (the phone dial's Follow becomes Halt)
 	inRange: boolean?, -- an enemy man within musket range (the dial's Fire lit)
+	stakes: boolean?, -- light infantry: its row is planted
+	staking: boolean?, -- ... or being planted or taken up
 	fallBack: boolean?, -- locked and 3 s into the fight: falling back works
 }
 
@@ -38,7 +40,7 @@ ContextBar.ORDER = { "FireNow", "HoldFire", "Halt", "Charge", "Formation", "Foll
 local CYCLE: { [string]: { string } } = {
 	-- One formation a unit, the brass HUD's G plate (Jeremy Dec 22): press for it, again for the line.
 	Line = { "Line", "Square" },
-	Light = { "Line", "Square" },
+	Light = {}, -- its plate is the stakes
 	Cavalry = { "Line", "Wedge" },
 	Artillery = {},
 }
@@ -58,6 +60,7 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 	local guns = v.role == "Artillery"
 	local nextFormation = ContextBar.nextFormation(v.role, v.formation)
 	local f = strings.Formations
+	local light = v.role == "Light"
 	local list: { Button } = {
 		{ id = "FireNow", label = s.FireNow, on = false, enabled = v.canOrder and v.role ~= "Cavalry" },
 		{
@@ -76,10 +79,13 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 		},
 		{
 			id = "Formation",
-			label = if nextFormation then f[nextFormation] or nextFormation else s.Formation,
-			on = false,
-			enabled = v.canOrder and nextFormation ~= nil,
-			arg = nextFormation,
+			label = if light
+				then (if v.stakes then strings.Hud.FormNoStakes else strings.Hud.FormStakes)
+				elseif nextFormation then f[nextFormation] or nextFormation
+				else s.Formation,
+			on = light and v.staking == true,
+			enabled = v.canOrder and (light or nextFormation ~= nil),
+			arg = if light then (if v.stakes then "NoStakes" else "Stakes") else nextFormation,
 		},
 		{ id = "Follow", label = s.Follow, on = v.following, enabled = v.canOrder, arg = not v.following },
 		{ id = "Waypoint", label = s.Waypoint, on = v.waypointArmed, enabled = v.canOrder },

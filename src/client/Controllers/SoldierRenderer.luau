@@ -22,6 +22,7 @@ local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
+local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 
@@ -607,6 +608,17 @@ function SoldierRenderer.init(c: { [string]: any })
 	controllers = c
 end
 
-function SoldierRenderer.start() end
+function SoldierRenderer.start()
+	-- Light infantry's stakes, as the server lists them.
+	local function row(key: string)
+		if string.match(key, "^Stakes%d+$") then
+			StakeRows.set(key, workspace:GetAttribute(key), HillField.height)
+		end
+	end
+	workspace.AttributeChanged:Connect(row)
+	for key in workspace:GetAttributes() do
+		row(key)
+	end
+end
 
 return SoldierRenderer

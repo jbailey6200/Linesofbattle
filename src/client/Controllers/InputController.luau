@@ -470,6 +470,9 @@ local function send(order: { [string]: any })
 			return
 		end
 		wire.arg = OrderRules.formationArg(order.formation)
+	elseif kind == "Stakes" then
+		wire.arg = if order.on then 1 else 0
+		following = false
 	elseif kind == "HoldFacing" then
 		holdFacing = order.on == true
 		wire.arg = if holdFacing then 1 else 0
@@ -750,6 +753,10 @@ local function press(id: string, arg: any?)
 			end
 		end
 	end
+	if id == "Formation" and (arg == "Stakes" or arg == "NoStakes") then
+		send({ kind = "Stakes", on = arg == "Stakes" })
+		return
+	end
 	run(InputMachine.button(m, id, arg, os.clock()))
 end
 
@@ -845,6 +852,8 @@ function InputController.view(): ContextBar.View?
 		locked = bit32.band(pose.flags, SnapshotCodec.FLAGS.locked) ~= 0,
 		marching = (pose.speed or 0) > 0,
 		inRange = lastGap <= fireRange(),
+		stakes = Workspace:GetAttribute(`Stakes{ownId()}`) ~= nil,
+		staking = Workspace:GetAttribute(`Staking{ownId()}`) ~= nil,
 		fallBack = engagedSince ~= nil and os.clock() - engagedSince >= 3,
 	}
 end
@@ -1097,7 +1106,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}`
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}`
 	if key ~= barKey then
 		barKey = key
 		hud.refresh(view)

@@ -114,6 +114,11 @@ Icons.ICONS.Wedge = function(p) -- a point of dots
 		end
 	end
 end
+Icons.ICONS.Stakes = function(p) -- three leaning stakes
+	for _, x in { 0.27, 0.5, 0.73 } do
+		stroke(p, x, 0.5, 0.09, 0.62, 28)
+	end
+end
 Icons.ICONS.Place = function(p) -- a tick
 	stroke(p, 0.38, 0.58, 0.28, 0.09, 45)
 	stroke(p, 0.6, 0.48, 0.46, 0.09, -50)

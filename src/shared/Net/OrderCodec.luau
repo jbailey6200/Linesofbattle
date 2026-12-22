@@ -27,6 +27,7 @@ OrderCodec.KINDS = {
 	"HoldFacing",
 	"AutoCountercharge",
 	"AutoSkirmish",
+	"Stakes",
 }
 
 export type Wire = { kind: string, x: number, z: number, facing: number?, arg: number, spacing: number? }

@@ -26,6 +26,7 @@ local Morale = require("./Morale")
 local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Stakes = require("./Stakes")
 local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
@@ -55,6 +56,7 @@ export type Order =
 	| { kind: "Charge", targetId: number? }
 	| { kind: "Follow", on: boolean? }
 	| { kind: "AutoCountercharge", on: boolean }
+	| { kind: "Stakes", on: boolean } -- light infantry: plant the row, or take it up
 
 local function byId(state: BattleState, id: number): Regiment?
 	for _, r in state.regiments do
@@ -232,6 +234,12 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		end
 	elseif order.kind == "HoldFacing" then
 		r.holdFacing = order.on
+	elseif order.kind == "Stakes" then
+		if r.lockedSince == nil and Stakes.order(r, order.on, state.time) then
+			Movement.halt(r)
+			table.clear(r.waypoints)
+			r.following = false
+		end
 	elseif order.kind == "AutoCountercharge" then
 		r.autoCountercharge = order.on
 	elseif order.kind == "Target" then

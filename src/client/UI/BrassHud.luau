@@ -69,6 +69,7 @@ local GLYPHS: { [string]: string } = {
 	line = "Line",
 	square = "Square",
 	wedge = "Wedge",
+	stakes = "Stakes",
 }
 
 type Rect = BrassLayout.Rect
@@ -501,7 +502,7 @@ local function rebuild(h: Handles)
 		for k = 1, #list do
 			h.plates[k] = buildPlate(h, k, l)
 		end
-		if not (touch and #list == 4) then -- laying out a line on touch: the items make room
+		if #list ~= 4 then -- laying out a line: the items make room
 			for k, it in ITEMS do
 				local r = l.slots[k]
 				local b = Instance.new("ImageButton")

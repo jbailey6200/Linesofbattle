@@ -11,6 +11,7 @@ local Arcs = require("./Arcs")
 local Charge = require("./Charge")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Stakes = require("./Stakes")
 
 type Regiment = SimTypes.Regiment
 type Balance = SimTypes.Balance
@@ -206,6 +207,7 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			local d = Charge.gap(r, e)
 			if
 				e.formation ~= "Square"
+				and Stakes.between(e, r.x, r.z) == nil
 				and d >= ctx.balance.charge.cavalryMinRunup
 				and d <= ctx.balance.charge.cavalryRange
 			then

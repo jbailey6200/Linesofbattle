@@ -38,6 +38,7 @@ local Morale = require("./Morale")
 local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Stakes = require("./Stakes")
 local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
@@ -263,6 +264,7 @@ local function rushIn(state: BattleState, dt: number)
 				target
 				and (target.role == "Line" or target.role == "Light")
 				and target.formation ~= "Square"
+				and not (r.role == "Cavalry" and Stakes.between(target, r.x, r.z)) -- they stay behind their stakes
 				and target.charge == nil
 				and not state.inMelee[target.id]
 				and target.moraleState ~= "Broken"
@@ -287,6 +289,30 @@ local function braces(target: Regiment, band: SimTypes.Band, state: BattleState)
 		and band == "Front"
 		and target.strength >= c.braceStrength * target.startingStrength
 		and target.moraleState == "Steady"
+end
+
+-- Horse thrown back by a square or stakes: disordered, and off out of the foot's musket range.
+local function turnAway(state: BattleState, r: Regiment, target: Regiment)
+	local balance, c = state.balance, state.balance.charge
+	local cx, cz = RegimentSim.center(target)
+	Disorder.set(r, state.time, c.bounceDisorder)
+	local away = RegimentSim.headingTo(cx, cz, r.x, r.z)
+	local fx, fz = RegimentSim.forward(away)
+	local clear = balance.weapons[target.weapon].effectiveRange + 40 - RegimentSim.distance(cx, cz, r.x, r.z)
+	local back = math.max(c.bounceBack, clear)
+	finish(r)
+	Movement.order(r, r.x + fx * back, r.z + fz * back, away)
+	r.withdrawing = true -- pulling back is part of the bounce: contact doesn't stop it
+	event(state, r, target.id, "bounce")
+end
+
+-- Horse on the stakes in front of light infantry: the front riders go down on them, the rest turn.
+local function ontoStakes(state: BattleState, r: Regiment, target: Regiment, applyHits: Melee.ApplyHits)
+	local victims = Stakes.victims(r)
+	local loss = { kills = #victims, band = "Front", cause = "charge" } :: any
+	applyHits(state, target, r, victims, loss, r.x - target.x, r.z - target.z)
+	Morale.charged(target, r.id, true, state.time, state.balance)
+	turnAway(state, r, target)
 end
 
 local function impact(state: BattleState, r: Regiment, target: Regiment, applyHits: Melee.ApplyHits)
@@ -321,15 +347,7 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, applyHi
 		Fire.record(state, target, r, kills, result.shooters, result.band)
 		Melee.strike(state, target, r, applyHits)
 		Morale.charged(target, r.id, true, state.time, balance)
-		Disorder.set(r, state.time, c.bounceDisorder)
-		local away = RegimentSim.headingTo(cx, cz, r.x, r.z)
-		local fx, fz = RegimentSim.forward(away)
-		local clear = balance.weapons[target.weapon].effectiveRange + 40 - RegimentSim.distance(cx, cz, r.x, r.z)
-		local back = math.max(c.bounceBack, clear)
-		finish(r)
-		Movement.order(r, r.x + fx * back, r.z + fz * back, away)
-		r.withdrawing = true -- pulling back is part of the bounce: contact doesn't stop it
-		event(state, r, target.id, "bounce")
+		turnAway(state, r, target)
 		return
 	end
 end
@@ -375,7 +393,8 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				end
 				-- Foot or horse, on anyone but a square (that bounces horse): inside brawlAt both blocks dissolve into a free-for-all
 				-- (Brawl, Jeremy Dec 22). A brawl the target is already in takes this regiment too.
-				local bounces = cavalry and target.formation == "Square" and target.brawl == nil
+				local row = if cavalry then Stakes.between(target, r.x, r.z) else nil
+				local bounces = cavalry and (row ~= nil or target.formation == "Square") and target.brawl == nil
 				if charge.locked and not bounces and gap <= balance.melee.brawlAt then
 					local id = target.brawl or r.id
 					if cavalry and braces(target, Arcs.band(target, r.x, r.z, balance), state) then
@@ -408,6 +427,8 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					finish(r)
 					Movement.order(r, cx + fx * c.falterShort, cz + fz * c.falterShort, h + math.pi)
 					event(state, r, target.id, "faltered")
+				elseif row and row <= Stakes.STOP then
+					ontoStakes(state, r, target, applyHits)
 				elseif Melee.inContact(r, target, balance) then
 					impact(state, r, target, applyHits)
 				elseif not charge.locked and (charge.runup >= maxStuds or ranFor > maxRun) then

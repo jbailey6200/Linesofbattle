@@ -218,6 +218,16 @@ function MatchService.start()
 			Workspace:SetAttribute("TicketsFull", state.ticketsFull)
 			-- When each wiped-out regiment is back (server time), for its player's banner.
 			for _, r in state.regiments do
+				local s = r.stakes
+				local row = if s then string.format("%.1f,%.1f,%.3f,%.1f", s.x, s.z, s.facing, s.half) else nil
+				if Workspace:GetAttribute(`Stakes{r.id}`) ~= row then
+					Workspace:SetAttribute(`Stakes{r.id}`, row)
+				end
+				local work = r.staking
+				local doing = if work then (if work.on then "on" else "off") else nil
+				if Workspace:GetAttribute(`Staking{r.id}`) ~= doing then
+					Workspace:SetAttribute(`Staking{r.id}`, doing)
+				end
 				local back = Respawn.backAt(state, r)
 				local key = `RegimentBack{r.id}`
 				if back == nil then
