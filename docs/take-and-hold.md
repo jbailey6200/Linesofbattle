@@ -14,7 +14,7 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 | One regiment raises a banner in 10 s and lowers an enemy's in 10 s | Jeremy |
 | Both sides in the circle: the banner stands still and the node scores for neither | Jeremy |
 | A regiment comes back only when every man is down, at a camp or at a held node with no enemy near | Jeremy |
-| Points every 5 s; the points to win; 25:00 limit, then more points wins; 200 studs clear to come back at a node; 20 s to come back | proposed |
+| Points every 5 s; 240 points to win; 25:00 limit, then more points wins; 200 studs clear to come back at a node; 20 s to come back | proposed |
 | Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one | implementation plan 7.6, 7B.17 |
 | A banner left half way goes back to how it was, slowly: 30 s for a whole pole | ours |
 
@@ -56,5 +56,5 @@ A player gets regiments in the order 1, 2, 3...; odd ids are side 1. A side has 
 ## Checks
 
 - `lune run tests/run`: `Objectives.spec`, `Millfield.spec`.
-- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. RESULTS_HERE
-- Not seen in Studio yet: the village, how it runs on a phone (about 1,460 parts for the buildings, 880 for the trees), and men walking round houses.
+- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the map as it is, to 240 points: average 15:07 (middle 15:00, from 7:05 to 25:00), south won 47 and north 49, 1 went to the clock; the loser ended on 99 on average; 18.5 banners raised, 1,254 men lost and 30.6 respawns a match, 65% of them at a node; 8.1 men a match (0.64% of the losses) fell within 15 s of coming back. With another roster the points to win need tuning again.
+- Not seen in Studio yet: the village, how it runs on a phone (about 1,680 parts for the buildings, 880 for the trees), and men walking round houses.
