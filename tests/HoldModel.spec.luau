@@ -110,6 +110,14 @@ return function(t: TestKit.Kit)
 				end
 				t.expect(at.panel.x >= 0 and at.panel.y > at.status.y + at.status.h).toBe(true)
 				t.expect(at.panel.y + at.panel.h <= s[2]).toBe(true)
+				if s[3] then
+					-- Roblox's thumbstick and jump button: the panel keeps clear of them, as the plates do.
+					local tablet = math.min(s[1], s[2]) >= 600
+					local stick = { x = 0, y = s[2] - 160, w = if tablet then 200 else 150, h = 160 }
+					local jump = { x = s[1] - (if tablet then 184 else 106), y = s[2] - 160, w = 184, h = 160 }
+					t.expect(overlap(at.panel, stick)).toBe(false)
+					t.expect(overlap(at.panel, jump)).toBe(false)
+				end
 				for k, c in at.cards do
 					t.expect(c.w >= 44 and c.h >= 44).toBe(true)
 					t.expect(c.x >= at.panel.x and c.x + c.w <= at.panel.x + at.panel.w).toBe(true)

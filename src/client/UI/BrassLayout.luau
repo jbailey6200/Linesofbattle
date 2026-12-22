@@ -38,6 +38,7 @@ export type Layout = {
 	men: Rect,
 	map: Rect,
 	hint: Rect,
+	lane: { left: number, right: number }, -- touch: between the thumbstick and the jump button
 }
 
 -- The concept's own measures (units): a plate, a key tab, the mouse.
@@ -79,6 +80,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		men = { x = 0, y = 0, w = 0, h = 0 },
 		map = { x = 0, y = 0, w = 0, h = 0 },
 		hint = { x = 0, y = 0, w = 0, h = 0 },
+		lane = { left = left, right = right },
 	}
 	for i = 1, plates do
 		local x = x0 + (i - 1) * (pw + gap)

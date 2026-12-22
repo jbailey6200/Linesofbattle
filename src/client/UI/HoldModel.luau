@@ -129,15 +129,17 @@ function HoldModel.layout(l: BrassLayout.Layout, w: number, h: number): Layout
 	local text = if l.touch then 15 else 11.5 * l.unit
 	local status = { x = cx - 200, y = top + big + 4, w = 400, h = text * 2.4 }
 
-	-- The panel stands where the order plates are: they have nobody to order just then.
-	local pw = math.min(w - 24, if l.touch then 620 else 480 * l.unit)
+	-- The panel stands where the order plates are: they have nobody to order just then. On touch it
+	-- keeps between the thumbstick and the jump button, as the plates do.
+	local lane = l.lane
+	local pw = math.min(lane.right - lane.left - (if l.touch then 0 else 24), if l.touch then 620 else 480 * l.unit)
 	local pad = pw * 0.035
 	local cg = pw * 0.012
 	local cw = (pw - 2 * pad - 5 * cg) / 6
 	local ch = cw * (if l.touch then 0.95 else 1.08)
 	local th, sh = text * 1.7, text * 1.4
 	local ph = pad * 0.9 + th + sh + 6 + ch + pad
-	local px, py = cx - pw / 2, h - ph - (if l.touch then 8 else 12 * l.unit)
+	local px, py = (lane.left + lane.right) / 2 - pw / 2, h - ph - (if l.touch then 8 else 12 * l.unit)
 	local cards: { Rect } = {}
 	for k = 0, 5 do
 		table.insert(cards, { x = px + pad + k * (cw + cg), y = py + ph - pad - ch, w = cw, h = ch })
