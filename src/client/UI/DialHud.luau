@@ -3,7 +3,7 @@
 	DialHud (phone HUD, Dec 22 design: docs/ui/phone-dial/SPEC.md): draws the corner dial that Dial
 	lays out, and turns touches on it into actions.
 	- Disc: lacquer, 28% see-through, brass rim; ring segments with thin brass dividers, an icon and
-	  a 14 px label each; the heart (Fire / loading / Place / Engaged) inside a ring of brass beads
+	  a 14 px label each; the heart (Fire / loading / Place / Engaged) inside a smooth brass ring
 	  that fill as the volley loads; the men tab on the dial's left foot; one hint line above it.
 	- Touches: a band of invisible Active frames covers the disc, so a touch that starts on the dial
 	  is the GUI's (the camera doesn't turn and the ground isn't ordered). Which segment it is comes
@@ -20,7 +20,6 @@ local Theme = require(script.Parent.Theme)
 
 local C = Theme.Belt
 local TITLE, LABEL = Theme.Belt.TitleFont, Theme.Belt.LabelFont
-local BEADS = 28
 local PRESS_SECONDS = 0.1
 
 local DialHud = {}
@@ -31,7 +30,7 @@ export type Handles = {
 	segments: { { holder: Frame, glow: Frame, icon: Frame, label: TextLabel } },
 	dividers: { Frame },
 	heart: { disc: Frame, icon: Frame, word: TextLabel, sub: TextLabel },
-	beads: { Frame },
+	reloadArc: { right: UIGradient, left: UIGradient },
 	men: { frame: Frame, count: TextLabel, rest: TextLabel },
 	hint: TextLabel,
 	hits: { GuiObject },
@@ -130,14 +129,45 @@ function DialHud.build(parent: Instance, w: number, h: number, onAction: (id: st
 		dividers[i] = d
 	end
 
-	-- The heart and its reload beads.
-	local beads = {}
-	for k = 1, BEADS do
-		local a = math.rad(90 - (k - 0.5) * 360 / BEADS) -- clockwise from the top
-		local r = l.ri - 4 * l.s
-		beads[k] = circle(root, "Bead" .. k, l.cx + r * math.cos(a), l.cy - r * math.sin(a), 2.6 * l.s, C.Brass, 0)
-		beads[k].ZIndex = 3
+	-- The heart's reload ring: a smooth arc filling clockwise from the top, with no images. Two
+	-- clipped halves each hold a full ring whose stroke gradient is solid on one side of a hard step:
+	-- turning the right half's gradient fills 0-50%, the left half's 50-100% (with a faint track).
+	local ringR, ringT = l.ri - 4 * l.s, 5 * l.s
+	local track = circle(root, "ReloadTrack", l.cx, l.cy, ringR, C.Brass, 1)
+	local trackStroke = Instance.new("UIStroke")
+	trackStroke.Color = C.Brass
+	trackStroke.Thickness = ringT
+	trackStroke.Transparency = 0.8
+	trackStroke.Parent = track
+	track.ZIndex = 3
+	local function arcHalf(name: string, right: boolean): UIGradient
+		local clip = Instance.new("Frame")
+		clip.Name = name
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		local hw = ringR + ringT
+		clip.Size = UDim2.fromOffset(hw, 2 * hw)
+		clip.Position = UDim2.fromOffset(if right then l.cx else l.cx - hw, l.cy - hw)
+		clip.ZIndex = 4
+		clip.Parent = root
+		local ring = circle(clip, "Ring", if right then 0 else hw, hw, ringR, C.Brass, 1)
+		ring.ZIndex = 4
+		local st = Instance.new("UIStroke")
+		st.Color = C.Brass
+		st.Thickness = ringT
+		st.Parent = ring
+		local g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.499, 0),
+			NumberSequenceKeypoint.new(0.5, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		g.Rotation = if right then 0 else 180 -- solid side away from this half: empty
+		g.Parent = st
+		return g
 	end
+	local reloadArc = { right = arcHalf("ReloadRight", true), left = arcHalf("ReloadLeft", false) }
 	local heart = circle(root, "Heart", l.cx, l.cy, l.ri - 8 * l.s, C.Red, 0)
 	heart.ZIndex = 2
 	local heartIcon = Instance.new("Frame")
@@ -200,7 +230,7 @@ function DialHud.build(parent: Instance, w: number, h: number, onAction: (id: st
 		segments = segments,
 		dividers = dividers,
 		heart = { disc = heart, icon = heartIcon, word = word, sub = sub },
-		beads = beads,
+		reloadArc = reloadArc,
 		men = { frame = menFrame, count = count, rest = rest },
 		hint = hint,
 		hits = {},
@@ -313,7 +343,7 @@ local function drawIcon(frame: Frame, id: string, dark: boolean)
 	end
 end
 
--- Draws a view: the ring's items, the heart, the reload beads and the men.
+-- Draws a view: the ring's items, the heart, the reload arc and the men.
 function DialHud.update(
 	h: Handles,
 	items: { Dial.Item },
@@ -379,10 +409,9 @@ function DialHud.update(
 		hd.word.Position = UDim2.new(0.5, 0, 0.5, if loading or heart.mode == "Locked" then -4 * l.s else 14 * l.s)
 		hd.sub.Text = if loading then "loading" else ""
 	end
-	local lit = math.floor(math.clamp(loaded, 0, 1) * BEADS + 0.5)
-	for k, b in h.beads do
-		b.BackgroundTransparency = if k <= lit then 0 else 0.8
-	end
+	local p = math.clamp(loaded, 0, 1)
+	h.reloadArc.right.Rotation = 180 * math.min(p, 0.5) / 0.5
+	h.reloadArc.left.Rotation = 180 + 180 * math.max(p - 0.5, 0) / 0.5
 	h.men.count.Text = tostring(men)
 	h.men.rest.Text = `of {full} men`
 end
