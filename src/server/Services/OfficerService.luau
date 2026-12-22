@@ -33,6 +33,7 @@ local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
 local OfficerService = {}
 
 local MAP_HALF = 1600
+local REJOIN = 60 -- studs: farther than this from his regiment when it comes back, he goes to it
 local ROOT_UP = 3 -- an R6 root stands 3 studs above the ground at HipHeight 0
 
 export type Officer = {
@@ -44,6 +45,7 @@ export type Officer = {
 	mode: "Free" | "Follow",
 	battleId: number, -- the battle he was last placed in (a new round puts him back at his regiment)
 	regimentId: number,
+	regimentDown: boolean, -- his regiment is wiped out and waits to come back
 }
 
 local services: { [string]: any } = {}
@@ -178,6 +180,7 @@ function OfficerService.build(name: string, role: string, at: CFrame, userId: nu
 		mode = "Free",
 		regimentId = 0,
 		battleId = -1,
+		regimentDown = false,
 	}
 end
 
@@ -300,8 +303,12 @@ local function step(frameDt: number)
 			local r = Battle.regiment(state, officer.regimentId)
 			if r then
 				local bid = services.BattleService.battleId()
-				if officer.battleId ~= bid then
-					-- A new battle: back behind his regiment.
+				local down = r.goneAt ~= nil
+				local back = officer.regimentDown and not down
+				officer.regimentDown = down
+				local away = Vector3.new(officer.root.Position.X - r.x, 0, officer.root.Position.Z - r.z).Magnitude
+				if officer.battleId ~= bid or (back and away > REJOIN) then
+					-- A new battle, or his regiment is back somewhere else (at camp or a node): behind it.
 					officer.battleId = bid
 					officer.root.CFrame = commandCFrame(r, officer)
 					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
