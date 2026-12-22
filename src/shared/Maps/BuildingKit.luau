@@ -123,8 +123,10 @@ local function roof(
 	wallMaterial: string,
 	color: Color,
 	material: string,
-	along: boolean?
+	along: boolean?,
+	middle: number? -- its centre's x
 )
+	local cx = middle or 0
 	local turn = if along then math.pi / 2 else 0
 	local span, run = (if along then d else w), (if along then w else d) / 2
 	local pitch = math.atan2(rise, run)
@@ -132,7 +134,7 @@ local function roof(
 	for _, side in { 1, -1 } do
 		local face = turn + (if side == 1 then 0 else math.pi)
 		local function at(out: number, up: number): { number }
-			return { math.sin(face) * out, y + up, z + math.cos(face) * out }
+			return { cx + math.sin(face) * out, y + up, z + math.cos(face) * out }
 		end
 		-- (a wedge is high at its +z side, so it looks back over the ridge)
 		add(m, "Gable", "Wedge", { span, rise, run }, at(run / 2, rise / 2), wall, wallMaterial, turnY(face + math.pi))
@@ -149,7 +151,7 @@ local function roof(
 		)
 	end
 	add(m, "Ridge", "Block", if along then { 0.9, 0.7, span + 2.2 } else { span + 2.2, 0.7, 0.9 }, {
-		0,
+		cx,
 		y + rise + 0.45,
 		z,
 	}, color, material)
@@ -219,6 +221,19 @@ KINDS.house = function(m: Maker, w: number, d: number, look: number)
 end
 KINDS.cottage = function(m: Maker, w: number, d: number, look: number)
 	dwelling(m, w, d, look, 1)
+end
+
+KINDS.inn = function(m: Maker, w: number, d: number, look: number)
+	dwelling(m, w, d, look, 2)
+	-- Three dormers, and the sign over the street.
+	local bd = d - 2
+	for k = -1, 1 do
+		add(m, "Dormer", "Block", { 5, 5, 6 }, { k * 13, 21.5, bd * 0.3 }, LOOKS[look].wall, "Plaster")
+		window(m, k * 13, 21.6, bd * 0.3 + 3, LOOKS[look].trim, false)
+		roof(m, 5, 6, 24, 2.4, bd * 0.3, LOOKS[look].wall, "Plaster", LOOKS[look].roof, "RoofShingles", true, k * 13)
+	end
+	add(m, "SignArm", "Block", { 0.4, 0.4, 5 }, { 6, 11, bd / 2 + 2.5 }, IRON, "Metal")
+	add(m, "Sign", "Block", { 0.3, 3, 3.4 }, { 6, 9, bd / 2 + 3 }, { 150, 44, 36 }, "WoodPlanks")
 end
 
 KINDS.farmhouse = function(m: Maker, w: number, d: number, look: number)
@@ -354,9 +369,9 @@ KINDS.windmill = function(m: Maker, w: number, _d: number, _look: number)
 	local wall: Color = { 224, 218, 202 }
 	local upright = turnZ(math.pi / 2)
 	local base = w - 2
-	for k = 0, 6 do
-		local across = base * (1 - 0.055 * k)
-		add(m, "Tower", "Cylinder", { 5, across, across }, { 0, 2.5 + k * 5, 0 }, wall, "Plaster", upright, true)
+	for k = 0, 9 do
+		local across = base * (1 - 0.038 * k)
+		add(m, "Tower", "Cylinder", { 3.5, across, across }, { 0, 1.75 + k * 3.5, 0 }, wall, "Plaster", upright, true)
 	end
 	add(m, "Footing", "Cylinder", { 6, base + 1, base + 1 }, { 0, -1.5, 0 }, STONE, "Cobblestone", upright, true)
 	add(m, "Gallery", "Cylinder", { 0.6, base + 3, base + 3 }, { 0, 12, 0 }, TIMBER, "WoodPlanks", upright)

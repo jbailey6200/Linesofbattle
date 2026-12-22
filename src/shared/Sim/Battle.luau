@@ -247,7 +247,6 @@ function Battle.setFollowPoint(state: BattleState, regimentId: number, x: number
 	end
 end
 
--- Advances the battle by one tick and returns this tick's events.
 local function stepMen(state: BattleState, dt: number)
 	if not Men.enabled then
 		return
@@ -257,11 +256,25 @@ local function stepMen(state: BattleState, dt: number)
 	end
 end
 
-function Battle.step(state: BattleState): { SimTypes.Event }
+--[[
+	Take and Hold: whether this tick runs through the regiments (and the AI sides) back to front.
+	Regiments act one after another within a tick, and always going second won a side about 60% of
+	192 matches; so they take turns, also between the AI's plans, which fall on whole seconds.
+]]
+function Battle.turned(state: BattleState): boolean
+	return state.hold ~= nil and (state.tick + state.tick // 10) % 2 == 1
+end
+
+local function turn(state: BattleState)
+	local list = state.regiments
+	for i = 1, #list // 2 do
+		list[i], list[#list + 1 - i] = list[#list + 1 - i], list[i]
+	end
+end
+
+local function step(state: BattleState): { SimTypes.Event }
 	local dt = state.balance.tickSeconds
 	state.events = {}
-	state.tick += 1
-	state.time = state.tick * dt
 
 	Orders.apply(state, applyHits) -- 1
 	for _, r in state.regiments do
@@ -311,6 +324,19 @@ function Battle.step(state: BattleState): { SimTypes.Event }
 	Objectives.step(state, dt) -- 9 (Take and Hold only)
 	Respawn.step(state) -- 10
 	return state.events -- 9 tickets are charged as deaths happen; 11 events
+end
+
+-- Advances the battle by one tick and returns this tick's events.
+function Battle.step(state: BattleState): { SimTypes.Event }
+	state.tick += 1
+	state.time = state.tick * state.balance.tickSeconds
+	if not Battle.turned(state) then
+		return step(state)
+	end
+	turn(state)
+	local events = step(state)
+	turn(state) -- the list itself keeps its order
+	return events
 end
 
 function Battle.isOver(state: BattleState): boolean

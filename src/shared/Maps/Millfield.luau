@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Millfield: the first Take and Hold map. A village round an open square in the middle, a church to
-	the west, a windmill on its knoll to the east, and a farm on each side's own ground. Side 1 comes
+	the east (-x), a windmill on its knoll to the west, and a farm on each side's own ground. Side 1 comes
 	from the south (-z), side 2 from the north (+z).
 
 	Fair by mirror: everything south of the middle line is written once and flipped to the north
@@ -36,7 +36,7 @@ export type Building = {
 export type Line = { kind: "hedge" | "wall" | "fence", x1: number, z1: number, x2: number, z2: number, out: number }
 type Spot = { x: number, z: number, facing: number }
 
-local NORTH, SOUTH, EAST, WEST = 0, math.pi, math.pi / 2, -math.pi / 2
+local NORTH, SOUTH, WEST, EAST = 0, math.pi, math.pi / 2, -math.pi / 2 -- north is +z, so east is -x
 
 local function flipAngle(a: number): number
 	return math.atan2(math.sin(a), -math.cos(a))
@@ -58,16 +58,16 @@ local SOUTH_BUILDINGS: { Building } = {
 	rect("townhall", 70, 120, -100, -70, NORTH, 1),
 	rect("house", -170, -140, -90, -70, NORTH, 2),
 	rect("house", 150, 180, -90, -70, NORTH, 3),
-	rect("cottage", -110, -90, -150, -130, WEST, 2),
-	rect("cottage", 80, 100, -150, -130, EAST, 1),
+	rect("cottage", -110, -90, -150, -130, EAST, 2),
+	rect("cottage", 80, 100, -150, -130, WEST, 1),
 	-- The farm.
 	rect("farmhouse", 130, 160, -330, -310, NORTH, 1),
 	rect("barn", 40, 60, -340, -310, NORTH, 1),
 }
 local LINE_BUILDINGS: { Building } = {
-	rect("church", -430, -360, -10, 10, EAST, 1), -- its tower end faces the village
-	rect("windmill", 360, 380, -10, 10, WEST, 1),
-	rect("cottage", 430, 450, -10, 10, WEST, 3), -- the miller's
+	rect("church", -430, -360, -10, 10, WEST, 1), -- its tower end faces the village
+	rect("windmill", 360, 380, -10, 10, EAST, 1),
+	rect("cottage", 430, 450, -10, 10, EAST, 3), -- the miller's
 }
 
 local function mirrored<T>(south: { T }, line: { T }, flip: (T) -> T): { T }
@@ -85,7 +85,9 @@ local function mirrored<T>(south: { T }, line: { T }, flip: (T) -> T): { T }
 end
 
 Millfield.BUILDINGS = table.freeze(mirrored(SOUTH_BUILDINGS, LINE_BUILDINGS, function(b: Building): Building
-	return { kind = b.kind, x = b.x, z = -b.z, w = b.w, d = b.d, yaw = flipAngle(b.yaw), look = b.look }
+	-- (only its place and size must match: an inn stands across from the town hall, in other colours)
+	local kind = if b.kind == "townhall" then "inn" else b.kind
+	return { kind = kind, x = b.x, z = -b.z, w = b.w, d = b.d, yaw = flipAngle(b.yaw), look = b.look % 3 + 1 }
 end))
 
 -- ── Hedges, walls and fences ─────────────────────────────────────────────────────────────────
@@ -96,18 +98,18 @@ local SOUTH_LINES: { Line } = {
 	{ kind = "wall", x1 = 70, z1 = -115, x2 = 180, z2 = -115, out = SOUTH },
 	-- The churchyard.
 	{ kind = "wall", x1 = -380, z1 = -65, x2 = -260, z2 = -65, out = SOUTH },
-	{ kind = "wall", x1 = -245, z1 = -60, x2 = -245, z2 = -20, out = EAST },
+	{ kind = "wall", x1 = -245, z1 = -60, x2 = -245, z2 = -20, out = WEST },
 	-- The mill's paddock.
 	{ kind = "hedge", x1 = 265, z1 = -65, x2 = 385, z2 = -65, out = SOUTH },
-	{ kind = "fence", x1 = 255, z1 = -60, x2 = 255, z2 = -20, out = WEST },
+	{ kind = "fence", x1 = 255, z1 = -60, x2 = 255, z2 = -20, out = EAST },
 	-- The farm's yard, against the enemy's side.
 	{ kind = "fence", x1 = 40, z1 = -225, x2 = 160, z2 = -225, out = NORTH },
 	-- Fields.
 	{ kind = "hedge", x1 = -330, z1 = -175, x2 = -200, z2 = -175, out = NORTH },
 	{ kind = "hedge", x1 = -150, z1 = -245, x2 = -40, z2 = -245, out = NORTH },
 	{ kind = "hedge", x1 = 220, z1 = -195, x2 = 330, z2 = -195, out = NORTH },
-	{ kind = "hedge", x1 = 215, z1 = -300, x2 = 215, z2 = -200, out = EAST },
-	{ kind = "hedge", x1 = -205, z1 = -290, x2 = -205, z2 = -180, out = WEST },
+	{ kind = "hedge", x1 = 215, z1 = -300, x2 = 215, z2 = -200, out = WEST },
+	{ kind = "hedge", x1 = -205, z1 = -290, x2 = -205, z2 = -180, out = EAST },
 }
 
 Millfield.LINES = table.freeze(mirrored(SOUTH_LINES, {}, function(l: Line): Line

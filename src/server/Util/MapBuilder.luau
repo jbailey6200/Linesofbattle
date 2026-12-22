@@ -4,7 +4,7 @@
 	lists them, in a folder "Village". Nothing happens on a map without any.
 
 	A building may instead come from a model: ServerStorage.Buildings.<kind><look> or <kind>, made
-	ready beforehand (tools/intake/buildings.luau: scripts out, front towards +z, scaled to the
+	ready beforehand (scripts out, anchored, front towards +z, scaled to the
 	footprint, its pivot on the ground in the middle). Without that model it is built from parts.
 ]]
 

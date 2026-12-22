@@ -5,16 +5,19 @@
 	here says nil or does nothing, and Standard mode runs as it always has.
 	- roster: the regiments of a match, at the map's STARTS.
 	- battle: what the battle needs besides them (nodes and rules, the map's grid).
+	- listen: a player's choice of where his wiped-out regiment comes back (the RespawnAt remote).
 	- publish: the score and the banners as workspace attributes, for the HUD and the flags. What each
 	  one means: docs/take-and-hold.md.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
 
 local HoldMode = {}
@@ -82,6 +85,38 @@ function HoldMode.battle(config: any)
 	end
 end
 
+-- A node's id, or 0 for a camp. It counts for the next time the regiment comes back; if that node
+-- isn't open by then, the regiment comes back as if nothing had been chosen.
+function HoldMode.listen(services: { [string]: any })
+	if not on then
+		return
+	end
+	local last: { [Player]: number } = {}
+	Remotes.event("RespawnAt").OnServerEvent:Connect(function(player: Player, choice: any)
+		local t = os.clock()
+		if t - (last[player] or -math.huge) < 0.2 then
+			return
+		end
+		last[player] = t
+		local state = services.BattleService.current()
+		local id = services.OrderService.regimentOf(player)
+		if state == nil or state.hold == nil or id == nil or type(choice) ~= "number" then
+			return
+		end
+		if choice ~= 0 and Objectives.node(state.hold, choice) == nil then
+			return
+		end
+		for _, r in state.regiments do
+			if r.id == id then
+				r.respawnNode = choice
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		last[player] = nil
+	end)
+end
+
 local function set(name: string, value: any)
 	if Workspace:GetAttribute(name) ~= value then
 		Workspace:SetAttribute(name, value)
@@ -104,12 +139,13 @@ function HoldMode.publish(state: any)
 		set(
 			`Node{n.id}`,
 			string.format(
-				"%d,%d,%.2f,%.3f,%d",
+				"%d,%d,%.2f,%.3f,%d,%d",
 				Objectives.holder(n),
 				n.banner,
 				n.up,
 				n.rate,
-				if n.contested then 1 else 0
+				if n.contested then 1 else 0,
+				if n.held and Objectives.canRespawn(state, n, n.banner) then 1 else 0
 			)
 		)
 	end

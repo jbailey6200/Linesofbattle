@@ -451,8 +451,9 @@ end
 -- A Battle ai hook that runs a planner for each listed side.
 function AIPlanner.hook(planners: { Planner }): (state: BattleState) -> ()
 	return function(state: BattleState)
-		for _, p in planners do
-			AIPlanner.step(p, state)
+		local turned = Battle.turned(state) -- (Take and Hold: the sides take turns going first)
+		for i = 1, #planners do
+			AIPlanner.step(planners[if turned then #planners + 1 - i else i], state)
 		end
 	end
 end

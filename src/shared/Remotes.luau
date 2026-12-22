@@ -22,6 +22,7 @@ export type Name =
 	| "RegimentSize"
 	| "RegimentTier"
 	| "Spyglass"
+	| "RespawnAt"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -34,6 +35,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "RegimentSize", class = "RemoteEvent" }, -- C→S, a size (RegimentSizes); Deploy, alone, 1 per s
 	{ name = "RegimentTier", class = "RemoteEvent" }, -- C→S, (side, tier 1-5); Deploy, alone, 3 per s
 	{ name = "Spyglass", class = "RemoteEvent" }, -- C→S, a boolean: up to the eye or not (Kit); 5 per s
+	{ name = "RespawnAt", class = "RemoteEvent" }, -- C→S, a node id or 0 for a camp (Take and Hold); 5 per s
 }
 
 local FOLDER = "Remotes"

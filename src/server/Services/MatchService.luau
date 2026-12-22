@@ -158,6 +158,7 @@ function MatchService.start()
 	if game:GetService("RunService"):IsStudio() and type(battleSeconds) == "number" then
 		MatchService.setTimers(timers.deploy, battleSeconds, timers.results)
 	end
+	HoldMode.listen(services)
 	Remotes.event("Ready").OnServerEvent:Connect(function(player: Player)
 		local t = os.clock()
 		if t - (lastReady[player] or -math.huge) < 1 then
