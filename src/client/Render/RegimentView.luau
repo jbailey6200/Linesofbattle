@@ -506,7 +506,17 @@ function RegimentView.update(
 					-- A rider: no walking legs; the mounted clip in step with his horse.
 					SoldierFactory.gait(rig, "", 1)
 					local name, cu = Horses.riderClip(horse, now, i)
-					SoldierFactory.playClip(rig, name, cu, now, false)
+					if fighter then
+						-- In a brawl: his own cuts (to the side of the man he is on) and the hits he takes.
+						local fname, fu = BrawlClips.clip(fighter, view.struck or {}, now)
+						if fname == "thrust" or fname == "butt" then
+							name = if fighter.key % 2 == 0 then "ride_cut_right" else "ride_cut_left"
+							cu = fu
+						elseif fname == "hit" then
+							name, cu = "ride_hit", fu
+						end
+					end
+					SoldierFactory.playClip(rig, name, math.clamp(cu, 0, 1), now, false)
 				elseif rig.r15 then
 					-- Legs and body from Roblox's own walk / run at his speed; the musket arms over
 					-- them (written after the Animator, SoldierFactory.pose). Standing, no track: Roblox's
@@ -582,13 +592,18 @@ function RegimentView.update(
 			if now >= at then
 				view.fallen[i] = true
 				local horse = if view.horses then view.horses[i] else nil
+				local where = view.drawn[i] or cf
 				if horse then
-					Horses.fall(horse, view.drawn[i] or cf, i) -- Horses.stepFalls takes it from here
+					-- The rider leaves the saddle: he falls (ragdoll) from where he sat, as the horse
+					-- goes down under him (Horses.stepFalls takes the horse from here).
+					if horse.root.Position.Y > -100 then
+						where = Horses.seat(horse, horse.root.CFrame) * RIDER_UP
+					end
+					Horses.fall(horse, view.drawn[i] or cf, i)
 				end
 				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
 				view.dieAt[i] = nil
 				SoldierFactory.gait(rig, "", 1)
-				local where = view.drawn[i] or cf
 				-- Every death ragdolls when SoldierRenderer has room (Dec 21); else the plain fall.
 				local hook = RegimentView.onDeath
 				if not (hook and hook(view, i, where)) then
