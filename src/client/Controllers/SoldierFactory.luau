@@ -13,6 +13,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
 
 local SoldierFactory = {}
@@ -58,6 +59,7 @@ export type Rig = {
 	gait: string, -- the track playing ("" none)
 	arms: { rs: number, ls: number, m: number, busy: boolean }?, -- this frame's arm pose (R15)
 	rest: number?, -- frames left to put his joints back to standing after his tracks stop (R15)
+	clip: any?, -- round 3: the clip he plays (SoldierFactory.playClip), its blend and motors
 }
 
 local BATCH = 100
@@ -529,20 +531,71 @@ end
 	swing while the legs keep the walk. Angles are the Poses ones: rs and -ls swing the arms forward.
 ]]
 --[[
-	Round 3 (KeyClips): poses a man from a clip at u (0..1): every joint's Transform from the clip,
-	the ramrod where the clip holds it (hidden when stowed) and the cartridge when it shows.
-	Callers stop his walk tracks first (gait "") so the Animator doesn't write over it.
+	Round 3 (KeyClips, AnimConfig): a near man plays a clip. playClip samples it at u, blends from
+	whatever he showed before over AnimConfig.BLEND seconds, and queues the joints; they are written
+	in the PreSimulation pass (applyArms), after the Animator, so a marching man's walk keeps his
+	legs while the clip drives the body above (upperOnly). The motors are looked up once per rig.
+	clipOff hides the ramrod and cartridge and lets the old poses take over again.
 ]]
-local clipJoints: { CFrame } = {}
-function SoldierFactory.applyClip(rig: Rig, name: string, u: number)
-	local rod, cart = KeyClips.sample(name, u, clipJoints)
+local LEG_JOINTS: { [string]: boolean } = {
+	Root = true,
+	RightHip = true,
+	RightKnee = true,
+	RightAnkle = true,
+	LeftHip = true,
+	LeftKnee = true,
+	LeftAnkle = true,
+}
+local clipped: { Rig } = {}
+local sampled: { CFrame } = {}
+
+local function clipMotors(rig: Rig): { Motor6D? }
+	local state = rig.clip
+	if state and state.motors then
+		return state.motors
+	end
+	local motors: { Motor6D? } = {}
 	for j, jointName in KeyClips.JOINTS do
-		local motor = rig.model:FindFirstChild(jointName, true)
-		if motor and motor:IsA("Motor6D") then
-			motor.Transform = clipJoints[j]
+		local m = rig.model:FindFirstChild(jointName, true)
+		motors[j] = if m and m:IsA("Motor6D") then m else nil
+	end
+	return motors
+end
+
+function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number, upperOnly: boolean)
+	local state = rig.clip
+	if state == nil then
+		state = {
+			motors = clipMotors(rig),
+			name = "",
+			changedAt = -math.huge,
+			from = {},
+			out = {},
+			rod = rig.model:FindFirstChild("Ramrod"),
+			cart = rig.model:FindFirstChild("Cartridge"),
+			queued = false,
+		}
+		rig.clip = state
+	end
+	if state.name ~= name then
+		-- Blend from what he shows now (the old pose, or the last clip).
+		for j, m in state.motors do
+			state.from[j] = if m then m.Transform else CFrame.identity
+		end
+		state.name = name
+		state.changedAt = now
+	end
+	local rod, cart = KeyClips.sample(name, u, sampled)
+	local k = math.clamp((now - state.changedAt) / AnimConfig.BLEND, 0, 1)
+	for j, jointName in KeyClips.JOINTS do
+		if upperOnly and LEG_JOINTS[jointName] then
+			state.out[j] = nil
+		else
+			local from: CFrame = state.from[j] or CFrame.identity
+			state.out[j] = if k >= 1 then sampled[j] else from:Lerp(sampled[j], k)
 		end
 	end
-	local rodPart = rig.model:FindFirstChild("Ramrod") :: BasePart?
+	local rodPart = state.rod :: BasePart?
 	if rodPart then
 		local weld = rodPart:FindFirstChild("RamrodWeld") :: Weld?
 		if rod and weld then
@@ -552,9 +605,39 @@ function SoldierFactory.applyClip(rig: Rig, name: string, u: number)
 			rodPart.Transparency = 1
 		end
 	end
-	local cartPart = rig.model:FindFirstChild("Cartridge") :: BasePart?
+	local cartPart = state.cart :: BasePart?
 	if cartPart then
 		cartPart.Transparency = if cart then 0 else 1
+	end
+	if not state.queued then
+		state.queued = true
+		table.insert(clipped, rig)
+	end
+end
+
+function SoldierFactory.clipOff(rig: Rig)
+	local state = rig.clip
+	if state == nil or state.name == "" then
+		return
+	end
+	state.name = ""
+	if state.rod then
+		(state.rod :: BasePart).Transparency = 1
+	end
+	if state.cart then
+		(state.cart :: BasePart).Transparency = 1
+	end
+end
+
+-- Kept for tools and the test scene: one frame of a clip, written at once.
+function SoldierFactory.applyClip(rig: Rig, name: string, u: number)
+	SoldierFactory.playClip(rig, name, u, math.huge, false)
+	local state = rig.clip
+	for j, m in state.motors do
+		local cf = state.out[j]
+		if m and cf then
+			m.Transform = cf
+		end
 	end
 end
 
@@ -604,6 +687,20 @@ local function applyArms()
 		rig.arms = nil
 	end
 	table.clear(posed)
+	-- Round 3 clips, after the Animator and the musket arms.
+	for _, rig in clipped do
+		local state = rig.clip
+		state.queued = false
+		if state.name ~= "" then
+			for j, m in state.motors do
+				local cf = state.out[j]
+				if m and cf then
+					m.Transform = cf
+				end
+			end
+		end
+	end
+	table.clear(clipped)
 end
 
 -- The default look for a side until the customizer (9B) sends real looks.

@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local HillField = require(ReplicatedStorage.Shared.Maps.HillField)
+local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
 local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
@@ -55,6 +56,7 @@ export type View = {
 	files: number, -- the width drawn (0: the formation's default)
 	spacing: number, -- open order drawn (item 10)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
+	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
 	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
@@ -113,6 +115,7 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		files = 0,
 		spacing = 1,
 		angles = {},
+		aimSince = {},
 		dieAt = {},
 		lastNow = 0,
 		loco = {},
@@ -271,6 +274,7 @@ function RegimentView.update(
 	onShot: ((Vector3, number) -> ())?, -- one man's musket going off (flash, glow, smoke)
 	regimentSpeed: number? -- studs/s the regiment is moving (caps how fast its men walk)
 ): (number, number)
+	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
 	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil then
@@ -418,11 +422,39 @@ function RegimentView.update(
 					local name = if g == "idle" then "" elseif g == "walk" then "walk" else "run"
 					local rate = if g == "idle" then 1 else Locomotion.rate(speed, SoldierFactory.ANIM_SPEED[name] or 8)
 					SoldierFactory.gait(rig, name, rate)
-					if i > view.slots - Formations.BEARERS then
-						-- A bearer holds the pole up in his right hand; no musket drill.
-						SoldierFactory.pose(rig, SoldierFactory.BEARER_ARM, 0, 0, false)
-					else
-						SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")
+					local bearer = i > view.slots - Formations.BEARERS
+					-- Round 3: near men aim, fire and reload with the real clips (AnimConfig).
+					local clipName, clipU = nil, 0
+					if AnimConfig.ENABLED and not bearer and (cf.Position - camPos).Magnitude <= AnimConfig.NEAR then
+						local marching = g ~= "idle"
+						if manPose == "present" or manPose == "makeReady" then
+							view.aimSince[i] = view.aimSince[i] or now
+							clipName, clipU = "aim", (now - view.aimSince[i]) / AnimConfig.AIM_SECONDS
+						elseif manPose == "fire" then
+							clipName, clipU = "fire", manTime / 0.7
+						elseif manPose == "reload" or (pose == "reload" and marching) then
+							if marching then
+								clipName, clipU = "port", 0 -- port arms while he marches; resumes on the halt
+							else
+								local share = manTime / math.max(span or 20, 1)
+								clipName, clipU = "reload", share + (u - 0.5) * 2 * AnimConfig.OFFSET
+							end
+						end
+						if clipName ~= "aim" then
+							view.aimSince[i] = nil
+						end
+						if clipName then
+							SoldierFactory.playClip(rig, clipName, math.clamp(clipU, 0, 1), now, marching)
+						end
+					end
+					if clipName == nil then
+						SoldierFactory.clipOff(rig)
+						if bearer then
+							-- A bearer holds the pole up in his right hand; no musket drill.
+							SoldierFactory.pose(rig, SoldierFactory.BEARER_ARM, 0, 0, false)
+						else
+							SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")
+						end
 					end
 				else
 					rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
@@ -436,6 +468,7 @@ function RegimentView.update(
 				end
 			elseif rig.r15 then
 				SoldierFactory.gait(rig, "", 1) -- not posed this frame (too many near): no animation cost
+				SoldierFactory.clipOff(rig)
 			end
 		elseif not view.fallen[i] and not view.pending[i] then
 			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
@@ -443,6 +476,7 @@ function RegimentView.update(
 			view.dieAt[i] = at
 			if now >= at then
 				view.fallen[i] = true
+				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
 				view.dieAt[i] = nil
 				SoldierFactory.gait(rig, "", 1)
 				local where = view.drawn[i] or cf
