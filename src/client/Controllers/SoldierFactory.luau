@@ -596,9 +596,11 @@ local function attachHandsAndShoes(rig: Rig, skin: Color3, look: Look)
 	end
 end
 
--- A bearer's flag: a pole at his right shoulder and a cloth in three hinged segments in the side's
--- colour with our own emblem (a pale ring around a star point) on the middle one, waved by
--- RegimentView. Not any nation's flag. Lives in Detail, so a re-dress clears it.
+-- A bearer's flag: a pole at his right shoulder and a cloth in three hinged segments, waved by
+-- RegimentView: a facing-colour band at the pole, the field in the coat colour, a gold border and
+-- gold crossed muskets. Our own design: no disc, ring, star, crescent or cross, nothing that reads
+-- as a real nation's flag at a distance. Lives in Detail, so a re-dress clears it.
+local GOLD = Color3.fromRGB(212, 178, 92)
 local function attachFlag(rig: Rig, look: Look)
 	table.clear(rig.flagJoints)
 	local holder = rig.model:FindFirstChild("Detail")
@@ -620,7 +622,8 @@ local function attachFlag(rig: Rig, look: Look)
 	local segment = 1.0
 	for k = 1, 3 do
 		local cloth = newPart("FlagCloth", Vector3.new(segment, 1.95, 0.05))
-		cloth.Color = look.coat
+		-- A band in the facing colour at the pole, then the field in the coat colour.
+		cloth.Color = if k == 1 then look.facings else look.coat
 		cloth.Material = Enum.Material.SmoothPlastic
 		cloth.Parent = holder
 		local hinge = Instance.new("Motor6D")
@@ -630,22 +633,26 @@ local function attachFlag(rig: Rig, look: Look)
 		hinge.C1 = CFrame.new(-segment / 2, 0, 0)
 		hinge.Parent = cloth
 		table.insert(rig.flagJoints, hinge)
+		-- Gold border along the top and bottom edge of every segment.
+		for _, y in { 0.93, -0.93 } do
+			local edge = newPart("FlagBorder", Vector3.new(segment, 0.1, 0.07))
+			edge.Color = GOLD
+			edge.Parent = holder
+			weld(cloth, edge, CFrame.new(0, y, 0), CFrame.identity)
+		end
 		if k == 2 then
-			local pale = look.coat:Lerp(Color3.new(1, 1, 1), 0.8)
-			local ring = newPart("FlagEmblem", Vector3.new(0.07, 1.15, 1.15))
-			ring.Shape = Enum.PartType.Cylinder
-			ring.Color = pale
-			ring.Parent = holder
-			weld(cloth, ring, CFrame.Angles(0, math.pi / 2, 0), CFrame.identity)
-			local core = newPart("FlagEmblem", Vector3.new(0.09, 0.7, 0.7))
-			core.Shape = Enum.PartType.Cylinder
-			core.Color = look.coat
-			core.Parent = holder
-			weld(cloth, core, CFrame.Angles(0, math.pi / 2, 0), CFrame.identity)
-			local star = newPart("FlagEmblem", Vector3.new(0.32, 0.32, 0.1))
-			star.Color = pale
-			star.Parent = holder
-			weld(cloth, star, CFrame.Angles(0, 0, math.pi / 4), CFrame.identity)
+			-- Crossed muskets in gold: two long barrels with a dark stock at the lower end each.
+			for _, side in { -1, 1 } do
+				local barrel = newPart("FlagEmblem", Vector3.new(0.09, 1.45, 0.08))
+				barrel.Color = GOLD
+				barrel.Parent = holder
+				local tilt = CFrame.Angles(0, 0, side * math.rad(32))
+				weld(cloth, barrel, CFrame.new(0.3 * side, 0, 0) * tilt, CFrame.identity)
+				local stock = newPart("FlagEmblem", Vector3.new(0.2, 0.36, 0.09))
+				stock.Color = Color3.fromRGB(70, 46, 28)
+				stock.Parent = holder
+				weld(cloth, stock, CFrame.new(0.3 * side, 0, 0) * tilt * CFrame.new(0, -0.62, 0), CFrame.identity)
+			end
 		end
 		prev, prevOffset = cloth, CFrame.new(segment / 2, 0, 0)
 	end

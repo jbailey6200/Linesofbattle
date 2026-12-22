@@ -32,7 +32,10 @@ type Label = { attachment: Attachment, gui: BillboardGui, text: TextLabel, shown
 local labels: { [number]: Label } = {}
 type Plate = { attachment: Attachment, gui: BillboardGui, fill: Frame, full: number }
 local plates: { [number]: Plate } = {}
-local SIDE_COLOURS = { Color3.fromHex("C8433B"), Color3.fromHex("4A6FB5") }
+-- Light side colours with a dark outline, so the names read against the sky and the grass.
+local SIDE_COLOURS = { Color3.fromHex("F2867A"), Color3.fromHex("93B4F2") }
+local BAR_COLOURS = { Color3.fromHex("C8433B"), Color3.fromHex("4A6FB5") }
+local PLATE_W, PLATE_H = 220, 34
 local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th" }
 
 local throttle: Words.Throttle = {}
@@ -59,7 +62,7 @@ local function plate(r: any, owners: { any }?): Plate
 	local gui = Instance.new("BillboardGui")
 	gui.Name = `Plate{r.id}`
 	gui.Adornee = a
-	gui.Size = UDim2.fromOffset(220, 34)
+	gui.Size = UDim2.fromOffset(PLATE_W, PLATE_H)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 900
@@ -70,7 +73,11 @@ local function plate(r: any, owners: { any }?): Plate
 	name.Font = Enum.Font.Bodoni
 	name.TextSize = 18
 	name.TextColor3 = SIDE_COLOURS[r.side] or Theme.Colors.Text
-	name.TextStrokeTransparency = 0.3
+	name.TextStrokeTransparency = 1
+	local outline = Instance.new("UIStroke")
+	outline.Thickness = 1.6
+	outline.Color = Color3.fromHex("15171A")
+	outline.Parent = name
 	local who: string? = nil
 	for _, o in owners or {} do
 		if o.regiment == r.id then
@@ -93,7 +100,7 @@ local function plate(r: any, owners: { any }?): Plate
 	back.Parent = gui
 	local fill = Instance.new("Frame")
 	fill.BorderSizePixel = 0
-	fill.BackgroundColor3 = SIDE_COLOURS[r.side] or Theme.Colors.Text
+	fill.BackgroundColor3 = BAR_COLOURS[r.side] or Theme.Colors.Text
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.Parent = back
 	gui.Parent = container()
@@ -170,6 +177,50 @@ function LabelController.battleStarted(regiments: { any }, owners: { any }?)
 	end
 end
 
+-- Keeps name plates from covering each other when one regiment stands behind another: the nearer
+-- plate keeps its place and a plate that would overlap it on screen moves up a plate's height
+-- (SizeOffset is in plate heights), up to three steps.
+type Stacked = { gui: BillboardGui, x: number, y: number, depth: number }
+local stack: { Stacked } = {}
+local function unstack()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	table.clear(stack)
+	for _, p in plates do
+		if p.gui.Enabled then
+			local at, onScreen = camera:WorldToViewportPoint(p.attachment.WorldPosition + Vector3.new(0, 10, 0))
+			if onScreen then
+				table.insert(stack, { gui = p.gui, x = at.X, y = at.Y, depth = at.Z })
+			else
+				p.gui.SizeOffset = Vector2.zero
+			end
+		end
+	end
+	table.sort(stack, function(a: Stacked, b: Stacked): boolean
+		return a.depth < b.depth
+	end)
+	for i, e in stack do
+		local step = 0
+		local placed = true
+		while placed and step < 3 do
+			placed = false
+			for j = 1, i - 1 do
+				local o = stack[j]
+				local oy = o.y - (o.gui.SizeOffset.Y * PLATE_H)
+				local ey = e.y - step * PLATE_H
+				if math.abs(e.x - o.x) < PLATE_W * 0.9 and math.abs(ey - oy) < PLATE_H then
+					step += 1
+					placed = true
+					break
+				end
+			end
+		end
+		e.gui.SizeOffset = Vector2.new(0, step)
+	end
+end
+
 -- Fire words (7B.23): ENFILADE! on the shooter, FLANKED! and IN COVER on the target.
 function LabelController.fire(from: number, to: number, band: string?, cover: number?, raking: boolean?)
 	local now = os.clock()
@@ -226,6 +277,7 @@ function LabelController.update(poses: { [number]: any }, info: any)
 			p.gui.Enabled = pose.strength > 0
 		end
 	end
+	unstack()
 	for id, label in labels do
 		if label.gui.Enabled then
 			local pose = poses[id]

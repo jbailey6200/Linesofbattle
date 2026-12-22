@@ -168,6 +168,13 @@ function InputMachine.pointerMove(m: Machine, at: Vector2Like, ground: Ground): 
 		if m.dragged or dist(at, m.downAt :: Vector2Like) > InputMachine.DRAG_PIXELS then
 			m.dragged = true
 			local f = InputMachine.front(spot, ground, m.living, m.spacing)
+			-- B5, steady near the horizon: there a pixel is many studs, and a drag shorter on the
+			-- ground than one file's spacing has no trustworthy direction. Until it is longer, keep
+			-- the facing it had (the last steady one, or the regiment's own) instead of spinning.
+			local dx, dz = ground.x - spot.x, ground.z - spot.z
+			if dx * dx + dz * dz < m.spacing * m.spacing then
+				f.facing = if m.front then m.front.facing else keptFacing(m, spot)
+			end
 			m.front = f
 			return {
 				{

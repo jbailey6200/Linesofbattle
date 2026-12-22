@@ -123,6 +123,21 @@ return function(t: TestKit.Kit)
 			t.expect(order.facing).toBeNear(0, 1e-6)
 		end)
 
+		t.it("B5: near the horizon a drag shorter than a file on the ground keeps a steady facing", function()
+			local m = InputMachine.new(1)
+			m.selected = 1
+			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5)
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 200 }, GROUND, 1)
+			-- Past the pixel threshold but only 2 studs on the ground, pointing backward: no spin.
+			local ghost = InputMachine.pointerMove(m, { x = 20, y = 0 }, { x = 0, z = 202 })
+			t.expect((ghost[1] :: any).facing).toBeNear(0, 1e-6)
+			-- A real drag sets the facing; a jitter back to near the press keeps it.
+			ghost = InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = 30, z = 200 })
+			local set = (ghost[1] :: any).facing
+			ghost = InputMachine.pointerMove(m, { x = 22, y = 0 }, { x = 1, z = 199 })
+			t.expect((ghost[1] :: any).facing).toBeNear(set, 1e-6)
+		end)
+
 		t.it("front: files from the drag length, clamped to 2 .. a double line, anchored at the press", function()
 			local a = { x = 0, z = 0 }
 			-- 80 men: 40 files widest (2 ranks), 27 files is 3 ranks, 20 is 4, 2 files narrowest.

@@ -165,6 +165,7 @@ local function ghostPart(): Part
 		ghostParts[ghostUsed] = p
 	end
 	p:SetAttribute("Base", nil)
+	p.Color = Theme.Colors.Ghost
 	return p
 end
 
@@ -177,7 +178,15 @@ local function lay(p: Part, size: Vector3, at: Vector3, toward: Vector3, transpa
 end
 
 -- One glowing strip on the ground from a to b (x, z), following the ground's height.
-local function strip(ax: number, az: number, bx: number, bz: number, width: number, transparency: number)
+local function strip(
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	width: number,
+	transparency: number,
+	colour: Color3?
+)
 	local steps = math.max(1, math.ceil(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / 12))
 	local prev = Vector3.new(ax, groundY(ax, az) + 0.2, az)
 	for i = 1, steps do
@@ -186,7 +195,11 @@ local function strip(ax: number, az: number, bx: number, bz: number, width: numb
 		local cur = Vector3.new(x, groundY(x, z) + 0.2, z)
 		local len = (cur - prev).Magnitude
 		if len > 0.05 then
-			lay(ghostPart(), Vector3.new(width, 0.12, len), (prev + cur) / 2, cur, transparency)
+			local p = ghostPart()
+			if colour then
+				p.Color = colour
+			end
+			lay(p, Vector3.new(width, 0.12, len), (prev + cur) / 2, cur, transparency)
 		end
 		prev = cur
 	end
@@ -217,6 +230,29 @@ local function footprintSlots(wanted: number?): ({ [number]: any }, number)
 	return layout, (half + Formations.FILE_SPACING / 2) * Formations.DRAW_SPREAD
 end
 
+-- True when a line at `at` facing (fx, fz) would have an enemy within musket range behind its
+-- front (more than 90 degrees off its facing).
+local MUSKET_RANGE = 200 -- Balance musket.maxRange; the arrow is only a warning
+local WARN_ARROW = Color3.fromRGB(230, 70, 60)
+local function backToEnemy(at: InputMachine.Ground, fx: number, fz: number): boolean
+	local info = battleInfo()
+	local entry = rosterEntry(ownId())
+	if info == nil or entry == nil then
+		return false
+	end
+	for id, pose in controllers.SnapshotController.poses() do
+		local e = rosterEntry(id)
+		if e and e.side ~= entry.side and pose.strength > 0 then
+			local dx, dz = pose.x + info.originX - at.x, pose.z + info.originZ - at.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d < MUSKET_RANGE and d > 1e-3 and (dx * fx + dz * fz) / d < 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function showGhost(
 	from: InputMachine.Ground,
 	to: InputMachine.Ground,
@@ -237,12 +273,14 @@ local function showGhost(
 		local at = Vector3.new(x, groundY(x, z) + 0.2, z)
 		lay(ghostPart(), Vector3.new(0.35, 0.12, 1.6), at, at + Vector3.new(rx, 0, rz), 0.1)
 	end
-	-- A small arrow in front of the middle showing which way they will face.
+	-- A small arrow in front of the middle showing which way they will face; red when that turns
+	-- their backs on an enemy within musket range (a warning only: the order goes as dragged).
+	local arrow = if backToEnemy(to, fx, fz) then WARN_ARROW else nil
 	local ax, az = to.x + fx * 4, to.z + fz * 4
-	strip(ax, az, ax + fx * 5, az + fz * 5, 0.5, 0.1)
+	strip(ax, az, ax + fx * 5, az + fz * 5, 0.5, 0.1, arrow)
 	local tipX, tipZ = ax + fx * 5, az + fz * 5
-	strip(tipX, tipZ, tipX - fx * 1.8 + rx * 1.4, tipZ - fz * 1.8 + rz * 1.4, 0.45, 0.1)
-	strip(tipX, tipZ, tipX - fx * 1.8 - rx * 1.4, tipZ - fz * 1.8 - rz * 1.4, 0.45, 0.1)
+	strip(tipX, tipZ, tipX - fx * 1.8 + rx * 1.4, tipZ - fz * 1.8 + rz * 1.4, 0.45, 0.1, arrow)
+	strip(tipX, tipZ, tipX - fx * 1.8 - rx * 1.4, tipZ - fz * 1.8 - rz * 1.4, 0.45, 0.1, arrow)
 	if not place then
 		strip(from.x, from.z, to.x, to.z, 0.4, 0.5)
 	end
