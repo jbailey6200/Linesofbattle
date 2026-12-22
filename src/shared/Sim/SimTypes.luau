@@ -181,6 +181,7 @@ export type Balance = {
 			carryFar: number,
 			carryNearRange: number,
 			carryFarRange: number,
+			carryMax: number,
 		},
 	},
 	arcs: {

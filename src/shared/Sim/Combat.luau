@@ -235,12 +235,17 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 				return a.t < b.t
 			end)
 			local chance = if w >= 1 then strike else strike * balance.arcs.obliqueAim
+			local struck = 0
 			for _, h in along do
 				if rng:next() < chance then
 					h.man.down = true
 					table.insert(result.victims, h.man.slot)
-					-- A musket ball may carry on through him into the next man in its path, more
-					-- often close up: fire down a line's length rakes it.
+					struck += 1
+					-- A musket ball may carry on through him into the next man in its path (at most
+					-- 2 men a ball), more often close up: fire down a line's length rakes it.
+					if struck >= ball.carryMax then
+						break
+					end
 					local share =
 						math.clamp((h.t - ball.carryNearRange) / (ball.carryFarRange - ball.carryNearRange), 0, 1)
 					local carry = ball.carryNear + (ball.carryFar - ball.carryNear) * share

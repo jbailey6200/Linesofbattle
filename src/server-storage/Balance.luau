@@ -74,14 +74,15 @@ local Balance = {
 		ball = {
 			errorDeg = 8,
 			bodyRadius = 1,
-			strike = 1.42,
+			strike = 1.46,
 			strikeMax = 0.9,
 			minDeg = 0.5,
 			maxDeg = 30,
 			-- Carrying on through a struck man: carryNear at carryNearRange studs or less, falling to
 			-- carryFar at carryFarRange.
-			carryNear = 0.9,
-			carryFar = 0.6,
+			carryNear = 0.5,
+			carryFar = 0.2,
+			carryMax = 2, -- men one ball can strike
 			carryNearRange = 30,
 			carryFarRange = 200,
 		},
