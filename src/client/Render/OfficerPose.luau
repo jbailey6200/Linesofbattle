@@ -147,7 +147,7 @@ end
 
 -- Looking through the spyglass, as the others see it: the glass at his right eye, level. Degrees
 -- forward for shoulder and elbow, back for the wrist; R6 has one straight arm, so it holds it out.
-local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN = 62, 108, -80, 16
+local LOOK_SHOULDER, LOOK_ELBOW, LOOK_WRIST, LOOK_IN = 62, 108, -80, 28
 local LOOK_R6 = 112
 
 local function look(j: Joints)
