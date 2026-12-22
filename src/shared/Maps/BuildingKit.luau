@@ -541,9 +541,9 @@ function BuildingKit.plant(p: { kind: string, x: number, z: number, s: number, t
 				m,
 				"Grass",
 				"Wedge",
-				{ 0.3, 3.2 * s, 2.4 * s },
-				{ k * 0.9 * s, 1.3 * s, k * 0.5 },
-				{ 118, 138, 66 },
+				{ 0.2, 1.5 * s, 0.8 * s },
+				{ k * 0.45 * s, 0.6 * s, k * 0.3 },
+				{ 132, 158, 78 },
 				"Grass",
 				lean
 			)
