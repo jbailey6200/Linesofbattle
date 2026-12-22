@@ -15,8 +15,8 @@ for _, root in model do
 	for _, p in root:GetDescendants() do
 		if p:IsA("MeshPart") and (p :: any).TextureID ~= "" and p:FindFirstChildOfClass("SurfaceAppearance") == nil then
 			local sa = roblox.Instance.new("SurfaceAppearance")
-			sa.Name = "Coat"
-			;(sa :: any).ColorMap = (p :: any).TextureID
+			sa.Name = "Coat";
+			(sa :: any).ColorMap = (p :: any).TextureID
 			sa.Parent = p
 			added += 1
 		end
