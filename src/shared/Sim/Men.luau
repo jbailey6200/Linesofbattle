@@ -26,7 +26,7 @@ type Vec2 = Formations.Vec2
 local Men = {}
 
 Men.MIN_GAP = 1.1 -- studs: men closer than this are pushed apart (a man is about 2 wide, 1 deep)
-Men.HORSE_GAP = 3.4 -- studs: horses keep this far apart (0.75 scale: about 2 wide, 7 long)
+Men.HORSE_GAP = 3.4 -- studs: horses keep this far apart (0.88 scale: about 2 wide, 8 long)
 Men.MAX_DELAY = 0.4 -- seconds: the longest start delay a man takes on a new order
 Men.SNAP = 25
 Men.PASSES = 2 -- relaxation passes of the keep-room push

@@ -20,8 +20,8 @@ HorseGaits.ORDER = { "idle", "walk", "trot", "canter", "gallop" }
 HorseGaits.FROM = { idle = 0, walk = 0.6, trot = 6.5, canter = 11, gallop = 15.5 } :: { [string]: number }
 HorseGaits.HYST = 0.8
 HorseGaits.BLEND = 0.3
--- Studs covered per cycle at 0.75 scale, from each clip's hoof travel (fallback; Horses measures).
-HorseGaits.STRIDE = { idle = 1, walk = 3.6, trot = 5.4, canter = 8.5, gallop = 12 } :: { [string]: number }
+-- Studs covered per cycle at 0.88 scale, from each clip's hoof travel (fallback; Horses measures).
+HorseGaits.STRIDE = { idle = 1, walk = 4.2, trot = 6.3, canter = 10, gallop = 14 } :: { [string]: number }
 
 -- Reads a KeyframeSequence into tracks (Pose CFrames, translations scaled).
 function HorseGaits.read(seq: KeyframeSequence, scale: number): Clip

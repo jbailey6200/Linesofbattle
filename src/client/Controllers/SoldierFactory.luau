@@ -549,8 +549,8 @@ local LEG_JOINTS: { [string]: boolean } = {
 	LeftAnkle = true,
 }
 local RIDER_LEGS: { [string]: CFrame } = {
-	RightHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, 0.31).Unit, math.rad(38)),
-	LeftHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, -0.31).Unit, math.rad(38)),
+	RightHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, 0.37).Unit, math.rad(38)),
+	LeftHip = CFrame.fromAxisAngle(Vector3.new(0.95, 0, -0.37).Unit, math.rad(38)),
 	RightKnee = CFrame.Angles(math.rad(-46), 0, 0),
 	LeftKnee = CFrame.Angles(math.rad(-46), 0, 0),
 	RightAnkle = CFrame.Angles(math.rad(10), 0, 0),

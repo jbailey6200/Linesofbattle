@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Horses (cavalry step 1, Dec 22): the cavalry's mounts, from the pack's horse_basic (a Motor6D rig
-	under an anchored HumanoidRootPart), drawn at 0.75 scale, one per horseman.
+	under an anchored HumanoidRootPart), drawn at Horses.SCALE, one per horseman.
 	- A small pool: a horse is cloned once and reused; its parts never collide, touch or take
 	  raycasts.
 	- Every horse keeps the pack's texture, tinted: its SurfaceAppearances (tools/assets/horse_coats
@@ -23,7 +23,9 @@ local HorseGaits = require(script.Parent.Anim.HorseGaits)
 
 local Horses = {}
 
-Horses.SCALE = 0.75
+-- 0.88 (Jeremy Dec 22: it looked undersized; it was 0.75): withers 6 studs, above a soldier's
+-- shoulders. True to life beside a man's height it looked thin under these broad block bodies.
+Horses.SCALE = 0.88
 Horses.FAR = 260 -- studs from the camera past which horses are parked
 Horses.HIDDEN = CFrame.new(0, -500, 0)
 Horses.ANIMATE = 140 -- studs from the camera within which the legs move (beyond, they stand)
@@ -150,7 +152,8 @@ local function build(): Horse?
 		local at = if saddle and saddle:IsA("Attachment")
 			then saddle.Position
 			else Vector3.new(0, torso.Size.Y * 0.39, 0)
-		local top = torso.CFrame * CFrame.new(at.X, at.Y - 0.12, at.Z + 0.55)
+		local k0 = Horses.SCALE / 0.75 -- the cloth was cut on a horse at 0.75
+		local top = torso.CFrame * CFrame.new(at.X, at.Y - 0.12 * k0, at.Z + 0.55 * k0)
 		local half = torso.Size.X * 0.5
 		local len = torso.Size.Z * 0.36
 		local function slab(
@@ -186,11 +189,13 @@ local function build(): Horse?
 		)
 		for _, k in { -1, 1 } do
 			-- down the side, tilted out with the barrel
-			local side = top * CFrame.new(k * (half * 0.84), -0.5, 0.05) * CFrame.Angles(0, 0, k * math.rad(12))
-			slab("ClothSide", Vector3.new(0.06, 0.95, len), side, cloth, Enum.Material.Fabric)
+			local side = top
+				* CFrame.new(k * (half * 0.84), -0.5 * k0, 0.05 * k0)
+				* CFrame.Angles(0, 0, k * math.rad(12))
+			slab("ClothSide", Vector3.new(0.06, 0.95 * k0, len), side, cloth, Enum.Material.Fabric)
 			slab(
 				"PipingSide",
-				Vector3.new(0.05, 1.03, len + 0.12),
+				Vector3.new(0.05, 1.03 * k0, len + 0.12),
 				side * CFrame.new(k * -0.012, -0.02, 0),
 				piping,
 				Enum.Material.Fabric
@@ -198,8 +203,8 @@ local function build(): Horse?
 			-- the pointed rear corner: a wedge in the cloth colour below the slab's back edge
 			local wedge = Instance.new("WedgePart")
 			wedge.Name = "ClothPoint"
-			wedge.Size = Vector3.new(0.06, 0.4, 0.5)
-			wedge.CFrame = side * CFrame.new(0, -0.66, len / 2 - 0.25) * CFrame.Angles(math.pi, 0, 0)
+			wedge.Size = Vector3.new(0.06, 0.4 * k0, 0.5 * k0)
+			wedge.CFrame = side * CFrame.new(0, -0.66 * k0, len / 2 - 0.25 * k0) * CFrame.Angles(math.pi, 0, 0)
 			wedge.Material = Enum.Material.Fabric
 			wedge.CanCollide, wedge.CanTouch, wedge.CanQuery, wedge.Massless = false, false, false, true
 			wedge.CastShadow = false
