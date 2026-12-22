@@ -142,24 +142,27 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			-- Foot (item 19, same rules as a player's charge): a formed line within reach charges
 			-- guns, a flank or rear, a regiment it outnumbers well, or one that has just fired close
 			-- in. Never a square, never horse.
-			if r.formation ~= "Line" or r.formingTo ~= nil or r.strength < 0.5 * r.startingStrength then
+			if r.formation ~= "Line" or r.formingTo ~= nil or r.strength < 0.25 * r.startingStrength then
 				return 0, nil
 			end
 			local best: Regiment? = nil
 			local bestScore = 0
 			for _, e in ctx.enemies do
 				local gap = Charge.gap(r, e)
-				if gap <= c.infantryRange and e.formation ~= "Square" and e.role ~= "Cavalry" then
+				-- Within reach, or close enough to march into reach first (AIPlanner closes in).
+				if gap <= c.infantryRange + c.aiCloseIn and e.formation ~= "Square" and e.role ~= "Cavalry" then
+					local inReach = gap <= c.infantryRange
 					local band = Arcs.band(e, r.x, r.z, ctx.balance)
 					local s = 0
+					-- (Above standing and firing, EngageTarget's best is about 0.85 after its weight.)
 					if e.role == "Artillery" then
-						s = 0.95
+						s = 1.1
 					elseif band ~= "Front" then
-						s = 0.9
+						s = 1.05
 					elseif e.strength <= c.aiOutnumber * r.strength then
-						s = 0.85
-					elseif e.reload > c.aiUnloaded and gap <= c.infantryLock + 15 then
-						s = 0.8
+						s = 1.0
+					elseif inReach and e.reload > c.aiUnloaded and gap <= c.infantryLock + 15 then
+						s = 0.95
 					end
 					if s > bestScore then
 						best, bestScore = e, s

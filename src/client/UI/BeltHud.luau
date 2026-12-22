@@ -98,7 +98,15 @@ export type Handles = {
 	gui: ScreenGui,
 	plates: { [string]: { button: TextButton, fill: Frame, glyph: TextLabel, name: TextLabel } },
 	formations: { [string]: TextButton },
-	card: { frame: Frame, men: TextLabel, ticks: { Frame }, morale: Frame, reload: Frame, state: TextLabel },
+	card: {
+		frame: Frame,
+		men: TextLabel,
+		ticks: { Frame },
+		morale: Frame,
+		reload: Frame,
+		state: TextLabel,
+		stance: TextLabel,
+	},
 	top: { frame: Frame, left: Frame, right: Frame, leftText: TextLabel, rightText: TextLabel, clock: TextLabel },
 	hint: TextLabel,
 	open: Frame, -- item 10: the phone's spacing − and + over the Position plate, while it is lit
@@ -442,7 +450,7 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		return fill, word, caption, back
 	end
 	local morale, state, moraleCaption, moraleBack = bar(48, (Strings.Belt :: any).Morale, C.Pipeclay)
-	local reload, _, reloadCaption, reloadBack = bar(78, (Strings.Belt :: any).Reload, C.Brass)
+	local reload, stance, reloadCaption, reloadBack = bar(78, (Strings.Belt :: any).Reload, C.Brass)
 	-- Morale can be switched off (Balance.morale.enabled, Jeremy Dec 22): then the card shows men and
 	-- reload only, the Reload bar moving up into the Morale row (BeltHud.card).
 	local function moraleShown(on: boolean)
@@ -677,7 +685,15 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 		gui = gui,
 		plates = plates :: any,
 		formations = formations,
-		card = { frame = cardFrame, men = men, ticks = ticks, morale = morale, reload = reload, state = state },
+		card = {
+			frame = cardFrame,
+			men = men,
+			ticks = ticks,
+			morale = morale,
+			reload = reload,
+			state = state,
+			stance = stance,
+		},
 		top = { frame = top, left = left, right = right, leftText = leftText, rightText = rightText, clock = clock },
 		hint = hintLabel,
 		open = open,
@@ -702,12 +718,15 @@ function BeltHud.refresh(h: Handles, view: any, loaded: boolean)
 		end
 	end
 	local cavalry = view.role == "Cavalry"
-	set("Follow", view.following, view.canOrder)
-	set("Halt", false, view.canOrder)
-	set("FireNow", loaded and not view.holdFire, view.canOrder and not cavalry)
-	set("HoldFire", view.holdFire, view.canOrder and not cavalry)
-	set("Charge", view.chargeArmed, view.canOrder and view.formation ~= "Square")
-	set("Position", view.positionArmed == true, view.canOrder)
+	-- Locked into a charge (item 19): every order waits, so every plate is dimmed.
+	local can: boolean = view.canOrder == true and view.locked ~= true
+	set("Follow", view.following, can)
+	set("Halt", false, can)
+	set("FireNow", loaded and not view.holdFire, can and not cavalry)
+	set("HoldFire", view.holdFire, can and not cavalry)
+	-- Charge lit only with an enemy man within reach ("Too far to charge" otherwise).
+	set("Charge", view.chargeArmed, can and view.formation ~= "Square" and view.chargeReady ~= false)
+	set("Position", view.positionArmed == true, can)
 	h.open.Visible = view.positionArmed == true and view.canOrder
 	for name, b in h.formations do
 		local current = name == view.formation
@@ -743,7 +762,10 @@ function BeltHud.card(
 	h.card.morale.Size = UDim2.fromScale(math.clamp(morale, 0, 1), 1)
 	h.card.reload.Size = UDim2.fromScale(math.clamp(reload, 0, 1), 1)
 	-- The state as a word on the morale bar, only when it matters (Shaken, Broken, Spent...).
-	local word = if state == "Steady" then "" else (Strings.Morale :: any)[state] or state
+	-- Charging / Engaged (item 19) on the Reload bar, which shows with morale on or off.
+	local charge = state == "Charging" or state == "Engaged"
+	h.card.stance.Text = if charge then (Strings.Morale :: any)[state] else ""
+	local word = if state == "Steady" or charge then "" else (Strings.Morale :: any)[state] or state
 	h.card.state.Text = word
 end
 

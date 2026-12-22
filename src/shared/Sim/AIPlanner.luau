@@ -15,6 +15,7 @@
 
 local AIPolicy = require("./AIPolicy")
 local Battle = require("./Battle")
+local Charge = require("./Charge")
 local Formations = require("./Formations")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
@@ -205,6 +206,25 @@ local function retreatPoint(state: BattleState, r: Regiment, enemies: { Regiment
 	return r.x + fx * d, r.z + fz * d, away + math.pi
 end
 
+-- A charge order, or (out of reach, item 19) a march straight at the target's nearest man.
+local function issueCharge(state: BattleState, r: Regiment, targetId: number?)
+	local target = if targetId then Battle.regiment(state, targetId) else nil
+	local reach = Charge.distances(r, state.balance)
+	local gap, ax, az = 0, r.x, r.z
+	if target then
+		gap, ax, az = Charge.gap(r, target)
+	end
+	if target and gap > reach then
+		-- Out of reach (item 19): march straight at the nearest man until he is inside it.
+		local h = RegimentSim.headingTo(r.x, r.z, ax, az)
+		local fx, fz = RegimentSim.forward(h)
+		local step = gap - reach + 8
+		Battle.order(state, r.id, { kind = "Move", x = r.x + fx * step, z = r.z + fz * step, facing = h })
+	else
+		Battle.order(state, r.id, { kind = "Charge", targetId = targetId })
+	end
+end
+
 local function act(
 	p: Planner,
 	state: BattleState,
@@ -223,7 +243,7 @@ local function act(
 		Battle.order(state, r.id, { kind = "Formation", formation = "Line" })
 		m.issuedSlot = nil
 	elseif action == "Charge" then
-		Battle.order(state, r.id, { kind = "Charge", targetId = targetId })
+		issueCharge(state, r, targetId)
 	elseif action == "Withdraw" then
 		local x, z, facing = retreatPoint(state, r, enemies)
 		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
@@ -262,6 +282,17 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 		s *= ai.weights[action] or 1
 		if action == m.action then
 			currentScore = s
+			if
+				action == "Charge"
+				and target
+				and r.charge == nil
+				and r.move == nil
+				and not ctx.inMelee
+				and target.id == m.targetId
+			then
+				-- Marched up into reach (or the charge missed): charge (or close in) again.
+				issueCharge(state, r, target.id)
+			end
 			if target and m.targetId and target.id ~= m.targetId and action == "EngageTarget" then
 				-- Same action, a better target: retarget without counting a switch.
 				m.targetId = target.id

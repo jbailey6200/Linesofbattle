@@ -537,7 +537,8 @@ function HudController.card(view: Card.View)
 	c.strengthFill.Size = UDim2.fromScale(view.strength, 1)
 	c.strengthText.Text = Strings.format(strings.Strength, { n = view.men })
 	c.moraleFill.Size = UDim2.fromScale(view.morale, 1)
-	local state = (Strings.Morale :: any)[view.moraleState] or view.moraleState
+	local stateKey = view.stance or view.moraleState
+	local state = (Strings.Morale :: any)[stateKey] or stateKey
 	c.moraleText.Text = `{Strings.format(strings.Morale, { n = view.moraleValue })} · {state}`
 	c.reloadFill.Size = UDim2.fromScale(view.reload, 1)
 	c.reloadText.Text = if view.reload >= 1 then strings.Loaded else strings.Reload
@@ -550,7 +551,7 @@ function HudController.card(view: Card.View)
 			mask = snapshots.alive(id)
 		end
 		local full = if view.strength > 0 then math.round(view.men / view.strength) else view.men
-		BeltHud.card(h, view.men, full, mask, view.morale, view.moraleState, view.reload)
+		BeltHud.card(h, view.men, full, mask, view.morale, view.stance or view.moraleState, view.reload)
 		if (view.reload >= 1) ~= (lastReload >= 1) and lastView then
 			BeltHud.refresh(h, lastView, view.reload >= 1)
 		end

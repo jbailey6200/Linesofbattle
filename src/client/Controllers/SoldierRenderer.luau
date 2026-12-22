@@ -246,6 +246,26 @@ RegimentView.onRevive = function(view: any, slot: number)
 	end
 end
 
+-- The gap from (x, z) to a regiment's nearest living man, as the charge measures it (item 19).
+function SoldierRenderer.gapTo(regimentId: number, x: number, z: number): number
+	for _, v in views do
+		if v.id == regimentId then
+			local best = math.huge
+			for slot, alive in v.mask do
+				if alive and not v.fallen[slot] then
+					local p = RegimentView.slotPosition(v, slot)
+					local d = math.sqrt((p.X - x) ^ 2 + (p.Z - z) ^ 2)
+					if d < best then
+						best = d
+					end
+				end
+			end
+			return best
+		end
+	end
+	return math.huge
+end
+
 function SoldierRenderer.clear()
 	table.clear(pendingBalls)
 	table.clear(activeRagdolls)

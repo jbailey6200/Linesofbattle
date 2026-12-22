@@ -23,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Card = require(script.Parent.Parent.Render.Card)
+local ChargeLines = require(script.Parent.Parent.Render.ChargeLines)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local HitTest = require(ReplicatedStorage.Shared.Net.HitTest)
 local InputMachine = require(script.Parent.Parent.Input.InputMachine)
@@ -588,8 +589,40 @@ local function nearestEnemy(): (number?, number)
 	return best, bestD
 end
 
-local CHARGE_RANGE = 60 -- infantry (7B.10); the server has the final say
 local FIRE_RANGE = 150 -- about where muskets stop reaching
+
+-- Charge reach and lock distance for my regiment (the server's numbers, from workspace attributes).
+local function chargeDistances(): (number, number)
+	local entry = rosterEntry(ownId())
+	local horse = entry ~= nil and entry.role == "Cavalry"
+	local reach = Workspace:GetAttribute(if horse then "ChargeReachHorse" else "ChargeReachFoot")
+	local lock = Workspace:GetAttribute(if horse then "ChargeLockHorse" else "ChargeLockFoot")
+	return if type(reach) == "number" then reach else (if horse then 120 else 60),
+		if type(lock) == "number" then lock else (if horse then 45 else 30)
+end
+
+-- The enemy whose nearest man is closest to my front, and that gap (item 19: what the charge
+-- measures). From the men as drawn, so it matches what the player sees.
+local function nearestByGap(): (number?, number)
+	local info = battleInfo()
+	local own = ownPose()
+	local entry = rosterEntry(ownId())
+	if info == nil or own == nil or entry == nil then
+		return nil, math.huge
+	end
+	local x, z = own.x + info.originX, own.z + info.originZ
+	local best, bestGap = nil, math.huge
+	for id, pose in controllers.SnapshotController.poses() do
+		local e = rosterEntry(id)
+		if e and e.side ~= entry.side and pose.strength > 0 then
+			local gap = controllers.SoldierRenderer.gapTo(id, x, z)
+			if gap < bestGap then
+				best, bestGap = id, gap
+			end
+		end
+	end
+	return best, bestGap
+end
 
 local function press(id: string, arg: any?)
 	local m = machine
@@ -616,13 +649,14 @@ local function press(id: string, arg: any?)
 				target = hit.regimentId
 			end
 		end
-		local nearest, d = nearestEnemy()
+		local nearest, gap = nearestByGap()
+		local reach = chargeDistances()
 		if target == nil then
 			if nearest == nil then
 				hint((Strings.Belt :: any).NoEnemy, 2)
 				return
 			end
-			if d > CHARGE_RANGE then
+			if gap > reach then
 				hint((Strings.Belt :: any).TooFarCharge, 2)
 				return
 			end
@@ -663,6 +697,53 @@ end
 InputController.press = press
 InputController.send = send
 
+-- Charge button state and the lines on the grass, refreshed a few times a second (item 19).
+local chargeReady = false
+local chargeAt = 0
+local engagedSince: number? = nil
+
+local function updateCharge(now: number)
+	if now - chargeAt < 0.1 then
+		return
+	end
+	chargeAt = now
+	local own = ownPose()
+	local info = battleInfo()
+	local entry = rosterEntry(ownId())
+	if own == nil or info == nil or entry == nil or entry.role == "Artillery" then
+		chargeReady = false
+		ChargeLines.draw({}, false, nil :: any, groundY)
+		return
+	end
+	local reach, lockAt = chargeDistances()
+	local _, gap = nearestByGap()
+	chargeReady = gap <= reach
+	local charging = bit32.band(own.flags, SnapshotCodec.FLAGS.charging) ~= 0
+	local locked = bit32.band(own.flags, SnapshotCodec.FLAGS.locked) ~= 0
+	local inMelee = bit32.band(own.flags, SnapshotCodec.FLAGS.inMelee) ~= 0
+	-- While locked: a hint that orders wait, then (after 3 s of fighting) how to fall back.
+	if locked and inMelee then
+		engagedSince = engagedSince or now
+	elseif not locked then
+		engagedSince = nil
+	end
+	if locked then
+		local belt = Strings.Belt :: any
+		hint(if engagedSince and now - engagedSince >= 3 then belt.FallBack else belt.Locked, 0.5)
+	end
+	local segments = {}
+	if ChargeLines.visible(gap, reach, charging, locked) then
+		local files = math.max(1, math.ceil((own.strength or 1) / 2))
+		local width = (files - 1) * Formations.FILE_SPACING * (own.spacing or 1)
+		segments = ChargeLines.segments(own.x + info.originX, own.z + info.originZ, own.facing, width, reach, lockAt)
+	end
+	ChargeLines.draw(segments, locked, {
+		reach = Theme.Belt.Pipeclay,
+		lock = Theme.Belt.Brass,
+		locked = Theme.Belt.Red,
+	}, groundY)
+end
+
 -- The bar's view of my regiment, or nil when I have none.
 function InputController.view(): ContextBar.View?
 	local m = machine
@@ -683,6 +764,8 @@ function InputController.view(): ContextBar.View?
 		waypointArmed = m.waypointArmed,
 		canOrder = morale ~= "Broken" and morale ~= "Spent" and pose.strength > 0,
 		positionArmed = m.positionArmed,
+		chargeReady = chargeReady,
+		locked = bit32.band(pose.flags, SnapshotCodec.FLAGS.locked) ~= 0,
 	}
 end
 
@@ -891,9 +974,10 @@ function InputController.update(_dt: number)
 			fadeMarks(marks.used)
 		end
 	end
+	local now = os.clock()
+	updateCharge(now)
 	local view = InputController.view()
 	local hud = controllers.HudController
-	local now = os.clock()
 	local id = ownId()
 	if pose and id and now - cardAt >= 0.2 then
 		cardAt = now
@@ -909,6 +993,9 @@ function InputController.update(_dt: number)
 			reloadPhase = pose.reloadPhase,
 			disordered = bit32.band(pose.flags, SnapshotCodec.FLAGS.disordered) ~= 0,
 			braced = bit32.band(pose.flags, SnapshotCodec.FLAGS.braced) ~= 0,
+			charging = bit32.band(pose.flags, SnapshotCodec.FLAGS.charging) ~= 0,
+			locked = bit32.band(pose.flags, SnapshotCodec.FLAGS.locked) ~= 0,
+			inMelee = bit32.band(pose.flags, SnapshotCodec.FLAGS.inMelee) ~= 0,
 		}, controllers.LabelController.status(id), now))
 	end
 	if view == nil then
@@ -919,7 +1006,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}`
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}`
 	if key ~= barKey then
 		barKey = key
 		hud.refresh(view)

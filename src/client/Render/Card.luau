@@ -7,6 +7,7 @@
 	- Icons: in cover, flanked, enfilade (each lit for 5 s after the fire that showed it), disordered
 	  and braced (from the snapshot flags). "In smoke" and fatigue come with smoke on the wire and
 	  Fatigue (M2).
+	- Charging / Engaged (item 19) in place of the morale state while a charge runs or is locked.
 ]]
 
 local Card = {}
@@ -24,6 +25,7 @@ export type View = {
 	moraleState: string,
 	reload: number, -- 0..1
 	icons: { Icon },
+	stance: string?, -- "Charging" or "Engaged" (item 19), shown in place of the morale state
 }
 
 export type Input = {
@@ -34,6 +36,9 @@ export type Input = {
 	reloadPhase: number, -- 0..255
 	disordered: boolean,
 	braced: boolean,
+	charging: boolean?,
+	locked: boolean?,
+	inMelee: boolean?,
 }
 
 function Card.view(i: Input, status: Status, now: number): View
@@ -58,6 +63,7 @@ function Card.view(i: Input, status: Status, now: number): View
 		moraleState = i.moraleState,
 		reload = math.clamp(i.reloadPhase / 255, 0, 1),
 		icons = icons,
+		stance = if i.locked and i.inMelee then "Engaged" elseif i.charging or i.locked then "Charging" else nil,
 	}
 end
 

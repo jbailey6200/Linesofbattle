@@ -61,6 +61,12 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	local grid = Grid.new(cells, cells, 10, -HillField.HALF, -HillField.HALF)
 	-- Clients show the Morale bar only when morale is on (Balance.morale.enabled).
 	workspace:SetAttribute("MoraleEnabled", (Balance :: any).morale.enabled == true)
+	-- Charge reach and lock distances for the HUD and the lines on the grass (item 19).
+	local charge = (Balance :: any).charge
+	workspace:SetAttribute("ChargeReachFoot", charge.infantryRange)
+	workspace:SetAttribute("ChargeLockFoot", charge.infantryLock)
+	workspace:SetAttribute("ChargeReachHorse", charge.cavalryRange)
+	workspace:SetAttribute("ChargeLockHorse", charge.cavalryLock)
 	Grid.setHeights(grid, HillField.height)
 	state = Battle.new({
 		seed = battleSeed,

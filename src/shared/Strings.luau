@@ -87,6 +87,8 @@ local Strings = {
 		Shaken = "Shaken",
 		Broken = "Broken",
 		Spent = "Spent",
+		Charging = "Charging", -- the card while a charge runs or is locked (item 19)
+		Engaged = "Engaged",
 	},
 
 	Labels = { -- name plates over regiments (bible 1.1)
@@ -117,6 +119,8 @@ local Strings = {
 		Reloading = "Reloading",
 		TooFar = "Too far",
 		TooFarCharge = "Too far to charge",
+		Locked = "Locked in: orders wait until the fight is decided",
+		FallBack = "Drag back to fall back",
 		NoEnemy = "No enemy in front",
 		OwnSide = "Stay on your side until the battle starts",
 	},

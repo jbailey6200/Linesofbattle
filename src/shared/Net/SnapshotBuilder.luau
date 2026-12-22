@@ -22,7 +22,7 @@ export type Options = { battleId: number, originX: number, originZ: number, full
 
 local ORDER_KIND_MOVE = table.find(OrderCodec.KINDS, "Move") :: number
 
-local function flagsOf(r: Regiment, firedThisTick: boolean, now: number): number
+local function flagsOf(r: Regiment, firedThisTick: boolean, now: number, inMelee: boolean?): number
 	local F = SnapshotCodec.FLAGS
 	local flags = 0
 	if firedThisTick then
@@ -52,6 +52,12 @@ local function flagsOf(r: Regiment, firedThisTick: boolean, now: number): number
 	if r.formingTo ~= nil then
 		flags = bit32.bor(flags, F.changingFormation)
 	end
+	if r.lockedSince ~= nil then
+		flags = bit32.bor(flags, F.locked)
+	end
+	if inMelee then
+		flags = bit32.bor(flags, F.inMelee)
+	end
 	return flags
 end
 
@@ -78,7 +84,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			strength = r.strength,
 			morale = r.morale,
 			orderKind = if r.move then ORDER_KIND_MOVE else 0,
-			flags = flagsOf(r, fired[r.id] == true, state.time),
+			flags = flagsOf(r, fired[r.id] == true, state.time, state.inMelee[r.id] == true),
 			reloadPhase = 255 * (1 - math.clamp(r.reload / reloadTotal, 0, 1)),
 			speed = if r.marching then Movement.speed(r, balance) else 0,
 			targetId = r.targetId or 0,

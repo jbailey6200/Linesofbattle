@@ -86,26 +86,44 @@ return function(t: TestKit.Kit)
 			t.expect(r.z).toBeGreaterThan(160) -- going away from the enemy at z 0
 		end)
 
-		t.it("charges with foot under the player's rules: a much weaker regiment in reach (item 19)", function()
-			local state, ai = battle({
-				line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
-				line(2, 2, 0, 50, math.pi, { holdFire = true }),
-			}, { 2 })
-			local seen = false
-			for _ = 1, 60 do
-				run(state, 0.1)
-				seen = seen or (Battle.regiment(state, 2) :: any).charge ~= nil
+		t.it(
+			"charges with foot under the player's rules: a much weaker regiment, marching into reach first (item 19)",
+			function()
+				local state, ai = battle({
+					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+					line(2, 2, 0, 50, math.pi, { holdFire = true }),
+				}, { 2 })
+				local seen = false
+				for _ = 1, 60 do
+					run(state, 0.1)
+					seen = seen or (Battle.regiment(state, 2) :: any).charge ~= nil
+				end
+				t.expect(seen).toBe(true)
+				t.expect(ai ~= nil).toBe(true)
+				-- 100 studs off, beyond reach: it marches up first, then charges from inside the reach.
+				local near, ai2 = battle({
+					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+					line(2, 2, 0, 100, math.pi, { holdFire = true }),
+				}, { 2 })
+				local started: number? = nil
+				for _ = 1, 150 do
+					run(near, 0.1)
+					local r = Battle.regiment(near, 2) :: any
+					if started == nil and r.charge ~= nil then
+						started = r.z
+					end
+				end
+				t.expect(started ~= nil and started <= 60 + 1).toBe(true)
+				t.expect(ai2 ~= nil).toBe(true)
+				-- Far off (250 studs): no charge.
+				local far, ai3 = battle({
+					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+					line(2, 2, 0, 250, math.pi, { holdFire = true }),
+				}, { 2 })
+				run(far, 3)
+				t.expect(AIPlanner.actionOf(ai3[2], 2) ~= "Charge").toBe(true)
 			end
-			t.expect(seen).toBe(true)
-			-- Out of reach (90 studs): no charge.
-			local far, ai2 = battle({
-				line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
-				line(2, 2, 0, 90, math.pi, { holdFire = true }),
-			}, { 2 })
-			run(far, 3)
-			t.expect(AIPlanner.actionOf(ai2[2], 2) ~= "Charge").toBe(true)
-			t.expect(ai ~= nil).toBe(true)
-		end)
+		)
 
 		t.it("charges a shaken enemy's flank with cavalry, never a square", function()
 			local state, ai = battle({

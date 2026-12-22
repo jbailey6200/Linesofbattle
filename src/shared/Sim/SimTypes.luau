@@ -285,6 +285,7 @@ export type Balance = {
 		pullBackAfter: number,
 		aiOutnumber: number,
 		aiUnloaded: number,
+		aiCloseIn: number,
 		cavalryMinRunup: number,
 		reactionAim: number,
 		shockMorale: number,

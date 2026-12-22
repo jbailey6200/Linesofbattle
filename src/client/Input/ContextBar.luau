@@ -26,6 +26,8 @@ export type View = {
 	waypointArmed: boolean,
 	canOrder: boolean, -- not Broken or Spent
 	positionArmed: boolean?, -- touch: the Position button is lit
+	chargeReady: boolean?, -- an enemy man within charge reach (item 19)
+	locked: boolean?, -- locked into a charge: orders wait
 }
 
 ContextBar.ORDER = { "FireNow", "HoldFire", "Halt", "Charge", "Formation", "Follow", "Waypoint", "HoldFacing" }
