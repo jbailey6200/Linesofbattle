@@ -151,6 +151,11 @@ function MatchService.init(s: { [string]: any })
 end
 
 function MatchService.start()
+	-- Studio checks only: workspace DevBattleSeconds = n shortens the battle clock (to reach Results).
+	local battleSeconds = Workspace:GetAttribute("DevBattleSeconds")
+	if game:GetService("RunService"):IsStudio() and type(battleSeconds) == "number" then
+		MatchService.setTimers(timers.deploy, battleSeconds, timers.results)
+	end
 	Remotes.event("Ready").OnServerEvent:Connect(function(player: Player)
 		local t = os.clock()
 		if t - (lastReady[player] or -math.huge) < 1 then
