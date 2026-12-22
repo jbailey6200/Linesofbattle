@@ -2,8 +2,8 @@
 --[[
 	StakeRows: the sharpened stakes light infantry plants (Sim/Stakes, Jeremy Dec 22). The server
 	puts each regiment's row in the workspace attribute "Stakes<id>" as "x,z,facing,half"; a row
-	comes up out of the grass when it appears and goes with it. Our own shapes: a pole with a paler,
-	thinner cut end, leaning at the enemy.
+	comes up out of the grass when it appears and goes with it. Our own shapes: a pole with a paler
+	point cut on its end, leaning at the enemy.
 ]]
 
 local TweenService = game:GetService("TweenService")
@@ -73,11 +73,13 @@ function StakeRows.set(key: string, text: any, height: (number, number) -> numbe
 			* CFrame.Angles(lean, 0, 0) -- +y leans toward +z, the way the row faces
 			* CFrame.Angles(0, 0, math.rad(90)) -- the cylinder's x along that
 		local shaft = frame * CFrame.new(LENGTH / 2, 0, 0)
-		local tip = frame * CFrame.new(LENGTH + 0.35, 0, 0)
 		for _, part in
 			{
 				{ Vector3.new(LENGTH, 0.42, 0.42), BARK, shaft },
-				{ Vector3.new(0.7, 0.24, 0.24), CUT, tip },
+				-- The point, whittled down in steps.
+				{ Vector3.new(0.32, 0.34, 0.34), CUT, frame * CFrame.new(LENGTH + 0.14, 0, 0) },
+				{ Vector3.new(0.32, 0.23, 0.23), CUT, frame * CFrame.new(LENGTH + 0.42, 0, 0) },
+				{ Vector3.new(0.34, 0.11, 0.11), CUT, frame * CFrame.new(LENGTH + 0.72, 0, 0) },
 			} :: { { any } }
 		do
 			local p = pole(folder, part[1], part[2], part[3] * CFrame.new(-LENGTH, 0, 0))
