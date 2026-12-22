@@ -23,6 +23,7 @@ local DialHud = require(script.Parent.DialHud)
 local Icons = require(script.Parent.Icons)
 local PhoneLayout = require(script.Parent.PhoneLayout)
 local Theme = require(script.Parent.Theme)
+local UIConfig = require(script.Parent.UIConfig)
 
 local BeltHud = {}
 local hideJump: (on: boolean) -> ()
@@ -640,7 +641,7 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 			BeltHud.redrawDial(dialState)
 		end
 	end)
-	local function applyPhone(w: number, h: number)
+	local function applyDial(w: number, h: number)
 		scale.Scale = 1
 		for _, e in removed do
 			e.Parent = nil
@@ -664,6 +665,72 @@ function BeltHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ())
 			devOutline("DevStick", l.stick)
 		end
 		hideJump(true)
+	end
+	-- The old phone layout (UIConfig.PHONE_DIAL = false): plates by Roblox's jump button.
+	local function applyPhoneOld(w: number, h: number)
+		local d = dialState.dial
+		if d then
+			DialHud.destroy(d)
+			dialState.dial = nil
+		end
+		hideJump(false)
+		for e, v in saved do
+			e.Parent = v.parent
+		end
+		scale.Scale = 1
+		local l = PhoneLayout.compute(w, h)
+		belt.Visible = false
+		for _, spec in PLATES do
+			local pl = plates[spec.id]
+			local holder = pl.button.Parent :: Frame
+			local r = l.plates[spec.id]
+			if r then
+				holder.Visible = true
+				place(holder, r)
+				local size = l.plateSize[spec.id]
+				pl.button.AnchorPoint = Vector2.new(0.5, 0)
+				pl.button.Position = UDim2.new(0.5, 0, 0, 0)
+				pl.button.Size = UDim2.fromOffset(size, size)
+				pl.name.TextSize = 12
+				pl.name.Size = UDim2.new(1, 16, 0, PhoneLayout.LABEL)
+				-- Readable on grass: pipeclay with a dark stroke, as the hint.
+				pl.name.TextColor3 = C.Pipeclay
+				pl.name.TextStrokeColor3 = C.Lacquer
+				pl.name.TextStrokeTransparency = 0.25
+				local key = holder:FindFirstChild("Key") :: GuiObject?
+				if key then
+					key.Visible = false -- no keyboard on a phone
+				end
+			end
+		end
+		place(cardFrame, l.card, 300, 112)
+		place(top, l.top, 420, 52)
+		place(strip, l.strip, 330, 44)
+		local stripKey = strip:FindFirstChild("Key") :: GuiObject?
+		if stripKey then
+			stripKey.Visible = false -- no keyboard on a phone
+		end
+		if hintLabel.Text == (Strings.Belt :: any).Rest then
+			hintLabel.Text = (Strings.Belt :: any).RestTouch
+		end
+		place(hintLabel, l.hint)
+		hintLabel.TextSize = 15
+		place(open, l.spacing)
+		for _, f in devFrames do
+			f:Destroy()
+		end
+		table.clear(devFrames)
+		if workspace:GetAttribute("DevTouchLayout") then
+			devOutline("DevJump", l.jump)
+			devOutline("DevStick", l.stick)
+		end
+	end
+	local function applyPhone(w: number, h: number)
+		if UIConfig.PHONE_DIAL then
+			applyDial(w, h)
+		else
+			applyPhoneOld(w, h)
+		end
 	end
 	local function applyPC()
 		local d = dialState.dial
