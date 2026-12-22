@@ -14,7 +14,7 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 | One regiment raises a banner in 10 s and lowers an enemy's in 10 s | Jeremy |
 | Both sides in the circle: the banner stands still and the node scores for neither | Jeremy |
 | A regiment comes back only when every man is down, at a camp or at a held node with no enemy near | Jeremy |
-| Points every 5 s; 240 points to win; 25:00 limit, then more points wins; 200 studs clear to come back at a node; 20 s to come back | proposed |
+| Points every 5 s; 260 points to win; 25:00 limit, then more points wins; 200 studs clear to come back at a node; 20 s to come back | proposed |
 | Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one | implementation plan 7.6, 7B.17 |
 | A banner left half way goes back to how it was, slowly: 30 s for a whole pole | ours |
 
@@ -53,8 +53,16 @@ A player gets regiments in the order 1, 2, 3...; odd ids are side 1. A side has 
 
 `MapBuilder` builds each building from plain parts, or, if `ServerStorage.Buildings` (`src/server-storage/Buildings/`) has a model named `<kind><look>` or `<kind>` (`house2`, `church`), puts that in its place. Such a model faces +z, is anchored and script-free, fits the footprint in `Millfield.BUILDINGS`, and has its pivot on the ground in the middle.
 
+## Ground, trees and plants
+
+Millfield is light rolling country (Jeremy, Dec 22: the first version was "too flat"; then "light rolling hills"). Long swells run over the whole field and through the village; the windmill stands on the highest rise (16 studs at its flagpole, 22 at the mill), the church on the next, three lower hills flank the farms, and a low ridge hides each side's camps. Nothing is steeper than 11 degrees and 1% of the ground is over 10, where men climb at 0.8 of their speed, so the hills give height and cover from sight far more than they slow a march.
+
+`Millfield.TREES` has three looks of tree (oak, apple or thorn, elm): woods with ragged edges, copses, trees in the hedgerows, the farm's orchard. Men walk round the trunks. `Millfield.FOLIAGE` is for the eye only (bush, fern, grass, flowers, rock): nothing bumps into it and the battle never reads it. `MapBuilder.plants` builds both from plain parts, or from models where `ServerStorage.Foliage` has them: `tree1`, `tree2`, `tree3` for the three looks, and `bush1`, `bush2`, ... `fern1`, `grass1`, `flowers1`, `rock1` (any number of each, picked by place). Such a model stands on its pivot, is script-free and is the size of the part-built one at scale 1 (an oak about 24 studs high, a bush 6 wide); the map's `s` scales it.
+
+Free packs chosen for those models, both published by Roblox in the Creator Store and not in the repo yet: Synty Nature Pack 6933438443 (Roblox: "completely free to use in anything you want to create on Roblox") and Forest Pack 6432306802. They need fetching into `src/server-storage/Foliage/` and a row each in docs/licenses.md when they are.
+
 ## Checks
 
 - `lune run tests/run`: `Objectives.spec`, `Millfield.spec`.
-- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the map as it is, to 240 points: average 15:07 (middle 15:00, from 7:05 to 25:00), south won 47 and north 49, 1 went to the clock; the loser ended on 99 on average; 18.5 banners raised, 1,254 men lost and 30.6 respawns a match, 65% of them at a node; 8.1 men a match (0.64% of the losses) fell within 15 s of coming back. With another roster the points to win need tuning again.
-- Not seen in Studio yet: the village, how it runs on a phone (about 1,680 parts for the buildings, 880 for the trees), and men walking round houses.
+- `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the rolling ground with its new trees, to 260 points: average 15:08 (middle 14:50, from 6:50 to 25:00), south won 45 and north 51, 2 went to the clock; the loser ended on 105 on average; 19.1 banners raised a match. To 240 points the same matches averaged 14:09. With another roster the points to win need tuning again.
+- Not seen in Studio yet: the village, how it runs on a phone (about 1,670 parts for the buildings, 1,280 for the trees and 1,670 for the plants until a pack's models replace them), and men walking round houses.

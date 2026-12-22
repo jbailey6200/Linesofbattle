@@ -125,12 +125,32 @@ return function(t: TestKit.Kit)
 			for x = -590, 590, 10 do
 				for z = -590, 590, 10 do
 					local h = Millfield.height(x, z)
-					assert(h > -8 and h < 20, `height {h} at {x}, {z}`)
+					assert(h > -8 and h < Millfield.Y_MAX - 4, `height {h} at {x}, {z}`)
 					local slope = math.abs(Millfield.height(x + 5, z) - h) / 5
 					worst = math.max(worst, slope, math.abs(Millfield.height(x, z + 5) - h) / 5)
 				end
 			end
-			t.expect(math.deg(math.atan(worst))).toBeLessThan(B.paths.uphillDeg)
+			t.expect(math.deg(math.atan(worst))).toBeLessThan(15) -- light rolling: a little over 10, where they climb at 0.8 of their speed, on a few slopes only
+		end)
+
+		t.it("has hills worth holding, and level ground under every building", function()
+			local lo, hi = math.huge, -math.huge
+			for x = -590, 590, 10 do
+				for z = -590, 0, 10 do
+					lo, hi = math.min(lo, Millfield.height(x, z)), math.max(hi, Millfield.height(x, z))
+				end
+			end
+			t.expect(hi - lo).toBeGreaterThan(18)
+			t.expect(Millfield.height(310, 0)).toBeGreaterThan(12)
+			for _, b in M.BUILDINGS do
+				local ground = Millfield.height(b.x, b.z)
+				for _, sx in { -0.5, 0.5 } do
+					for _, sz in { -0.5, 0.5 } do
+						local gap = ground - Millfield.height(b.x + sx * b.w, b.z + sz * b.d)
+						assert(gap < 4, `{b.kind} at {b.x}, {b.z}: its footing hangs {gap} over the ground`)
+					end
+				end
+			end
 		end)
 
 		t.it("no tree stands on a road, in a building or on a muster spot's line", function()
@@ -144,7 +164,13 @@ return function(t: TestKit.Kit)
 	t.describe("BuildingKit", function()
 		t.it("builds everything on the map within the plan's 5,000 parts", function()
 			local parts = BuildingKit.map(Millfield)
-			local trees = #M.TREES * 5 -- MapService's trees
+			local trees = 0
+			for _, tree in M.TREES do
+				trees += #BuildingKit.tree(tree, 0)
+			end
+			for _, plant in M.FOLIAGE do
+				trees += #BuildingKit.plant(plant, 0)
+			end
 			t.expect(#parts).toBeGreaterThan(300)
 			t.expect(#parts + trees).toBeLessThan(5000)
 		end)

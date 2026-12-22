@@ -21,7 +21,7 @@ local MapBuilder = require(ServerScriptService.Server.Util.MapBuilder)
 local MapService = {}
 
 local RES = 4
-local Y_MIN, Y_MAX = -12, 24 -- terrain cells from here to here (heights stay inside)
+local Y_MIN, Y_MAX = -12, Map.Y_MAX or 24 -- terrain cells from here to here (heights stay inside)
 local CHUNK = 64
 local SURFACE_LIFT = 2
 
@@ -239,7 +239,11 @@ function MapService.start()
 	collisionGroups()
 	task.spawn(buildSoldierTemplate)
 	setLighting()
-	buildTrees()
+	if Map.FOLIAGE then
+		task.spawn(MapBuilder.plants, Map) -- trees of three kinds, bushes, grass (a pack's models or parts)
+	else
+		buildTrees()
+	end
 	MapBuilder.build(Map) -- its houses, hedges and flagpoles, if it has any
 	-- The flat Ground part becomes a solid floor well below the terrain (never removed, so nobody
 	-- can fall out of the world), and invisible walls stop walkers at the map's edge.

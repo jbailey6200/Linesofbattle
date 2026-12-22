@@ -14,7 +14,7 @@ local BuildingKit = {}
 
 export type Part = {
 	name: string,
-	shape: "Block" | "Wedge" | "Cylinder", -- a cylinder's long side is x; a wedge's high side is +z
+	shape: "Block" | "Wedge" | "Cylinder" | "Ball", -- a cylinder's long side is x; a wedge's high side is +z
 	size: { number },
 	at: { number }, -- the centre
 	rot: { number }, -- 3 x 3, row by row, as CFrame.new takes it
@@ -77,7 +77,7 @@ type Maker = {
 local function add(
 	m: Maker,
 	name: string,
-	shape: "Block" | "Wedge" | "Cylinder",
+	shape: "Block" | "Wedge" | "Cylinder" | "Ball",
 	size: { number },
 	at: { number },
 	color: Color,
@@ -227,7 +227,7 @@ KINDS.inn = function(m: Maker, w: number, d: number, look: number)
 	dwelling(m, w, d, look, 2)
 	-- Three dormers, and the sign over the street.
 	local bd = d - 2
-	for k = -1, 1 do
+	for k = -1, 1, 2 do
 		add(m, "Dormer", "Block", { 5, 5, 6 }, { k * 13, 21.5, bd * 0.3 }, LOOKS[look].wall, "Plaster")
 		window(m, k * 13, 21.6, bd * 0.3 + 3, LOOKS[look].trim, false)
 		roof(m, 5, 6, 24, 2.4, bd * 0.3, LOOKS[look].wall, "Plaster", LOOKS[look].roof, "RoofShingles", true, k * 13)
@@ -493,6 +493,79 @@ local function grave(k: number, x: number, z: number, ground: number): { Part }
 	local m = maker(parts, x, ground, z, math.pi / 2 + 0.12 * math.sin(k * 5))
 	local h = 2.4 + 0.6 * math.sin(k * 3)
 	add(m, "Grave", "Block", { 1.8, h + 1, 0.4 }, { 0, h / 2 - 0.5, 0 }, STONE, "Slate", turnX(0.07 * math.sin(k * 7)))
+	return parts
+end
+
+-- ── Trees and plants ─────────────────────────────────────────────────────────────────────────
+
+local BARK: Color = { 88, 66, 46 }
+local LEAVES: { Color } = { { 58, 90, 44 }, { 78, 108, 50 }, { 50, 78, 46 } }
+-- Crowns, as balls: x, y, z, width. An oak, an apple or thorn, a tall elm.
+local CROWNS = {
+	{ { 0, 18, 0, 13 }, { 4, 15, 2, 9 }, { -3.5, 15.5, -2.5, 9 }, { 1, 21, -1, 9 } },
+	{ { 0, 14, 0, 12 }, { 3, 12.5, -2, 8 }, { -3, 13, 2, 8 } },
+	{ { 0, 13, 0, 10 }, { 0.5, 18, 0.4, 8.5 }, { -0.3, 22.5, 0, 6 } },
+}
+local TRUNKS = { 16, 12, 18 }
+
+-- A tree from parts, for a map's { x, z, s, look }: used until a pack's model stands in for it.
+function BuildingKit.tree(t: { x: number, z: number, s: number, look: number? }, ground: number): { Part }
+	local parts: { Part } = {}
+	local look = t.look or 1
+	local s = t.s
+	local m = maker(parts, t.x, ground, t.z, (t.x * 0.37 + t.z * 0.61) % (math.pi * 2))
+	local tall = TRUNKS[look] * s
+	add(m, "Trunk", "Block", { 2.2 * s, tall, 2.2 * s }, { 0, tall / 2 - 1, 0 }, BARK, "Wood")
+	local k = math.floor(math.abs(t.x * 3 + t.z)) % 3
+	local leaf: Color = { LEAVES[look][1] + k * 5, LEAVES[look][2] + k * 4, LEAVES[look][3] }
+	for _, c in CROWNS[look] do
+		add(m, "Leaves", "Ball", { c[4] * s, c[4] * s, c[4] * s }, { c[1] * s, c[2] * s, c[3] * s }, leaf, "Grass")
+	end
+	return parts
+end
+
+-- A bush, fern, tuft of long grass, flowers or a stone from parts (a map's FOLIAGE).
+function BuildingKit.plant(p: { kind: string, x: number, z: number, s: number, turn: number }, ground: number): { Part }
+	local parts: { Part } = {}
+	local m = maker(parts, p.x, ground, p.z, p.turn)
+	local s = p.s
+	if p.kind == "bush" then
+		add(m, "Bush", "Ball", { 6 * s, 5 * s, 6 * s }, { 0, 1.6 * s, 0 }, { 60, 88, 46 }, "Grass")
+		add(m, "Bush", "Ball", { 4 * s, 4 * s, 4 * s }, { 2.4 * s, 1.2 * s, 1 * s }, { 70, 98, 50 }, "Grass")
+	elseif p.kind == "fern" then
+		add(m, "Fern", "Ball", { 5 * s, 2.2 * s, 5 * s }, { 0, 0.5 * s, 0 }, { 52, 96, 54 }, "Grass")
+	elseif p.kind == "grass" then
+		for k = -1, 1, 2 do
+			local lean = turnZ(k * 0.3)
+			add(
+				m,
+				"Grass",
+				"Wedge",
+				{ 0.3, 3.2 * s, 2.4 * s },
+				{ k * 0.9 * s, 1.3 * s, k * 0.5 },
+				{ 118, 138, 66 },
+				"Grass",
+				lean
+			)
+		end
+	elseif p.kind == "flowers" then
+		add(m, "Stalks", "Ball", { 3.6 * s, 1.4 * s, 3.6 * s }, { 0, 0.3 * s, 0 }, { 84, 120, 58 }, "Grass")
+		local bloom: Color = if p.turn % 2 < 1 then { 226, 196, 72 } else { 214, 214, 226 }
+		for k = 0, 2 do
+			local a = k * 2.1
+			add(
+				m,
+				"Flowers",
+				"Ball",
+				{ 0.8, 0.8, 0.8 },
+				{ math.cos(a) * 1.1 * s, 1.1 * s, math.sin(a) * 1.1 * s },
+				bloom,
+				"Fabric"
+			)
+		end
+	else
+		add(m, "Stone", "Ball", { 4.5 * s, 2.6 * s, 3.4 * s }, { 0, 0.5 * s, 0 }, STONE, "Slate", turnX(0.2))
+	end
 	return parts
 end
 
