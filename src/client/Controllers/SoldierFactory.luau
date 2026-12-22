@@ -13,6 +13,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
+
 local SoldierFactory = {}
 
 --[[
@@ -346,6 +348,25 @@ local function build(): Rig
 		gripC1 = CFrame.new(0, 0, 1.2)
 		muzzleZ = -2.25
 	end
+	-- Round 3 animations (KeyClips): the musket at the clips' scale (0.82, so a man can load it),
+	-- with its metal, grip point and muzzle scaled alike.
+	local mscale = if r15 then KeyClips.MUSKET_SCALE else 1
+	if mscale ~= 1 then
+		musket.Size *= mscale
+		gripC1 = CFrame.new(gripC1.Position * mscale) * gripC1.Rotation
+		muzzleZ *= mscale
+		if muzzle then
+			muzzle *= mscale
+		end
+		local m = model:FindFirstChild("MusketMetal") :: BasePart?
+		if m then
+			m.Size *= mscale
+			local hold = m:FindFirstChildOfClass("Weld")
+			if hold then
+				hold.C0 = CFrame.new(hold.C0.Position * mscale) * hold.C0.Rotation
+			end
+		end
+	end
 	local grip = Instance.new("Motor6D")
 	grip.Name = "Musket Grip"
 	-- In the right hand (R15) or at the end of the right arm (R6), the musket along the arm.
@@ -362,17 +383,39 @@ local function build(): Rig
 	musket.Parent = model
 	table.insert(parts, musket)
 	-- A fixed bayonet past the muzzle.
-	local bayonet = newPart("Bayonet", Vector3.new(0.08, 0.08, 1.5))
+	local bayonet = newPart("Bayonet", Vector3.new(0.08, 0.08, 1.5 * mscale))
 	bayonet.Color = Color3.fromRGB(190, 194, 200)
 	bayonet.Material = Enum.Material.Metal
 	local fix = Instance.new("Weld")
 	fix.Part0, fix.Part1 = musket, bayonet
 	-- On the end of the barrel: from the asset's muzzle point, else the stick's end.
-	local at = if muzzle then muzzle + Vector3.new(0, -0.06, -0.7) else Vector3.new(0, 0.12, muzzleZ - 0.7)
+	local at = if muzzle
+		then muzzle + Vector3.new(0, -0.06, -0.7 * mscale)
+		else Vector3.new(0, 0.12, muzzleZ - 0.7 * mscale)
 	fix.C0 = CFrame.new(at)
 	fix.Parent = bayonet
 	bayonet.Parent = model
 	table.insert(parts, bayonet)
+	if r15 then
+		-- The ramrod (shown only while a clip has it out) and a paper cartridge in the right hand.
+		local rod = newPart("Ramrod", Vector3.new(0.05, 0.05, KeyClips.ROD_LENGTH))
+		rod.Color = Color3.fromRGB(150, 154, 160)
+		rod.Material = Enum.Material.Metal
+		rod.Transparency = 1
+		local rodWeld = Instance.new("Weld")
+		rodWeld.Name = "RamrodWeld"
+		rodWeld.Part0, rodWeld.Part1 = musket, rod
+		rodWeld.Parent = rod
+		rod.Parent = model
+		local cart = newPart("Cartridge", Vector3.new(0.14, 0.14, 0.38))
+		cart.Color = Color3.fromRGB(236, 228, 206)
+		cart.Transparency = 1
+		local cartWeld = Instance.new("Weld")
+		cartWeld.Part0, cartWeld.Part1 = hand, cart
+		cartWeld.C0 = CFrame.new(0, -0.2, -0.1)
+		cartWeld.Parent = cart
+		cart.Parent = model
+	end
 
 	local humanoid = model:FindFirstChildOfClass("Humanoid") or Instance.new("Humanoid")
 	humanoid.RigType = if r15 then Enum.HumanoidRigType.R15 else Enum.HumanoidRigType.R6
@@ -485,6 +528,36 @@ end
 	own Animator example does), so the shouldered, aimed or firing musket wins over the walk's arm
 	swing while the legs keep the walk. Angles are the Poses ones: rs and -ls swing the arms forward.
 ]]
+--[[
+	Round 3 (KeyClips): poses a man from a clip at u (0..1): every joint's Transform from the clip,
+	the ramrod where the clip holds it (hidden when stowed) and the cartridge when it shows.
+	Callers stop his walk tracks first (gait "") so the Animator doesn't write over it.
+]]
+local clipJoints: { CFrame } = {}
+function SoldierFactory.applyClip(rig: Rig, name: string, u: number)
+	local rod, cart = KeyClips.sample(name, u, clipJoints)
+	for j, jointName in KeyClips.JOINTS do
+		local motor = rig.model:FindFirstChild(jointName, true)
+		if motor and motor:IsA("Motor6D") then
+			motor.Transform = clipJoints[j]
+		end
+	end
+	local rodPart = rig.model:FindFirstChild("Ramrod") :: BasePart?
+	if rodPart then
+		local weld = rodPart:FindFirstChild("RamrodWeld") :: Weld?
+		if rod and weld then
+			weld.C0 = CFrame.lookAt(rod.centre, rod.centre + rod.axis)
+			rodPart.Transparency = 0
+		else
+			rodPart.Transparency = 1
+		end
+	end
+	local cartPart = rig.model:FindFirstChild("Cartridge") :: BasePart?
+	if cartPart then
+		cartPart.Transparency = if cart then 0 else 1
+	end
+end
+
 local posed: { Rig } = {}
 function SoldierFactory.pose(rig: Rig, rs: number, ls: number, m: number, busy: boolean)
 	if rig.arms == nil then
