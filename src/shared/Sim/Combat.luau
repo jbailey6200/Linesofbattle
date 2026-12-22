@@ -32,6 +32,7 @@ export type Modifiers = {
 	cover: number?, -- 7B.4, 1 = none
 	defense: number?, -- any other defensive multiplier (smoke, defilade, disorder 1/0.7)
 	offense: number?, -- any other offensive multiplier (skills, fire by command)
+	longShot: boolean?, -- fire now: men fire out to the weapon's max range, not its effective range
 }
 
 export type VolleyResult = {
@@ -108,9 +109,9 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	local band = Arcs.band(target, shooter.x, shooter.z, balance)
 	local base = Combat.baseHit(range, weapon.maxRange, balance)
 	local result: VolleyResult = { hits = 0, victims = {}, shooters = 0, p = 0, band = band, range = range }
-	if base <= 0 then
-		return result
-	end
+	-- Range by man (Dec 22): each man fires only at a mark within range of him, and his ball's
+	-- chance goes by his own distance; the rest hold their shot.
+	local manRange = if m.longShot then weapon.maxRange else weapon.effectiveRange
 
 	-- Accuracy (aim, experience, Shaken) is in the ball's spread (Ballistics), not here.
 	local offense = m.offense or 1
@@ -119,6 +120,13 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	local taken = balance.volley.formationTaken[takenKey] or 1
 	local defense = taken * (m.cover or 1) * (m.defense or 1)
 	local strike = math.clamp(base * ball.strike * offense * defense, 0, ball.strikeMax)
+	local function strikeAt(d: number): number
+		return math.clamp(
+			Combat.baseHit(d, weapon.maxRange, balance) * ball.strike * offense * defense,
+			0,
+			ball.strikeMax
+		)
+	end
 
 	local slots = Arcs.firingSlots(shooter, balance)
 	local fireFacing = shooter.facing
@@ -176,7 +184,6 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 		local w = weights[slot]
 		local from = shooters[slot]
 		if w > 0 and from then
-			result.shooters += 1
 			-- His mark: the enemy most nearly straight ahead of him (nearest on a tie).
 			local mark: Man? = nil
 			local bestScore = math.huge
@@ -184,14 +191,18 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 				if e.down then
 					continue -- nobody aims at a man already down
 				end
+				local ed = RegimentSim.distance(from.x, from.z, e.x, e.z)
+				if ed > manRange then
+					continue -- only men within his range (range by man)
+				end
 				local off = math.abs(RegimentSim.angleDiff(RegimentSim.headingTo(from.x, from.z, e.x, e.z), fireFacing))
-				local score = off + RegimentSim.distance(from.x, from.z, e.x, e.z) * 1e-4
+				local score = off + ed * 1e-4
 				if score < bestScore then
 					mark, bestScore = e, score
 				end
 			end
 			if mark == nil then
-				break -- every man in the target is down
+				continue -- nobody left within his range: he holds his shot
 			end
 			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the mark
 			-- would pass within LANE studs of a friend ahead of him, he takes the next best mark whose
@@ -214,6 +225,12 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 				end
 			end
 			local aimAt = mark :: Man
+			local markRange = RegimentSim.distance(from.x, from.z, aimAt.x, aimAt.z)
+			if markRange > manRange then
+				continue -- out of his range: he holds his shot
+			end
+			result.shooters += 1
+			local manStrike = strikeAt(markRange)
 			local heading = RegimentSim.headingTo(from.x, from.z, aimAt.x, aimAt.z)
 				+ (rng:next() + rng:next() - 1) * errRad
 			local dx, dz = RegimentSim.forward(heading)
@@ -234,7 +251,7 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 			table.sort(along, function(a: Hit, b: Hit): boolean
 				return a.t < b.t
 			end)
-			local chance = if w >= 1 then strike else strike * balance.arcs.obliqueAim
+			local chance = if w >= 1 then manStrike else manStrike * balance.arcs.obliqueAim
 			local struck = 0
 			for _, h in along do
 				if rng:next() < chance then

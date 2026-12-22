@@ -36,7 +36,43 @@ Targeting.sight = Visibility.sight
 Targeting.ground = Visibility.ground
 Targeting.partialShare = Visibility.partialShare
 
--- Nearest visible enemy within maxRange of r whose center passes `accept` (nil: any angle).
+-- Range by man (Dec 22): how far r's front is from e's nearest men, as the distance from r's front
+-- line (its width) to e's footprint. Two lines 80 studs apart read 80; a regiment whose end is 80
+-- studs away reads 80 though its middle is further.
+function Targeting.reach(r: Regiment, e: Regiment): number
+	local box = Visibility.footprint(e)
+	local own = Visibility.footprint(r)
+	local rx, rz = RegimentSim.right(r.facing)
+	local ax, az = r.x - rx * own.halfWidth, r.z - rz * own.halfWidth
+	local bx, bz = r.x + rx * own.halfWidth, r.z + rz * own.halfWidth
+	-- e's box axes.
+	local erx, erz = RegimentSim.right(box.facing)
+	local efx, efz = RegimentSim.forward(box.facing)
+	local function toBox(px: number, pz: number): number
+		local dx, dz = px - box.cx, pz - box.cz
+		local u = math.max(math.abs(dx * erx + dz * erz) - box.halfWidth, 0)
+		local v = math.max(math.abs(dx * efx + dz * efz) - box.halfDepth, 0)
+		return math.sqrt(u * u + v * v)
+	end
+	local sx, sz = bx - ax, bz - az
+	local len2 = math.max(sx * sx + sz * sz, 1e-9)
+	local function toSegment(px: number, pz: number): number
+		local t = math.clamp(((px - ax) * sx + (pz - az) * sz) / len2, 0, 1)
+		return RegimentSim.distance(px, pz, ax + sx * t, az + sz * t)
+	end
+	local best = math.min(toBox(ax, az), toBox(bx, bz), toBox(r.x, r.z))
+	for _, cu in { -1, 1 } do
+		for _, cv in { -1, 1 } do
+			local cx = box.cx + erx * box.halfWidth * cu + efx * box.halfDepth * cv
+			local cz = box.cz + erz * box.halfWidth * cu + efz * box.halfDepth * cv
+			best = math.min(best, toSegment(cx, cz))
+		end
+	end
+	return best
+end
+
+-- Nearest visible enemy within maxRange of r (range by man) whose center passes `accept` (nil: any
+-- angle).
 function Targeting.nearest(
 	state: BattleState,
 	r: Regiment,
@@ -48,7 +84,7 @@ function Targeting.nearest(
 	for _, e in state.regiments do
 		if e.side ~= r.side and Targeting.canBeTargeted(e) then
 			local cx, cz = RegimentSim.center(e)
-			local d = RegimentSim.distance(r.x, r.z, cx, cz)
+			local d = Targeting.reach(r, e)
 			if d <= maxRange and d < bestDist and (accept == nil or accept(cx, cz)) then
 				if Targeting.sight(state, r, e) ~= "blocked" then
 					best, bestDist = e, d
@@ -81,8 +117,7 @@ local function reachable(state: BattleState, r: Regiment, e: Regiment?, maxRange
 	then
 		return false
 	end
-	local cx, cz = RegimentSim.center(e)
-	return RegimentSim.distance(r.x, r.z, cx, cz) <= maxRange and Targeting.sight(state, r, e) ~= "blocked"
+	return Targeting.reach(r, e) <= maxRange and Targeting.sight(state, r, e) ~= "blocked"
 end
 
 -- How many of r's front files could fire on e (the tie-break in 7B.2).

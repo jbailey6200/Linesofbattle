@@ -115,9 +115,10 @@ return function(t: TestKit.Kit)
 			t.it("hits harder from the flank by itself: balls rake down the line", function()
 				local rng = Rng.new(9)
 				local target = Fixtures.regiment(2, 2, 0, 0, 0)
-				-- Shooters 150 studs from the target's centre: one off its right flank, one in front.
-				local flank = Fixtures.regiment(1, 1, 150, -2, -math.pi / 2)
-				local front = Fixtures.regiment(3, 1, 0, 150, math.pi)
+				-- Shooters 140 studs from the target's centre: one off its right flank, one in front
+				-- (inside the 150-stud effective range of each man: range by man, Dec 22).
+				local flank = Fixtures.regiment(1, 1, 140, -2, -math.pi / 2)
+				local front = Fixtures.regiment(3, 1, 0, 140, math.pi)
 				local fh, fs, sh, ss = 0, 0, 0, 0
 				local band, bandS
 				for _ = 1, 500 do

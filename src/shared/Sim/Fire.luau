@@ -91,6 +91,7 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 		cover = cover,
 		defense = partial * smoke * Disorder.taken(target, state.time, balance),
 		offense = hill * (if close then balance.command.closeAim else 1) * Disorder.fire(r, state.time, balance),
+		longShot = r.fireNow == true,
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
@@ -183,8 +184,8 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 					table.insert(landing, volley(state, r, target, true, hooks))
 				end
 			elseif target and r.reload <= 0 and not r.holdFire and not r.marching then
-				local cx, cz = RegimentSim.center(target)
-				if RegimentSim.distance(r.x, r.z, cx, cz) <= weapon.effectiveRange or r.fireNow then
+				-- Range by man: enemy men within effective range of its men (Targeting.reach).
+				if Targeting.reach(r, target) <= weapon.effectiveRange or r.fireNow then
 					table.insert(landing, volley(state, r, target, false, hooks))
 				end
 			end

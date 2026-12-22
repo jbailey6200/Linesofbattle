@@ -295,7 +295,11 @@ end
 
 -- True when a line at `at` facing (fx, fz) would have an enemy within musket range behind its
 -- front (more than 90 degrees off its facing).
-local MUSKET_RANGE = 200 -- Balance musket.maxRange; the arrow is only a warning
+-- The musket's effective range (the server's number): men fire at enemy men within it of them.
+local function fireRange(): number
+	local r = Workspace:GetAttribute("FireRange")
+	return if type(r) == "number" then r else 150
+end
 local WARN_ARROW = Color3.fromRGB(230, 70, 60)
 local function backToEnemy(at: InputMachine.Ground, fx: number, fz: number): boolean
 	local info = battleInfo()
@@ -308,7 +312,9 @@ local function backToEnemy(at: InputMachine.Ground, fx: number, fz: number): boo
 		if e and e.side ~= entry.side and pose.strength > 0 then
 			local dx, dz = pose.x + info.originX - at.x, pose.z + info.originZ - at.z
 			local d = math.sqrt(dx * dx + dz * dz)
-			if d < MUSKET_RANGE and d > 1e-3 and (dx * fx + dz * fz) / d < 0 then
+			-- Range by man: his nearest men within musket range of the new spot.
+			local near = controllers.SoldierRenderer.gapTo(id, at.x, at.z) < fireRange()
+			if near and d > 1e-3 and (dx * fx + dz * fz) / d < 0 then
 				return true
 			end
 		end
@@ -564,33 +570,6 @@ local function run(intents: { InputMachine.Intent })
 	barKey = ""
 end
 
--- The nearest living enemy's distance from the own regiment (from the drawn poses).
-local function nearestEnemy(): (number?, number)
-	local info = battleInfo()
-	local own = ownPose()
-	if info == nil or own == nil then
-		return nil, math.huge
-	end
-	local mySide = nil
-	local entry = rosterEntry(ownId())
-	if entry then
-		mySide = entry.side
-	end
-	local best, bestD = nil, math.huge
-	for id, pose in controllers.SnapshotController.poses() do
-		local e = rosterEntry(id)
-		if e and e.side ~= mySide and pose.strength > 0 then
-			local d = math.sqrt((pose.x - own.x) ^ 2 + (pose.z - own.z) ^ 2)
-			if d < bestD then
-				best, bestD = id, d
-			end
-		end
-	end
-	return best, bestD
-end
-
-local FIRE_RANGE = 150 -- about where muskets stop reaching
-
 -- Charge reach and lock distance for my regiment (the server's numbers, from workspace attributes).
 local function chargeDistances(): (number, number)
 	local entry = rosterEntry(ownId())
@@ -669,8 +648,8 @@ local function press(id: string, arg: any?)
 		if (pose.reloadPhase or 255) < 255 then
 			hint((Strings.Belt :: any).Reloading, 1.5)
 		else
-			local _, d = nearestEnemy()
-			if d > FIRE_RANGE then
+			local _, d = nearestByGap()
+			if d > fireRange() then
 				hint((Strings.Belt :: any).TooFar, 1.5)
 			elseif pose.targetId == 0 then
 				hint((Strings.Belt :: any).NoEnemy, 1.5)

@@ -67,6 +67,8 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	workspace:SetAttribute("ChargeLockFoot", charge.infantryLock)
 	workspace:SetAttribute("ChargeReachHorse", charge.cavalryRange)
 	workspace:SetAttribute("ChargeLockHorse", charge.cavalryLock)
+	-- Range by man: men fire at enemy men within this of them (the HUD's "in range" checks).
+	workspace:SetAttribute("FireRange", (Balance :: any).weapons.musket.effectiveRange)
 	Grid.setHeights(grid, HillField.height)
 	state = Battle.new({
 		seed = battleSeed,
