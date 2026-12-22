@@ -70,11 +70,10 @@ local nextBall = 1
 -- about a second; each shot has its own flash, a warm glow at the men's feet, a few sparks and a puff
 -- that joins the bank of smoke along the front, drifting sideways and thinning over several seconds.
 local SHOT_POOL = 48
-local RIPPLE = 1.0 -- seconds for a volley to run along the line
 type Shot = { part: Part, flash: ParticleEmitter, puff: ParticleEmitter, sparks: ParticleEmitter, light: PointLight }
 local shots: { Shot } = {}
 local nextShot = 1
-type Pending = { at: number, pos: Vector3, facing: number, sound: boolean }
+type Pending = { at: number, pos: Vector3, facing: number, sound: boolean, flash: boolean }
 local pending: { Pending } = {}
 
 local folder: Folder? = nil
@@ -261,8 +260,15 @@ local function fireShot(pos: Vector3, facing: number)
 	end)
 end
 
+-- One man's musket going off (called by RegimentView at his moment in the rolling volley).
+function VfxController.shot(pos: Vector3, facing: number)
+	if #shots > 0 then
+		fireShot(pos, facing)
+	end
+end
+
 -- A volley from a line whose front center is (x, z), facing `facing`, `width` studs wide.
-function VfxController.volley(x: number, z: number, facing: number, width: number, files: number)
+function VfxController.volley(x: number, z: number, facing: number, width: number, _files: number)
 	if burst == nil then
 		return
 	end
@@ -270,30 +276,21 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	local rx, rz = math.cos(facing), -math.sin(facing)
 	local y0 = HillField.height(x, z)
 	local front = CFrame.lookAt(Vector3.new(x, y0 + 3.5, z), Vector3.new(x + fx, y0 + 3.5, z + fz))
-	-- The ripple: fire starts at two or three men and runs outward along the line in about a second.
+	-- The shots themselves come from each man as he fires (RegimentView -> VfxController.shot); here
+	-- only a few layered cracks spread over the ripple's second.
 	local half = math.max(width, 2) / 2
-	local starts = { (math.random() - 0.5) * width, (math.random() - 0.5) * width }
-	if width > 40 then
-		table.insert(starts, (math.random() - 0.5) * width)
+	for n = 1, 4 do
+		local off = (math.random() - 0.5) * 2 * half
+		local px, pz = x + rx * off, z + rz * off
+		local pos = Vector3.new(px, HillField.height(px, pz) + 4, pz)
+		table.insert(pending, {
+			at = clock + (n - 1) * 0.22 + math.random() * 0.1,
+			pos = pos,
+			facing = facing,
+			sound = true,
+			flash = false,
+		})
 	end
-	local count = math.clamp(math.ceil(files * 0.8), 1, 36)
-	local soundsLeft = 4
-	for n = 1, count do
-		local off = -half + (n - 0.5) * (width / count) + (math.random() - 0.5) * 1.2
-		local nearest = math.huge
-		for _, s in starts do
-			nearest = math.min(nearest, math.abs(off - s))
-		end
-		local delay = nearest / half * RIPPLE * 0.7 + math.random() * 0.25
-		local px, pz = x + rx * off + fx * 1.2, z + rz * off + fz * 1.2
-		local pos = Vector3.new(px, HillField.height(px, pz) + 4.2, pz)
-		local sound = soundsLeft > 0 and (n % math.max(1, count // 4) == 0)
-		if sound then
-			soundsLeft -= 1
-		end
-		table.insert(pending, { at = clock + delay, pos = pos, facing = facing, sound = sound })
-	end
-
 	-- The sim's cloud: 15 ahead, line-wide, 20 deep, for its full life.
 	local cloud = clouds[nextCloud]
 	nextCloud = nextCloud % MAX_CLOUDS + 1
@@ -392,7 +389,9 @@ function VfxController.update(dt: number)
 	while i <= #pending do
 		local p = pending[i]
 		if clock >= p.at then
-			fireShot(p.pos, p.facing)
+			if p.flash then
+				fireShot(p.pos, p.facing)
+			end
 			if p.sound then
 				play(VOLLEY_SOUNDS, p.pos)
 			end

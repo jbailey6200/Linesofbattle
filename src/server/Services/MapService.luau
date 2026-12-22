@@ -20,6 +20,7 @@ local MapService = {}
 local RES = 4
 local Y_MIN, Y_MAX = -12, 24 -- terrain cells from here to here (heights stay inside)
 local CHUNK = 64
+local SURFACE_LIFT = 2
 
 local function buildTerrain()
 	local terrain = Workspace.Terrain
@@ -44,7 +45,10 @@ local function buildTerrain()
 				end
 				for k = 1, nz do
 					local z = -HillField.HALF + (ck + k - 0.5) * RES
-					local h = HillField.height(x, z)
+					-- Smooth terrain draws its surface 2 studs above the written fill (measured with
+					-- raycasts), so write 2 lower: the surface then sits on HillField.height, where the
+					-- soldiers, preview, smoke and officer are placed.
+					local h = HillField.height(x, z) - SURFACE_LIFT
 					local top = if HillField.dirt(x, z) > 0.5 then Enum.Material.Ground else Enum.Material.Grass
 					for j = 1, ny do
 						local bottom = Y_MIN + (j - 1) * RES
@@ -130,9 +134,31 @@ local function setLighting()
 	clouds.Parent = Workspace.Terrain
 end
 
+-- One genuine Roblox R6 character (default HumanoidDescription) that clients copy for every soldier
+-- (SoldierFactory): scripts and accessories stripped, placed in ReplicatedStorage.
+local function buildSoldierTemplate()
+	local ok, model = pcall(function()
+		return game:GetService("Players")
+			:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	end)
+	if not ok or model == nil then
+		warn(`[MapService] no soldier template: {model}`)
+		return
+	end
+	local rig = model :: Model
+	for _, d in rig:GetDescendants() do
+		if d:IsA("LuaSourceContainer") or d:IsA("Accessory") then
+			d:Destroy()
+		end
+	end
+	rig.Name = "SoldierTemplate"
+	rig.Parent = ReplicatedStorage
+end
+
 function MapService.init(_services: { [string]: any }) end
 
 function MapService.start()
+	task.spawn(buildSoldierTemplate)
 	setLighting()
 	buildTrees()
 	task.spawn(function()

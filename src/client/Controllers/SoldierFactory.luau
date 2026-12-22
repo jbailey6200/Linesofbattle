@@ -135,7 +135,54 @@ local function asset(folder: string, name: string): Model?
 	return if m and m:IsA("Model") then m else nil
 end
 
-local function build(): Rig
+-- The body: a copy of the genuine Roblox R6 character the server builds once from a default
+-- HumanoidDescription (ReplicatedStorage.SoldierTemplate, MapService), or, if it isn't there, the
+-- same standard R6 assembled here (same parts, sizes, joints and head).
+local function body(): (Model, { [string]: BasePart }, { Motor6D })
+	local template = ReplicatedStorage:FindFirstChild("SoldierTemplate")
+	if template and template:IsA("Model") then
+		local model = template:Clone()
+		model.Name = "Soldier"
+		local byName: { [string]: BasePart } = {}
+		for _, d in model:GetChildren() do
+			if d:IsA("BasePart") then
+				d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
+				d.Anchored = false
+				byName[d.Name] = d
+			elseif not d:IsA("Humanoid") and not d:IsA("Shirt") and not d:IsA("Pants") then
+				d:Destroy() -- scripts, accessories, body colours (we colour per man)
+			end
+		end
+		local root = byName.HumanoidRootPart
+		local head: BasePart? = byName.Head
+		if root and byName.Torso and head then
+			root.Anchored = true
+			root.Transparency = 1
+			local found: { [string]: Motor6D } = {}
+			for _, d in model:GetDescendants() do
+				if d:IsA("Motor6D") then
+					found[d.Name] = d
+				end
+			end
+			local joints: { Motor6D } = {}
+			for _, name in { "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" } do
+				local j = found[name]
+				if j then
+					table.insert(joints, j)
+				end
+			end
+			if #joints == 4 then
+				if head:FindFirstChildOfClass("Decal") == nil then
+					local face = Instance.new("Decal")
+					face.Name = "face"
+					face.Texture = "rbxasset://textures/face.png"
+					face.Parent = head
+				end
+				return model, byName, joints
+			end
+		end
+		model:Destroy()
+	end
 	local model = Instance.new("Model")
 	model.Name = "Soldier"
 	local byName: { [string]: BasePart } = {
@@ -159,10 +206,8 @@ local function build(): Rig
 	face.Face = Enum.NormalId.Front
 	face.Texture = "rbxasset://textures/face.png" -- the classic Roblox face
 	face.Parent = byName.Head
-	local parts: { BasePart } = {}
 	for _, p in byName do
 		p.Parent = model
-		table.insert(parts, p)
 	end
 	local joints: { Motor6D } = {}
 	for _, spec in JOINTS do
@@ -175,19 +220,31 @@ local function build(): Rig
 			table.insert(joints, m)
 		end
 	end
+	return model, byName, joints
+end
+
+local function build(): Rig
+	local model, byName, joints = body()
+	local root = byName.HumanoidRootPart
+	local parts: { BasePart } = {}
+	for _, p in byName do
+		table.insert(parts, p)
+	end
 	-- The musket: the asset intake's flintlock (wpn_musket_early, its stock and barrel meshes only, 2
 	-- parts a man), or a plain stick if the asset is missing. Either way its muzzle is the -Z end and
 	-- it hangs on its own joint at the right hand (posed with the arms, 8.3): at Transform = identity
 	-- it is shouldered, muzzle up, along a hanging arm.
 	local source = asset("Weapons", "wpn_musket_early")
-	local body = source and source:FindFirstChild("Body") :: BasePart?
+	local stock = source and source:FindFirstChild("Body") :: BasePart?
 	local metal = source and source:FindFirstChild("Metal") :: BasePart?
-	local gripAt = body and body:FindFirstChild("RightGripAttachment") :: Attachment?
+	local gripAt = stock and stock:FindFirstChild("RightGripAttachment") :: Attachment?
+	local tip = source and source:FindFirstChild("g") :: BasePart? -- the small part at the muzzle
 	local musket: BasePart
+	local muzzle: Vector3? = nil -- the muzzle point in the stock's space, when the asset gives it
 	local muzzleZ: number
 	local gripC1: CFrame
-	if body and gripAt then
-		musket = body:Clone()
+	if stock and gripAt then
+		musket = stock:Clone()
 		for _, c in musket:GetChildren() do
 			c:Destroy()
 		end
@@ -195,7 +252,10 @@ local function build(): Rig
 		musket.Anchored = false
 		musket.CanCollide, musket.CanTouch, musket.CanQuery, musket.Massless = false, false, false, true
 		gripC1 = gripAt.CFrame
-		muzzleZ = -body.Size.Z / 2
+		muzzleZ = -stock.Size.Z / 2
+		if tip then
+			muzzle = stock.CFrame:ToObjectSpace(tip.CFrame).Position
+		end
 		if metal then
 			local m = metal:Clone()
 			for _, c in m:GetChildren() do
@@ -206,11 +266,11 @@ local function build(): Rig
 			m.CanCollide, m.CanTouch, m.CanQuery, m.Massless = false, false, false, true
 			local hold = Instance.new("Weld")
 			hold.Part0, hold.Part1 = musket, m
-			hold.C0 = body.CFrame:ToObjectSpace(metal.CFrame)
+			hold.C0 = stock.CFrame:ToObjectSpace(metal.CFrame)
 			hold.Parent = m
 			m.Parent = model
 			table.insert(parts, m)
-			muzzleZ = math.min(muzzleZ, (body.CFrame:ToObjectSpace(metal.CFrame)).Position.Z - metal.Size.Z / 2)
+			muzzleZ = math.min(muzzleZ, (stock.CFrame:ToObjectSpace(metal.CFrame)).Position.Z - metal.Size.Z / 2)
 		end
 	else
 		musket = newPart("Musket", Vector3.new(0.2, 0.2, 4.5))
@@ -233,12 +293,14 @@ local function build(): Rig
 	bayonet.Material = Enum.Material.Metal
 	local fix = Instance.new("Weld")
 	fix.Part0, fix.Part1 = musket, bayonet
-	fix.C0 = CFrame.new(0, 0.12, muzzleZ - 0.7)
+	-- On the end of the barrel: from the asset's muzzle point, else the stick's end.
+	local at = if muzzle then muzzle + Vector3.new(0, -0.06, -0.7) else Vector3.new(0, 0.12, muzzleZ - 0.7)
+	fix.C0 = CFrame.new(at)
 	fix.Parent = bayonet
 	bayonet.Parent = model
 	table.insert(parts, bayonet)
 
-	local humanoid = Instance.new("Humanoid")
+	local humanoid = model:FindFirstChildOfClass("Humanoid") or Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R6
 	humanoid.EvaluateStateMachine = false
 	humanoid.RequiresNeck = false
@@ -251,8 +313,12 @@ local function build(): Rig
 		end
 	end
 	humanoid.Parent = model
-	Instance.new("Shirt").Parent = model
-	Instance.new("Pants").Parent = model
+	if model:FindFirstChildOfClass("Shirt") == nil then
+		Instance.new("Shirt").Parent = model
+	end
+	if model:FindFirstChildOfClass("Pants") == nil then
+		Instance.new("Pants").Parent = model
+	end
 	model.PrimaryPart = root
 	return { model = model, root = root, parts = parts, joints = joints, flagJoints = {} }
 end
@@ -343,7 +409,8 @@ function SoldierFactory.attachDetail(rig: Rig, look: Look, hatName: string, coat
 			for _, part in h:GetChildren() do
 				part.Parent = holder
 			end
-			weld(head, handle, CFrame.new(0, 0.85, 0), att.CFrame) -- sits above the brow: the face shows
+			-- Sits high and a little back on the head, so the eyes and moustache show under the peak.
+			weld(head, handle, CFrame.new(0, 1.12, 0.08) * CFrame.Angles(math.rad(-9), 0, 0), att.CFrame)
 		end
 		h:Destroy()
 	end
@@ -391,8 +458,8 @@ local MOUSTACHES: { Style } = {
 			{ size = Vector3.new(0.12, 0.5, 0.3), at = Vector3.new(-0.58, 0.05, -0.3) },
 		},
 	},
-	{ pieces = {} }, -- clean-shaven
 	{ pieces = {}, mesh = MESH_LARGE },
+	{ pieces = {}, mesh = MESH_FANCY },
 }
 
 local function attachMoustache(rig: Rig, slot: number)
@@ -403,6 +470,32 @@ local function attachMoustache(rig: Rig, slot: number)
 	end
 	local style = MOUSTACHES[(slot * 5 + 3) % #MOUSTACHES + 1]
 	local hair = HAIR[(slot * 7 + 2) % #HAIR + 1]
+	-- A steady soldier's face instead of the classic grin: two eyes, level brows, and a straight
+	-- mouth on the clean-shaven.
+	local smile = head:FindFirstChild("face")
+	if smile then
+		smile:Destroy()
+	end
+	local ink = Color3.fromRGB(28, 24, 22)
+	for _, side in { -1, 1 } do
+		local eye = newPart("Eye", Vector3.new(0.13, 0.17, 0.05))
+		eye.Color = ink
+		eye.CastShadow = false
+		eye.Parent = holder
+		weld(head, eye, CFrame.new(side * 0.24, 0.08, -0.6), CFrame.identity)
+		local brow = newPart("Brow", Vector3.new(0.26, 0.06, 0.05))
+		brow.Color = hair
+		brow.CastShadow = false
+		brow.Parent = holder
+		weld(head, brow, CFrame.new(side * 0.24, 0.24, -0.6) * CFrame.Angles(0, 0, side * math.rad(8)), CFrame.identity)
+	end
+	if #style.pieces == 0 and style.mesh == nil then
+		local mouth = newPart("Mouth", Vector3.new(0.34, 0.05, 0.05))
+		mouth.Color = ink
+		mouth.CastShadow = false
+		mouth.Parent = holder
+		weld(head, mouth, CFrame.new(0, -0.22, -0.6), CFrame.identity)
+	end
 	for _, piece in style.pieces do
 		local p = newPart("Moustache", piece.size)
 		p.Color = hair
@@ -423,6 +516,33 @@ local function attachMoustache(rig: Rig, slot: number)
 		mesh.Parent = p
 		p.Parent = holder
 		weld(head, p, CFrame.new(-m.attach), CFrame.identity)
+	end
+end
+
+-- Skin-coloured hands at the cuffs and dark shoes under the trousers (R6 limbs are one colour).
+local SHOES = Color3.fromRGB(34, 28, 24)
+local function attachHandsAndShoes(rig: Rig, skin: Color3)
+	local holder = rig.model:FindFirstChild("Detail")
+	if holder == nil then
+		return
+	end
+	for _, name in { "Right Arm", "Left Arm" } do
+		local arm = rig.model:FindFirstChild(name) :: BasePart?
+		if arm then
+			local hand = newPart("Hand", Vector3.new(1.04, 0.36, 1.04))
+			hand.Color = skin
+			hand.Parent = holder
+			weld(arm, hand, CFrame.new(0, -0.84, 0), CFrame.identity)
+		end
+	end
+	for _, name in { "Right Leg", "Left Leg" } do
+		local leg = rig.model:FindFirstChild(name) :: BasePart?
+		if leg then
+			local shoe = newPart("Shoe", Vector3.new(1.04, 0.3, 1.16))
+			shoe.Color = SHOES
+			shoe.Parent = holder
+			weld(leg, shoe, CFrame.new(0, -0.86, -0.06), CFrame.identity)
+		end
 	end
 end
 
@@ -490,11 +610,14 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		table.clear(rig.flagJoints)
 	end
 	attachMoustache(rig, slot)
+	attachHandsAndShoes(rig, skin)
 	rig.model:ScaleTo(SoldierFactory.SCALE)
 end
 
 -- Grows the pool to `count` rigs, 100 per frame (yields). Rigs wait in a hidden folder.
 function SoldierFactory.warm(count: number)
+	-- Give the server a moment to publish the R6 template before the first rigs are built.
+	ReplicatedStorage:WaitForChild("SoldierTemplate", 5)
 	if storage == nil then
 		local f = Instance.new("Folder")
 		f.Name = "SoldierPool"

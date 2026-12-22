@@ -43,6 +43,9 @@ export type View = {
 	formation: string,
 	nextUpdate: number,
 	drawn: { CFrame? }, -- where each man was last drawn (each follows his spot at his own pace)
+	volleyAt: number, -- the volley the shots below belong to
+	starts: { number }, -- where along the front (-1..1) this volley's fire began
+	shot: { boolean }, -- which men have fired in it
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
 }
@@ -54,7 +57,7 @@ local function quirk(slot: number): (number, number, number)
 	local u = a - math.floor(a)
 	local b = math.sin(slot * 78.233) * 12345.678
 	local v = b - math.floor(b)
-	return 2.6 + u * 2.4, (v - 0.5) * math.rad(7), (u - 0.5) * 0.3
+	return 2.6 + u * 2.4, (v - 0.5) * math.rad(3), (u - 0.5) * 0.3
 end
 
 function RegimentView.new(id: number, side: number, slots: number): View
@@ -87,6 +90,9 @@ function RegimentView.new(id: number, side: number, slots: number): View
 		formation = "Line",
 		nextUpdate = 0,
 		drawn = {},
+		volleyAt = -math.huge,
+		starts = {},
+		shot = {},
 		dieAt = {},
 		lastNow = 0,
 	}
@@ -142,9 +148,30 @@ function RegimentView.update(
 	poseTime: number?, -- the pose's own clock (the reload runs from the volley); default `now`
 	nearLeft: number,
 	parts: { BasePart },
-	cframes: { CFrame }
+	cframes: { CFrame },
+	firedAt: number?, -- client clock of the regiment's last volley
+	onShot: ((Vector3, number) -> ())? -- one man's musket going off (flash, glow, smoke)
 ): (number, number)
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
+	-- The rolling volley (Jeremy Dec 21): fire starts at two or three men and runs along the line in
+	-- about a second; each man levels his musket, fires at his own moment, then reloads.
+	local volleyAt = firedAt or -math.huge
+	if volleyAt ~= view.volleyAt then
+		view.volleyAt = volleyAt
+		table.clear(view.shot)
+		table.clear(view.starts)
+		for _ = 1, 2 + math.random(0, 1) do
+			table.insert(view.starts, (math.random() - 0.5) * 2)
+		end
+	end
+	local halfWidth = 1
+	for s = 1, view.slots do
+		local p = view.to[s]
+		if p then
+			halfWidth = math.max(halfWidth, math.abs(p.X))
+		end
+	end
+	local since = now - volleyAt
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	local dt = math.clamp(now - view.lastNow, 0, 0.5)
 	view.lastNow = now
@@ -177,9 +204,33 @@ function RegimentView.update(
 				-- The flag waves: each segment swings a little after the one before it.
 				hinge.Transform = CFrame.Angles(0, math.sin(now * 2.3 - k * 0.9 + i) * (0.18 + 0.1 * k), 0)
 			end
+			local manPose, manTime = pose, poseTime or now
+			if since < 2.5 then
+				local u = (follow - 2.6) / 2.4
+				local nearest = math.huge
+				for _, s in view.starts do
+					nearest = math.min(nearest, math.abs(local2.X / halfWidth - s))
+				end
+				local delay = nearest * 0.6 + u * 0.25
+				if since < delay then
+					manPose, manTime = "present", now -- levelled, waiting for his moment
+				else
+					if not view.shot[i] then
+						view.shot[i] = true
+						if onShot then
+							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, facing)
+						end
+					end
+					if since - delay < 0.6 then
+						manPose, manTime = "fire", since - delay
+					elseif pose == "reload" then
+						manTime = (poseTime or now) - delay
+					end
+				end
+			end
 			if pose ~= nil and nearLeft > 0 then
 				nearLeft -= 1
-				local a = Poses.sample(pose, poseTime or now, i, span)
+				local a = Poses.sample(manPose or pose, manTime, i, span)
 				rig.joints[1].Transform = CFrame.Angles(0, 0, a.rs)
 				rig.joints[2].Transform = CFrame.Angles(0, 0, a.ls)
 				rig.joints[3].Transform = CFrame.Angles(0, 0, a.rh)

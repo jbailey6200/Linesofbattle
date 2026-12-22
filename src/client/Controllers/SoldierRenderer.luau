@@ -21,6 +21,7 @@ local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 
 local SoldierRenderer = {}
+local controllers: { [string]: any } = {}
 
 local NEAR, MID = 120, 1400 -- one regiment a side in this scene: no far blocks within sight
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
@@ -245,7 +246,9 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					poseTime,
 					nearLeft,
 					partsList,
-					cframeList
+					cframeList,
+					v.firedAt,
+					controllers.VfxController and controllers.VfxController.shot
 				)
 				moved += m
 			end
@@ -259,7 +262,9 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	stats.regiments = #views
 end
 
-function SoldierRenderer.init(_controllers: { [string]: any }) end
+function SoldierRenderer.init(c: { [string]: any })
+	controllers = c
+end
 
 function SoldierRenderer.start() end
 
