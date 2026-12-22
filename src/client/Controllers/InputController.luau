@@ -656,8 +656,22 @@ local function press(id: string, arg: any?)
 		return
 	end
 	if id == "Item" then
-		-- The officer's sword, pistol and spyglass: on the bar, not usable yet (Dec 22).
+		-- What the officer carries: the spyglass works; the sword and pistol don't yet (Dec 22).
 		local h = Strings.Hud :: any
+		if arg == 3 then
+			if m.positionArmed then
+				stopPlacing()
+			end
+			if not controllers.SpyglassController.toggle() then
+				hint(h.SpyglassGround, 2.5)
+			elseif
+				controllers.SpyglassController.isUp()
+				and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+			then
+				hint(h.SpyglassUp, 4)
+			end
+			return
+		end
 		hint(Strings.format(h.ItemLater, { item = ({ h.Sword, h.Pistol, h.Spyglass })[arg :: number] }), 2)
 		return
 	end
@@ -868,7 +882,7 @@ end
 
 local function onBegan(input: InputObject, processed: boolean)
 	local m = machine
-	if processed or m == nil or not isPointer(input) then
+	if processed or m == nil or not isPointer(input) or controllers.SpyglassController.isUp() then
 		return -- a touch on the thumbstick, jump or a button is not ours and is never counted
 	end
 	if input.UserInputType == Enum.UserInputType.Touch then

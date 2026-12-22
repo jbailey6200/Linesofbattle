@@ -527,7 +527,9 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				onScreen = leftOn or rightOn
 			end
 			local camera0 = controllers.CameraController
-			local near = if camera0 and camera0.isOverhead() then NEAR_EAGLE else NEAR
+			local near = if camera0 and (camera0.isOverhead() or controllers.SpyglassController.isUp())
+				then NEAR_EAGLE
+				else NEAR
 			-- Out of sight it is still moved now and then: a regiment left where it was last seen
 			-- stood there frozen when the camera came back to that spot (Dec 22, the horse).
 			local visible = onScreen or dist < near or clock >= v.nextUpdate + OFF_SCREEN_INTERVAL

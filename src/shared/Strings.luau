@@ -211,6 +211,8 @@ local Strings = {
 		Sword = "Sword",
 		Pistol = "Pistol",
 		Spyglass = "Spyglass",
+		SpyglassUp = "Mouse wheel: closer or farther. 3 to put it away.",
+		SpyglassGround = "The spyglass works on foot. Press V to come down first.",
 	},
 
 	Camp = {

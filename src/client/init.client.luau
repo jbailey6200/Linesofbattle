@@ -15,6 +15,7 @@ local BOOT_ORDER: { string } = {
 	"VfxController",
 	"LabelController",
 	"CameraController",
+	"SpyglassController",
 	"InputController",
 	"HudController",
 	"CampController",
