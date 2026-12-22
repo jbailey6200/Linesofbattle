@@ -711,7 +711,9 @@ local function updateCharge(now: number)
 		hint(if engagedSince and now - engagedSince >= 3 then belt.FallBack else belt.Locked, 0.5)
 	end
 	local segments = {}
-	if ChargeLines.visible(gap, reach, charging, locked) then
+	-- In a brawl (Dec 22) the lines go: the regiment's front no longer means anything.
+	local brawling = bit32.band(own.flags, SnapshotCodec.FLAGS.brawl) ~= 0
+	if not brawling and ChargeLines.visible(gap, reach, charging, locked) then
 		local files = math.max(1, math.ceil((own.strength or 1) / 2))
 		local width = (files - 1) * Formations.FILE_SPACING * (own.spacing or 1)
 		segments = ChargeLines.segments(own.x + info.originX, own.z + info.originZ, own.facing, width, reach, lockAt)

@@ -74,6 +74,12 @@
 			"$className": "Lighting",
 			"$properties": {
 				"Technology": { "Enum": 1 }
+			},
+			"Retro": {
+				"$className": "ColorGradingEffect",
+				"$properties": {
+					"TonemapperPreset": { "Enum": 1 }
+				}
 			}
 		}
 	}
