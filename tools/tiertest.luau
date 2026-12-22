@@ -83,20 +83,60 @@ local function rate(a: Side, b: Side, setup: ((any) -> ())?): number
 	return wins / (SEEDS * 2)
 end
 
+-- Tactics set the positions themselves, so no side swap there.
+local function rateFixed(a: Side, b: Side, setup: ((any) -> ())?): number
+	local wins = 0
+	for seed = 1, SEEDS * 2 do
+		wins += fight(a, b, seed, false, setup)
+	end
+	return wins / (SEEDS * 2)
+end
+
 local function show(name: string, r: number)
-	if ONLY == nil or string.find(name, ONLY, 1, true) then
+	if ONLY == nil or ONLY == "tactics" or string.find(name, ONLY, 1, true) then
 		print(string.format("%-46s %5.1f%%", name, r * 100))
 	end
 end
 
 print(`tiertest: 40 v 40 at 80 studs, {SEEDS} seeds x2 (sides swapped); win rate of the first named`)
-show("tier 1 v tier 1", rate({ tier = 1 }, { tier = 1 }))
-for t = 2, 5 do
-	show(`tier {t} v tier 1`, rate({ tier = t }, { tier = 1 }))
-end
-for _, stat in { "Aim", "Reload", "Discipline", "Stamina", "Bayonet" } do
-	if ONLY == "tier" then
-		break
+if ONLY ~= "tactics" then
+	show("tier 1 v tier 1", rate({ tier = 1 }, { tier = 1 }))
+	for t = 2, 5 do
+		show(`tier {t} v tier 1`, rate({ tier = t }, { tier = 1 }))
 	end
-	show(`only {stat} 5 v tier 1`, rate({ tier = 1, tiers = { [stat] = 5 } }, { tier = 1 }))
+	for _, stat in { "Aim", "Reload", "Discipline", "Stamina", "Bayonet" } do
+		if ONLY == "tier" then
+			break
+		end
+		show(`only {stat} 5 v tier 1`, rate({ tier = 1, tiers = { [stat] = 5 } }, { tier = 1 }))
+	end
+end
+
+-- Tactics (Jeremy Dec 22: tactics must still matter): maxed (tier 5) against new (tier 1) when
+-- the new regiment has an edge. Not tuned; reported.
+if ONLY == nil or ONLY == "tactics" then
+	-- (a) the new regiment fires into the maxed one's flank from 80 studs past its end
+	show(
+		"new on the maxed one's flank v maxed",
+		rateFixed({ tier = 1, x = 140, z = 0, facing = -math.pi / 2 }, { tier = 5, z = 0, facing = 0 })
+	)
+	-- (b) the new regiment fires first, at close range (40 studs), the maxed one unloaded
+	show(
+		"new fires first at 40 studs v maxed",
+		rateFixed({ tier = 1, z = 0 }, { tier = 5, z = 40 }, function(s: any)
+			for _, r in s.regiments do
+				if r.side == 2 or (r.id == 2) then
+					r.reload = 8 -- the maxed regiment has just fired
+				end
+			end
+		end)
+	)
+	-- (d) two new regiments v one maxed
+	show(
+		"two new v one maxed",
+		rateFixed(
+			{ tier = 1, x = -60, extra = { { id = 3, side = 1, strength = 40, x = 60, z = 0, facing = 0, tier = 1 } } },
+			{ tier = 5 }
+		)
+	)
 end
