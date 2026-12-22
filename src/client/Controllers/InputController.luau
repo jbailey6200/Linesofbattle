@@ -223,7 +223,8 @@ local function footprintSlots(wanted: number?, open: number?): ({ [number]: any 
 		files = pose.files
 	end
 	local spread = if name == "Square" then 1 else (open or (pose and pose.spacing) or 1)
-	local layout = Formations.layout(name, files, mask, nil, spread)
+	local horse = entry ~= nil and (entry :: any).role == "Cavalry" -- horses stand a length apart
+	local layout = Formations.layout(name, files, mask, nil, spread, if horse then Formations.CAVALRY_RANKS else nil)
 	local half = 0
 	for i = 1, slots - Formations.BEARERS do
 		local p = layout[i]

@@ -5,10 +5,9 @@
 	  that isn't holding fire gives a point-blank reaction volley (×1.3) as the charge starts. A
 	  Steady charger arriving on a Shaken target costs it another -10. A charger that turns Shaken on
 	  the way stops 20 studs short ("faltered").
-	- Cavalry: needs 30+ studs of run-up, charges at 32 for at most 4 s. On contact, instant losses of
-	  8% of the target's strength × speed/32 × angle (front 1, flank 1.5, rear 2) × the target's
-	  defence (square ×0.15, braced line ×0.7, disordered ×1.3, artillery ×1.5), then melee with the
-	  charge bonus for 3 s. A Line facing the charge at 80%+ strength and Steady braces itself.
+	- Cavalry: needs 30+ studs of run-up, charges at 32. At brawlAt studs it goes in man to man like
+	  foot (BrawlSim, Dec 22): each horseman rides a man down, on through, wheels and comes again.
+	  A Line facing the charge at 80%+ strength and Steady braces itself (less impact).
 	- Against a Square cavalry bounces: the square's volley and one melee exchange, disordered 8 s,
 	  and it pulls back 40 studs on its own.
 	- Countercharge: cavalry charged by cavalry, with 20+ studs of room and auto-countercharge on,
@@ -183,8 +182,10 @@ local function lock(state: BattleState, r: Regiment, target: Regiment, applyHits
 	charge.lockedAt = state.time
 	event(state, r, target.id, "locked")
 	-- How the charge caught it (for the impact, BrawlSim): on the march, or reloading.
-	charge.caught = if target.marching or target.move ~= nil
-		then "march"
+	-- One that is charging back at it isn't caught at all.
+	charge.caught = if target.charge ~= nil and target.charge.targetId == r.id
+		then nil
+		elseif target.marching or target.move ~= nil then "march"
 		elseif target.reload > 0 and target.role ~= "Artillery" then "reload"
 		else nil
 	-- The target stops where it is (a charge of its own at someone else is given up).
@@ -302,6 +303,7 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, speed: 
 		event(state, r, target.id, "impact")
 		return
 	end
+	-- Horse only comes this far against a square (anyone else it meets man to man, BrawlSim).
 	if target.formation == "Square" then
 		-- Bounce: the square's volley, one exchange, disorder, and back off 40 studs.
 		local result = Combat.volley(target, r, state.rng, balance)
@@ -327,35 +329,6 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, speed: 
 		event(state, r, target.id, "bounce")
 		return
 	end
-	local band = Arcs.band(target, r.x, r.z, balance)
-	local angle = if band == "Rear" then c.angleRear elseif band == "Flank" then c.angleFlank else 1
-	local def = 1
-	if braces(target, band, state) then
-		def *= c.defBraced
-		target.braced = true
-		event(state, target, r.id, "braced")
-	end
-	if Disorder.active(target, state.time - 0.001) and not target.braced then
-		def *= c.defDisordered
-	end
-	if target.role == "Artillery" then
-		def *= c.defArtillery
-	end
-	local expected = c.impactBase * target.strength * (speed / c.cavalrySpeed) * angle * def
-	local n = math.floor(expected) + (if state.rng:next() < expected - math.floor(expected) then 1 else 0)
-	local pool = RegimentSim.hittableSlots(target)
-	local victims: { number } = {}
-	for _ = 1, math.min(n, #pool) do
-		local i = state.rng:int(1, #pool)
-		table.insert(victims, pool[i])
-		pool[i] = pool[#pool]
-		pool[#pool] = nil
-	end
-	local cx, cz = RegimentSim.center(target)
-	applyHits(state, r, target, victims, { kills = #victims, band = band }, cx - r.x, cz - r.z)
-	Morale.charged(target, r.id, false, state.time, balance)
-	Disorder.set(target, state.time, c.hitByCavalryDisorder)
-	event(state, r, target.id, "impact")
 end
 
 function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
@@ -367,7 +340,7 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 		if r.braced then
 			local held = false
 			for _, o in state.regiments do
-				if o.charge and o.charge.targetId == r.id and o.charge.phase == "Melee" then
+				if o.charge and o.charge.targetId == r.id and o.charge.phase ~= "Run" then
 					held = true
 				end
 			end
@@ -397,14 +370,19 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				if not charge.locked and gap <= lockAt then
 					lock(state, r, target, applyHits)
 				end
-				-- Foot on foot (or guns): inside brawlAt both blocks dissolve into a free-for-all
+				-- Foot or horse, on anyone but a square (that bounces horse): inside brawlAt both blocks dissolve into a free-for-all
 				-- (Brawl, Jeremy Dec 22). A brawl the target is already in takes this regiment too.
-				local foot = r.role == "Line" or r.role == "Light"
-				local into = target.role == "Line" or target.role == "Light" or target.role == "Artillery"
-				if charge.locked and foot and into and gap <= balance.melee.brawlAt then
+				local bounces = cavalry and target.formation == "Square" and target.brawl == nil
+				if charge.locked and not bounces and gap <= balance.melee.brawlAt then
 					local id = target.brawl or r.id
+					if cavalry and braces(target, Arcs.band(target, r.x, r.z, balance), state) then
+						target.braced = true
+						event(state, target, r.id, "braced")
+					end
+					-- Two charges meeting head on (a countercharge): both hit at a run.
+					local meets = target.charge ~= nil and target.charge.targetId == r.id
 					BrawlSim.join(state, r, id, true, target)
-					BrawlSim.join(state, target, id, false, r)
+					BrawlSim.join(state, target, id, meets and target.role == "Cavalry", r)
 					charge.phase = "Brawl"
 					charge.contactAt = state.time
 					Disorder.set(r, state.time, c.contactDisorder)

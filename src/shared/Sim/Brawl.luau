@@ -14,9 +14,16 @@
 	- Bodies push apart softly (SPACE studs, both sides), nobody stands inside another.
 	- The colour party (bearers and the GUARD soldiers nearest them) hangs back behind its own mass
 	  and joins last (when few of its own are left fighting, or after JOIN_LATE seconds).
+	Horsemen (Fighter.mounted, Jeremy Dec 22: cavalry in full) ride as horses do (Locomotion.ride):
+	- They ride at a man, cut him down with the horse's speed behind them (the impact) and ride on
+	  through, THROUGH studs beyond, cutting at whoever they pass; then wheel round and come again.
+	- Between passes they fight from the saddle, a longer reach (HORSE_REACH), and after a few cuts
+	  ride out again. Men on foot are shouldered aside; a horse hardly moves for them.
 	Pure and deterministic, on plain fighter records: the Sim steps it with the real men (Men's
 	Locomotion states) and decides kills; the clients step it with the drawn men for the look.
 ]]
+
+local Locomotion = require("./Locomotion")
 
 local Brawl = {}
 
@@ -31,6 +38,17 @@ Brawl.CONTACT = 0.47 -- seconds into a blow that it lands (FightKeys thrust and 
 Brawl.HANG_BACK = 8 -- studs the colour party keeps behind its own mass
 Brawl.JOIN_LATE = 12 -- seconds before the colour party goes in anyway
 Brawl.GUARD = 4 -- soldiers who stay by the colours
+Brawl.HORSE_REACH = 3.4 -- studs: a horseman and a man on foot reach each other from here
+Brawl.HORSE_ON_HORSE = 5.4 -- studs: two horsemen reach each other from here, side by side
+Brawl.HORSE_PAIR = 2.6 -- studs: ... and may come this close
+Brawl.HORSE_SPACE = 4.6 -- studs: two horses keep this far apart
+Brawl.HORSE_YIELD = 0.12 -- the share of a push the horse takes (the man on foot takes the rest)
+Brawl.THROUGH = 22 -- studs a horseman rides on past the man he struck
+Brawl.THROUGH_SECONDS = 2.5 -- ... for at most this long
+Brawl.PASS_CUT = 5 -- studs: a man this close to a passing horseman is cut at
+Brawl.STAY = 0.45 -- after a cut at the halt, the chance he stays for another (else he rides out)
+Brawl.GALLOP = 32 -- studs/s of charging horsemen
+Brawl.CANTER = 18 -- ... after the first pass, and of horsemen who are charged
 Brawl.SURGE = 9 -- studs/s the defenders surge forward at (the chargers run at their charge speed)
 
 export type Fighter = {
@@ -48,6 +66,10 @@ export type Fighter = {
 	landed: boolean, -- his current blow has landed
 	impact: number, -- kill chance when he first reaches a man at a run (the charge's impact), 0 none
 	impactUntil: number, -- the impact counts only this soon after the clash began
+	mounted: boolean, -- a horseman
+	through: { x: number, z: number }?, -- riding on through to here
+	throughUntil: number,
+	lastCut: number?, -- the key of the man he last cut at in passing
 }
 
 -- A small deterministic hash in [0, 1).
@@ -64,7 +86,8 @@ function Brawl.newFighter(
 	pos: { x: number, z: number, yaw: number },
 	speed: number,
 	colours: boolean,
-	now: number
+	now: number,
+	mounted: boolean?
 ): Fighter
 	local u = Brawl.hash01(regimentId, slot)
 	return {
@@ -82,6 +105,10 @@ function Brawl.newFighter(
 		landed = false,
 		impact = 0,
 		impactUntil = 0,
+		mounted = mounted == true,
+		through = nil,
+		throughUntil = 0,
+		lastCut = nil,
 	}
 end
 
@@ -176,8 +203,69 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 	end
 
 	local blows: { Blow } = {}
+	-- Riding on past (x, z), the way he is going.
+	local function rideOut(f: Fighter)
+		local p = f.pos
+		local lean = (Brawl.hash01(f.key, math.floor(now * 10)) - 0.5) * 0.7
+		f.through = {
+			x = p.x + math.sin(p.yaw + lean) * Brawl.THROUGH,
+			z = p.z + math.cos(p.yaw + lean) * Brawl.THROUGH,
+		}
+		f.throughUntil = now + Brawl.THROUGH_SECONDS
+	end
+	-- The nearest enemy within `reach` of him (nil: none).
+	local function inReach(f: Fighter, reach: number, notKey: number?): Fighter?
+		local cx, cz = math.floor(f.pos.x / CELL), math.floor(f.pos.z / CELL)
+		local best: Fighter? = nil
+		local bestD = reach * reach
+		for ix = cx - 1, cx + 1 do
+			for iz = cz - 1, cz + 1 do
+				for _, e in cells[ix * 100003 + iz] or {} do
+					if e.side ~= f.side and e.key ~= notKey then
+						local d = (e.pos.x - f.pos.x) ^ 2 + (e.pos.z - f.pos.z) ^ 2
+						if d < bestD then
+							best, bestD = e, d
+						end
+					end
+				end
+			end
+		end
+		return best
+	end
 	for _, f in fighters do
 		local p = f.pos
+		local through = f.through
+		if through then
+			-- Riding through: cut at whoever he passes, then come round again.
+			local speed = Locomotion.ride(p :: any, through.x, through.z, nil, dt, f.speed)
+			local victim = if now >= f.nextBlow then inReach(f, Brawl.PASS_CUT, f.lastCut) else nil
+			if victim then
+				f.blowStart = now
+				f.lastCut = victim.key
+				f.nextBlow = now + Brawl.BLOW_EVERY * 0.6
+				local fresh = f.impact > 0 and now <= f.impactUntil
+				table.insert(blows, {
+					attacker = f,
+					defender = victim,
+					impact = if fresh then f.impact * 0.5 else nil, -- the second man he rides at
+					behind = fromBehind(f, victim),
+				})
+				f.impact = 0
+			end
+			if f.blowStart and now - f.blowStart >= Brawl.BLOW_EVERY * 0.6 then
+				f.blowStart = nil
+			end
+			local left = (through.x - p.x) ^ 2 + (through.z - p.z) ^ 2
+			if left < 9 or now >= f.throughUntil or speed < 1 then
+				f.through = nil
+				f.target = nil
+				f.waitOn = nil
+				f.lastCut = nil
+				f.nextPick = now
+				f.speed = math.min(f.speed, Brawl.CANTER * (0.85 + 0.3 * Brawl.hash01(f.key, 3)))
+			end
+			continue
+		end
 		local cur = if f.target then byKey[f.target] else nil
 		local hang = f.colours and not joinColours[f.group]
 		if not hang and ((cur == nil and (f.waitOn == nil or now >= f.nextPick)) or now >= f.nextPick) then
@@ -239,8 +327,12 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 			local dx, dz = cur.pos.x - p.x, cur.pos.z - p.z
 			local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
 			face = math.atan2(dx, dz)
-			if d > Brawl.REACH then
-				gx, gz = cur.pos.x - dx / d * Brawl.REACH * 0.9, cur.pos.z - dz / d * Brawl.REACH * 0.9
+			local reach = if f.mounted and cur.mounted
+				then Brawl.HORSE_ON_HORSE
+				elseif f.mounted or cur.mounted then Brawl.HORSE_REACH
+				else Brawl.REACH
+			if d > reach then
+				gx, gz = cur.pos.x - dx / d * reach * 0.9, cur.pos.z - dz / d * reach * 0.9
 			else
 				-- The charge's impact: the first man he reaches at a run, with his speed behind him.
 				if f.impact > 0 then
@@ -250,8 +342,15 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 							{ attacker = f, defender = cur, impact = f.impact, behind = fromBehind(f, cur) }
 						)
 					end
-					f.impact = 0
 					f.nextBlow = now + Brawl.BLOW_EVERY * 0.5
+					if f.mounted then
+						f.lastCut = cur.key
+						f.blowStart = now
+						f.nextBlow = now + Brawl.BLOW_EVERY * 0.3
+						rideOut(f) -- on through them, with the impact left for one more man
+						continue
+					end
+					f.impact = 0
 				end
 				-- On him: blows.
 				if f.blowStart == nil and now >= f.nextBlow then
@@ -266,8 +365,20 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 				if bs and now - bs >= Brawl.BLOW_EVERY * 0.6 then
 					f.blowStart = nil
 					f.nextBlow = now + Brawl.BLOW_EVERY * (0.5 + 0.5 * Brawl.hash01(f.key, math.floor(now * 7)))
+					if f.mounted and Brawl.hash01(f.key, math.floor(now * 11)) > Brawl.STAY then
+						rideOut(f)
+					end
 				end
 			end
+		end
+		if f.mounted then
+			if gx and gz and (gx - p.x) ^ 2 + (gz - p.z) ^ 2 > 0.25 then
+				-- At a man he rides flat out; to a place behind his own he pulls up there.
+				Locomotion.ride(p :: any, gx, gz, if cur then nil else face, dt, f.speed)
+			elseif face then
+				Locomotion.ride(p :: any, p.x, p.z, face, dt, f.speed) -- stands, turning to his man
+			end
+			continue
 		end
 		if gx and gz then
 			local dx, dz = gx - p.x, gz - p.z
@@ -283,8 +394,6 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 		end
 	end
 	-- Bodies push apart (both sides), half each, in order: nobody inside anybody.
-	local space2 = Brawl.SPACE * Brawl.SPACE
-	local pairSpace2 = Brawl.PAIR * Brawl.PAIR
 	for _ = 1, 2 do
 		table.clear(cells)
 		for _, f in fighters do
@@ -307,18 +416,26 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 								local dx, dz = b.pos.x - a.pos.x, b.pos.z - a.pos.z
 								local d2 = dx * dx + dz * dz
 								local pair = a.target == b.key or b.target == a.key
-								local keep = if pair then Brawl.PAIR else Brawl.SPACE
-								if d2 < (if pair then pairSpace2 else space2) then
+								local keep = if a.mounted and b.mounted
+									then Brawl.HORSE_SPACE
+									elseif a.mounted or b.mounted then Brawl.HORSE_PAIR
+									elseif pair then Brawl.PAIR
+									else Brawl.SPACE
+								if d2 < keep * keep then
 									local d = math.sqrt(d2)
 									if d < 1e-6 then
 										local angle = (i * 7 + b.key * 13) * 0.61803
 										dx, dz, d = math.cos(angle), math.sin(angle), 1
 									end
-									local push = (keep - math.min(d, keep)) / 2 * 0.6
-									a.pos.x -= dx / d * push
-									a.pos.z -= dz / d * push
-									b.pos.x += dx / d * push
-									b.pos.z += dz / d * push
+									local push = (keep - math.min(d, keep)) * 0.6
+									local share = if a.mounted == b.mounted
+										then 0.5
+										elseif a.mounted then Brawl.HORSE_YIELD
+										else 1 - Brawl.HORSE_YIELD
+									a.pos.x -= dx / d * push * share
+									a.pos.z -= dz / d * push * share
+									b.pos.x += dx / d * push * (1 - share)
+									b.pos.z += dz / d * push * (1 - share)
 								end
 							end
 						end

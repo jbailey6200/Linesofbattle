@@ -235,13 +235,6 @@ local Balance = {
 		reactionAim = 1.3, -- the target's point-blank reaction volley
 		shockMorale = 10, -- Steady charger arriving on a Shaken target
 		falterShort = 20,
-		impactBase = 0.08, -- share of the target's strength
-		angleFlank = 1.5,
-		angleRear = 2,
-		defSquare = 0.15,
-		defBraced = 0.7,
-		defDisordered = 1.3,
-		defArtillery = 1.5,
 		braceStrength = 0.8,
 		bounceDisorder = 8,
 		bounceBack = 40,
@@ -254,12 +247,15 @@ local Balance = {
 		pursuitMult = 2,
 		pursuitDisorder = 5,
 		contactDisorder = 3,
-		hitByCavalryDisorder = 5,
 		cooldown = 10, -- seconds from one charge's start to the next (not in the bible: D36)
 		-- Impact (Jeremy Dec 22: "many should die if they get charged into first"): each charger who
 		-- reaches a man at a run in the first impactWindow seconds kills him with this chance, by
 		-- the charger's Bayonet tier (aimed at 15/19/23/27/32% of an equal 40-man regiment).
 		impactKill = { 0.165, 0.205, 0.25, 0.29, 0.345 },
+		-- Horsemen ride a man down and go on through at one more (Brawl), so their chance per man is
+		-- higher; a steady line in its ranks facing them takes less.
+		impactKillHorse = { 0.42, 0.48, 0.54, 0.6, 0.66 },
+		impactBraced = 0.7,
 		impactMinRun = 15, -- studs run before contact to get it
 		impactWindow = 3,
 		impactDefenderShare = 0.55, -- defenders surging to meet it deal this share of theirs (charge v a fresh loaded line 46%, 200 seeds)
@@ -288,6 +284,8 @@ local Balance = {
 		brawlAt = 20,
 		brawlKill = 0.13,
 		brawlBehind = 1.5, -- a blow on a man from behind
+		brawlHorse = 1.15, -- a horseman's blow on a man on foot
+		brawlAtHorse = 0.95, -- a man on foot's blow on a horseman
 		partingBlow = 0.13, -- falling back: each man next to an enemy risks a parting blow
 		withdrawMorale = 10, -- 7B.11: an ordered withdrawal from melee (cavalry pays half)
 		withdrawDisorder = 3, -- 7B.9: leaving melee disorders (the bible gives no length; as charge contact)

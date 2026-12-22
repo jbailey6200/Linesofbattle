@@ -1,0 +1,85 @@
+--!strict
+-- Horses move as horses (Jeremy Dec 22, "dragging the horse lines"): arcs, no spinning, right spacing.
+local Battle = require("../src/shared/Sim/Battle")
+local Fixtures = require("./lib/Fixtures")
+local Locomotion = require("../src/shared/Sim/Locomotion")
+local Men = require("../src/shared/Sim/Men")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local TestKit = require("./lib/TestKit")
+
+local B = Fixtures.balance
+local DT = 0.1
+
+local function wrap(a: number): number
+	return math.atan2(math.sin(a), math.cos(a))
+end
+
+return function(t: TestKit.Kit)
+	t.describe("Horses (Dec 22)", function()
+		t.it("arrives at spots all round it, standing the ordered way, without circling them", function()
+			for k = 0, 11 do
+				for _, dist in { 6, 15, 40, 120 } do
+					local a = k / 12 * 2 * math.pi
+					local s = Locomotion.new(0, 0, 0, true)
+					local tx, tz = math.sin(a) * dist, math.cos(a) * dist
+					local seconds = 0
+					while seconds < 60 do
+						Locomotion.step(s, tx, tz, 1, DT, 28, 0)
+						seconds += DT
+						if (s.x - tx) ^ 2 + (s.z - tz) ^ 2 < 0.01 and math.abs(wrap(s.yaw - 1)) < 0.01 then
+							break
+						end
+					end
+					t.expect(seconds < dist / 28 + 8).toBe(true)
+				end
+			end
+		end)
+
+		t.it("wheels round in an arc: it never moves against the way it points, nor turns too fast", function()
+			local s = Locomotion.new(0, 0, 0, true)
+			local widest = 0
+			for _ = 1, 100 do
+				local x, z, yaw = s.x, s.z, s.yaw
+				local v = Locomotion.step(s, 0, -60, math.pi, DT, 28, 0)
+				widest = math.max(widest, math.abs(s.x))
+				t.expect(math.abs(wrap(s.yaw - yaw)) <= Locomotion.HORSE_TURN * DT + 1e-6).toBe(true)
+				if v > Locomotion.HORSE_SHUFFLE_SPEED + 1 then
+					local dx, dz = s.x - x, s.z - z
+					t.expect(dx * math.sin(s.yaw) + dz * math.cos(s.yaw) > 0).toBe(true)
+				end
+			end
+			t.expect(widest > 2).toBe(true) -- a real arc to one side
+		end)
+
+		t.it("marches, wheels about and lines up again, no horse inside another", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, role = "Cavalry", strength = 30, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 900, facing = math.pi, holdFire = true },
+				},
+			})
+			local r = Battle.regiment(s, 1) :: any
+			for _, o in { { 60, 120, 0.6 }, { -40, -40, math.pi } } do
+				Battle.order(s, 1, { kind = "Move", x = o[1], z = o[2], facing = o[3], keepFacing = true, files = 10 })
+				for _ = 1, 350 do
+					Battle.step(s)
+				end
+				local _, most = Men.drift(r)
+				t.expect(most < 0.5).toBe(true)
+				local ps = {}
+				for _, p in Men.positions(r) do
+					table.insert(ps, p)
+				end
+				local least = math.huge
+				for i = 1, #ps do
+					for j = i + 1, #ps do
+						least = math.min(least, RegimentSim.distance(ps[i].x, ps[i].z, ps[j].x, ps[j].z))
+					end
+				end
+				t.expect(least > 3).toBe(true)
+			end
+		end)
+	end)
+end

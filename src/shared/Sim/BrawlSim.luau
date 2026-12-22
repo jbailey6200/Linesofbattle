@@ -65,9 +65,12 @@ function BrawlSim.impactChance(state: BattleState, r: Regiment, enemy: Regiment,
 	local c = state.balance.charge
 	local tiers = r.stats.tiers
 	local tier = tiers.Bayonet or tiers.Charge or 1
-	local base = c.impactKill[math.clamp(tier, 1, #c.impactKill)]
+	local horse = r.role == "Cavalry"
+	local kill = if horse then c.impactKillHorse else c.impactKill
+	local base = kill[math.clamp(tier, 1, #kill)]
 	if charging then
-		local run = if r.charge then r.charge.runup else 0
+		-- Horse gets up speed over the last studs too (it may charge from cavalryMinRunup).
+		local run = (if r.charge then r.charge.runup else 0) + (if horse then state.balance.melee.brawlAt else 0)
 		if run < c.impactMinRun then
 			return 0
 		end
@@ -86,6 +89,8 @@ function BrawlSim.impactChance(state: BattleState, r: Regiment, enemy: Regiment,
 		local band = Arcs.band(enemy, r.x, r.z, state.balance)
 		if band ~= "Front" then
 			base *= c.impactFlank
+		elseif horse and enemy.braced then
+			base *= c.impactBraced -- a steady line facing it, bayonets out
 		end
 		local caught = if r.charge then r.charge.caught else nil
 		if caught == "march" then
@@ -108,13 +113,20 @@ function BrawlSim.join(state: BattleState, r: Regiment, id: number, charging: bo
 	r.brawl = id
 	r.brawlSince = state.time
 	r.brawlFacing = r.facing
-	local speed = if charging then state.balance.charge.infantrySpeed else Brawl.SURGE
+	local horse = r.role == "Cavalry"
+	local speed = if horse
+		then (if charging then state.balance.charge.cavalrySpeed else Brawl.CANTER)
+		else (if charging then state.balance.charge.infantrySpeed else Brawl.SURGE)
 	local guard = colourGuard(r)
 	local fighters: { [number]: Brawl.Fighter } = {}
 	for slot = 1, #r.alive do
 		local m = men[slot]
 		if r.alive[slot] and m then
-			fighters[slot] = Brawl.newFighter(r.id, slot, r.side, m, speed, guard[slot] == true, state.time)
+			fighters[slot] = Brawl.newFighter(r.id, slot, r.side, m, speed, guard[slot] == true, state.time, horse)
+			if horse and charging and r.charge then
+				-- The ranks are at the gallop already.
+				m.vx, m.vz = math.sin(m.yaw) * speed, math.cos(m.yaw) * speed
+			end
 		end
 	end
 	r.fighters = fighters
@@ -185,7 +197,7 @@ function BrawlSim.partingBlows(state: BattleState, r: Regiment, applyHits: Melee
 			end
 		end
 	end
-	local reach2 = (Brawl.REACH + 0.6) ^ 2
+	local reach2 = ((if r.role == "Cavalry" then Brawl.HORSE_REACH else Brawl.REACH) + 0.6) ^ 2
 	for slot = 1, #r.alive do
 		local f = own[slot]
 		if f and r.alive[slot] then
@@ -293,6 +305,11 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 				else
 					-- A move a second: Bayonet mostly decides; a man struck from behind does worse.
 					p = balance.melee.brawlKill * ar.stats.bayonet / math.max(dr.stats.bayonet, 0.1)
+					if b.attacker.mounted and not b.defender.mounted then
+						p *= balance.melee.brawlHorse
+					elseif b.defender.mounted and not b.attacker.mounted then
+						p *= balance.melee.brawlAtHorse
+					end
 					if b.behind then
 						p *= balance.melee.brawlBehind
 					end

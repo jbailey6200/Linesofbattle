@@ -382,7 +382,7 @@ function RegimentView.update(
 			local st = view.loco[i]
 			local at = spot.Position
 			if st == nil or math.abs(st.x - at.X) + math.abs(st.z - at.Z) > 150 then
-				st = Locomotion.new(at.X, at.Z, facing + lean)
+				st = Locomotion.new(at.X, at.Z, facing + lean, view.horses ~= nil)
 				view.loco[i] = st
 			end
 			assert(st, "locomotion state")

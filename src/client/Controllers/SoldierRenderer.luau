@@ -325,7 +325,10 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				-- Every drawn man becomes a fighter; the colour party hangs back.
 				local fighters = {}
 				local charging = bit32.btest(pose.flags, F.charging)
-				local speed = if charging then 18 else Brawl.SURGE
+				local mounted = v.horses ~= nil
+				local speed = if mounted
+					then (if charging then Brawl.GALLOP else Brawl.CANTER)
+					else (if charging then 18 else Brawl.SURGE)
 				local bearers: { [number]: boolean } = {}
 				local bx, bz, bn = 0, 0, 0
 				for slot = v.slots - Formations.BEARERS + 1, v.slots do
@@ -353,7 +356,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				for slot = 1, v.slots do
 					local st = v.loco[slot]
 					if st and v.mask[slot] then
-						local f = Brawl.newFighter(v.id, slot, v.side, st, speed, bearers[slot] == true, clock)
+						local f = Brawl.newFighter(v.id, slot, v.side, st, speed, bearers[slot] == true, clock, mounted)
 						if charging and not bearers[slot] then
 							f.impact = 1 -- a move the moment he reaches a man (the server says who dies)
 							f.impactUntil = clock + 3
