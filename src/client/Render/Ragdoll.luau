@@ -17,7 +17,11 @@ local LIFT = 16
 
 export type Rig = { model: Model, root: BasePart, parts: { BasePart }, joints: { Motor6D } }
 
-function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number)
+-- strength: 1 for a cannonball (thrown), about 0.15 for a musket ball or a bayonet (a push, then
+-- he crumples). The musket comes out of his hand; the body never collides with the living or the
+-- officer (collision group "Bodies", set up by the server's MapService).
+function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, strength: number?)
+	local k = strength or 1
 	local model = rig.model
 	-- R15 men walk on Roblox's animations: stop them, or they fight the tumble.
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -28,7 +32,9 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number)
 		end
 	end
 	for _, m in model:GetDescendants() do
-		if m:IsA("Motor6D") and m.Part0 and m.Part1 then
+		if m:IsA("Motor6D") and m.Name == "Musket Grip" then
+			m.Enabled = false -- he drops it
+		elseif m:IsA("Motor6D") and m.Part0 and m.Part1 then
 			local a0 = Instance.new("Attachment")
 			a0.Name = TAG
 			a0.CFrame = m.C0
@@ -50,25 +56,35 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number)
 			m.Enabled = false
 		end
 	end
-	for _, p in rig.parts do
-		p.Anchored = false
-		p.Massless = p == rig.root
-		p.CanCollide = p ~= rig.root and p.Name ~= "Musket"
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.Massless = d == rig.root or d.Parent ~= model -- uniform and kit ride on the body
+			d.CanCollide = d ~= rig.root and d.Parent == model
+			d.CollisionGroup = "Bodies"
+		end
 	end
 	-- A little spread per man (seeded by slot), so a file hit by one ball doesn't fall as one.
 	local spin = ((seed * 37) % 11 - 5) / 5
 	local torso = (rig.model:FindFirstChild("Torso") or rig.model:FindFirstChild("UpperTorso")) :: BasePart?
 	local body = torso or rig.root
-	body.AssemblyLinearVelocity = Vector3.new(dirX * FLING + dirZ * spin * 6, LIFT, dirZ * FLING - dirX * spin * 6)
-	body.AssemblyAngularVelocity = Vector3.new(dirZ * 6, spin * 3, -dirX * 6)
+	body.AssemblyLinearVelocity = Vector3.new(
+		dirX * FLING * k + dirZ * spin * 6 * k,
+		LIFT * math.max(k, 0.2),
+		dirZ * FLING * k - dirX * spin * 6 * k
+	)
+	body.AssemblyAngularVelocity = Vector3.new(dirZ * 6, spin * 3, -dirX * 6) * math.max(k, 0.3)
 end
 
 -- Holds the body where it lies (the dead pose from now on). Cheap: no physics after this.
 function Ragdoll.freeze(rig: Rig)
-	for _, p in rig.parts do
-		p.Anchored = true
-		p.AssemblyLinearVelocity = Vector3.zero
-		p.AssemblyAngularVelocity = Vector3.zero
+	for _, d in rig.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false -- lying still: nothing to bump into
+			d.AssemblyLinearVelocity = Vector3.zero
+			d.AssemblyAngularVelocity = Vector3.zero
+		end
 	end
 end
 
@@ -82,12 +98,15 @@ function Ragdoll.restore(rig: Rig)
 			d.Transform = CFrame.identity
 		end
 	end
-	for _, p in rig.parts do
-		p.Anchored = p == rig.root
-		p.CanCollide = false
-		p.Massless = true
-		p.AssemblyLinearVelocity = Vector3.zero
-		p.AssemblyAngularVelocity = Vector3.zero
+	for _, d in rig.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = d == rig.root
+			d.CanCollide = false
+			d.Massless = true
+			d.CollisionGroup = "Default"
+			d.AssemblyLinearVelocity = Vector3.zero
+			d.AssemblyAngularVelocity = Vector3.zero
+		end
 	end
 end
 

@@ -156,6 +156,7 @@ function OfficerService.build(name: string, role: string, at: CFrame, userId: nu
 		if d:IsA("BasePart") then
 			d.CanTouch = false
 			d.CanQuery = false
+			d.CollisionGroup = "Officers" -- fallen bodies never push the officer (MapService groups)
 		end
 	end
 	rig:PivotTo(at)

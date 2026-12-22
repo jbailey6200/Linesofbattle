@@ -217,7 +217,21 @@ end
 
 function MapService.init(_services: { [string]: any }) end
 
+-- Collision groups: fallen soldiers ("Bodies", client ragdolls) lie on the ground but never push
+-- the officers or each other.
+local function collisionGroups()
+	local PhysicsService = game:GetService("PhysicsService")
+	for _, name in { "Bodies", "Officers" } do
+		if not PhysicsService:IsCollisionGroupRegistered(name) then
+			PhysicsService:RegisterCollisionGroup(name)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable("Bodies", "Officers", false)
+	PhysicsService:CollisionGroupSetCollidable("Bodies", "Bodies", false)
+end
+
 function MapService.start()
+	collisionGroups()
 	task.spawn(buildSoldierTemplate)
 	setLighting()
 	buildTrees()

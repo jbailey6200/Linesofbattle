@@ -31,10 +31,22 @@ local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
 local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
 local RELOAD_SECONDS = 20 -- musket reload (display copy of Balance.weapons.musket.reload)
--- Cannonball ragdolls (cosmetic): near/mid LOD only, at most 16 at once on PC (8 on phones), frozen
--- after 6 s or when a newer one needs the slot, oldest first.
-local RAGDOLL_CAP_PC, RAGDOLL_CAP_PHONE = 16, 8
-local RAGDOLL_SECONDS = 6
+--[[
+	Every death ragdolls (Jeremy Dec 21; cosmetic, the server sim is unchanged): a cannonball throws
+	him, a musket ball or bayonet pushes him and he crumples, and he drops his musket. At most 30 move
+	at once on PC (12 on phones), the oldest frozen early; men further than RAGDOLL_RANGE use the
+	plain fall. Each settles and freezes after about 3 s (no physics after that), lies about 20 s,
+	fades over 3 s and leaves; at most 80 bodies lie at once on PC (30 on phones), the oldest fading
+	first. No blood or gore.
+]]
+local RAGDOLL_CAP_PC, RAGDOLL_CAP_PHONE = 30, 12
+local RAGDOLL_SECONDS = 3
+local RAGDOLL_RANGE = 160
+local BODY_LIE, BODY_FADE = 20, 3
+local BODY_CAP_PC, BODY_CAP_PHONE = 80, 30
+local MUSKET_PUSH = 0.15 -- a musket ball's push, against a cannonball's 1
+type Body = { view: any, slot: number, rig: any, at: number, fadeFrom: number?, saved: { [BasePart]: number }? }
+local bodies: { Body } = {}
 
 type Pending = { view: RegimentView.View, slot: number, at: number, dirX: number, dirZ: number }
 type Active = { rig: any, endsAt: number }
@@ -99,6 +111,79 @@ function SoldierRenderer.ragdollStats(): { active: number, started: number, froz
 	}
 end
 
+local function bodyOf(view: any, slot: number): (number?, Body?)
+	for k, b in bodies do
+		if b.view == view and b.slot == slot then
+			return k, b
+		end
+	end
+	return nil, nil
+end
+
+local function showAll(b: Body)
+	if b.saved then
+		for part, t in b.saved :: { [BasePart]: number } do
+			part.Transparency = t
+		end
+		b.saved = nil
+	end
+end
+
+-- Steps the bodies: fades the old ones (or the oldest past the cap) and puts faded rigs away.
+local function stepBodies()
+	local cap = if isPhone() then BODY_CAP_PHONE else BODY_CAP_PC
+	local lying = 0
+	for _, b in bodies do
+		if b.fadeFrom == nil then
+			lying += 1
+		end
+	end
+	local k = 1
+	while k <= #bodies do
+		local b = bodies[k]
+		if b.fadeFrom == nil and (clock - b.at >= BODY_LIE or lying > cap) then
+			b.fadeFrom = clock
+			lying -= 1
+			local saved: { [BasePart]: number } = {}
+			for _, d in b.rig.model:GetDescendants() do
+				if d:IsA("BasePart") then
+					saved[d] = d.Transparency
+				end
+			end
+			b.saved = saved
+		end
+		local done = false
+		if b.fadeFrom then
+			local u = math.clamp((clock - (b.fadeFrom :: number)) / BODY_FADE, 0, 1)
+			for part, t in b.saved :: { [BasePart]: number } do
+				part.Transparency = t + (1 - t) * u
+			end
+			done = u >= 1
+		end
+		if done then
+			-- Gone: the rig is put out of sight, ready to be shown again if the slot revives.
+			table.remove(bodies, k)
+			if b.view.ragdolled[b.slot] then
+				b.view.ragdolled[b.slot] = false
+				Ragdoll.restore(b.rig)
+			end
+			b.rig.root.CFrame = CFrame.new(0, -500, 0)
+			showAll(b)
+		else
+			k += 1
+		end
+	end
+end
+
+local function addBody(view: any, slot: number)
+	if bodyOf(view, slot) == nil then
+		table.insert(
+			bodies,
+			{ view = view, slot = slot, rig = view.rigs[slot], at = clock, fadeFrom = nil, saved = nil }
+		)
+	end
+end
+
 local function stepRagdolls(camPos: Vector3)
 	local cap = if isPhone() then RAGDOLL_CAP_PHONE else RAGDOLL_CAP_PC
 	local i = 1
@@ -118,6 +203,7 @@ local function stepRagdolls(camPos: Vector3)
 				Ragdoll.start(v.rigs[slot], p.dirX, p.dirZ, slot)
 				table.insert(activeRagdolls, { rig = v.rigs[slot], endsAt = clock + RAGDOLL_SECONDS })
 				ragdollStats.started += 1
+				addBody(v, slot)
 			else
 				ragdollStats.skipped += 1 -- too far: the plain fall plays on the next update
 			end
@@ -128,11 +214,45 @@ local function stepRagdolls(camPos: Vector3)
 	while activeRagdolls[1] and clock >= activeRagdolls[1].endsAt do
 		freezeOldest()
 	end
+	stepBodies()
+end
+
+-- A man of a view has fallen (RegimentView): ragdoll him near the camera when there's room.
+RegimentView.onDeath = function(view: any, slot: number, where: CFrame): boolean
+	local camera = workspace.CurrentCamera
+	addBody(view, slot)
+	if camera == nil or (where.Position - camera.CFrame.Position).Magnitude > RAGDOLL_RANGE then
+		ragdollStats.skipped += 1
+		return false
+	end
+	local cap = if isPhone() then RAGDOLL_CAP_PHONE else RAGDOLL_CAP_PC
+	while #activeRagdolls >= cap do
+		freezeOldest()
+	end
+	-- Hit from the front as a rule: pushed back the way he faced away from.
+	local look = where.LookVector
+	view.ragdolled[slot] = true
+	Ragdoll.start(view.rigs[slot], -look.X, -look.Z, slot, MUSKET_PUSH)
+	table.insert(activeRagdolls, { rig = view.rigs[slot], endsAt = clock + RAGDOLL_SECONDS })
+	ragdollStats.started += 1
+	return true
+end
+
+RegimentView.onRevive = function(view: any, slot: number)
+	local k, b = bodyOf(view, slot)
+	if k and b then
+		table.remove(bodies, k)
+		showAll(b)
+	end
 end
 
 function SoldierRenderer.clear()
 	table.clear(pendingBalls)
 	table.clear(activeRagdolls)
+	for _, b in bodies do
+		showAll(b) -- a restart: no faded body comes back half-transparent
+	end
+	table.clear(bodies)
 	for _, v in views do
 		RegimentView.destroy(v)
 	end

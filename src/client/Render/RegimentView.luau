@@ -56,6 +56,11 @@ export type View = {
 	offSpotShots: number, -- shots not drawn because the man was still walking to his spot
 }
 
+-- Set by SoldierRenderer: a man of this view has just fallen at `where` (ragdoll him and return
+-- true, or false for the plain fall), and a fallen man has come back (a refill or a corrected mask).
+RegimentView.onDeath = nil :: ((View, number, CFrame) -> boolean)?
+RegimentView.onRevive = nil :: ((View, number) -> ())?
+
 -- Per-man variety, the same on every client: how quickly he follows his spot, and a small lean and
 -- offset in how he stands, so the line isn't one rigid block.
 local function quirk(slot: number): (number, number, number)
@@ -306,6 +311,10 @@ function RegimentView.update(
 					view.ragdolled[i] = false
 					Ragdoll.restore(rig)
 				end
+				local revive = RegimentView.onRevive
+				if revive then
+					revive(view, i) -- drops his body from the fading list and shows him again
+				end
 			end
 			view.pending[i] = false
 			table.insert(parts, rig.root)
@@ -406,8 +415,13 @@ function RegimentView.update(
 				view.fallen[i] = true
 				view.dieAt[i] = nil
 				SoldierFactory.gait(rig, "", 1)
-				table.insert(parts, rig.root)
-				table.insert(cframes, (view.drawn[i] or cf) * FALL)
+				local where = view.drawn[i] or cf
+				-- Every death ragdolls when SoldierRenderer has room (Dec 21); else the plain fall.
+				local hook = RegimentView.onDeath
+				if not (hook and hook(view, i, where)) then
+					table.insert(parts, rig.root)
+					table.insert(cframes, where * FALL)
+				end
 			else
 				table.insert(parts, rig.root)
 				table.insert(cframes, view.drawn[i] or cf)
