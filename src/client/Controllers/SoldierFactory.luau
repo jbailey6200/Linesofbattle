@@ -584,6 +584,7 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 			rod = rig.model:FindFirstChild("Ramrod"),
 			cart = rig.model:FindFirstChild("Cartridge"),
 			queued = false,
+			sabreFrom = CFrame.identity,
 		}
 		rig.clip = state
 	end
@@ -592,6 +593,7 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		for j, m in state.motors do
 			state.from[j] = if m then m.Transform else CFrame.identity
 		end
+		state.sabreFrom = if rig.sabreGrip then rig.sabreGrip.Transform else CFrame.identity
 		state.name = name
 		state.changedAt = now
 	end
@@ -615,7 +617,7 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 			-- The mounted clips' last slot is the sabre's grip (the musket is stowed while he rides).
 			local sabre = rig.sabreGrip
 			if sabre then
-				sabre.Transform = sampled[j]
+				sabre.Transform = if k >= 1 then sampled[j] else state.sabreFrom:Lerp(sampled[j], k)
 			end
 			state.out[j] = nil
 		elseif not ride and j == last and rig.sabreGrip then

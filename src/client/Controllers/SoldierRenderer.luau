@@ -412,6 +412,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 			end
 			Brawl.step(fighters, dt, clock, join)
 			local struck = BrawlClips.struck(fighters :: any)
+			BrawlClips.aim(fighters :: any)
 			for _, g in group do
 				g.struck = struck
 			end
