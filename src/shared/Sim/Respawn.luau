@@ -66,20 +66,23 @@ local function forget(state: BattleState, id: number)
 	end
 end
 
-local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp)
+local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp, as: { role: string, strength: number }?)
+	local changed = as ~= nil and as.role ~= r.role
 	local fresh = RegimentSim.new({
 		id = r.id,
 		side = r.side,
-		role = r.role,
-		weapon = r.weapon,
+		role = (if as then as.role else r.role) :: any,
+		weapon = if changed then nil else r.weapon, -- (a new type takes its own weapon)
 		gunType = r.gunType,
 		guns = #r.gunReload,
-		strength = r.startingStrength,
+		strength = if as then as.strength else r.startingStrength,
 		x = camp.x,
 		z = camp.z,
 		facing = camp.facing,
 	}, state.balance.morale.start)
-	fresh.stats = r.stats -- its tiers stay what they were at the battle's start
+	if not changed then
+		fresh.stats = r.stats -- its tiers stay what they were at the battle's start
+	end
 	fresh.autoCountercharge = r.autoCountercharge
 	-- The same table: everyone who holds this regiment keeps holding it.
 	table.clear(r :: any)
@@ -96,13 +99,14 @@ end
 
 -- A fresh regiment now, whole, at its side's camp (the field camp's Play: a player takes over a bot
 -- with a new regiment, so joining never inherits a beaten one). False with no camp.
-function Respawn.fresh(state: BattleState, r: Regiment): boolean
+-- as: the unit type and men of a late joiner's own pick (Jeremy Dec 23); nil keeps the regiment's.
+function Respawn.fresh(state: BattleState, r: Regiment, as: { role: string, strength: number }?): boolean
 	local camp = Respawn.camp(state, r)
 	if camp == nil then
 		return false
 	end
 	forget(state, r.id)
-	comeBack(state, r, camp)
+	comeBack(state, r, camp, as)
 	return true
 end
 

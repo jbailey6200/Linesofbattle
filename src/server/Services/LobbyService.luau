@@ -183,7 +183,21 @@ local function play(player: Player)
 		refuse(player, "full")
 		return
 	end
-	Respawn.fresh(state, r) -- a fresh regiment at his side's camp: joining never inherits a beaten one
+	-- A fresh regiment at his side's camp (joining never inherits a beaten one), of his own unit type.
+	local shop: any = services.ShopService
+	local role = if shop then shop.unitOf(player) else r.role
+	local men = r.startingStrength :: number
+	for _, o in state.regiments do -- the battle's own size for that kind (bots are line foot)
+		if (o.role == "Cavalry") == (role == "Cavalry") and o.role ~= "Artillery" then
+			men = o.startingStrength
+			break
+		end
+	end
+	if role == "Cavalry" and r.role ~= "Cavalry" and men == r.startingStrength then
+		men = Lobby.horseStrength
+	end
+	Respawn.fresh(state, r, { role = role, strength = men })
+	services.ReplicationService.setRole(r.id, r.role, #r.alive)
 	services.OrderService.command(player, id)
 	services.MatchService.joined(player, side)
 	player:SetAttribute("LobbyRefused", nil)

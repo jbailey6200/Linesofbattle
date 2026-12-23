@@ -621,9 +621,29 @@ end
 
 function SoldierRenderer.start()
 	-- A regiment changed hands mid-battle (the march out, a late joiner, a leaver): its new look.
-	Remotes.event("RegimentLook").OnClientEvent:Connect(function(regimentId: any, look: any)
+	-- With a role: it was rebuilt as another unit type (a late joiner's own pick), so its men are too.
+	Remotes.event("RegimentLook").OnClientEvent:Connect(function(regimentId: any, look: any, role: any, slots: any)
 		local v = if type(regimentId) == "number" then byId[regimentId] else nil
-		if v then
+		if v == nil then
+			return
+		end
+		if type(role) == "string" and type(slots) == "number" and (role ~= v.role or slots ~= #v.rigs) then
+			local side = v.side
+			RegimentView.destroy(v)
+			local fresh = RegimentView.new(regimentId, side, slots, role, look)
+			for i, w in views do
+				if w == v then
+					views[i] = fresh
+				end
+			end
+			byId[regimentId] = fresh
+			local info = controllers.SnapshotController and controllers.SnapshotController.info()
+			for _, r in (info and info.regiments) or {} do
+				if r.id == regimentId then
+					r.role, r.slots = role, slots
+				end
+			end
+		else
 			RegimentView.redress(v, look)
 		end
 	end)

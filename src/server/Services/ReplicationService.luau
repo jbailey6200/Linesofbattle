@@ -128,6 +128,22 @@ function ReplicationService.setOwners(list: { { regiment: number, userId: number
 	end
 end
 
+-- A regiment rebuilt as another unit type mid-battle (a late joiner's own pick): every client
+-- rebuilds its men; players who join later get it in BattleStart.
+function ReplicationService.setRole(id: number, role: string, slots: number)
+	if startInfo == nil then
+		return
+	end
+	for _, entry in startInfo.regiments do
+		if entry.id == id and (entry.role ~= role or entry.slots ~= slots) then
+			entry.role, entry.slots = role, slots
+			addLooks(startInfo.regiments)
+			sentLooks[id] = lookKey(entry.look)
+			Remotes.event("RegimentLook"):FireAllClients(id, entry.look, role, slots)
+		end
+	end
+end
+
 -- Called by BattleService after every tick.
 function ReplicationService.publish(state: any, battleId: number)
 	current = state

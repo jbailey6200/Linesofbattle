@@ -103,6 +103,24 @@ return function(t: TestKit.Kit)
 			t.expect(byId[3].role).toBe("Line")
 			t.expect(#specs).toBe(2 * R.regimentsPerSide)
 		end)
+
+		t.it("a late joiner's fresh regiment is his own unit type, whole, at the side's camp", function()
+			local s = battle()
+			local r = Battle.regiment(s, 1) :: any
+			t.expect(r.role).toBe("Line")
+			t.expect(Respawn.fresh(s, r, { role = "Cavalry", strength = 30 })).toBe(true)
+			t.expect(r.role).toBe("Cavalry")
+			t.expect(r.strength).toBe(30)
+			t.expect(Battle.regiment(s, 1)).toBe(r) -- the same table: holders keep holding it
+			t.expect(Respawn.fresh(s, r, { role = "Light", strength = 40 })).toBe(true)
+			t.expect(r.role).toBe("Light")
+			t.expect(r.weapon).toBe("rifle")
+			t.expect(r.formation).toBe("Loose")
+			for _ = 1, 20 do
+				Battle.step(s)
+			end
+			t.expect(r.strength).toBe(40)
+		end)
 	end)
 
 	t.describe("Lobby: sides and slots", function()
