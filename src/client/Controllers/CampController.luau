@@ -551,7 +551,7 @@ local function update()
 		else
 			bl.Text = Strings.format(L.BoardCamp, {
 				time = clock(if attr("MatchWaiting") == true then 0 else left),
-				n = #Players:GetPlayers(),
+				n = #Players:GetPlayers() - h[1] - h[2],
 				max = Lobby.maxPlayers,
 			})
 		end
