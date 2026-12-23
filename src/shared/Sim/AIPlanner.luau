@@ -368,7 +368,7 @@ local function think(
 		contactStrength = contact,
 		meleeHoldSeconds = m.meleeHold,
 		cavalryClearSince = m.cavalryClearSince,
-		band = HorsePlan.band(p :: any, r),
+		band = HorsePlan.band(p :: any, r) :: any,
 		balance = balance,
 		lastChargeAt = r.chargeStartedAt,
 	}
@@ -560,7 +560,7 @@ local function pace(p: Planner, state: BattleState, r: Regiment, slot: AIPolicy.
 	end
 	local want = far and (if r.running then r.stamina > s.minRun else r.stamina >= s.aiRunAbove)
 	if r.role == "Cavalry" then
-		want = HorsePlan.wantsRun(p :: any, state, r, slot)
+		want = HorsePlan.wantsRun(p :: any, state, r, slot :: any)
 	end
 	if want ~= r.running then
 		Battle.order(state, r.id, { kind = "Pace", run = want })

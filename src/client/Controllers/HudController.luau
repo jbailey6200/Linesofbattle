@@ -470,8 +470,11 @@ function HudController.update()
 	local hold: any = nil
 	if UIConfig.HUD == "brass" and (controllers.HoldController :: any).on() then
 		hold = controllers.HoldController
-	elseif (controllers.HoldController :: any).hide then
-		(controllers.HoldController :: any).hide()
+	else
+		local hide: any = (controllers.HoldController :: any).hide
+		if hide then
+			(hide :: any)()
+		end
 	end
 	-- (Take and Hold asks where it comes back on a panel of its own.)
 	b.frame.Visible = state ~= nil

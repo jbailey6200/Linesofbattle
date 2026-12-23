@@ -80,7 +80,7 @@ local function sendPlaces(state: any)
 			slot, objective, brigade = AIService.placeOf(state, id)
 		end
 		if slot then
-			local o = objective or {}
+			local o: any = objective or {}
 			local band, words = "", ""
 			if brigade and brigade.player == id then
 				band = brigade.band or ""

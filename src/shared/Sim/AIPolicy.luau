@@ -381,7 +381,7 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		for _, e in ctx.enemies do
 			local d = Charge.gap(r, e)
 			if d >= c.cavalryMinRunup and d <= c.cavalryRange then
-				local s = HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot, ctx.now, ctx.balance, ctx.band)
+				local s = HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot :: any, ctx.now, ctx.balance, ctx.band)
 				if s > bestScore then
 					best, bestScore = e, s
 				end

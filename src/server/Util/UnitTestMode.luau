@@ -40,8 +40,8 @@ local CHARGE_EVERY = 5 -- ticks between looks at whether a "Charge me" regiment 
 
 local on = Workspace:GetAttribute("GameMode") == "UnitTest"
 local services: { [string]: any } = {}
-local startLimiter = RateLimiter.new(UnitTest.START_LIMIT)
-local buttonLimiter = RateLimiter.new(UnitTest.BUTTON_LIMIT)
+local startLimiter = RateLimiter.new(UnitTest.START_LIMIT :: any)
+local buttonLimiter = RateLimiter.new(UnitTest.BUTTON_LIMIT :: any)
 local enemyControl: { [Player]: boolean } = {}
 local charging: { [number]: boolean } = {} -- regiments told "Charge me" that haven't gone in yet
 local commanded: { [number]: boolean } = {} -- whether a player commanded each regiment at the last look

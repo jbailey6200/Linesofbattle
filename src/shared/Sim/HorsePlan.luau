@@ -838,7 +838,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 					end
 				end
 			end
-			m.waiting = slot
+			m.waiting = slot :: any
 		end
 		m.why = if prey
 			then "prey"
@@ -847,7 +847,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 			elseif m.waiting == old then "keep"
 			elseif m.resting then "rest"
 			else "wait"
-		p.slots[r.id] = slot or p.slots[r.id]
+		p.slots[r.id] = (slot :: any) or p.slots[r.id]
 	end
 end
 

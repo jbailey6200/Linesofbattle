@@ -378,7 +378,7 @@ local function build(root: Frame, w: number, h: number)
 		gold = gold,
 		goldWords = goldWords,
 		buttons = buttons,
-	}
+	} :: any
 end
 
 -- The small Leave button under the battle map (BrassLayout's map, top right).

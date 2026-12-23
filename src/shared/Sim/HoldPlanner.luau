@@ -297,7 +297,7 @@ function HoldPlanner.gapSlot(
 	if #items == 0 then
 		return { x = line.x, z = line.z, facing = line.facing }
 	end
-	table.sort(items, function(a, b): boolean
+	table.sort(items, function(a: any, b: any): boolean
 		return a.lat < b.lat
 	end)
 	local spots: { { lat: number, ahead: number } } = {}
@@ -814,7 +814,7 @@ end
 local function say(b: Brigade, step: number, key: string, who: string?)
 	b.step = step
 	b.doing = { key = key, who = who or "" }
-	b.why = (string.gsub(HoldPlanner.WORDS[key] or key, "{who}", who or ""))
+	b.why = (string.gsub((HoldPlanner.WORDS :: any)[key] or key, "{who}", who or ""))
 end
 
 --[[
@@ -1154,10 +1154,10 @@ local function closeUp(p: Planner, state: BattleState, f: Field, b: Brigade, lis
 		local fx, fz = RegimentSim.center(foe)
 		facing = RegimentSim.headingTo(pivot.x, pivot.z, fx, fz)
 	end
-	local others = {}
+	local others: { string } = {}
 	for _, r in list do
 		if r ~= pivot then
-			table.insert(others, HoldPlanner.ordinal(r.id))
+			table.insert(others, HoldPlanner.ordinal(r.id) :: string)
 		end
 	end
 	say(b, 1, "CloseUp", others[1])
@@ -2291,7 +2291,7 @@ local function enlist(p: Planner, state: BattleState, all: { Regiment }, players
 		end
 		if #order % size == 1 and mount then
 			single = nearest(order, mount.x, mount.z)
-			table.remove(order, table.find(order, single) :: number)
+			table.remove(order, table.find(order, single :: any) :: number)
 		end
 		for i = 1, #order, size do
 			table.insert(groups, table.move(order, i, math.min(i + size - 1, #order), 1, {}))
