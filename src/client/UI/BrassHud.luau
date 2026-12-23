@@ -28,6 +28,10 @@ local INK = Color3.fromHex("3A2412")
 local FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local MAP_RANGE = 320 -- studs from the middle of the map to its rim
 local TIP_AFTER = 0.35 -- seconds the mouse rests on a plate before its parchment shows
+-- The stamina bar's fill: pale green, never the ribbons' red or blue; amber under STAMINA_LOW.
+local STAMINA_OK = Color3.fromHex("C9DB8E")
+local STAMINA_TIRED = Color3.fromHex("E3A13B")
+local STAMINA_LOW = 25
 -- Stand-ins while there is no sheet.
 local GLYPHS: { [string]: string } = {
 	follow = "Follow",
@@ -80,6 +84,9 @@ export type Handles = {
 		clock: TextLabel,
 		all: { GuiObject },
 	}?,
+	-- The stamina bar under each side's ribbon (only my own side's shows): frame, fill, words.
+	stamina: { { frame: GuiObject, fill: Frame, inner: Rect } }?,
+	staminaSide: number?,
 	myMen: TextLabel?,
 	hint: TextLabel?,
 	hintText: string?,
@@ -392,6 +399,44 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		o.Visible = h.topShown
 	end
 	h.top = { left = fills[1], right = fills[2], leftText = counts[1], rightText = counts[2], clock = clock, all = all }
+	-- The stamina bars (Dec 22): a slim navy bar with a pale green fill (amber when tired) and its name.
+	local bars = {}
+	for _, r in l.stamina do
+		local frame: GuiObject
+		if Sheet.has("buttonNavy") then
+			local f = Instance.new("ImageLabel")
+			Sheet.slice(f, "buttonNavy", math.min(r.h * 0.45, 6))
+			frame = f
+		else
+			local f = Instance.new("Frame")
+			f.BackgroundColor3 = Color3.fromHex("241C15")
+			local s = Instance.new("UIStroke")
+			s.Color = Theme.Belt.Brass
+			s.Thickness = 1.5
+			s.Parent = f
+			frame = f
+		end
+		frame.Name = "Stamina"
+		frame.ZIndex = 2
+		frame.Visible = false
+		place(frame, r)
+		frame.Parent = h.root
+		local pad = math.max(2, math.round(r.h * 0.2))
+		local inner = { x = pad, y = pad, w = r.w - 2 * pad, h = r.h - 2 * pad }
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.BorderSizePixel = 0
+		fill.BackgroundColor3 = STAMINA_OK
+		fill.ZIndex = 3
+		place(fill, inner)
+		fill.Parent = frame
+		local words =
+			text(frame, (Strings.Hud :: any).Stamina, { x = 0, y = 0, w = r.w, h = r.h }, math.max(r.h * 0.62, 9))
+		words.TextColor3 = Color3.fromHex("1E1A12")
+		words.ZIndex = 4
+		table.insert(bars, { frame = frame, fill = fill, inner = inner })
+	end
+	h.stamina = bars
 end
 
 local function buildMap(h: Handles, l: BrassLayout.Layout)
@@ -649,6 +694,29 @@ function BrassHud.top(
 	t.rightText.Text = if under then under[2] else Strings.format(men, { n = math.floor(t2) })
 	local s = math.max(0, math.floor(secondsLeft))
 	t.clock.Text = string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- My regiment's stamina (0..100) under my own side's ribbon; side nil hides it (no regiment, or not
+-- in battle).
+function BrassHud.stamina(h: Handles, side: number?, value: number)
+	local bars = h.stamina
+	if bars == nil then
+		return
+	end
+	for k, b in bars do
+		b.frame.Visible = side == k and h.topShown
+	end
+	local b = if side then bars[side] else nil
+	if b == nil then
+		return
+	end
+	local share = math.clamp(value / 100, 0, 1)
+	local r = b.inner
+	b.fill.Size = UDim2.fromOffset(math.round(r.w * share), math.round(r.h))
+	-- Each empties toward the clock, as its ribbon does: the left one keeps to its right end.
+	local x = if side == 1 then r.x + r.w * (1 - share) else r.x
+	b.fill.Position = UDim2.fromOffset(math.round(x), math.round(r.y))
+	b.fill.BackgroundColor3 = if value < STAMINA_LOW then STAMINA_TIRED else STAMINA_OK
 end
 
 -- node: a place to hold instead of a regiment, a round mark (side 0: nobody's).

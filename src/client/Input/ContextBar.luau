@@ -33,9 +33,19 @@ export type View = {
 	stakes: boolean?, -- light infantry: its row is planted
 	staking: boolean?, -- ... or being planted or taken up
 	fallBack: boolean?, -- locked and 3 s into the fight: falling back works
+	running: boolean?, -- ordered to run (Pace, Dec 22); else they walk
+	stamina: number?, -- 0..100; under STAMINA_MIN they can't run or charge
 }
 
-ContextBar.ORDER = { "FireNow", "HoldFire", "Halt", "Charge", "Formation", "Follow", "Waypoint", "HoldFacing" }
+-- Under this much stamina a regiment can't run or charge (Balance.stamina.minRun).
+ContextBar.STAMINA_MIN = 25
+
+ContextBar.ORDER = { "FireNow", "HoldFire", "Halt", "Charge", "Formation", "Follow", "Waypoint", "HoldFacing", "Run" }
+
+-- Too tired to run or charge (a regiment that is running may always slow to the walk).
+function ContextBar.tired(v: View): boolean
+	return (v.stamina or 100) < ContextBar.STAMINA_MIN
+end
 
 local CYCLE: { [string]: { string } } = {
 	-- One formation a unit, the brass HUD's G plate (Jeremy Dec 22): press for it, again for the line.
@@ -75,7 +85,7 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 			id = "Charge",
 			label = if v.chargeArmed then s.ChargePick else s.Charge,
 			on = v.chargeArmed,
-			enabled = v.canOrder and not guns and v.formation ~= "Square",
+			enabled = v.canOrder and not guns and v.formation ~= "Square" and not ContextBar.tired(v),
 		},
 		{
 			id = "Formation",
@@ -90,6 +100,13 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 		{ id = "Follow", label = s.Follow, on = v.following, enabled = v.canOrder, arg = not v.following },
 		{ id = "Waypoint", label = s.Waypoint, on = v.waypointArmed, enabled = v.canOrder },
 		{ id = "HoldFacing", label = s.HoldFacing, on = v.holdFacing, enabled = v.canOrder, arg = not v.holdFacing },
+		{
+			id = "Run",
+			label = if v.running then s.Walk else s.Run,
+			on = v.running == true,
+			enabled = v.canOrder and (v.running == true or not ContextBar.tired(v)),
+			arg = not v.running,
+		},
 	}
 	return list
 end

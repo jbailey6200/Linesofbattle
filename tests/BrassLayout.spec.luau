@@ -29,11 +29,11 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Brass HUD", function()
-		t.it("has Position and the six orders, on PC and touch", function()
+		t.it("has Position and the seven orders, on PC and touch", function()
 			local pc = BrassLayout.items(view(), false, 1, Strings)
-			t.expect(ids(pc)).toBe("Position Follow Halt FireNow HoldFire Charge Formation")
+			t.expect(ids(pc)).toBe("Position Follow Run Halt FireNow HoldFire Charge Formation")
 			t.expect(ids(BrassLayout.items(view(), true, 1, Strings)))
-				.toBe("Position Follow Halt FireNow HoldFire Charge Formation")
+				.toBe("Position Follow Run Halt FireNow HoldFire Charge Formation")
 			t.expect(ids(BrassLayout.items(view({ positionArmed = true }), true, 1, Strings)))
 				.toBe("Dial:Cancel Dial:Closer Dial:Wider Dial:Place")
 			for _, it in pc do
@@ -44,7 +44,7 @@ return function(t: TestKit.Kit)
 
 		t.it("sets the formation plate by unit and offers the line again after", function()
 			local function formation(over: any): any
-				return BrassLayout.items(view(over), false, 1, Strings)[7]
+				return BrassLayout.items(view(over), false, 1, Strings)[8]
 			end
 			t.expect(formation({}).label).toBe("Form Square")
 			t.expect(formation({}).arg).toBe("Square")
@@ -57,9 +57,9 @@ return function(t: TestKit.Kit)
 
 		t.it("dims muskets for cavalry, Fire while loading, and everything while locked", function()
 			local horse = BrassLayout.items(view({ role = "Cavalry" }), false, 1, Strings)
-			t.expect(horse[4].dim and horse[5].dim).toBe(true)
-			t.expect(horse[6].dim).toBe(false)
-			t.expect(BrassLayout.items(view(), false, 0.4, Strings)[4].dim).toBe(true)
+			t.expect(horse[5].dim and horse[6].dim).toBe(true)
+			t.expect(horse[7].dim).toBe(false)
+			t.expect(BrassLayout.items(view(), false, 0.4, Strings)[5].dim).toBe(true)
 			for _, it in BrassLayout.items(view({ locked = true }), true, 1, Strings) do
 				t.expect(it.dim).toBe(true)
 			end
@@ -70,7 +70,7 @@ return function(t: TestKit.Kit)
 		t.it("keeps every piece on the screen and off the others", function()
 			local function check(w: number, h: number, touch: boolean, n: number)
 				local l = BrassLayout.new(w, h, touch, n)
-				local all: { any } = { l.map, l.men, l.clock }
+				local all: { any } = { l.map, l.men, l.clock, l.stamina[1], l.stamina[2] }
 				for _, list in { l.plates } do
 					for _, r in list :: { any } do
 						table.insert(all, r)
@@ -95,15 +95,44 @@ return function(t: TestKit.Kit)
 					t.expect(p.w >= 44 and p.h >= 44).toBe(true)
 				end
 				t.expect(overlap(l.ribbons[2], l.map)).toBe(false)
+				for k = 1, 2 do
+					t.expect(overlap(l.stamina[k], l.counts[k])).toBe(false)
+					t.expect(l.stamina[k].h >= 10).toBe(true)
+				end
 			end
 			for _, s in PHONES do
-				check(s[1], s[2], true, 7)
+				check(s[1], s[2], true, 8)
 				check(s[1], s[2], true, 4)
 			end
 			for _, s in SCREENS do
-				check(s[1], s[2], false, 7)
+				check(s[1], s[2], false, 8)
 				check(s[1], s[2], false, 4)
 			end
+		end)
+
+		t.it("lights Run while they run, and dims Run and Charge when they are too tired", function()
+			local function find(list: { any }, id: string): any
+				for _, it in list do
+					if it.id == id then
+						return it
+					end
+				end
+				return nil
+			end
+			local fresh = BrassLayout.items(view({ chargeReady = true }), false, 1, Strings)
+			t.expect(find(fresh, "Run").on).toBe(false)
+			t.expect(find(fresh, "Run").arg).toBe(true)
+			t.expect(find(fresh, "Run").key).toBe("R")
+			t.expect(find(fresh, "Charge").dim).toBe(false)
+			local running = BrassLayout.items(view({ running = true, stamina = 10 }), false, 1, Strings)
+			t.expect(find(running, "Run").on).toBe(true)
+			t.expect(find(running, "Run").dim).toBe(false) -- they can always slow to the walk
+			t.expect(find(running, "Run").arg).toBe(false)
+			local tired = BrassLayout.items(view({ stamina = 24, chargeReady = true }), false, 1, Strings)
+			t.expect(find(tired, "Run").dim).toBe(true)
+			t.expect(find(tired, "Charge").dim).toBe(true)
+			t.expect(find(tired, "Charge").label).toBe(Strings.Hud.Tired)
+			t.expect(find(tired, "Charge").tip).toBe(Strings.Hud.ChargeTiredTip)
 		end)
 
 		t.it("shows the mouse wheel over Closer and Wider while a line is laid out", function()

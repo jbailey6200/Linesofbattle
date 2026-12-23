@@ -485,6 +485,15 @@ function HudController.update()
 			clock
 		)
 	end
+	if belt and UIConfig.HUD == "brass" then
+		-- My regiment's stamina under my own ribbon (Dec 22), in battle.
+		local mine = controllers.InputController and (controllers.InputController :: any).view()
+		BrassHud.stamina(
+			belt,
+			if inBattle and mine then ownSide or 1 else nil,
+			if mine then mine.stamina or 100 else 100
+		)
+	end
 	if belt and UIConfig.HUD == "brass" and info then
 		-- The map: every regiment standing, from where I stand (or my camera).
 		local cam = Workspace.CurrentCamera

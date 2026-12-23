@@ -45,7 +45,7 @@ return function(t: TestKit.Kit)
 	t.describe("Context bar (9.2)", function()
 		t.it("shows the 8 buttons in order, every label from Strings", function()
 			local list = ContextBar.buttons(view(), Strings)
-			t.expect(#list).toBe(8)
+			t.expect(#list).toBe(9)
 			for i, b in list do
 				t.expect(b.id).toBe(ContextBar.ORDER[i])
 				t.expect(type(b.label) == "string" and #b.label > 0).toBe(true)

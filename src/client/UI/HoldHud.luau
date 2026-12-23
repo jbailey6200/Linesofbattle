@@ -354,7 +354,7 @@ local function rebuild(h: Handles)
 	h.root:ClearAllChildren()
 	h.touch = isTouch()
 	h.badges, h.cards, h.scores = {}, {}, {}
-	local l = BrassLayout.new(size.X, size.Y, h.touch, 7)
+	local l = BrassLayout.new(size.X, size.Y, h.touch, BrassLayout.PLATES)
 	local at = HoldModel.layout(l, size.X, size.Y)
 	for _, r in l.ribbons do
 		-- Over the ribbon's upper part: the plate under it covers the rest.

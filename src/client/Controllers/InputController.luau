@@ -460,6 +460,8 @@ local function send(order: { [string]: any })
 		end
 	elseif kind == "FireMode" then
 		wire.arg = if order.holdFire then 1 else 0
+	elseif kind == "Pace" then
+		wire.arg = if order.run then 1 else 0
 	elseif kind == "Follow" then
 		local pose = ownPose()
 		local on = pose ~= nil and bit32.band(pose.flags, SnapshotCodec.FLAGS.following) ~= 0
@@ -860,6 +862,8 @@ function InputController.view(): ContextBar.View?
 		stakes = Workspace:GetAttribute(`Stakes{ownId()}`) ~= nil,
 		staking = Workspace:GetAttribute(`Staking{ownId()}`) ~= nil,
 		fallBack = engagedSince ~= nil and os.clock() - engagedSince >= 3,
+		running = bit32.band(pose.flags, SnapshotCodec.FLAGS.running) ~= 0,
+		stamina = pose.stamina or 100,
 	}
 end
 
@@ -1008,6 +1012,7 @@ local function buildInputs()
 	local named: { [string]: { Enum.KeyCode } } = {
 		FireNow = { Enum.KeyCode.F, Enum.KeyCode.DPadUp },
 		HoldFire = { Enum.KeyCode.H, Enum.KeyCode.DPadLeft },
+		Run = { Enum.KeyCode.R },
 		Charge = { Enum.KeyCode.C, Enum.KeyCode.DPadRight },
 		Follow = { Enum.KeyCode.Z },
 		Halt = { Enum.KeyCode.X, Enum.KeyCode.DPadDown },
@@ -1122,7 +1127,9 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}`
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{ContextBar.tired(
+			view
+		)}`
 	if key ~= barKey then
 		barKey = key
 		hud.refresh(view)

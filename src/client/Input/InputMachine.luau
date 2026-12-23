@@ -406,6 +406,8 @@ function InputMachine.button(m: Machine, name: string, arg: any?, now: number): 
 		return { { kind = "Order", order = { kind = "FireNow" } } }
 	elseif name == "HoldFire" then
 		return { { kind = "Order", order = { kind = "FireMode", holdFire = arg ~= false } } }
+	elseif name == "Run" then
+		return { { kind = "Order", order = { kind = "Pace", run = arg ~= false } } }
 	elseif name == "Halt" then
 		m.waypoints = 0
 		return { { kind = "Order", order = { kind = "Halt" } } }
@@ -424,6 +426,7 @@ end
 InputMachine.KEYS = table.freeze({
 	F = "FireNow",
 	H = "HoldFire",
+	R = "Run",
 	C = "Charge",
 	Z = "Follow",
 	X = "Halt",

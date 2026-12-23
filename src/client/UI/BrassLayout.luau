@@ -35,6 +35,7 @@ export type Layout = {
 	clock: Rect,
 	ribbons: { Rect },
 	counts: { Rect },
+	stamina: { Rect }, -- under each side's ribbon, its outer end (only my own side's shows)
 	men: Rect,
 	map: Rect,
 	hint: Rect,
@@ -46,19 +47,24 @@ local PLATE_W, PLATE_H, PLATE_GAP = 83, 74, 6
 local KEY_W, KEY_H = 22, 20
 local WHEEL_W, WHEEL_H = 24, 34
 
+-- The order bar's usual number of plates (Position, Follow, Run, Halt, Fire, Hold Fire, Charge, the
+-- formation): plates are sized for this many, so a shorter row (Position's four) keeps their size.
+BrassLayout.PLATES = 8
+
 function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): Layout
 	local tablet = touch and math.min(w, h) >= 600
+	local n = math.max(plates, BrassLayout.PLATES)
 	local u, pw, ph, gap, left, right, bottom
 	if touch then
 		-- Between Roblox's thumbstick and its jump button (70 px on a phone, 120 on a tablet).
 		left, right = if tablet then 200 else 150, w - (if tablet then 184 else 106)
 		gap, bottom = 5, 8
-		pw = math.min(if tablet then 84 else 64, (right - left - 6 * gap) / 7)
-		ph = pw * 58 / 64
+		pw = math.min(if tablet then 84 else 64, (right - left - (n - 1) * gap) / n)
+		ph = math.max(pw * 58 / 64, 44) -- (eight plates on a 667 px phone: still a 44 px touch)
 		u = pw / PLATE_W
 	else
 		u = math.clamp(h / 1080 * 1.62, 0.95, 2.6)
-		u = math.min(u, (w * 0.7) / (7 * PLATE_W + 6 * PLATE_GAP))
+		u = math.min(u, (w * 0.7) / (n * PLATE_W + (n - 1) * PLATE_GAP))
 		left, right = 0, w
 		gap, bottom = PLATE_GAP * u, 9 * u
 		pw, ph = PLATE_W * u, PLATE_H * u
@@ -77,6 +83,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		clock = { x = 0, y = 0, w = 0, h = 0 },
 		ribbons = {},
 		counts = {},
+		stamina = {},
 		men = { x = 0, y = 0, w = 0, h = 0 },
 		map = { x = 0, y = 0, w = 0, h = 0 },
 		hint = { x = 0, y = 0, w = 0, h = 0 },
@@ -108,6 +115,14 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		{ x = cx - 126 * v, y = ty + 27 * v, w = 82 * v, h = 20 * v },
 		{ x = cx + 44 * v, y = ty + 27 * v, w = 82 * v, h = 20 * v },
 	}
+	-- The stamina bar (Jeremy Dec 22: "a stamina bar underneath the main red health bar"): under the
+	-- ribbon's outer end, below its count plate and clear of Take and Hold's badges in the middle.
+	local sh = math.max(12 * v, 12)
+	local sw = 78 * v
+	out.stamina = {
+		{ x = cx - 186 * v, y = ty + 49 * v, w = sw, h = sh },
+		{ x = cx + 186 * v - sw, y = ty + 49 * v, w = sw, h = sh },
+	}
 	local d = if touch then (if tablet then 130 else 92) else 130 * u
 	out.map = { x = w - d - (if touch then 14 else 14 * u), y = if touch then 8 else 11 * u, w = d, h = d }
 	out.men = if touch
@@ -126,6 +141,9 @@ end
 
 -- The formation each kind of unit has on its plate besides the plain line; the plate then turns
 -- into Form Line. Light infantry plants stakes instead, and the plate then takes them up.
+-- Under this much stamina a regiment can't run or charge (Balance.stamina.minRun).
+BrassLayout.STAMINA_MIN = 25
+
 BrassLayout.FORMATION = {
 	Line = { formation = "Square", icon = "square" },
 	Light = { formation = "Stakes", icon = "stakes" },
@@ -155,6 +173,7 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 		)
 	end
 	local muskets = can and not cavalry
+	local tired = (v.stamina or 100) < BrassLayout.STAMINA_MIN
 	local f = BrassLayout.FORMATION[v.role]
 	local target = if f == nil
 		then nil
@@ -171,6 +190,17 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			dim = not can,
 			tip = s.FollowTip,
 			arg = not v.following,
+		},
+		{
+			-- Walk unless told to run (Jeremy Dec 22): lit while they run, dim when too tired to start.
+			id = "Run",
+			label = s.Run,
+			icon = "follow",
+			key = "R",
+			on = v.running == true,
+			dim = not can or (v.running ~= true and tired),
+			tip = if v.running then s.RunOnTip elseif tired then s.RunTiredTip else s.RunTip,
+			arg = not v.running,
 		},
 		{ id = "Halt", label = s.Halt, icon = "halt", key = "X", dim = not can, tip = s.HaltTip },
 		{
@@ -194,17 +224,21 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 		},
 		{
 			id = "Charge",
-			label = s.Charge,
+			-- Too tired: it says so (Dec 22), so a dim Charge isn't a mystery.
+			label = if tired and not guns then s.Tired else s.Charge,
 			icon = if cavalry then "sabres" else "charge",
 			key = "C",
 			on = v.chargeArmed == true,
-			dim = not can or guns or v.formation == "Square" or v.chargeReady == false,
-			tip = s.ChargeTip,
+			dim = not can or guns or v.formation == "Square" or v.chargeReady == false or tired,
+			tip = if tired then s.ChargeTiredTip else s.ChargeTip,
 		},
 		{
 			id = "Formation",
 			arg = target,
-			label = if target then s["Form" .. target] else s.FormLine,
+			-- On a phone eight plates are narrow: "Form Square" came to 8 px, so the short name.
+			label = if touch
+				then s["Short" .. (target or "Line")]
+				else (if target then s["Form" .. target] else s.FormLine),
 			on = v.staking == true,
 			icon = if target == nil or target == "Line" then "line" else (f :: any).icon,
 			key = "G",
