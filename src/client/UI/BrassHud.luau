@@ -86,6 +86,7 @@ export type Handles = {
 	}?,
 	-- The stamina bar under each side's ribbon (only my own side's shows): frame, fill, words.
 	stamina: { { frame: GuiObject, fill: Frame, inner: Rect } }?,
+	pair: { TextLabel }?, -- Take and Hold: the line about my pair, under each side's stamina bar
 	staminaSide: number?,
 	myMen: TextLabel?,
 	hint: TextLabel?,
@@ -441,6 +442,19 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		table.insert(bars, { frame = frame, fill = fill, inner = inner })
 	end
 	h.stamina = bars
+	-- The line about my pair (Take and Hold): small cream words with a dark edge, no plate.
+	local lines = {}
+	for k, r in l.pair do
+		local words = text(h.root, "", r, math.max(r.h * 0.78, 10))
+		words.Name = "PairLine"
+		words.TextXAlignment = if k == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+		words.TextTruncate = Enum.TextTruncate.AtEnd
+		words.ZIndex = 2
+		words.Visible = false
+		outline(words)
+		table.insert(lines, words)
+	end
+	h.pair = lines
 end
 
 local function buildMap(h: Handles, l: BrassLayout.Layout)
@@ -726,6 +740,17 @@ function BrassHud.stamina(h: Handles, side: number?, value: number)
 	local x = if side == 1 then r.x + r.w * (1 - share) else r.x
 	b.fill.Position = UDim2.fromOffset(math.round(x), math.round(r.y))
 	b.fill.BackgroundColor3 = if value < STAMINA_LOW then STAMINA_TIRED else STAMINA_OK
+end
+
+-- The line about my pair under my own side's stamina bar; nil or "" hides it (no pair).
+function BrassHud.pairLine(h: Handles, side: number?, words: string?)
+	for k, l in h.pair or {} do
+		local show = side == k and h.topShown and words ~= nil and words ~= ""
+		l.Visible = show
+		if show then
+			l.Text = words :: string
+		end
+	end
 end
 
 -- node: a place to hold instead of a regiment, a round mark (side 0: nobody's).
