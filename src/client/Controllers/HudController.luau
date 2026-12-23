@@ -493,11 +493,12 @@ function HudController.update()
 			if inBattle and mine then ownSide or 1 else nil,
 			if mine then mine.stamina or 100 else 100
 		)
-		-- Take and Hold: the line about my pair under it (hidden with no pair).
+		-- Take and Hold: the line about my pair under it (hidden with no pair). Testing only.
+		local planLine = UIConfig.AI_PLAN_LINE or Workspace:GetAttribute("ShowAIPlan") == true
 		BrassHud.pairLine(
 			belt,
-			if inBattle and mine then ownSide or 1 else nil,
-			if hold then (hold :: any).pairWords() else nil
+			if inBattle and mine and planLine then ownSide or 1 else nil,
+			if hold and planLine then (hold :: any).pairWords() else nil
 		)
 	end
 	if belt and UIConfig.HUD == "brass" and info then
