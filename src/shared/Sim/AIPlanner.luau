@@ -233,6 +233,9 @@ local function act(
 	targetId: number?,
 	enemies: { Regiment }
 )
+	if action == "FormSquare" and not AIPolicy.underThreat(r, enemies, state.balance) then
+		return -- the horse turned away while the order was on its way: it carries on as it was
+	end
 	m.action = action
 	m.targetId = targetId
 	note(p, state, `r{r.id} {action}{if targetId then " " .. targetId else ""}`)
@@ -267,14 +270,8 @@ local function think(
 )
 	local balance = state.balance
 	local ai = balance.ai
-	for _, e in enemies do
-		if e.role == "Cavalry" then
-			local cx, cz = RegimentSim.center(r)
-			local ecx, ecz = RegimentSim.center(e)
-			if RegimentSim.distance(cx, cz, ecx, ecz) <= ai.leaveSquareRange then
-				m.cavalryClearSince = state.time
-			end
-		end
+	if AIPolicy.underThreat(r, enemies, balance) then
+		m.cavalryClearSince = state.time -- (it leaves square once no horse has threatened it a while)
 	end
 	local inMelee = state.inMelee[r.id] == true
 	local contact = 0
@@ -347,7 +344,8 @@ local function think(
 	if not fresh and bestScore < currentScore + ai.switchMargin then
 		return
 	end
-	if not fresh and state.time - m.lastSwitchAt < ai.switchSeconds then
+	-- (Horse riding in doesn't wait out the 3 s: a square takes 6 s to form as it is.)
+	if not fresh and state.time - m.lastSwitchAt < ai.switchSeconds and bestAction ~= "FormSquare" then
 		return
 	end
 	m.pending = {

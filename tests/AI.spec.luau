@@ -1,7 +1,9 @@
 --!strict
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
+local AIPolicy = require("../src/shared/Sim/AIPolicy")
 local Arcs = require("../src/shared/Sim/Arcs")
 local Battle = require("../src/shared/Sim/Battle")
+local Charge = require("../src/shared/Sim/Charge")
 local Fixtures = require("./lib/Fixtures")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
@@ -59,27 +61,30 @@ return function(t: TestKit.Kit)
 			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("EngageTarget")
 		end)
 
-		t.it("forms square when cavalry comes within 80 studs facing it, and leaves after 6 s clear", function()
-			local state, ai = battle({
-				line(1, 1, 0, 0, 0, { role = "Cavalry", strength = 40 }),
-				line(2, 2, 0, 150, math.pi, { holdFire = true }),
-			}, { 2 })
-			run(state, 2)
-			Battle.order(state, 1, { kind = "Move", x = 0, z = 60, facing = 0 })
-			run(state, 20, function(s: any): boolean
-				return (Battle.regiment(s, 2) :: any).formation == "Square"
-			end)
-			local r = Battle.regiment(state, 2) :: any
-			t.expect(r.formation).toBe("Square")
-			local horse = Battle.regiment(state, 1) :: any
-			t.expect(RegimentSim.distance(horse.x, horse.z, r.x, r.z)).toBeLessThan(85)
-			-- The horse rides off 300 studs: the square opens up again.
-			Battle.order(state, 1, { kind = "Move", x = 0, z = -250, facing = math.pi })
-			run(state, 60, function(s: any): boolean
-				return (Battle.regiment(s, 2) :: any).formation == "Line"
-			end)
-			t.expect(r.formation).toBe("Line")
-		end)
+		t.it(
+			"forms square when cavalry rides at its front within charge reach, and leaves once it rides off",
+			function()
+				local state, ai = battle({
+					line(1, 1, 0, 0, 0, { role = "Cavalry", strength = 40 }),
+					line(2, 2, 0, 150, math.pi, { holdFire = true }),
+				}, { 2 })
+				run(state, 2)
+				Battle.order(state, 1, { kind = "Move", x = 0, z = 60, facing = 0 })
+				run(state, 20, function(s: any): boolean
+					return (Battle.regiment(s, 2) :: any).formation == "Square"
+				end)
+				local r = Battle.regiment(state, 2) :: any
+				t.expect(r.formation).toBe("Square")
+				local horse = Battle.regiment(state, 1) :: any
+				t.expect(RegimentSim.distance(horse.x, horse.z, r.x, r.z)).toBeLessThan(85)
+				-- The horse rides off 300 studs: the square opens up again.
+				Battle.order(state, 1, { kind = "Move", x = 0, z = -250, facing = math.pi })
+				run(state, 60, function(s: any): boolean
+					return (Battle.regiment(s, 2) :: any).formation == "Line"
+				end)
+				t.expect(r.formation).toBe("Line")
+			end
+		)
 
 		t.it("stays below 35% strength (troops stay till they're gone, Dec 22)", function()
 			local state, ai = battle({ line(1, 1, 0, 0, 0, { holdFire = true }), line(2, 2, 0, 140, math.pi) }, { 2 })
@@ -111,12 +116,13 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it(
-			"charges with foot under the player's rules: a much weaker regiment, marching into reach first (item 19)",
+			"with charge.aiOutnumber set, charges a much weaker regiment, marching into reach first (item 19)",
 			function()
+				local tuned = Fixtures.balanceWith({ charge = { aiOutnumber = 0.4 } })
 				local state, ai = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
 					line(2, 2, 0, 50, math.pi, { holdFire = true }),
-				}, { 2 })
+				}, { 2 }, nil, tuned)
 				local seen = false
 				for _ = 1, 60 do
 					run(state, 0.1)
@@ -128,7 +134,7 @@ return function(t: TestKit.Kit)
 				local near, ai2 = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
 					line(2, 2, 0, 170, math.pi, { holdFire = true }),
-				}, { 2 })
+				}, { 2 }, nil, tuned)
 				local started: number? = nil
 				for _ = 1, 250 do
 					run(near, 0.1)
@@ -143,11 +149,25 @@ return function(t: TestKit.Kit)
 				local far, ai3 = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
 					line(2, 2, 0, 350, math.pi, { holdFire = true }),
-				}, { 2 })
+				}, { 2 }, nil, tuned)
 				run(far, 3)
 				t.expect(AIPlanner.actionOf(ai3[2], 2) ~= "Charge").toBe(true)
 			end
 		)
+
+		t.it("leaves a weaker regiment in front of it to the muskets (Dec 23: charge.aiOutnumber 0)", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0, { holdFire = true, strength = 18 }),
+				line(2, 2, 0, 50, math.pi, { holdFire = true }),
+			}, { 2 })
+			local seen = false
+			for _ = 1, 60 do
+				run(state, 0.1)
+				seen = seen or (Battle.regiment(state, 2) :: any).charge ~= nil
+			end
+			t.expect(seen).toBe(false)
+			t.expect(ai ~= nil).toBe(true)
+		end)
 
 		t.it("stays in a losing brawl to the last man (Dec 22)", function()
 			local state, ai = battle({
@@ -262,18 +282,85 @@ return function(t: TestKit.Kit)
 			end
 		)
 
-		t.it("forms square when horse works round onto its flank, before it charges", function()
+		t.it(
+			"stays in line while horse only stands off its flank (Dec 23: squares for horse that never came)",
+			function()
+				local state, ai = battle({
+					line(1, 1, -140, 60, 0, { role = "Cavalry", strength = 30 }), -- 100 studs off the end, standing
+					line(2, 2, 0, 60, math.pi, { strength = 40 }),
+				}, { 2 })
+				run(state, 10)
+				t.expect(AIPlanner.actionOf(ai[2], 2) ~= "FormSquare").toBe(true)
+				t.expect((Battle.regiment(state, 2) :: any).formation).toBe("Line")
+			end
+		)
+
+		t.it("forms square when horse rides at its flank, and leaves it soon after the horse turns away", function()
 			local state, ai = battle({
-				line(1, 1, -140, 60, 0, { role = "Cavalry", strength = 30 }), -- 100 studs off the end, not facing it
+				line(1, 1, -300, 60, 0, { role = "Cavalry", strength = 30 }),
 				line(2, 2, 0, 60, math.pi, { strength = 40 }),
 			}, { 2 })
-			run(state, 4)
-			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("FormSquare")
-			run(state, 6)
-			t.expect((Battle.regiment(state, 2) :: any).formation).toBe("Square")
+			Battle.order(state, 1, { kind = "Move", x = -60, z = 60 }) -- (at the walk)
+			local formed = false
+			run(state, 20, function(s: any): boolean
+				formed = (Battle.regiment(s, 2) :: any).formingTo == "Square"
+				return formed
+			end)
+			t.expect(formed).toBe(true)
+			t.expect(Charge.gap(Battle.regiment(state, 1) :: any, Battle.regiment(state, 2) :: any) > 40).toBe(true)
+			Battle.order(state, 1, { kind = "Move", x = -500, z = 60 })
+			run(state, 20, function(_: any): boolean
+				return AIPlanner.actionOf(ai[2], 2) == "LeaveSquare"
+			end)
+			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("LeaveSquare")
 		end)
 
-		t.it("switches at most once per 3 s, after a 0.5 to 1.5 s reaction delay", function()
+		t.it("opens up its square once no horse threatens it, even in a firefight (Dec 23)", function()
+			local state, ai = battle({
+				line(1, 1, 0, 0, 0, { strength = 40 }),
+				line(2, 2, 0, 70, math.pi, { strength = 40, formation = "Square" }),
+				line(3, 1, -60, 70, 0, { role = "Cavalry", strength = 30 }), -- right beside it
+			}, { 2 })
+			run(state, 5) -- (it stands and fires in square while the horse is there)
+			t.expect((Battle.regiment(state, 2) :: any).formation).toBe("Square")
+			local horse = Battle.regiment(state, 3) :: any
+			horse.x, horse.z = -600, 0 -- gone
+			run(state, 12, function(_: any): boolean
+				return AIPlanner.actionOf(ai[2], 2) == "LeaveSquare"
+			end)
+			t.expect(AIPlanner.actionOf(ai[2], 2)).toBe("LeaveSquare")
+		end)
+
+		t.it(
+			"cavalryThreat: charging it, riding at its flank, or on top of it; not standing off nor in front",
+			function()
+				local state = battle({
+					line(1, 1, -140, 60, 0, { role = "Cavalry", strength = 30 }),
+					line(2, 2, 0, 60, math.pi, { strength = 40 }),
+					line(3, 1, 0, -100, 0, { role = "Cavalry", strength = 30 }),
+				}, {})
+				local horse, foot, ahead =
+					Battle.regiment(state, 1) :: any, Battle.regiment(state, 2) :: any, Battle.regiment(state, 3) :: any
+				t.expect(AIPolicy.cavalryThreat(foot, horse, B)).toBe(false) -- standing off the end
+				horse.move = { x = 0, z = 60 }
+				t.expect(AIPolicy.cavalryThreat(foot, horse, B)).toBe(true) -- riding at the flank
+				horse.move = { x = -140, z = 400 }
+				t.expect(AIPolicy.cavalryThreat(foot, horse, B)).toBe(false) -- riding past
+				ahead.move = { x = 0, z = 60 }
+				t.expect(AIPolicy.cavalryThreat(foot, ahead, B)).toBe(false) -- at its front, beyond charge reach
+				ahead.z = -20
+				t.expect(AIPolicy.cavalryThreat(foot, ahead, B)).toBe(true) -- at its front, within charge reach
+				ahead.z = -100
+				ahead.charging, ahead.chargeTargetId = true, 2
+				t.expect(AIPolicy.cavalryThreat(foot, ahead, B)).toBe(true) -- charging it
+				ahead.chargeTargetId = 99
+				t.expect(AIPolicy.cavalryThreat(foot, ahead, B)).toBe(false) -- charging someone else
+				horse.move, horse.x = nil, -45
+				t.expect(AIPolicy.cavalryThreat(foot, horse, B)).toBe(true) -- right on top of it
+			end
+		)
+
+		t.it("switches at most once per 3 s (but forms square at once), after a 0.5 to 1.5 s reaction delay", function()
 			local state, ai = battle({
 				line(1, 1, 0, 0, 0),
 				line(2, 2, 0, 400, math.pi),
@@ -287,6 +374,10 @@ return function(t: TestKit.Kit)
 					local now = tonumber(time) :: number
 					if string.find(line_, " retarget ", 1, true) then
 						continue -- a new target for the same action is not a switch
+					end
+					if string.find(line_, " FormSquare", 1, true) then
+						last[id :: string] = nil -- horse riding in: square at once (Dec 23)
+						continue
 					end
 					if last[id :: string] then
 						t.expect(now - last[id :: string] >= 2.95).toBe(true)

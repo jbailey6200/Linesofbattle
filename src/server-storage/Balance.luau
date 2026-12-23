@@ -252,7 +252,11 @@ local Balance = {
 		missDisorder = 4, -- a missed charge re-forms
 		rushSpeed = 6, -- a locked target's foot steps in to meet the charge
 		pullBackAfter = 3, -- seconds of fighting before a locked regiment may fall back
-		aiOutnumber = 0.4, -- the AI's foot charges a regiment this share of its strength or less (0.75 until Dec 22: one volley got there, and every fight became a rush)
+		-- The AI's foot charges a regiment this share of its strength or less (0.75 until Dec 22: one
+		-- volley got there, and every fight became a rush). 0 (Dec 23): off, it leaves weak regiments to
+		-- the muskets. At 0.4, once squares were only for horse that came, it ran in on every remnant:
+		-- 30 charges a match, muskets under half the deaths.
+		aiOutnumber = 0,
 		aiUnloaded = 6, -- ... or one with this many seconds of reloading left, close in
 		aiCloseIn = 0, -- the AI marches up to this far beyond reach to charge (80 until Dec 22)
 		aiFlankWithin = 50, -- ... or a flank or rear within this many studs (any distance until Dec 22)
@@ -372,11 +376,17 @@ local Balance = {
 		resendSeconds = 8, -- ... but not sooner than this after the last time
 		holdWhenEngaged = 60, -- (20 until Dec 22: at the walk two lines danced back and forth) a regiment with a target in range stays put unless its slot is farther
 		advanceFull = 100,
-		squareRange = 140, -- studs from the horse to its nearest man
-		squareFlankDeg = 40, -- horse in range and this far round from its front counts as a threat
-		facingDeg = 30,
-		leaveSquareRange = 150,
-		leaveSquareSeconds = 6,
+		-- Square (Dec 23, AIPolicy.cavalryThreat): only for horse charging it, riding at it (heading
+		-- within squareCloseDeg of its nearest man) on its flank or rear within squareRange or from
+		-- the front within squareFront, or standing within squareClose; out of it once no horse has threatened it for leaveSquareSeconds.
+		-- (Was any horse within 140 off its flank, and out only when none was within 150 for 6 s:
+		-- foot stood in square nearly a third of the match.)
+		squareRange = 240,
+		squareCloseDeg = 30,
+		squareFlankDeg = 40,
+		squareFront = 120,
+		squareClose = 50,
+		leaveSquareSeconds = 3,
 		-- Jeremy Dec 22: troops stay till they're gone. Off: the AI never pulls a regiment out for its
 		-- losses (nor out of a losing brawl); true brings back the withdrawal below.
 		withdrawOnLosses = false,

@@ -49,7 +49,7 @@ export type Context = {
 	meleeSeconds: number?, -- how long it has been in this fight
 	contactStrength: number?, -- men of the enemies in contact with it
 	meleeHoldSeconds: number?, -- this regiment's own 6-10 s before it may give up a losing fight
-	cavalryClearSince: number, -- last time an enemy horse was within the "leave square" range
+	cavalryClearSince: number, -- last time an enemy horse was a threat to it (cavalryThreat)
 	balance: Balance,
 }
 
@@ -59,28 +59,64 @@ local function dist(a: Regiment, b: Regiment): number
 	return RegimentSim.distance(ax, az, bx, bz)
 end
 
--- Is this enemy horse a threat: close, and charging us or facing us?
+--[[
+	Is this enemy horse a threat worth a square? (Dec 23: foot spent nearly a third of a match in
+	square because horse hovered near, and stayed in it while any horse was within 150 studs.)
+	Only a real one:
+	- it is charging us;
+	- it is riding at us: within ai.squareRange (by our nearest man) round on our flank or rear, or
+	  within ai.squareFront (its charge's reach) from any side; a square watches every side out to
+	  squareRange;
+	- or it stands right on top of us (ai.squareClose), not already fighting us hand to hand.
+	A horse standing off, riding past, or charging someone else is not, firefight or not.
+]]
 function AIPolicy.cavalryThreat(r: Regiment, e: Regiment, balance: Balance): boolean
-	if e.role ~= "Cavalry" or e.moraleState == "Broken" then
+	if e.role ~= "Cavalry" or e.moraleState == "Broken" or e.strength <= 0 then
 		return false
 	end
-	-- Horse already charging us: seen from as far as it charges, so there may be time to form.
-	if e.charging and e.chargeTargetId == r.id then
+	if e.charging or e.charge then
+		return (e.chargeTargetId or (e.charge and e.charge.targetId)) == r.id
+	end
+	local ai = balance.ai
+	local gap, mx, mz = Charge.gap(e, r)
+	if gap > ai.squareRange then
+		return false
+	end
+	if gap <= ai.squareClose then
+		return e.brawl == nil
+	end
+	-- Riding at us: where it is going next (its path's next point, or the end of its move) is
+	-- within squareCloseDeg of our nearest man.
+	local move = e.move
+	if move == nil then
+		return false
+	end
+	local path, i = e.path, e.pathIndex
+	local wx, wz = move.x, move.z
+	if path and path[i] then
+		wx, wz = path[i].x, path[i].z
+	end
+	local going = RegimentSim.headingTo(e.x, e.z, wx, wz)
+	local at = RegimentSim.headingTo(e.x, e.z, mx, mz)
+	if math.abs(RegimentSim.angleDiff(going, at)) > math.rad(ai.squareCloseDeg) then
+		return false
+	end
+	if r.formation == "Square" or r.formingTo == "Square" or gap <= ai.squareFront then
 		return true
 	end
-	-- Otherwise by the nearest man: a horse waiting off the line's end is as near as one in front.
-	if Charge.gap(e, r) > balance.ai.squareRange then
-		return false
-	end
-	-- Working round onto our flank or rear: no need to wait until it turns in.
-	-- (Forming takes 6 s and a charge gets there in 3, so it has to be seen coming.)
 	local cx, cz = RegimentSim.center(r)
 	local bearing = RegimentSim.headingTo(cx, cz, e.x, e.z)
-	if math.abs(RegimentSim.angleDiff(bearing, r.facing)) > math.rad(balance.ai.squareFlankDeg) then
-		return true
+	return math.abs(RegimentSim.angleDiff(bearing, r.facing)) > math.rad(ai.squareFlankDeg)
+end
+
+-- Any enemy horse a threat to it now?
+function AIPolicy.underThreat(r: Regiment, enemies: { Regiment }, balance: Balance): Regiment?
+	for _, e in enemies do
+		if AIPolicy.cavalryThreat(r, e, balance) then
+			return e
+		end
 	end
-	local h = RegimentSim.headingTo(e.x, e.z, r.x, r.z)
-	return math.abs(RegimentSim.angleDiff(h, e.facing)) <= math.rad(balance.ai.facingDeg)
+	return nil
 end
 
 -- The best target in reach: closest × weakest, plus whoever is shooting at us. Returns it and its value.
@@ -157,17 +193,15 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		if not foot or r.formation == "Square" then
 			return 0, nil
 		end
-		for _, e in ctx.enemies do
-			if AIPolicy.cavalryThreat(r, e, ctx.balance) then
-				return 1, e
-			end
-		end
-		return 0, nil
+		local e = AIPolicy.underThreat(r, ctx.enemies, ctx.balance)
+		return if e then 1 else 0, e
 	elseif action == "LeaveSquare" then
 		if r.formation ~= "Square" then
 			return 0, nil
 		end
-		return if ctx.now - ctx.cavalryClearSince >= ai.leaveSquareSeconds then 0.9 else 0, nil
+		-- (1.2: above standing and firing, which a square goes on doing. At 0.9 a square with an
+		-- enemy in range never opened up again: Dec 23, squares of 40 s with no horse near.)
+		return if ctx.now - ctx.cavalryClearSince >= ai.leaveSquareSeconds then 1.2 else 0, nil
 	elseif action == "Charge" then
 		if r.charge ~= nil or r.lockedSince ~= nil or ctx.inMelee or r.role == "Artillery" then
 			return 0, nil
