@@ -1891,6 +1891,15 @@ local function withPlayer(p: Planner, state: BattleState, f: Field, b: Brigade, 
 		local s = if stand then here(r) else mine[i]
 		if stand then
 			halt(p, state, r)
+		elseif s then
+			-- A long way back to him (he lags behind): march there facing the way it goes, not 300
+			-- studs backwards facing the enemy; it faces his way again once it is near (Dec 23).
+			local far = RegimentSim.distance(r.x, r.z, s.x, s.z)
+			local way = RegimentSim.headingTo(r.x, r.z, s.x, s.z)
+			local off = math.abs((way - s.facing + math.pi) % (2 * math.pi) - math.pi)
+			if far > 120 and off > math.rad(100) then
+				s = { x = s.x, z = s.z, facing = way % (2 * math.pi) }
+			end
 		end
 		b.slots[r.id] = s
 		p.slots[r.id] = s
