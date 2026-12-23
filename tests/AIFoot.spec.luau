@@ -52,12 +52,15 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("AI infantry by band (docs/ai-decision-tree.md)", function()
-		t.it("charges a regiment of half its men only when Ahead, 40% when Even, never Behind", function()
-			-- Our 80 men at z 0 facing +z; theirs 60 studs in front, facing us.
+		t.it("charges a weak regiment head-on: a little stronger one when Ahead than Even, never Behind", function()
+			-- Our 80 men at z 0 facing +z; theirs 60 studs in front, facing us: one at Ahead's share of
+			-- our men, one at Even's.
+			local f = B.ai.foot
+			t.expect(f.chargeAheadShare > f.chargeEvenShare).toBe(true)
 			local _, r = field({
 				line(1, 1, 0, 0, 0),
-				line(2, 2, 0, 60, math.pi, { strength = 40 }),
-				line(3, 2, 400, 60, math.pi, { strength = 30 }),
+				line(2, 2, 0, 60, math.pi, { strength = math.floor(f.chargeAheadShare * 80) }),
+				line(3, 2, 400, 60, math.pi, { strength = math.floor(f.chargeEvenShare * 80) }),
 			})
 			local half, weak = r[2], r[3]
 			t.expect(AIPolicy.footChargeScore(r[1], half, "Ahead", B)).toBe(1)
@@ -98,7 +101,7 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it("charges only with stamina 25 or more, 30 s after its last charge, and no square to shoot", function()
-			local _, r = field({ line(1, 1, 0, 0, 0), line(2, 2, 0, 60, math.pi, { strength = 20 }) })
+			local _, r = field({ line(1, 1, 0, 0, 0), line(2, 2, 0, 60, math.pi, { strength = 12 }) })
 			local enemies = { r[2] }
 			local s, target = AIPolicy.score("Charge", ctx(r[1], enemies, { band = "Even" }))
 			t.expect(s).toBe(1)
@@ -111,12 +114,26 @@ return function(t: TestKit.Kit)
 			-- An enemy square within musket range comes first (line 2): it fires at that instead.
 			local _, q = field({
 				line(1, 1, 0, 0, 0),
-				line(2, 2, 0, 60, math.pi, { strength = 20 }),
+				line(2, 2, 0, 60, math.pi, { strength = 12 }),
 				line(3, 2, 60, 40, math.pi, { formation = "Square" }), -- (its middle 50 studs behind)
 			})
 			t.expect((AIPolicy.score("Charge", ctx(q[1], { q[2], q[3] })))).toBe(0)
 			local _, target2 = AIPolicy.score("EngageTarget", ctx(q[1], { q[2], q[3] }))
 			t.expect(target2).toBe(q[3])
+		end)
+
+		t.it("takes turns with its partner: no charge within 30 s of the partner's", function()
+			local _, r = field({
+				line(1, 1, 0, 0, 0),
+				line(5, 1, 120, 0, 0),
+				line(2, 2, 0, 60, math.pi, { strength = 12 }),
+			})
+			local partner = r[5]
+			t.expect((AIPolicy.score("Charge", ctx(r[1], { r[2] }, { partner = partner })))).toBe(1)
+			partner.chargeStartedAt = 80
+			t.expect((AIPolicy.score("Charge", ctx(r[1], { r[2] }, { partner = partner })))).toBe(0)
+			partner.chargeStartedAt = 60
+			t.expect((AIPolicy.score("Charge", ctx(r[1], { r[2] }, { partner = partner })))).toBe(1)
 		end)
 
 		t.it("shoots whoever shoots at it first, then the pair's target, then the nearest, weakest", function()

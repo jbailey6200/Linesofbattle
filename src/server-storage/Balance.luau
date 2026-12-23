@@ -392,8 +392,8 @@ local Balance = {
 		gunsFleeCavalry = 100,
 		-- Infantry, when fighting (docs/ai-decision-tree.md, AIPolicy). * the spec's guesses, to tune.
 		foot = {
-			chargeAheadShare = 0.5, -- * Ahead: charges a regiment of this share of its men or fewer
-			chargeEvenShare = 0.4, -- Even: ... this share (the rule before Dec 23)
+			chargeAheadShare = 0.3, -- * Ahead: charges a regiment of this share of its men or fewer (spec 0.5: 35 charges a match)
+			chargeEvenShare = 0.2, -- * Even: ... this share (spec 0.4, the rule before Dec 23: too many charges, holdtest Dec 23)
 			flankWithin = 50, -- a flank or rear (or, Behind, guns) this near is charged
 			chargeStamina = 25, -- no charge with less wind than this
 			chargeCooldown = 30, -- seconds from its last charge
@@ -404,6 +404,7 @@ local Balance = {
 			squareFire = 0.5, -- * target value: an enemy square within musket range (above returnFire)
 			chargeFire = 0.4, -- * target value: the one its partner is charging
 			pairFire = 0.2, -- * target value: the pair's shared target (below returnFire)
+			pairTakesTurns = true, -- * one of a pair charges while the other fires (not within chargeCooldown of the other's charge)
 			squareStayWithin = 0, -- 0: off. The spec's leave rule: a square also stays while horse is this near
 		},
 		weights = {

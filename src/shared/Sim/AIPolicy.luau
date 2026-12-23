@@ -355,6 +355,15 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 					end
 				end
 			end
+			-- One of a pair charges while the other fires: not within chargeCooldown of its partner's charge.
+			if
+				f.pairTakesTurns
+				and q
+				and not ctx.partnerIsPlayer
+				and ctx.now - (q.chargeStartedAt or -math.huge) < f.chargeCooldown
+			then
+				return 0, nil
+			end
 			local best: Regiment? = nil
 			local bestScore = 0
 			for _, e in ctx.enemies do

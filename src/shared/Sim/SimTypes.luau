@@ -490,6 +490,7 @@ export type Balance = {
 			chargeFire: number,
 			pairFire: number,
 			squareStayWithin: number,
+			pairTakesTurns: boolean,
 		},
 		weights: { [string]: number },
 		odds: {
