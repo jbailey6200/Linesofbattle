@@ -201,6 +201,16 @@ function Profile.trim(map: { [string]: number }, keep: number)
 	end
 end
 
+-- Adds a battle's kills: all time, and this week (a new week id starts the week's count at 0).
+function Profile.addKills(data: any, kills: number, weekId: number)
+	if data.kills.weekId ~= weekId then
+		data.kills.week, data.kills.weekId = 0, weekId
+	end
+	local k = math.max(0, math.floor(kills))
+	data.kills.total += k
+	data.kills.week += k
+end
+
 -- Is it safe to write? (bible 5.2: gold a whole number >= 0, no NaN.)
 function Profile.valid(data: any): boolean
 	return type(data) == "table"

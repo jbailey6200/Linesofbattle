@@ -115,11 +115,7 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 			services.DataService.update(player, function(d: any)
 				d.battles[key] = now
 				Profile.trim(d.battles, Lobby.SAVE.keepBattles)
-				if d.kills.weekId ~= weekId then
-					d.kills.week, d.kills.weekId = 0, weekId
-				end
-				d.kills.total += kills
-				d.kills.week += kills
+				Profile.addKills(d, kills, weekId)
 			end)
 			if gold > 0 then
 				services.EconomyService.grant(player, gold, "battle_pay")
