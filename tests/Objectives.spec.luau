@@ -205,11 +205,11 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Take and Hold: points", function()
-		t.it("only the difference scores, every 5 s", function()
+		t.it("only the difference scores, every tick", function()
 			local s = battle()
 			give(s, 1, 1) -- 2 against 1
 			give(s, 2, 2)
-			run(s, 4.8)
+			run(s, TakeAndHold.tickSeconds - 0.2)
 			t.expect(s.hold.points[1]).toBe(0)
 			run(s, 0.4)
 			t.expect(s.hold.points[1]).toBe(1)

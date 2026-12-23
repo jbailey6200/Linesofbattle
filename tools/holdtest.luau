@@ -95,6 +95,7 @@ end
 local function play(seed: number): any
 	local rules = table.clone(TakeAndHold) :: any
 	rules.pointsToWin = POINTS
+	rules.tickSeconds = tonumber(process.env.HOLD_TICK) or rules.tickSeconds -- HOLD_TICK=4: try the scoring tick
 	local hold = Objectives.new(Millfield.NODES :: any, rules)
 	local s = Battle.new({
 		seed = seed,

@@ -10,7 +10,7 @@
 ]]
 
 local TakeAndHold = {
-	tickSeconds = 5, -- points are counted this often
+	tickSeconds = 3.5, -- points are counted this often (was 5; with the human walk matches ran 20 min. 48 matches Dec 23: 4 s 17:09, 3.5 s 15:36 average, 1 to the clock, wins 24-24)
 	pointsToWin = 250, -- Jeremy, Dec 22; computer matches average a little under 15 minutes (tools/holdtest)
 	battleSeconds = 25 * 60, -- then the side with more points wins
 
