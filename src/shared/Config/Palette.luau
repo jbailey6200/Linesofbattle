@@ -2,7 +2,7 @@
 --[[
 	Palette (bible 9B.2, docs/lobby-panels.md "Unit designer"): the 24 period dyes, fixed indices 1 to 24
 	(append-only: a saved look stores the index). 12 are free; the others are sold as dyes (Catalog
-	"dye_<n>", Config/Lobby DYE_PRICE). `family` is the colour family the flag blocklist matches on, so
+	"dye_<n>", Config/Economy DYE_PRICE). `family` is the colour family the flag blocklist matches on, so
 	two reds are treated alike.
 	Pure data: runs in Lune and in Roblox (colours are plain RGB triples, not Color3).
 ]]

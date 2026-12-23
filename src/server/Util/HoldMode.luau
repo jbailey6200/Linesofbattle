@@ -19,6 +19,9 @@ local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
+local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
+local LobbyMode = require(script.Parent.LobbyMode)
 
 local HoldMode = {}
 
@@ -60,6 +63,9 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 	if not on then
 		return nil
 	end
+	if LobbyMode.on() then
+		return LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any) -- the camp's 5 v 5 line
+	end
 	local specs = {}
 	local roster = TakeAndHold.roster
 	local lineUps = {}
@@ -84,7 +90,7 @@ end
 
 -- Changes a battle's config (Sim/Battle) to this mode's.
 function HoldMode.battle(config: any)
-	if on then
+	if on and LobbyMode.holdNow() then
 		config.grid = Map.grid()
 		config.hold = Objectives.new(Map.NODES, TakeAndHold)
 	end

@@ -51,8 +51,17 @@ local ghostWant = 1
 local laidAt = 0
 local laid = false
 
+-- Take and Hold is on for the battle now: the place's mode, unless the field camp's vote chose
+-- Standard for this battle (Workspace MatchMode).
 function HoldController.on(): boolean
-	return on
+	return on and Workspace:GetAttribute("MatchMode") ~= "Standard"
+end
+
+-- Hides the node badges (a Standard battle in the field camp, where update isn't called).
+function HoldController.hide()
+	if hud then
+		HoldHud.visible(hud, false)
+	end
 end
 
 local function read(id: number)

@@ -20,7 +20,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local BoardCache = require(ServerScriptService.Server.Util.BoardCache)
 local LobbyRequests = require(ServerScriptService.Server.Util.LobbyRequests)

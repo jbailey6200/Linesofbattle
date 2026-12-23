@@ -4,7 +4,7 @@
 	handler, set in init() before any player can buy, follows Util/Receipts: grant into the profile,
 	record the PurchaseId in the same profile, write it, and only then answer PurchaseGranted. A
 	PurchaseId already recorded is never granted again.
-	Products come from Config/Lobby: GOLD_PACKS (gold) and ITEM_PRODUCTS (an item, e.g. a unit unlock).
+	Products come from Config/Economy: GOLD_PACKS (gold) and ITEM_PRODUCTS (an item, e.g. a unit unlock).
 	Every product id there is 0 (unset) for now, so nothing can be bought and the client hides every
 	Robux button. Do NOT create products on Roblox: Jeremy does that or says yes first.
 	The client prompts (MarketplaceService:PromptProductPurchase) only from the shop, on a tap; prices
@@ -17,7 +17,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local Profile = require(ReplicatedStorage.Shared.Lobby.Profile)
 local Receipts = require(ServerScriptService.Server.Util.Receipts)
 

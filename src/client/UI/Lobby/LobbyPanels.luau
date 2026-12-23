@@ -2,6 +2,7 @@
 --[[
 	LobbyPanels: the camp's panels, one open at a time (docs/lobby-design.md "The screen"). The top-right
 	buttons and the camp's ProximityPrompts (the other branch) only call:
+		LobbyPanels.has(name)          -- is there such a panel
 		LobbyPanels.open("Regiment")   -- the unit designer (Regiment button, your tent)
 		LobbyPanels.open("Shop")       -- the quartermaster (Shop button, the quartermaster)
 		LobbyPanels.open("Reward")     -- the login reward (Reward button, the pay chest)
@@ -44,23 +45,9 @@ function LobbyPanels.register(name: string, module: any)
 	entries[name] = { module = module }
 end
 
--- The top-right buttons (the other branch) call this once they are up: the stand-in buttons
--- (ShopController) then go away.
-local provided = false
-local providedHooks: { () -> () } = {}
-function LobbyPanels.buttonsProvided()
-	provided = true
-	for _, fn in providedHooks do
-		task.spawn(fn)
-	end
-end
-
-function LobbyPanels.hasButtons(): boolean
-	return provided
-end
-
-function LobbyPanels.onButtonsProvided(fn: () -> ())
-	table.insert(providedHooks, fn)
+-- Is there a panel by this name? (CampController shows a button only for panels that exist.)
+function LobbyPanels.has(name: string): boolean
+	return entries[name] ~= nil
 end
 
 function LobbyPanels.onChanged(fn: (string?) -> ())
@@ -280,12 +267,22 @@ function LobbyPanels.frame(root: Frame, title: string): (Frame, TextLabel)
 	return f, t
 end
 
--- A battle starting closes any panel (nothing is changed in a battle) unless the loop keeps him in camp.
-Workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
-	local flag = Players.LocalPlayer:GetAttribute("InCamp")
-	if Workspace:GetAttribute("MatchState") == "Battle" and flag ~= true then
+-- Marching out to a battle closes any panel (nothing is changed in a battle). With the field camp on,
+-- that is getting a regiment (a player with a panel open stays in camp: CampController tells the
+-- server he is busy); without it, the battle starting.
+local function leftCamp()
+	local me = Players.LocalPlayer
+	local flag = me:GetAttribute("InCamp")
+	local away = if type(flag) == "boolean"
+		then not flag
+		elseif Workspace:GetAttribute("LobbyOn") == true then me:GetAttribute("RegimentId") ~= nil
+		else Workspace:GetAttribute("MatchState") == "Battle"
+	if away then
 		LobbyPanels.close()
 	end
-end)
+end
+Workspace:GetAttributeChangedSignal("MatchState"):Connect(leftCamp)
+Players.LocalPlayer:GetAttributeChangedSignal("RegimentId"):Connect(leftCamp)
+Players.LocalPlayer:GetAttributeChangedSignal("InCamp"):Connect(leftCamp)
 
 return LobbyPanels

@@ -35,6 +35,7 @@ export type Name =
 	| "BoardView"
 	| "BattlePay"
 	| "LobbyTest"
+	| "Lobby"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -51,7 +52,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "MyPlace", class = "UnreliableRemoteEvent" }, -- S→one, ~3 Hz: my place in the AI's line (Take and Hold)
 	{ name = "UnitTest", class = "RemoteEvent" }, -- C→S, (action, ...): the unit testing ground's panel (UnitTestMode)
 	-- The camp's panels (docs/lobby-panels.md; docs/remotes.md "Lobby"). Every C→S request is checked
-	-- and rate limited on the server (Config/Lobby LIMITS); each gets a LobbyReply.
+	-- and rate limited on the server (Config/Economy LIMITS); each gets a LobbyReply.
 	{ name = "ProfileView", class = "RemoteEvent" }, -- S→one: my gold, owned items, unit, looks, calendar, kills
 	{ name = "LobbyReply", class = "RemoteEvent" }, -- S→one: (action, ok, reason, extra) for a request below
 	{ name = "ClaimReward", class = "RemoteEvent" }, -- C→S, none: today's login reward
@@ -62,6 +63,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "BoardView", class = "RemoteEvent" }, -- S→one: top 10 of this week and all time, my place
 	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle
 	{ name = "LobbyTest", class = "RemoteEvent" }, -- C→S, "gold" | "day": test tools (Studio or TEST_TOOLS only)
+	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote" (LobbyService); 3 per 2 s
 }
 
 local FOLDER = "Remotes"

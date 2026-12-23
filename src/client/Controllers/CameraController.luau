@@ -152,6 +152,10 @@ local function enterOverhead()
 	if overhead then
 		return
 	end
+	-- In the field camp (no regiment) there is nothing to command from above.
+	if workspace:GetAttribute("LobbyOn") == true and Players.LocalPlayer:GetAttribute("RegimentId") == nil then
+		return
+	end
 	local camera = workspace.CurrentCamera
 	local cf = camera.CFrame
 	local ahead = cf.LookVector

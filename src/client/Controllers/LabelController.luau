@@ -30,13 +30,13 @@ local FADE = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 type Label = { attachment: Attachment, gui: BillboardGui, text: TextLabel, shownAt: number, tween: Tween? }
 
 local labels: { [number]: Label } = {}
-type Plate = { attachment: Attachment, gui: BillboardGui, fill: Frame, full: number }
+type Plate = { attachment: Attachment, gui: BillboardGui, fill: Frame, full: number, name: TextLabel }
 local plates: { [number]: Plate } = {}
 -- Light side colours with a dark outline, so the names read against the sky and the grass.
 local SIDE_COLOURS = { Color3.fromHex("F2867A"), Color3.fromHex("93B4F2") }
 local BAR_COLOURS = { Color3.fromHex("C8433B"), Color3.fromHex("4A6FB5") }
 local PLATE_W, PLATE_H = 220, 34
-local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th" }
+local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th" }
 
 local throttle: Words.Throttle = {}
 local morale: { [number]: string } = {}
@@ -85,6 +85,12 @@ local function plate(r: any, owners: { any }?): Plate
 			who = if player then player.DisplayName else nil
 		end
 	end
+	-- The field camp hands regiments over mid-battle: Owner<id> (a userId) says who has it now.
+	local now = Workspace:GetAttribute(`Owner{r.id}`)
+	if type(now) == "number" then
+		local player = Players:GetPlayerByUserId(now)
+		who = if player then player.DisplayName else who
+	end
 	local labelsStrings = Strings.Labels :: any
 	name.Text = if who
 		then Strings.format(labelsStrings.Owned, { name = who })
@@ -104,7 +110,7 @@ local function plate(r: any, owners: { any }?): Plate
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.Parent = back
 	gui.Parent = container()
-	return { attachment = a, gui = gui, fill = fill, full = math.max(1, (r.slots or 82) - 2) }
+	return { attachment = a, gui = gui, fill = fill, full = math.max(1, (r.slots or 82) - 2), name = name }
 end
 
 local function make(regimentId: number): Label
@@ -310,6 +316,21 @@ end
 
 function LabelController.init(_controllers: { [string]: any }) end
 
-function LabelController.start() end
+function LabelController.start()
+	-- A regiment changed hands (the field camp's Play and Leave): its plate's name follows.
+	Workspace.AttributeChanged:Connect(function(key: string)
+		local id = tonumber(string.match(key, "^Owner(%d+)$"))
+		local p = if id then plates[id] else nil
+		if id == nil or p == nil then
+			return
+		end
+		local userId = Workspace:GetAttribute(key)
+		local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+		local labelsStrings = Strings.Labels :: any
+		p.name.Text = if player
+			then Strings.format(labelsStrings.Owned, { name = player.DisplayName })
+			else Strings.format(labelsStrings.Ai, { n = ORDINALS[id] or tostring(id) })
+	end)
+end
 
 return LabelController

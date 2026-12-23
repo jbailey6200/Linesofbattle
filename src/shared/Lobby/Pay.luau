@@ -3,10 +3,10 @@
 	Pay (docs/lobby-panels.md "Gold", bible 11.1): a player's gold for one battle, worked out on the
 	server at the end (ProgressionService.matchEnded). About 200 a battle: finishing (scaled by the
 	share of the battle the player commanded a regiment), kills, points held at the end, and winning.
-	Pure (Lune and Roblox). Numbers in Config/Lobby PAY.
+	Pure (Lune and Roblox). Numbers in Config/Economy PAY.
 ]]
 
-local Lobby = require("../Config/Lobby")
+local Lobby = require("../Config/Economy")
 
 export type Line = { reason: string, amount: number }
 export type Input = { share: number, kills: number, pointsHeld: number, won: boolean }

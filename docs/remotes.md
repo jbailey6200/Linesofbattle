@@ -6,7 +6,7 @@ Part 6 of [implementation-plan.md](implementation-plan.md).
 ## Lobby (the camp's panels)
 
 Every request is checked and rate limited on the server (`Util/LobbyRequests`, limits in
-`Config/Lobby` LIMITS; five bursts in five minutes kick). Each handled request gets one `LobbyReply`.
+`Config/Economy` LIMITS; five bursts in five minutes kick). Each handled request gets one `LobbyReply`.
 
 | Remote | Direction | Payload | Server checks |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Every request is checked and rate limited on the server (`Util/LobbyRequests`, l
 | `FetchBoard` | C→S | none | |
 | `BoardView` | S→one | week and allTime {top (10 rows: userId, name, kills), rank, kills}, weekEnds, empty | |
 | `BattlePay` | S→one | gold, kills, lines {reason, amount} | |
-| `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Lobby TEST_TOOLS |
+| `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Economy TEST_TOOLS |
 
 ## Hooks for the round loop and the camp
 

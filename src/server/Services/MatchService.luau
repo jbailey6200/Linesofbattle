@@ -14,6 +14,15 @@
 	The state goes to clients as Workspace attributes (they replicate, and late joiners get them):
 	MatchState, MatchEndsAt (server time), MatchRound, and at Results MatchWinner (0 draw, 1, 2),
 	MatchReason, MatchLosses1, MatchLosses2, MatchSeconds.
+
+	The field camp (Take and Hold, LobbyMode; docs/lobby-design.md) runs its own loop instead,
+	Sim/LobbyRules: Camp (60 s, the vote, the last result for its first 10 s; it waits while the
+	server is empty) → march out (everyone in camp gets a regiment, balanced) → Battle (5 v 5 with
+	SimpleBots, up to 25:00) → everyone back to camp. MatchState is "Camp" or "Battle"; also
+	MatchWaiting, MatchResultsUntil, MatchMode and MatchMap (the vote's winner), VoteOpen and
+	Vote<id> (the counts). At the end each player who fought gets BattleKills and BattleSide, and
+	ProgressionService.matchEnded(results) is called if it exists (results: winner, reason,
+	players = { { player, userId, side, kills } }).
 ]]
 
 local Players = game:GetService("Players")
@@ -27,6 +36,10 @@ local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local HoldMode = require(game:GetService("ServerScriptService").Server.Util.HoldMode)
 local UnitTestMode = require(game:GetService("ServerScriptService").Server.Util.UnitTestMode)
+local LobbyMode = require(game:GetService("ServerScriptService").Server.Util.LobbyMode)
+local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
+local Map = require(ReplicatedStorage.Shared.Maps.Current)
 
 local MatchService = {}
 
@@ -69,6 +82,215 @@ local lastTier: { [Player]: number } = {}
 -- One human in the server: Deploy waits for him to press Ready (Dec 22: 10 s was too short to pick
 -- a size and tiers); it starts a short lead after. A second player joining puts the normal clock on.
 local SOLO_WAIT = 3600
+
+-- ── The field camp's loop (LobbyMode) ────────────────────────────────────────────────────────
+
+local lobbyRules: any = table.clone(Lobby :: any) -- Studio checks may shorten campSeconds
+local loop: LobbyRules.Loop? = nil
+local votes: { [Player]: number } = {}
+local busy: { [Player]: boolean } = {} -- a panel open at the march out: he stays in camp
+local battleKills: { [Player]: number } = {}
+local battleSide: { [Player]: number } = {}
+local seenKills: { [number]: number } = {}
+local voteOpen = false
+local rng = Random.new()
+
+local RESULT_KEYS = { "MatchWinner", "MatchReason", "MatchLosses1", "MatchLosses2", "MatchSeconds" }
+
+-- The loop's state, for LobbyService (Play, the vote) and checks.
+function MatchService.lobby(): LobbyRules.Loop?
+	return loop
+end
+
+function MatchService.lobbyRules(): any
+	return lobbyRules
+end
+
+local function publishLobby()
+	local l = loop :: LobbyRules.Loop
+	Workspace:SetAttribute("MatchWaiting", l.waiting)
+	Workspace:SetAttribute("MatchResultsUntil", l.resultsUntil)
+	Workspace:SetAttribute("VoteOpen", voteOpen)
+	for id, n in LobbyRules.tally(votes, Lobby.choices :: any) do
+		Workspace:SetAttribute(`Vote{id}`, n)
+	end
+	publish()
+end
+
+-- A vote (LobbyService checked the request's rate and shape). True if it counts.
+function MatchService.vote(player: Player, choice: any): boolean
+	local l = loop
+	if l == nil then
+		return false
+	end
+	if LobbyRules.vote(votes, player, choice, Lobby.choices :: any, voteOpen) then
+		player:SetAttribute("Vote", choice)
+		publishLobby()
+		return true
+	end
+	return false
+end
+
+-- A player in camp with a panel open (shop, designer) when the countdown ends stays in camp.
+function MatchService.setBusy(player: Player, on: boolean)
+	busy[player] = if on then true else nil
+end
+
+-- A player has a regiment on this side now (march out, Play): his kills count from here.
+function MatchService.joined(player: Player, side: number)
+	battleSide[player] = side
+	battleKills[player] = battleKills[player] or 0
+end
+
+-- Kills made by each player's regiment while he commands it (twice a second, and at the end).
+local function creditKills(state: any)
+	local tally = state.kills or {}
+	for _, r in state.regiments do
+		local k = tally[r.id] or 0
+		local d = k - (seenKills[r.id] or 0)
+		if d > 0 then
+			seenKills[r.id] = k
+			local owner = services.OrderService.ownerOf(r.id)
+			if owner then
+				battleKills[owner] = (battleKills[owner] or 0) + d
+			end
+		end
+	end
+end
+
+local function marchOut()
+	local l = loop :: LobbyRules.Loop
+	local choice = LobbyRules.winner(votes, Lobby.choices :: any, function(n: number): number
+		return rng:NextInteger(1, n)
+	end)
+	table.clear(votes)
+	voteOpen = false
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("Vote", nil)
+		p:SetAttribute("BattleKills", nil)
+		p:SetAttribute("BattleSide", nil)
+	end
+	Workspace:SetAttribute("MatchMode", choice.mode)
+	Workspace:SetAttribute("MatchMap", choice.map)
+	if choice.mode == "Standard" then
+		-- No banners in Standard: every pole bare (the clients hang what Node<id> says).
+		for _, n in Map.NODES or {} do
+			Workspace:SetAttribute(`Node{n.id}`, "0,0,0,0,0,0")
+		end
+	end
+	round += 1
+	for _, key in RESULT_KEYS do
+		Workspace:SetAttribute(key, nil)
+	end
+	table.clear(battleKills)
+	table.clear(battleSide)
+	table.clear(seenKills)
+	outcome = nil
+	watch = MatchRules.newWatch()
+	watch.battleSeconds = timers.battle
+	services.BattleService.startPrototype(os.time() + round, regimentSize, tiers)
+	local state = services.BattleService.current()
+	state.deploying = false
+	watch.startTime = state.time
+	services.BattleService.setRunning(true)
+	matchState = "Battle"
+	LobbyRules.marchedOut(l, now(), timers.battle)
+	endsAt = l.endsAt
+	local marching = {}
+	for _, p in Players:GetPlayers() do
+		if not busy[p] then
+			table.insert(marching, p)
+		end
+	end
+	for p, id in LobbyRules.marchOut(marching, state.regiments, lobbyRules) do
+		services.OrderService.command(p, id)
+		local r = state.regiments[1]
+		for _, reg in state.regiments do
+			if reg.id == id then
+				r = reg
+			end
+		end
+		MatchService.joined(p, r.side)
+	end
+	publishLobby()
+end
+
+local function endBattle(o: MatchRules.Outcome, state: any)
+	local l = loop :: LobbyRules.Loop
+	outcome = o
+	services.BattleService.setRunning(false)
+	creditKills(state)
+	local losses = MatchRules.losses(state)
+	Workspace:SetAttribute("MatchWinner", o.winner)
+	Workspace:SetAttribute("MatchReason", o.reason)
+	Workspace:SetAttribute("MatchLosses1", losses[1])
+	Workspace:SetAttribute("MatchLosses2", losses[2])
+	Workspace:SetAttribute("MatchSeconds", math.round(state.time - watch.startTime))
+	local results = { winner = o.winner, reason = o.reason, round = round, players = {} :: { any } }
+	for _, p in Players:GetPlayers() do
+		local side = battleSide[p]
+		if side then
+			local k = battleKills[p] or 0
+			p:SetAttribute("BattleKills", k)
+			p:SetAttribute("BattleSide", side)
+			table.insert(results.players, { player = p, userId = p.UserId, side = side, kills = k })
+		end
+		services.OrderService.command(p, nil) -- back to camp
+	end
+	LobbyRules.battleOver(l, now(), lobbyRules)
+	matchState = "Camp"
+	endsAt = l.endsAt
+	publishLobby()
+	local progression = services.ProgressionService
+	if progression and type(progression.matchEnded) == "function" then
+		task.spawn(function()
+			local ok, err = pcall(progression.matchEnded, results)
+			if not ok then
+				warn(`[MatchService] ProgressionService.matchEnded failed: {err}`)
+			end
+		end)
+	end
+	-- Not inside the tick that ended it: BattleService is still stepping this state.
+	task.defer(services.BattleService.stopBattle)
+end
+
+local function startLobby()
+	local seconds = Workspace:GetAttribute("DevCampSeconds")
+	if game:GetService("RunService"):IsStudio() and type(seconds) == "number" and seconds > 0 then
+		lobbyRules.campSeconds = seconds -- Studio checks only: a shorter countdown
+	end
+	loop = LobbyRules.new(now(), lobbyRules)
+	local l = loop :: LobbyRules.Loop
+	matchState = "Camp"
+	endsAt = l.endsAt
+	Workspace:SetAttribute("MatchMode", nil)
+	publishLobby()
+	Players.PlayerRemoving:Connect(function(player: Player)
+		votes[player] = nil
+		busy[player] = nil
+		battleKills[player] = nil
+		battleSide[player] = nil
+		if voteOpen then
+			publishLobby()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			if matchState == "Camp" then
+				local ev = LobbyRules.step(l, now(), #Players:GetPlayers(), lobbyRules)
+				local open = LobbyRules.voteOpen(l, now(), lobbyRules.voteClosesAt)
+				if ev == "marchOut" then
+					marchOut()
+				elseif ev == "changed" or open ~= voteOpen then
+					voteOpen = open
+					endsAt = l.endsAt
+					publishLobby()
+				end
+			end
+		end
+	end)
+end
 
 local function enterDeploy()
 	round += 1
@@ -251,9 +473,14 @@ function MatchService.start()
 				end
 			end
 		end
+		if LobbyMode.on() and matchState == "Battle" and outcome == nil and state.tick % 5 == 0 then
+			creditKills(state)
+		end
 		if matchState == "Battle" and outcome == nil and not UnitTestMode.on() then
 			local o = MatchRules.outcome(state, watch)
-			if o then
+			if o and LobbyMode.on() then
+				endBattle(o, state)
+			elseif o then
 				outcome = o
 				enterResults(o, state)
 			end
@@ -266,6 +493,10 @@ function MatchService.start()
 		endsAt = 0
 		publish()
 		UnitTestMode.start(services)
+		return
+	end
+	if LobbyMode.on() then
+		startLobby()
 		return
 	end
 	enterDeploy()

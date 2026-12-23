@@ -88,13 +88,22 @@ function LobbyState.test(what: string)
 	Remotes.event("LobbyTest"):FireServer(what)
 end
 
--- In camp (the round loop's Player attribute InCamp; without it, anything but a battle).
+-- In camp: the same rule as the server's (ShopService.inCamp).
 function LobbyState.inCamp(): boolean
-	local flag = Players.LocalPlayer:GetAttribute("InCamp")
+	local me = Players.LocalPlayer
+	local flag = me:GetAttribute("InCamp")
 	if type(flag) == "boolean" then
 		return flag
 	end
+	if workspace:GetAttribute("LobbyOn") == true then
+		return me:GetAttribute("RegimentId") == nil
+	end
 	return workspace:GetAttribute("MatchState") ~= "Battle"
+end
+
+-- Is the field camp on (Take and Hold with the lobby)? Then the camp's buttons open the panels.
+function LobbyState.campOn(): boolean
+	return workspace:GetAttribute("LobbyOn") == true
 end
 
 function LobbyState.start()

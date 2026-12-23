@@ -50,6 +50,9 @@ local function make(spec: BuildingKit.Part): BasePart
 	return p
 end
 
+-- One part from its BuildingKit spec (LobbyService builds the camp with it).
+MapBuilder.part = make
+
 local function readyMade(kind: string, look: number): Model?
 	local folder = ServerStorage:FindFirstChild("Buildings")
 	local model = folder and (folder:FindFirstChild(`{kind}{look}`) or folder:FindFirstChild(kind))

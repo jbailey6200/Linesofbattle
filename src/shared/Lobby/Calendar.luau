@@ -2,13 +2,13 @@
 --[[
 	Calendar (docs/lobby-panels.md "Login reward", "Leaderboard"): UTC days and weeks, and the login
 	reward. Pure (Lune and Roblox): the caller passes the time.
-	- Day 1 to 7 (Config/Lobby CALENDAR), then again from day 1. One claim per UTC day.
+	- Day 1 to 7 (Config/Economy CALENDAR), then again from day 1. One claim per UTC day.
 	- A missed day waits: the next claim is simply the next day of the seven, never a reset.
 	- An item already owned (or none left to give) becomes OWNED_GOLD gold instead.
 	- Weeks start on Monday, 00:00 UTC (the weekly kills board).
 ]]
 
-local Lobby = require("../Config/Lobby")
+local Lobby = require("../Config/Economy")
 
 local Calendar = {}
 

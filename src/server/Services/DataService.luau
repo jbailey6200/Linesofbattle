@@ -20,7 +20,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local Profile = require(ReplicatedStorage.Shared.Lobby.Profile)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local MemoryDataStore = require(ServerScriptService.Server.Util.MemoryDataStore)
@@ -136,7 +136,7 @@ function DataService.view(player: Player): { [string]: any }?
 	}
 end
 
--- The test panel's buttons work in Studio, or with Config/Lobby TEST_TOOLS.
+-- The test panel's buttons work in Studio, or with Config/Economy TEST_TOOLS.
 function DataService.testTools(): boolean
 	return RunService:IsStudio() or Lobby.TEST_TOOLS
 end

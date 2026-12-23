@@ -7,8 +7,9 @@
 	- SetLook(unit, look): Looks/LookRules.validate (known ids, owned or free, allowed for that unit,
 	  flag not blocked), then stored per unit type.
 	- SetUnit(unit): the unit type taken to battle (open: free, owned, or ALL_UNITS_OPEN).
-	"In camp": the Player attribute InCamp when the round loop sets it (true in camp, false in a
-	battle); without it, anything but MatchState "Battle". Nothing is sold or changed in a battle.
+	"In camp": the Player attribute InCamp if anything sets it; else, with the field camp on
+	(Workspace LobbyOn), not commanding a regiment (no RegimentId); else anything but MatchState
+	"Battle". Nothing is sold or changed in a battle.
 
 	For the round loop and the renderers:
 	- ShopService.unitOf(player) -> "Line" | "Light" | "Cavalry": the unit type he chose.
@@ -39,6 +40,9 @@ function ShopService.inCamp(player: Player): boolean
 	local flag = player:GetAttribute("InCamp")
 	if type(flag) == "boolean" then
 		return flag
+	end
+	if Workspace:GetAttribute("LobbyOn") == true then
+		return player:GetAttribute("RegimentId") == nil
 	end
 	return Workspace:GetAttribute("MatchState") ~= "Battle"
 end

@@ -4,7 +4,7 @@
 	button open it. Tabs: Regiments, Dyes, Hats, Flag pieces, and Gold only once a gold pack has a
 	product id. Gold prices from Config/Catalog; a buy takes two taps (the price, then "Buy?") and the
 	server checks gold and ownership again (ShopBuy). Robux: an item or pack shows a Robux button only
-	when it has a product id (Config/Lobby; all empty for now, so none show); its price is read live and
+	when it has a product id (Config/Economy; all empty for now, so none show); its price is read live and
 	the purchase is granted by the server's ProcessReceipt. No random boxes, nothing sold in battle,
 	no pop-up offers: a prompt only ever follows a tap here.
 ]]
@@ -16,7 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local FlagView = require(script.Parent.FlagView)
 local Kit = require(script.Parent.Kit)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LobbyState = require(script.Parent.LobbyState)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)

@@ -16,7 +16,7 @@
 
 local Catalog = require("../Config/Catalog")
 local FlagRules = require("./FlagRules")
-local Lobby = require("../Config/Lobby")
+local Lobby = require("../Config/Economy")
 local Palette = require("../Config/Palette")
 
 export type Flag = { pattern: string, colours: { number }, emblem: string, emblemColour: number }

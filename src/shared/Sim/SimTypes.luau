@@ -196,6 +196,7 @@ export type BattleState = {
 	tickets: { number },
 	ticketsFull: number, -- what each side started with (Standard mode: the loss limit)
 	lost: { number }, -- soldiers each side has lost so far (colours not counted)
+	kills: { [number]: number }?, -- men each regiment has killed so far, by its id (the camp's result)
 	camps: { { Camp } }?, -- per side; nil: a wiped-out regiment stays gone
 	hold: Hold?, -- Take and Hold; nil: every other mode
 	orders: { { regimentId: number, kind: string, order: any } },

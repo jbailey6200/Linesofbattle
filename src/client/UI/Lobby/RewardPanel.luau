@@ -9,7 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Kit = require(script.Parent.Kit)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LobbyState = require(script.Parent.LobbyState)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 

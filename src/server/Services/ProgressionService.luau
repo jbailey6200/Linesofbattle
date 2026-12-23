@@ -10,7 +10,7 @@
 	  are told (LeaderboardService.submit), and he gets a BattlePay message with his lines. Paying is
 	  idempotent per battle: calling it twice pays once.
 	- Login reward: ClaimReward (once per UTC day, Lobby/Calendar), granted here.
-	- Test tools (Studio or Config/Lobby TEST_TOOLS): LobbyTest "gold" adds 10,000, "day" moves the
+	- Test tools (Studio or Config/Economy TEST_TOOLS): LobbyTest "gold" adds 10,000, "day" moves the
 	  player's calendar one day on (in memory only).
 
 	matchEnded(results):
@@ -19,7 +19,10 @@
 			pointsHeld = { [1] = n, [2] = n }?, -- points each side holds at the end; default: read from
 			                                    -- the battle state (Take and Hold nodes)
 			battleKey = string?,               -- optional unique id; default: one per battle state
+			players = { { player, userId, side, kills } }?, -- MatchService's list: who fought on
+			                                   -- which side (used when the tally missed him)
 		}
+	Kills come from the tally (while he commanded), not from players[].kills.
 	Returns { [Player] = { gold, kills, lines } } for the result screen (also sent as BattlePay).
 ]]
 
@@ -31,7 +34,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
 local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local KillTally = require(ReplicatedStorage.Shared.Lobby.KillTally)
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Pay = require(ReplicatedStorage.Shared.Lobby.Pay)
 local Profile = require(ReplicatedStorage.Shared.Lobby.Profile)
@@ -99,9 +102,17 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 		else ProgressionService.pointsHeld(services.BattleService.current())
 	local now = os.time()
 	local weekId = Calendar.weekId(now)
+	local listed: { [number]: number } = {}
+	if type(r.players) == "table" then
+		for _, p in r.players do
+			if type(p) == "table" and type(p.userId) == "number" and (p.side == 1 or p.side == 2) then
+				listed[p.userId] = p.side
+			end
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		local userId = player.UserId
-		local side = tally.side[userId]
+		local side = tally.side[userId] or listed[userId]
 		local data = services.DataService.get(player)
 		if side and data and data.battles[key] == nil then
 			local kills = tally.kills[userId] or 0

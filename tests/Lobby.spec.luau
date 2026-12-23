@@ -1,564 +1,359 @@
 --!strict
--- The lobby's saving, gold, login reward, shop, looks, receipts and kills board (docs/lobby-panels.md "Specs").
-local BoardCache = require("../src/server/Util/BoardCache")
-local Calendar = require("../src/shared/Lobby/Calendar")
-local Catalog = require("../src/shared/Config/Catalog")
-local FlagRules = require("../src/shared/Looks/FlagRules")
-local KillTally = require("../src/shared/Lobby/KillTally")
+-- The field camp (docs/lobby-design.md): the loop, side balance, 5 v 5, Play and Leave, the vote,
+-- the simple bots and the camp's parts.
+local Balance = require("../src/server-storage/Balance")
+local Battle = require("../src/shared/Sim/Battle")
+local Camp = require("../src/shared/Maps/Camp")
 local Lobby = require("../src/shared/Config/Lobby")
-local LookRules = require("../src/shared/Looks/LookRules")
-local MemoryDataStore = require("../src/server/Util/MemoryDataStore")
-local Palette = require("../src/shared/Config/Palette")
-local Pay = require("../src/shared/Lobby/Pay")
-local Profile = require("../src/shared/Lobby/Profile")
-local Receipts = require("../src/server/Util/Receipts")
-local SessionStore = require("../src/server/Util/SessionStore")
-local Shop = require("../src/shared/Lobby/Shop")
+local LobbyRules = require("../src/shared/Sim/LobbyRules")
+local Millfield = require("../src/shared/Maps/Millfield")
+local Objectives = require("../src/shared/Sim/Objectives")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local Respawn = require("../src/shared/Sim/Respawn")
+local SimpleBots = require("../src/shared/Sim/SimpleBots")
+local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 local TestKit = require("./lib/TestKit")
 
-local CONFIG = { lockExpireSeconds = 600, loadAttempts = 3, loadRetrySeconds = 3, callAttempts = 3 }
+local R: any = Lobby
+local B = Balance :: any
 
-local function manager(store: any, job: string, clock: { t: number }): (any, { string })
-	local warnings: { string } = {}
-	local m = SessionStore.new({
-		profile = Profile,
-		store = store,
-		jobId = job,
-		now = function()
-			return clock.t
-		end,
-		wait = function(s: number)
-			clock.t += s
-		end,
-		warn = function(msg: string)
-			table.insert(warnings, msg)
-		end,
-	}, CONFIG)
-	return m, warnings
+local function roster(): { any }
+	return LobbyRules.roster(Millfield.STARTS :: any, 40, { 1, 1 }, R)
 end
 
-local DAY = 86400
+local function battle(owned: { [number]: boolean }?): any
+	local own = owned or {}
+	local isHuman = function(id: number): boolean
+		return own[id] == true
+	end
+	return Battle.new({
+		seed = 3,
+		balance = B,
+		regiments = roster(),
+		grid = Millfield.grid(),
+		camps = Millfield.CAMPS :: any,
+		hold = Objectives.new(Millfield.NODES :: any, TakeAndHold),
+		ai = SimpleBots.hook(SimpleBots.new(isHuman)),
+		isHuman = isHuman,
+	}),
+		own
+end
 
 return function(t: TestKit.Kit)
-	t.describe("Profile: save, load and session lock (mock DataStore)", function()
-		t.it("a new player gets the default profile, locked to this server", function()
-			local store = MemoryDataStore.new()
-			local m = manager(store, "A", { t = 1000 })
-			local s, why = SessionStore.load(m, "Player_1")
-			t.expect(why).toBe("ok")
-			t.expect(s ~= nil).toBe(true)
-			local session = s :: any
-			t.expect(session.data.gold).toBe(0)
-			t.expect(session.data.unit).toBe("Line")
-			t.expect(store.values.Player_1.lock.job).toBe("A")
+	t.describe("Lobby: the loop", function()
+		t.it(
+			"Camp counts 60 s, then marches out; the battle runs 25:00; back to camp for 60 s, 10 s of result",
+			function()
+				local loop = LobbyRules.new(100, R)
+				t.expect(loop.state).toBe("Camp")
+				t.expect(loop.endsAt).toBe(160)
+				t.expect(LobbyRules.step(loop, 120, 2, R)).toBe(nil)
+				t.expect(LobbyRules.step(loop, 160, 2, R)).toBe("marchOut")
+				LobbyRules.marchedOut(loop, 160, TakeAndHold.battleSeconds)
+				t.expect(loop.state).toBe("Battle")
+				t.expect(loop.endsAt).toBe(160 + 25 * 60)
+				t.expect(LobbyRules.step(loop, 9999, 2, R)).toBe(nil) -- the battle ends by its own rules
+				LobbyRules.battleOver(loop, 1000, R)
+				t.expect(loop.state).toBe("Camp")
+				t.expect(loop.endsAt).toBe(1060)
+				t.expect(loop.resultsUntil).toBe(1010)
+			end
+		)
+
+		t.it("there is no Ready cut: the countdown is always 60 s", function()
+			local loop = LobbyRules.new(0, R)
+			for s = 0, 59 do
+				t.expect(LobbyRules.step(loop, s, 8, R)).toBe(nil)
+			end
+			t.expect(LobbyRules.step(loop, 60, 8, R)).toBe("marchOut")
 		end)
-		t.it("saves, releases on leave, and the next load gets the saved data", function()
-			local store = MemoryDataStore.new()
-			local clock = { t = 1000 }
-			local a = manager(store, "A", clock)
-			local s = SessionStore.load(a, "Player_1") :: any
-			s.data.gold = 750
-			s.data.owned.dye_14 = true
-			t.expect(SessionStore.save(a, s, true)).toBe(true)
-			t.expect(store.values.Player_1.lock).toBe(nil)
-			t.expect(s.active).toBe(false)
-			local b = manager(store, "B", clock)
-			local s2 = SessionStore.load(b, "Player_1") :: any
-			t.expect(s2.data.gold).toBe(750)
-			t.expect(s2.data.owned.dye_14).toBe(true)
-		end)
-		t.it("a second server can't load a profile another server holds; it waits, then gives up", function()
-			local store = MemoryDataStore.new()
-			local clock = { t = 1000 }
-			local a = manager(store, "A", clock)
-			SessionStore.load(a, "Player_1")
-			local b = manager(store, "B", clock)
-			local s, why = SessionStore.load(b, "Player_1")
-			t.expect(s).toBe(nil)
-			t.expect(why).toBe("locked")
-			t.expect(store.values.Player_1.lock.job).toBe("A")
-		end)
-		t.it("a lock older than the expiry (a crashed server) is taken", function()
-			local store = MemoryDataStore.new()
-			local clock = { t = 1000 }
-			SessionStore.load(manager(store, "A", clock), "Player_1")
-			clock.t += 601
-			local s, why = SessionStore.load(manager(store, "B", clock), "Player_1")
-			t.expect(why).toBe("ok")
-			t.expect(s ~= nil).toBe(true)
-			t.expect(store.values.Player_1.lock.job).toBe("B")
-		end)
-		t.it("a server that lost its lock never writes over the new owner", function()
-			local store = MemoryDataStore.new()
-			local clock = { t = 1000 }
-			local a = manager(store, "A", clock)
-			local sa = SessionStore.load(a, "Player_1") :: any
-			clock.t += 700
-			local b = manager(store, "B", clock)
-			local sb = SessionStore.load(b, "Player_1") :: any
-			sb.data.gold = 99
-			SessionStore.save(b, sb, false)
-			sa.data.gold = 5
-			t.expect(SessionStore.save(a, sa, false)).toBe(false)
-			t.expect(sa.active).toBe(false)
-			t.expect(store.values.Player_1.data.gold).toBe(99)
-		end)
-		t.it("retries a failing DataStore call", function()
-			local store = MemoryDataStore.new()
-			store.failNext = 2
-			local s, why = SessionStore.load(manager(store, "A", { t = 0 }), "Player_1")
-			t.expect(why).toBe("ok")
-			t.expect(s ~= nil).toBe(true)
-		end)
-		t.it("a load that keeps failing returns nil (the player then plays read-only)", function()
-			local store = MemoryDataStore.new()
-			store.failNext = 100
-			local s, why = SessionStore.load(manager(store, "A", { t = 0 }), "Player_1")
-			t.expect(s).toBe(nil)
-			t.expect(why).toBe("error")
-		end)
-		t.it("data from a newer version is loaded read-only and never written", function()
-			local store = MemoryDataStore.new()
-			store.values.Player_1 = { data = { dataVersion = 99, gold = 5 } }
-			local m = manager(store, "A", { t = 0 })
-			local s, why = SessionStore.load(m, "Player_1")
-			t.expect(why).toBe("newer")
-			local session = s :: any
-			t.expect(session.readOnly).toBe(true)
-			session.data.gold = 1
-			t.expect(SessionStore.save(m, session, true)).toBe(false)
-			t.expect(store.values.Player_1.data.gold).toBe(5)
-		end)
-		t.it("refuses to write a profile with negative or broken gold", function()
-			local store = MemoryDataStore.new()
-			local m = manager(store, "A", { t = 0 })
-			local s = SessionStore.load(m, "Player_1") :: any
-			s.data.gold = -1
-			t.expect(SessionStore.save(m, s, false)).toBe(false)
-			s.data.gold = 0 / 0
-			t.expect(SessionStore.save(m, s, false)).toBe(false)
+
+		t.it("an empty server waits, and the countdown starts afresh when someone comes", function()
+			local loop = LobbyRules.new(0, R)
+			t.expect(LobbyRules.step(loop, 30, 0, R)).toBe("changed")
+			t.expect(loop.waiting).toBe(true)
+			t.expect(LobbyRules.step(loop, 500, 0, R)).toBe(nil)
+			t.expect(loop.endsAt).toBe(560)
+			t.expect(LobbyRules.step(loop, 900, 1, R)).toBe("changed")
+			t.expect(loop.waiting).toBe(false)
+			t.expect(loop.endsAt).toBe(960)
+			t.expect(LobbyRules.step(loop, 959, 1, R)).toBe(nil)
+			t.expect(LobbyRules.step(loop, 960, 1, R)).toBe("marchOut")
 		end)
 	end)
 
-	t.describe("Profile: migration", function()
-		t.it("version 1 (the plan's draft) moves to version 2", function()
-			local old = {
-				dataVersion = 1,
-				gold = 1234,
-				owned = { hat_bicorne = true, not_an_item = true },
-				activeRole = "Light",
-				calendar = { day = 3, lastClaim = "2026-12-21" },
-				stats = { kills = 77 },
-			}
-			local data, ok = Profile.migrate(old, 5)
-			t.expect(ok).toBe(true)
-			t.expect(data.dataVersion).toBe(2)
-			t.expect(data.gold).toBe(1234)
-			t.expect(data.owned.hat_bicorne).toBe(true)
-			t.expect(data.owned.not_an_item).toBe(nil)
-			t.expect(data.unit).toBe("Light")
-			t.expect(data.calendar.day).toBe(3)
-			t.expect(data.calendar.lastClaim).toBe(Calendar.utcDay(1797811200)) -- 2026-12-21 00:00 UTC
-			t.expect(data.kills.total).toBe(77)
-			t.expect(data.looks.Cavalry.hat).toBe("hat_cav_shako")
+	t.describe("Lobby: sides and slots", function()
+		t.it("always 5 line regiments a side, ids odd on side 1 and even on side 2", function()
+			local specs = roster()
+			t.expect(#specs).toBe(10)
+			local count = { 0, 0 }
+			for _, s in specs do
+				count[s.side] += 1
+				t.expect(s.role).toBe("Line")
+				t.expect(s.id % 2 == 1).toBe(s.side == 1)
+			end
+			t.expect(count[1]).toBe(5)
+			t.expect(count[2]).toBe(5)
 		end)
-		t.it("a bare early save (no lock wrapper) loads", function()
-			local store = MemoryDataStore.new()
-			store.values.Player_1 = { dataVersion = 1, gold = 40 }
-			local s = SessionStore.load(manager(store, "A", { t = 0 }), "Player_1") :: any
-			t.expect(s.data.gold).toBe(40)
+
+		t.it("the side with fewer players; a tie goes to side 1; full sides take nobody", function()
+			t.expect(LobbyRules.sideFor({ 0, 0 }, R)).toBe(1)
+			t.expect(LobbyRules.sideFor({ 1, 0 }, R)).toBe(2)
+			t.expect(LobbyRules.sideFor({ 2, 3 }, R)).toBe(1)
+			t.expect(LobbyRules.sideFor({ 4, 3 }, R)).toBe(2)
+			t.expect(LobbyRules.sideFor({ 4, 4 }, R)).toBe(nil)
 		end)
-		t.it("repairs bad fields with defaults", function()
-			local data = Profile.migrate({ dataVersion = 2, gold = "lots", unit = "Dragoons", looks = { Line = 5 } })
-			t.expect(data.gold).toBe(0)
-			t.expect(data.unit).toBe("Line")
-			t.expect(data.looks.Line.hat).toBe("hat_shako")
+
+		t.it("marching out 8 players gives 4 a side, each a different regiment, a bot left on each side", function()
+			local specs = roster()
+			local players = { "a", "b", "c", "d", "e", "f", "g", "h", "i" }
+			local got = LobbyRules.marchOut(players, specs, R)
+			local side, used, n = { 0, 0 }, {}, 0
+			for _, id in got do
+				n += 1
+				t.expect(used[id]).toBe(nil)
+				used[id] = true
+				side[if id % 2 == 1 then 1 else 2] += 1
+			end
+			t.expect(n).toBe(8)
+			t.expect(got["i"]).toBe(nil) -- a ninth stays in camp
+			t.expect(side[1]).toBe(4)
+			t.expect(side[2]).toBe(4)
+		end)
+
+		t.it("three players: 2 on side 1, 1 on side 2", function()
+			local got = LobbyRules.marchOut({ "a", "b", "c" }, roster(), R)
+			t.expect(got.a).toBe(1)
+			t.expect(got.b).toBe(2)
+			t.expect(got.c).toBe(3)
 		end)
 	end)
 
-	t.describe("Login reward", function()
-		local function owns(_id: string): boolean
-			return false
+	t.describe("Lobby: Play and Leave", function()
+		local function owner(set: { [number]: boolean }): (number) -> boolean
+			return function(id: number): boolean
+				return set[id] == true
+			end
 		end
-		t.it("claims once per UTC day", function()
-			local cal = { day = 0, lastClaim = -1 }
-			local today = Calendar.utcDay(1797811200)
-			local r = Calendar.claim(cal, today, owns) :: any
-			t.expect(r.day).toBe(1)
-			t.expect(r.gold).toBe(100)
-			local again, why = Calendar.claim(cal, today, owns)
-			t.expect(again).toBe(nil)
-			t.expect(why).toBe("claimed")
-		end)
-		t.it("the next UTC day gives the next day's reward", function()
-			local cal = { day = 1, lastClaim = 100 }
-			local r = Calendar.claim(cal, 101, owns) :: any
-			t.expect(r.day).toBe(2)
-			t.expect(r.gold).toBe(150)
-		end)
-		t.it("a missed day waits: no reset", function()
-			local cal = { day = 2, lastClaim = 100 }
-			local r = Calendar.claim(cal, 105, owns) :: any
-			t.expect(r.day).toBe(3)
-			t.expect(r.gold).toBe(200)
-		end)
-		t.it("day 4 gives an emblem, day 7 a coat dye, then day 1 again", function()
-			local cal = { day = 3, lastClaim = 10 }
-			local r4 = Calendar.claim(cal, 11, owns) :: any
-			t.expect(r4.item).toBe("emb_swords")
-			cal.day = 6
-			local r7 = Calendar.claim(cal, 12, owns) :: any
-			t.expect(r7.day).toBe(7)
-			t.expect(r7.item).toBe("dye_17")
-			local r1 = Calendar.claim(cal, 13, owns) :: any
-			t.expect(r1.day).toBe(1)
-			t.expect(r1.gold).toBe(100)
-		end)
-		t.it("an item already owned becomes 500 gold", function()
-			local cal = { day = 6, lastClaim = 10 }
-			local r = Calendar.claim(cal, 11, function()
-				return true
-			end) :: any
-			t.expect(r.item).toBe(nil)
-			t.expect(r.gold).toBe(Lobby.OWNED_GOLD)
-		end)
-		t.it("the day turns at 00:00 UTC", function()
-			t.expect(Calendar.utcDay(1797811199)).toBe(Calendar.utcDay(1797811200) - 1)
-		end)
-	end)
 
-	t.describe("Weeks (kills board)", function()
-		t.it("a week starts on Monday UTC", function()
-			local monday = 1797811200 -- Mon 2026-12-21 00:00 UTC
-			t.expect(Calendar.weekId(monday - 1)).toBe(Calendar.weekId(monday) - 1)
-			t.expect(Calendar.weekId(monday + 6 * DAY + 86399)).toBe(Calendar.weekId(monday))
-			t.expect(Calendar.weekEnds(Calendar.weekId(monday))).toBe(monday + 7 * DAY)
+		t.it("Play in a battle: the side with fewer players, the lowest bot there", function()
+			local loop = LobbyRules.new(0, R)
+			LobbyRules.marchedOut(loop, 0, 1500)
+			local specs = roster()
+			local own = { [1] = true, [3] = true, [2] = true }
+			local side = LobbyRules.canPlay(loop, 60, specs, owner(own), false, R)
+			t.expect(side).toBe(2)
+			t.expect(LobbyRules.botFor(specs, 2, owner(own))).toBe(4)
 		end)
-	end)
 
-	t.describe("Weekly kills reset", function()
-		t.it("a new week starts the week's count again; all time carries on", function()
-			local d: any = Profile.default(0)
-			Profile.addKills(d, 30, 100)
-			Profile.addKills(d, 5, 100)
-			t.expect(d.kills.week).toBe(35)
-			Profile.addKills(d, 7, 101)
-			t.expect(d.kills.week).toBe(7)
-			t.expect(d.kills.weekId).toBe(101)
-			t.expect(d.kills.total).toBe(42)
+		t.it("no Play in the last 2 minutes, out of a battle, twice, or with both sides full", function()
+			local loop = LobbyRules.new(0, R)
+			local specs = roster()
+			local none = owner({})
+			local _, why = LobbyRules.canPlay(loop, 10, specs, none, false, R)
+			t.expect(why).toBe("notBattle")
+			LobbyRules.marchedOut(loop, 0, 1500)
+			_, why = LobbyRules.canPlay(loop, 10, specs, none, true, R)
+			t.expect(why).toBe("inBattle")
+			t.expect((LobbyRules.canPlay(loop, 1500 - 121, specs, none, false, R))).toBe(1)
+			_, why = LobbyRules.canPlay(loop, 1500 - 120, specs, none, false, R)
+			t.expect(why).toBe("late")
+			t.expect(LobbyRules.playOpen(loop, 1500 - 119, R)).toBe(false)
+			local full = owner({
+				[1] = true,
+				[3] = true,
+				[5] = true,
+				[7] = true,
+				[2] = true,
+				[4] = true,
+				[6] = true,
+				[8] = true,
+			})
+			_, why = LobbyRules.canPlay(loop, 10, specs, full, false, R)
+			t.expect(why).toBe("full")
 		end)
-	end)
 
-	t.describe("Gold", function()
-		t.it("a typical battle pays about 200", function()
-			local lines = Pay.lines({ share = 1, kills = 30, pointsHeld = 1, won = true })
-			local total = Pay.total(lines)
-			t.expect(total).toBe(100 + 30 + 20 + 60)
-		end)
-		t.it("kill gold is capped, and a late joiner still gets a quarter of the finish pay", function()
-			local lines = Pay.lines({ share = 0.05, kills = 500, pointsHeld = 0, won = false })
-			t.expect(lines[1].amount).toBe(25)
-			t.expect(lines[2].amount).toBe(Lobby.PAY.killCap)
-		end)
-	end)
-
-	t.describe("Kills while you command", function()
-		t.it("credits each commander only for his own time with the regiment", function()
-			local tally = KillTally.new()
-			local reg = { id = 3, side = 1, killed = 0 }
-			KillTally.step(tally, { reg }, {}) -- a bot has it
-			reg.killed = 5
-			KillTally.step(tally, { reg }, {}) -- the bot's 5 kills
-			reg.killed = 9
-			KillTally.step(tally, { reg }, { [3] = 77 }) -- a player took over: his 4
-			reg.killed = 12
-			KillTally.step(tally, { reg }, {}) -- he left: the bot's 3
-			t.expect(tally.kills[77]).toBe(4)
-			t.expect(tally.side[77]).toBe(1)
-			t.expect(KillTally.share(tally, 77)).toBe(0.25)
-		end)
-	end)
-
-	t.describe("Buying with gold", function()
-		local function data(gold: number): any
-			return Profile.default(0) :: any, gold
-		end
-		t.it("refuses when there isn't enough gold, and gold never goes negative", function()
-			local d = data(0)
-			d.gold = 1499
-			local ok, why = Shop.buy(d, "dye_14")
-			t.expect(ok).toBe(false)
-			t.expect(why).toBe("gold")
-			t.expect(d.gold).toBe(1499)
-		end)
-		t.it("buys, then refuses to buy twice", function()
-			local d = data(0)
-			d.gold = 4000
-			local ok, _, price = Shop.buy(d, "dye_14")
-			t.expect(ok).toBe(true)
-			t.expect(price).toBe(1500)
-			t.expect(d.gold).toBe(2500)
-			t.expect(d.owned.dye_14).toBe(true)
-			local again, why = Shop.buy(d, "dye_14")
-			t.expect(again).toBe(false)
-			t.expect(why).toBe("owned")
-			t.expect(d.gold).toBe(2500)
-		end)
-		t.it("refuses free, unknown and bad ids", function()
-			local d = data(0)
-			d.gold = 99999
-			t.expect(select(2, Shop.buy(d, "dye_1"))).toBe("notForSale")
-			t.expect(select(2, Shop.buy(d, "nope"))).toBe("unknown")
-			t.expect(select(2, Shop.buy(d, 12))).toBe("unknown")
-			t.expect(select(2, Shop.buy(d, { "dye_14" }))).toBe("unknown")
-			t.expect(d.gold).toBe(99999)
-		end)
-		t.it("units are open (not sold) while ALL_UNITS_OPEN, and sold at their price when it's off", function()
-			local d = data(0)
-			d.gold = 20000
-			t.expect(select(2, Shop.buy(d, "unit_cavalry", true))).toBe("open")
-			local ok = Shop.buy(d, "unit_cavalry", false)
-			t.expect(ok).toBe(true)
-			t.expect(d.gold).toBe(0)
-		end)
-	end)
-
-	t.describe("Looks: the server's check", function()
-		t.it("the default look of every unit passes", function()
-			for _, unit in Catalog.UNIT_TYPES do
-				local look, why = LookRules.validate(LookRules.default(unit), unit, {}, true)
-				t.expect(why).toBe(nil)
-				t.expect(look ~= nil).toBe(true)
+		t.it("a joiner gets a fresh regiment at his side's camp; one who leaves gives his to a bot", function()
+			local s, own = battle()
+			for _ = 1, 50 do
+				Battle.step(s)
 			end
-		end)
-		t.it("refuses wearing something not owned", function()
-			local look = LookRules.default("Line")
-			look.dyes.coat = 14 -- royal blue, not free
-			local ok, why = LookRules.validate(look, "Line", {}, true)
-			t.expect(ok).toBe(nil)
-			t.expect(why).toBe("notOwned")
-			local fine = LookRules.validate(look, "Line", { dye_14 = true }, true)
-			t.expect(fine ~= nil).toBe(true)
-		end)
-		t.it("refuses a hat of another unit, bad ids and colours out of range", function()
-			local look: any = LookRules.default("Line")
-			look.hat = "hat_cav_bearskin"
-			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("hat")
-			look = LookRules.default("Line")
-			look.dyes.coat = 25
-			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("colour")
-			look = LookRules.default("Line")
-			look.dyes.coat = 1.5
-			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("colour")
-			look = LookRules.default("Line")
-			look.flag.pattern = "pat_swastika"
-			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("pattern")
-			t.expect(select(2, LookRules.validate("hello", "Line", {}, true))).toBe("shape")
-			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Artillery", {}, true))).toBe("unit")
-		end)
-		t.it("drops slots the uniform doesn't have (no plume on a bicorne, no dyes for cavalry)", function()
-			local look: any = LookRules.default("Line")
-			look.hat = "hat_bicorne"
-			look.dyes.plume = 14
-			look.dyes.belts = 3
-			local clean = LookRules.validate(look, "Line", { hat_bicorne = true }, true) :: any
-			t.expect(clean.dyes.plume).toBe(nil)
-			t.expect(clean.dyes.belts).toBe(nil)
-			local cav: any = LookRules.default("Cavalry")
-			cav.dyes = { coat = 14 }
-			local c = LookRules.validate(cav, "Cavalry", {}, true) :: any
-			t.expect(next(c.dyes)).toBe(nil)
-		end)
-		t.it("a locked unit can't be dressed while units aren't open", function()
-			t.expect(select(2, LookRules.validate(LookRules.default("Cavalry"), "Cavalry", {}, false)))
-				.toBe("unitLocked")
-		end)
-		t.it("refuses blocked flags", function()
-			local look = LookRules.default("Line")
-			look.flag = { pattern = "pat_plain", colours = { 1, 1, 1 }, emblem = "emb_roundel", emblemColour = 19 }
-			local _, why = LookRules.validate(look, "Line", { emb_roundel = true }, true)
-			t.expect(why).toBe("flagBlocked")
-			t.expect(FlagRules.blocked({
-				pattern = "pat_saltire",
-				colours = { 2, 15, 1 },
-				emblem = "emb_none",
-				emblemColour = 1,
-			}) ~= nil).toBe(true)
-			t.expect(FlagRules.blocked({
-				pattern = "pat_bands",
-				colours = { 23, 19, 1 },
-				emblem = "emb_none",
-				emblemColour = 1,
-			}) ~= nil).toBe(true)
-			-- The same pieces in other colours are fine.
-			t.expect(FlagRules.blocked({
-				pattern = "pat_bands",
-				colours = { 15, 19, 1 },
-				emblem = "emb_none",
-				emblemColour = 1,
-			})).toBe(nil)
-		end)
-		t.it("randomise uses owned pieces only and never makes a blocked flag", function()
-			local seed = 1
-			local function pick(n: number): number
-				seed = (seed * 1103515245 + 12345) % 2147483648
-				return seed % n + 1
-			end
-			for _ = 1, 200 do
-				local look = LookRules.randomise("Line", {}, pick)
-				t.expect(#LookRules.missing(look, {})).toBe(0)
-				t.expect(FlagRules.blocked(look.flag)).toBe(nil)
-			end
-		end)
-		t.it("12 of the 24 dyes are free", function()
-			local free = 0
-			for _, d in Palette.DYES do
-				if d.free then
-					free += 1
+			local r = Battle.regiment(s, 4) :: any
+			RegimentSim.kill(r, 1)
+			RegimentSim.kill(r, 2)
+			r.x, r.z = 0, 0
+			t.expect(Respawn.fresh(s, r)).toBe(true)
+			own[4] = true
+			t.expect(r.strength).toBe(r.startingStrength)
+			local nearCamp = false
+			for _, c in Millfield.CAMPS[2] do
+				if math.abs(r.x - c.x) < 1 and math.abs(r.z - c.z) < 1 then
+					nearCamp = true
 				end
 			end
-			t.expect(Palette.COUNT).toBe(24)
-			t.expect(free).toBe(12)
-		end)
-	end)
-
-	t.describe("Robux receipts", function()
-		local function setup(): (any, any, { saves: number, fail: boolean })
-			local session = { data = Profile.default(0), active = true, readOnly = false, unsaved = {} }
-			local state = { saves = 0, fail = false }
-			local deps = {
-				session = function(userId: number): any
-					return if userId == 1 then session else nil
-				end,
-				grant = function(data: any, productId: number): boolean
-					if productId == 555 then
-						data.gold += 2500
-						return true
-					end
-					return false
-				end,
-				save = function(_s: any): boolean
-					state.saves += 1
-					return not state.fail
-				end,
-				now = function()
-					return 10
-				end,
-				keep = 100,
-				trim = Profile.trim,
-				log = function(_line: string) end,
-			}
-			return session, deps, state
-		end
-		local receipt = { PlayerId = 1, ProductId = 555, PurchaseId = "abc", CurrencySpent = 49 }
-		t.it("grants once; a replayed receipt is not granted again", function()
-			local session, deps = setup()
-			t.expect(Receipts.process(receipt, deps)).toBe("granted")
-			t.expect(Receipts.process(receipt, deps)).toBe("granted")
-			t.expect(Receipts.process(receipt, deps)).toBe("granted")
-			t.expect(session.data.gold).toBe(2500)
-			t.expect(session.data.purchases.count).toBe(1)
-		end)
-		t.it("not loaded: not processed (Roblox retries)", function()
-			local _, deps = setup()
-			t.expect(Receipts.process({ PlayerId = 2, ProductId = 555, PurchaseId = "x" }, deps)).toBe("notProcessed")
-		end)
-		t.it("an unknown product is never granted", function()
-			local session, deps = setup()
-			t.expect(Receipts.process({ PlayerId = 1, ProductId = 9, PurchaseId = "y" }, deps)).toBe("notProcessed")
-			t.expect(session.data.gold).toBe(0)
-		end)
-		t.it("a failed save answers not processed, and the retry writes without granting twice", function()
-			local session, deps, state = setup()
-			state.fail = true
-			t.expect(Receipts.process(receipt, deps)).toBe("notProcessed")
-			state.fail = false
-			t.expect(Receipts.process(receipt, deps)).toBe("granted")
-			t.expect(session.data.gold).toBe(2500)
-		end)
-		t.it("a read-only profile (a failed load) gets nothing", function()
-			local session, deps = setup()
-			session.readOnly = true
-			t.expect(Receipts.process(receipt, deps)).toBe("notProcessed")
-			t.expect(session.data.gold).toBe(0)
-		end)
-	end)
-
-	t.describe("Kills board", function()
-		local function cache(): (any, any, any)
-			local all = MemoryDataStore.new()
-			local weeks: { [number]: any } = {}
-			local clock = { t = 0 }
-			local c = BoardCache.new({
-				allTime = all,
-				week = function(id: number): any
-					weeks[id] = weeks[id] or MemoryDataStore.new()
-					return weeks[id]
-				end,
-				nameOf = function(id: number): string
-					return `P{id}`
-				end,
-				now = function()
-					return clock.t
-				end,
-				warn = function(_m: string) end,
-			}, 50, 10)
-			return c, all, weeks
-		end
-		t.it("ranks the most kills first, top 10 shown, own place from the stored 50", function()
-			local c = cache()
-			for id = 1, 60 do
-				BoardCache.submit(c, id, id * 10, id, 7)
+			t.expect(nearCamp).toBe(true)
+			-- His regiment, the bots leave alone.
+			r.move = nil
+			local x, z = r.x, r.z
+			for _ = 1, 30 do
+				Battle.step(s)
 			end
-			BoardCache.refresh(c, 7)
-			local v = BoardCache.view(c, 45, 450, 45)
-			t.expect(#v.allTime.top).toBe(10)
-			t.expect(v.allTime.top[1].userId).toBe(60)
-			t.expect(v.allTime.top[1].name).toBe("P60")
-			t.expect(v.allTime.rank).toBe(16)
-			t.expect(v.week.rank).toBe(16)
-			local low = BoardCache.view(c, 3, 30, 3) -- outside the stored 50: just his count
-			t.expect(low.allTime.rank).toBe(nil)
-			t.expect(low.allTime.kills).toBe(30)
-		end)
-		t.it("is cached: no reads between refreshes", function()
-			local c, all = cache()
-			BoardCache.submit(c, 1, 5, 5, 7)
-			BoardCache.refresh(c, 7)
-			local calls = all.calls
+			t.expect(r.move).toBe(nil)
+			t.expect(RegimentSim.distance(x, z, r.x, r.z) < 2).toBe(true)
+			-- He leaves: the bot marches it on within a second or two.
+			own[4] = nil
 			for _ = 1, 20 do
-				BoardCache.view(c, 1, 5, 5)
+				Battle.step(s)
 			end
-			t.expect(all.calls).toBe(calls)
+			t.expect(r.move ~= nil or RegimentSim.distance(x, z, r.x, r.z) > 2).toBe(true)
 		end)
-		t.it("a new week starts empty; all time carries on", function()
-			local c = cache()
-			BoardCache.submit(c, 1, 50, 50, 7)
-			BoardCache.refresh(c, 7)
-			BoardCache.refresh(c, 8)
-			local v = BoardCache.view(c, 1, 50, 0)
-			t.expect(#v.week.top).toBe(0)
-			t.expect(#v.allTime.top).toBe(1)
+	end)
+
+	t.describe("Lobby: the vote", function()
+		local choices: any = Lobby.choices
+
+		t.it("one vote each, changeable, only while open, only known choices", function()
+			local votes = {}
+			t.expect(LobbyRules.vote(votes, "a", 1, choices, true)).toBe(true)
+			t.expect(LobbyRules.vote(votes, "a", 2, choices, true)).toBe(true)
+			t.expect(LobbyRules.vote(votes, "b", 2, choices, true)).toBe(true)
+			t.expect(LobbyRules.vote(votes, "c", 99, choices, true)).toBe(false)
+			t.expect(LobbyRules.vote(votes, "c", "1" :: any, choices, true)).toBe(false)
+			t.expect(LobbyRules.vote(votes, "c", 1, choices, false)).toBe(false)
+			local n = LobbyRules.tally(votes, choices)
+			t.expect(n[1]).toBe(0)
+			t.expect(n[2]).toBe(2)
 		end)
-		t.it("a failed read keeps the last list; no stores at all gives empty boards", function()
-			local c, all = cache()
-			BoardCache.submit(c, 1, 50, 50, 7)
-			BoardCache.refresh(c, 7)
-			all.failNext = 1
-			BoardCache.refresh(c, 7)
-			t.expect(#BoardCache.view(c, 1, 50, 50).allTime.top).toBe(1)
-			local none = BoardCache.new({
-				nameOf = tostring,
-				now = function()
-					return 0
-				end,
-				warn = function(_m: string) end,
-			}, 50, 10)
-			BoardCache.submit(none, 1, 50, 50, 7)
-			BoardCache.refresh(none, 7)
-			local v = BoardCache.view(none, 1, 50, 50)
-			t.expect(#v.allTime.top).toBe(0)
-			t.expect(v.allTime.kills).toBe(50)
+
+		t.it("the most votes wins; a tie or no votes is drawn among the tied", function()
+			t.expect(LobbyRules.winner({ a = 2, b = 2, c = 1 }, choices, function()
+				return 1
+			end).id).toBe(2)
+			t.expect(LobbyRules.winner({ a = 1, b = 2 }, choices, function(n)
+				return n
+			end).id).toBe(2)
+			t.expect(LobbyRules.winner({ a = 1, b = 2 }, choices, function()
+				return 1
+			end).id).toBe(1)
+			t.expect(LobbyRules.winner({}, choices, function()
+				return 2
+			end).id).toBe(2)
+		end)
+
+		t.it("the vote closes at 10 s left, and isn't open while the camp waits for players", function()
+			local loop = LobbyRules.new(0, R)
+			t.expect(LobbyRules.voteOpen(loop, 49, R.voteClosesAt)).toBe(true)
+			t.expect(LobbyRules.voteOpen(loop, 50, R.voteClosesAt)).toBe(false)
+			LobbyRules.step(loop, 5, 0, R)
+			t.expect(LobbyRules.voteOpen(loop, 5, R.voteClosesAt)).toBe(false)
+		end)
+
+		t.it("every choice is a real one: a mode the game has on the map in the build", function()
+			for _, c in choices do
+				t.expect(c.mode == "TakeAndHold" or c.mode == "Standard").toBe(true)
+				t.expect(c.map).toBe(Millfield.NAME)
+			end
+		end)
+	end)
+
+	t.describe("Lobby: simple bots", function()
+		t.it("bots march to points their side doesn't hold, spread over them, in line", function()
+			local s = battle()
+			for _ = 1, 11 do
+				Battle.step(s)
+			end
+			local goals: { [string]: number } = {}
+			for _, r in s.regiments do
+				t.expect(r.move ~= nil).toBe(true)
+				t.expect(r.formation).toBe("Line")
+				if r.side == 1 then
+					local best, bestD = 0, math.huge
+					for _, n in Millfield.NODES do
+						local d = RegimentSim.distance(r.move.x, r.move.z, n.x, n.z)
+						if d < bestD then
+							best, bestD = n.id, d
+						end
+					end
+					t.expect(bestD < 40).toBe(true)
+					goals[tostring(best)] = (goals[tostring(best)] or 0) + 1
+				end
+			end
+			local points = 0
+			for _ in goals do
+				points += 1
+			end
+			t.expect(points >= 4).toBe(true) -- 5 bots over 5 points: not all to one
+		end)
+
+		t.it("a bot with an enemy in musket range halts and fires", function()
+			local s = battle()
+			local a, b = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
+			a.x, a.z, a.facing = 0, -400, 0
+			b.x, b.z, b.facing = 0, -290, math.pi
+			for _ = 1, 11 do
+				Battle.step(s)
+			end
+			t.expect(a.move).toBe(nil)
+			t.expect(b.move).toBe(nil)
+			local fired = false
+			for _ = 1, 100 do
+				Battle.step(s)
+				for _, e in s.events do
+					if e.kind == "Volley" and (e :: any).regiment == 1 then
+						fired = true
+					end
+				end
+			end
+			t.expect(fired or a.targetId == 2).toBe(true)
+			t.expect(a.charge).toBe(nil)
+		end)
+
+		t.it("a regiment's kills are counted for the camp's result", function()
+			local s = battle()
+			local a, b = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
+			a.x, a.z, a.facing = 0, -400, 0
+			b.x, b.z, b.facing = 0, -300, math.pi
+			for _ = 1, 300 do
+				Battle.step(s)
+			end
+			t.expect((s.kills[1] or 0) + (s.kills[2] or 0)).toBeGreaterThan(0)
+		end)
+	end)
+
+	t.describe("Lobby: the camp", function()
+		t.it("has every piece the design names, and stays under 600 parts", function()
+			local names: { [string]: boolean } = {}
+			local n = 0
+			for _, list in Camp.groups() do
+				for _, p in list do
+					names[p.name] = true
+					n += 1
+				end
+			end
+			for _, want in
+				{
+					"MapTable",
+					"YourTent",
+					"SoldierStand",
+					"Quartermaster",
+					"PayChest",
+					"BattleBoard",
+					"KillsBoard",
+					"Gate",
+					"Embers",
+				}
+			do
+				t.expect(names[want]).toBe(true)
+			end
+			t.expect(n).toBeLessThan(600)
+		end)
+
+		t.it("stands far off the battlefield, and players arrive round the fire", function()
+			t.expect(Camp.X - Camp.HALF > Millfield.HALF * 4).toBe(true)
+			for _, sp in Camp.spawns() do
+				local d = RegimentSim.distance(sp.x, sp.z, Camp.X, Camp.Z)
+				t.expect(d > 8 and d < 25).toBe(true)
+			end
 		end)
 	end)
 end

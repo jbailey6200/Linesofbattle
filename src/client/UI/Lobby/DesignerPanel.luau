@@ -3,7 +3,7 @@
 	DesignerPanel (docs/lobby-panels.md "Unit designer", docs/pics/lobby/regiment-*.jpg, flag-*.jpg): the
 	Regiment button and your tent.
 	- Unit picker: line, light, cavalry. Tapping one picks it for battle (SetUnit) and edits its look.
-	  A locked one shows its price (all are open while Config/Lobby ALL_UNITS_OPEN is true).
+	  A locked one shows its price (all are open while Config/Economy ALL_UNITS_OPEN is true).
 	- Uniform tab: the hat, then a dye for each piece that uniform really has (Looks/LookRules.slots):
 	  24 period dyes, 12 free. Cavalry wear a pack uniform whole: only the uniform choice.
 	- Flag tab: field pattern, emblem, and their colours (the pattern's own colours only).

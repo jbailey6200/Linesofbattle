@@ -464,13 +464,19 @@ function HudController.update()
 		backIn = backIn,
 	}, Strings)
 	-- In battle the belt's top bar (tickets and clock) replaces the banner, except while my regiment is down.
-	local inBattle = state == "Battle"
+	-- The field camp: only a player on the field is in the battle (one in camp has the camp's strip).
+	local lobby = Workspace:GetAttribute("LobbyOn") == true
+	local inBattle = state == "Battle" and (not lobby or own ~= nil)
 	local hold: any = nil
 	if UIConfig.HUD == "brass" and (controllers.HoldController :: any).on() then
 		hold = controllers.HoldController
+	elseif (controllers.HoldController :: any).hide then
+		(controllers.HoldController :: any).hide()
 	end
 	-- (Take and Hold asks where it comes back on a panel of its own.)
-	b.frame.Visible = state ~= nil and (not inBattle or (hold == nil and backIn ~= nil and backIn > 0))
+	b.frame.Visible = state ~= nil
+		and (not inBattle or (hold == nil and backIn ~= nil and backIn > 0))
+		and not (lobby and (own == nil or state == "Camp"))
 	local clock = if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0
 	if belt and hold then
 		local points, goal, under = hold.score()

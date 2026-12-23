@@ -74,6 +74,7 @@ function Battle.new(config: Config): BattleState
 		tickets = { full, full },
 		ticketsFull = full,
 		lost = { 0, 0 },
+		kills = {},
 		camps = config.camps,
 		hold = config.hold,
 		orders = {},
@@ -136,6 +137,10 @@ local function applyHits(
 	state.lost[target.side] += before - target.strength
 	if attacker.side ~= target.side then
 		attacker.killed = (attacker.killed or 0) + kills -- the kills board (Lobby/KillTally)
+	end
+	local tally = state.kills
+	if tally and kills > 0 then
+		tally[attacker.id] = (tally[attacker.id] or 0) + kills
 	end
 	Odds.record(state, attacker, target, kills)
 	loss.kills = kills

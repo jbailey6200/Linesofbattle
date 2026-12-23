@@ -1,7 +1,7 @@
 --!strict
 --[[
 	LobbyRequests: the shared guard for the camp's remotes (ClaimReward, ShopBuy, SetLook, SetUnit,
-	FetchBoard, LobbyTest). Per player and per action sliding windows (Util/RateLimiter, Config/Lobby
+	FetchBoard, LobbyTest). Per player and per action sliding windows (Util/RateLimiter, Config/Economy
 	LIMITS); a request over the limit is dropped without a reply. Five bursts in five minutes kick, as
 	the Order remote does. Every handled request answers with one LobbyReply (action, ok, reason, extra).
 ]]
@@ -10,7 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
 

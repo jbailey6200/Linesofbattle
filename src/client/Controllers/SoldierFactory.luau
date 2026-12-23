@@ -1873,7 +1873,7 @@ function SoldierFactory.dress(
 	if rig.r15 then
 		settleCloth(rig)
 		-- The flat uniform: in the test build (FLAT), and always for a player's own look on foot (its
-		-- dyes only show on it; Config/Lobby, docs/lobby-panels.md "Unit designer").
+		-- dyes only show on it; Config/Economy, docs/lobby-panels.md "Unit designer").
 		if flat and (SoldierFactory.FLAT or custom ~= nil) then
 			flatten(rig, side, light, custom)
 		end

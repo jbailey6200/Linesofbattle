@@ -13,7 +13,7 @@
 	Pure data (Lune and Roblox).
 ]]
 
-local Lobby = require("./Lobby")
+local Lobby = require("./Economy")
 local Palette = require("./Palette")
 
 export type UnitType = "Line" | "Light" | "Cavalry"

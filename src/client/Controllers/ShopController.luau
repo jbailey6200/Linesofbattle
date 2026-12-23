@@ -4,9 +4,8 @@
 	under their names (LobbyPanels.register), and:
 	- the login reward opens by itself once a session when a reward is waiting, only in camp, and only
 	  when no other panel is open;
-	- after a battle, a short pay note (BattlePay: the gold and kills the server paid);
-	- stand-in buttons (Regiment, Shop, Reward, Top kills) at the top right until the real top-right row
-	  calls LobbyPanels.buttonsProvided() (the other branch), so the panels can be tried on this branch.
+	- after a battle, a short pay note (BattlePay: the gold and kills the server paid).
+	The camp's buttons and prompts (CampController) open the panels.
 ]]
 
 local Players = game:GetService("Players")
@@ -25,46 +24,11 @@ local function maybeOpenReward()
 	if autoOpened or view == nil or not view.calendar.canClaim then
 		return
 	end
-	if not LobbyState.inCamp() or LobbyPanels.isOpen() then
+	if not LobbyState.campOn() or not LobbyState.inCamp() or LobbyPanels.isOpen() then
 		return
 	end
 	autoOpened = true
 	LobbyPanels.open("Reward")
-end
-
-local function standIns(playerGui: Instance)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "LobbyStandInButtons"
-	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = Theme.DisplayOrder.Hud + 1
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.AnchorPoint = Vector2.new(1, 0)
-	row.Position = UDim2.new(1, -8, 0, 8)
-	row.Size = UDim2.fromOffset(4 * 96, 44)
-	row.Parent = gui
-	local list = Instance.new("UIListLayout")
-	list.FillDirection = Enum.FillDirection.Horizontal
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	list.Padding = UDim.new(0, 4)
-	list.Parent = row
-	for _, pair in { { "Regiment", "Regiment" }, { "Shop", "Shop" }, { "Reward", "Reward" }, { "Board", "Top kills" } } do
-		local b = Kit.button(row, pair[2], "navy", UDim2.fromOffset(92, 44))
-		b.Activated:Connect(function()
-			LobbyPanels.open(pair[1])
-		end)
-	end
-	gui.Parent = playerGui
-	local function hide()
-		gui:Destroy()
-	end
-	if LobbyPanels.hasButtons() then
-		hide()
-	else
-		LobbyPanels.onButtonsProvided(hide)
-	end
 end
 
 local function payNote(playerGui: Instance, pay: any)
@@ -114,13 +78,10 @@ function ShopController.start()
 		end
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("InCamp"):Connect(maybeOpenReward)
+	Players.LocalPlayer:GetAttributeChangedSignal("RegimentId"):Connect(maybeOpenReward)
+	workspace:GetAttributeChangedSignal("LobbyOn"):Connect(maybeOpenReward)
 	LobbyState.paid(function(pay: any)
 		payNote(playerGui, pay)
-	end)
-	task.delay(3, function()
-		if not LobbyPanels.hasButtons() then
-			standIns(playerGui)
-		end
 	end)
 end
 
