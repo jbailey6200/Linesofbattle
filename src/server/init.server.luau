@@ -23,6 +23,7 @@ local BOOT_ORDER: { string } = {
 	"OrderService",
 	"BattleService",
 	"TutorialService",
+	"LobbyService", -- the field camp (Take and Hold), before MatchService starts its loop
 	"MatchService",
 }
 

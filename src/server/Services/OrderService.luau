@@ -19,6 +19,7 @@ local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local HoldMode = require(ServerScriptService.Server.Util.HoldMode)
+local LobbyMode = require(ServerScriptService.Server.Util.LobbyMode)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
 
 local OrderService = {}
@@ -34,19 +35,44 @@ local services: { [string]: any } = {}
 local limiter = RateLimiter.new(RateLimiter.ORDER)
 local owners: { [Player]: number } = {}
 
+local ownerIds: { [number]: boolean } = {} -- the regiments with an Owner<id> attribute now
+
 local function publishOwners()
 	local list = {}
-	for _, id in PLAYER_REGIMENTS do
-		for player, owned in owners do
-			if owned == id then
-				table.insert(list, { regiment = id, userId = player.UserId })
+	for player, id in owners do
+		table.insert(list, { regiment = id, userId = player.UserId })
+	end
+	table.sort(list, function(a, b)
+		return a.regiment < b.regiment
+	end)
+	services.ReplicationService.setOwners(list)
+	-- The field camp hands regiments over mid-battle: each owner as a Workspace attribute
+	-- Owner<id> = userId, so name plates change (LabelController).
+	if LobbyMode.on() then
+		local now: { [number]: boolean } = {}
+		for _, o in list do
+			now[o.regiment] = true
+			if workspace:GetAttribute(`Owner{o.regiment}`) ~= o.userId then
+				workspace:SetAttribute(`Owner{o.regiment}`, o.userId)
 			end
 		end
+		for id in ownerIds do
+			if not now[id] then
+				workspace:SetAttribute(`Owner{id}`, nil)
+			end
+		end
+		ownerIds = now
 	end
-	services.ReplicationService.setOwners(list)
 end
 
 local function assign(player: Player)
+	if LobbyMode.on() then
+		-- The field camp: a player has a regiment only once he marches out or presses Play.
+		owners[player] = nil
+		player:SetAttribute("RegimentId", nil)
+		publishOwners()
+		return
+	end
 	for _, id in PLAYER_REGIMENTS do
 		local taken = false
 		for _, owned in owners do
@@ -128,6 +154,16 @@ local function onOrder(player: Player, payload: any)
 		count(player, "OrdersRejected")
 		player:SetAttribute("LastOrderRejected", reason)
 	end
+end
+
+-- The player commanding this regiment, if any.
+function OrderService.ownerOf(regimentId: number): Player?
+	for player, owned in owners do
+		if owned == regimentId then
+			return player
+		end
+	end
+	return nil
 end
 
 -- Does a player command this regiment? (AIService leaves those alone.)

@@ -94,6 +94,18 @@ local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp)
 	table.insert(state.events, { kind = "Respawn", regiment = r.id } :: any)
 end
 
+-- A fresh regiment now, whole, at its side's camp (the field camp's Play: a player takes over a bot
+-- with a new regiment, so joining never inherits a beaten one). False with no camp.
+function Respawn.fresh(state: BattleState, r: Regiment): boolean
+	local camp = Respawn.camp(state, r)
+	if camp == nil then
+		return false
+	end
+	forget(state, r.id)
+	comeBack(state, r, camp)
+	return true
+end
+
 -- Every tick: note the regiments wiped out, bring back those whose time has come.
 function Respawn.step(state: BattleState)
 	if state.camps == nil then

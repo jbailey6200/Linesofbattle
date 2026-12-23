@@ -1,0 +1,37 @@
+--!strict
+--[[
+	Lobby: every number of the field camp and its server loop (docs/lobby-design.md, Jeremy Dec 23).
+	Nothing secret. The rules are Sim/LobbyRules; the server runs them in MatchService, LobbyService.
+
+	On in Take and Hold (Workspace GameMode "TakeAndHold") unless the place sets the Workspace
+	attribute Lobby = false; never in Standard mode or the unit testing ground.
+]]
+
+local Lobby = {
+	campSeconds = 60, -- the countdown in camp, from the end of the last battle (no Ready cut)
+	resultsSeconds = 10, -- the first part of it shows the last battle's result
+	lastPlaySeconds = 120, -- no Play in the last 2 minutes of the battle's clock
+	regimentsPerSide = 5, -- always 5 v 5: bots fill what players don't take
+	maxPerSide = 4, -- 8 players at most, so every side keeps at least one bot
+	maxPlayers = 8,
+	-- The camp clearing's middle: far off the battlefield (Millfield is +-600), so neither shows
+	-- from the other; its ground is at y = 0.
+	originX = 5200,
+	originZ = 0,
+	half = 110, -- the clearing is about 220 x 220 studs
+	requests = { maxRequests = 3, windowSeconds = 2 }, -- Play, Leave and Vote, per player
+	voteClosesAt = 10, -- seconds left in the countdown when the vote closes
+	-- The vote's choices (docs/lobby-panels.md: each mode with each map in the build). One map is
+	-- in the build (the server builds its ground once), so: its two modes.
+	choices = table.freeze({
+		table.freeze({ id = 1, mode = "TakeAndHold", map = "Millfield" }),
+		table.freeze({ id = 2, mode = "Standard", map = "Millfield" }),
+	}),
+}
+
+-- Is the lobby on, for these Workspace attributes?
+function Lobby.onFor(gameMode: any, flag: any): boolean
+	return gameMode == "TakeAndHold" and flag ~= false
+end
+
+return table.freeze(Lobby)

@@ -610,4 +610,16 @@ function BuildingKit.map(map: any): { Part }
 	return parts
 end
 
+-- The kit's own tools, for other pieces built the same way (Maps/Camp): a maker at a place and yaw,
+-- one part in its space, a pitched roof (from the ground up it is a ridge tent), turns.
+BuildingKit.tools = table.freeze({
+	maker = maker,
+	add = add,
+	roof = roof,
+	turnX = turnX,
+	turnY = turnY,
+	turnZ = turnZ,
+	times = times,
+})
+
 return BuildingKit

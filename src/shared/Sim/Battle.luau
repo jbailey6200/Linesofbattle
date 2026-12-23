@@ -74,6 +74,7 @@ function Battle.new(config: Config): BattleState
 		tickets = { full, full },
 		ticketsFull = full,
 		lost = { 0, 0 },
+		kills = {},
 		camps = config.camps,
 		hold = config.hold,
 		orders = {},
@@ -134,6 +135,10 @@ local function applyHits(
 		state.tickets[target.side] = math.max(0, state.tickets[target.side] - cost)
 	end
 	state.lost[target.side] += before - target.strength
+	local tally = state.kills
+	if tally and kills > 0 then
+		tally[attacker.id] = (tally[attacker.id] or 0) + kills
+	end
 	Odds.record(state, attacker, target, kills)
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)

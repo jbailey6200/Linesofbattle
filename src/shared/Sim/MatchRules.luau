@@ -21,7 +21,7 @@ MatchRules.BATTLE_SECONDS = 15 * 60
 MatchRules.RESULTS_SECONDS = 20
 MatchRules.ROUTED_SECONDS = 10
 
-export type MatchState = "Deploy" | "Battle" | "Results"
+export type MatchState = "Deploy" | "Battle" | "Results" | "Camp" -- Camp: the field camp (LobbyRules)
 export type Reason = "tickets" | "routed" | "time" | "points"
 export type Outcome = { winner: number, reason: Reason } -- winner 0 = draw
 

@@ -21,6 +21,8 @@ local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
 local HoldMode = require(game:GetService("ServerScriptService").Server.Util.HoldMode)
 local UnitTestMode = require(game:GetService("ServerScriptService").Server.Util.UnitTestMode)
+local LobbyMode = require(game:GetService("ServerScriptService").Server.Util.LobbyMode)
+local SimpleBots = require(ReplicatedStorage.Shared.Sim.SimpleBots)
 local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
@@ -67,8 +69,10 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	battleId = (battleId + 1) % 256
 	local battleSeed = seed or os.time()
 	-- The unit testing ground has no AI at all (UnitTestMode): no planner is even made.
+	-- The field camp's bots are the simple ones (SimpleBots), not the AI generals.
 	local ai = if UnitTestMode.on()
 		then nil
+		elseif LobbyMode.on() then SimpleBots.hook(SimpleBots.new(services.OrderService.isOwned))
 		else services.AIService.hookFor(battleSeed, { 1, 2 }, services.OrderService.isOwned)
 	-- R8: the hill the players see is the hill the rules use (height bonus to fire and guns, sight).
 	-- 10-stud cells over the whole field; heights from the same map the terrain is built from.
