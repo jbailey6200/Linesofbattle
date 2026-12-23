@@ -107,7 +107,12 @@ local function play(seed: number): any
 		near = 0, -- ... a friend's centre within BESIDE
 		inLine = 0, -- ... a friend within 140 studs, facing the same way, level with it
 		stuck = 0, -- regiment-seconds spent far from where it was sent, not marching nor fighting
+		square = 0, -- foot regiment-seconds in square or forming it
+		footAlive = 0, -- foot regiment-seconds alive
+		firstShot = {} :: { number }, -- by side: when it fired its first volley
+		contact = {} :: { number }, -- each foot regiment's stamina at its first volley (first life)
 	}
+	local fired: { [number]: boolean } = {}
 	local lead = 0
 	local planners = { AIPlanner.new(1, seed), AIPlanner.new(2, seed) }
 	local general = AIPlanner.hook(planners)
@@ -183,7 +188,13 @@ local function play(seed: number): any
 				m.charges[ev.what] = (m.charges[ev.what] or 0) + 1
 			elseif ev.kind == "Volley" then
 				m.volleys += 1
-				volley(Battle.regiment(s, ev.from) :: any)
+				local r = Battle.regiment(s, ev.from) :: any
+				volley(r)
+				m.firstShot[r.side] = m.firstShot[r.side] or s.time
+				if foot(r) and not fired[r.id] and not back[r.id] then
+					table.insert(m.contact, r.stamina)
+				end
+				fired[r.id] = true
 			elseif ev.kind == "Banner" and ev.what == "up" then
 				m.raised += 1
 			end
@@ -224,6 +235,10 @@ local function play(seed: number): any
 					m.apart += if closest < math.huge and closest > APART then 1 else 0
 				end
 				m.alive += if r.strength > 0 then 1 else 0
+				if foot(r) then
+					m.footAlive += 1
+					m.square += if r.formation == "Square" or r.formingTo == "Square" then 1 else 0
+				end
 				local slot = planners[r.side].slots[r.id]
 				local off = if slot then math.sqrt((slot.x - r.x) ^ 2 + (slot.z - r.z) ^ 2) else 0
 				local busy = r.move ~= nil or r.charge ~= nil or r.brawl ~= nil or r.targetId ~= nil or r.strength <= 0
@@ -345,12 +360,24 @@ for _, m in matches do
 			"beside",
 			"near",
 			"inLine",
+			"square",
+			"footAlive",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
 	end
 	sum.lost = (sum.lost or 0) + m.lost[1] + m.lost[2]
 	sum.loser = (sum.loser or 0) + math.min(m.points[1], m.points[2])
+	local first = math.min(m.firstShot[1] or m.seconds, m.firstShot[2] or m.seconds)
+	sum.first = (sum.first or 0) + first
+	sum.firstS = (sum.firstS or 0) + (m.firstShot[1] or m.seconds)
+	sum.firstN = (sum.firstN or 0) + (m.firstShot[2] or m.seconds)
+	for _, v in m.contact do
+		sum.contact = (sum.contact or 0) + v
+		sum.contacts = (sum.contacts or 0) + 1
+		sum.blown = (sum.blown or 0) + if v < 25 then 1 else 0
+		sum.lowest = math.min(sum.lowest or 100, v)
+	end
 end
 table.sort(lengths)
 local n = #matches
@@ -447,6 +474,18 @@ print(
 		100 * sum.beside / sum.footVolleys,
 		100 * sum.near / sum.footVolleys,
 		100 * sum.inLine / sum.footVolleys
+	)
+)
+print(
+	string.format(
+		"opening: first shot at %s (south's %s, north's %s); foot stamina at its first volley %.0f average, lowest %.0f, under 25 %.0f%%; foot in square %.1f%% of the time",
+		clock(sum.first / n),
+		clock(sum.firstS / n),
+		clock(sum.firstN / n),
+		(sum.contact or 0) / math.max(sum.contacts or 0, 1),
+		sum.lowest or 0,
+		100 * (sum.blown or 0) / math.max(sum.contacts or 0, 1),
+		100 * sum.square / math.max(sum.footAlive, 1)
 	)
 )
 -- How the points ran: the average of the winner's and the loser's, each three minutes.
