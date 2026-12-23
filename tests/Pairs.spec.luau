@@ -141,8 +141,11 @@ return function(t: TestKit.Kit)
 			t.expect(horseOf).toBe(footPairs[2].id)
 			t.expect(table.find(footPairs[2].partners, 7) ~= nil).toBe(true)
 			t.expect(p.partners[7]).toBe(footPairs[2].members[1])
-			-- They go different ways: the map splits into zones.
-			t.expect(footPairs[1].objective.node ~= footPairs[2].objective.node).toBe(true)
+			-- Each is on a line of the pair list, and says what it is doing.
+			for _, b in footPairs do
+				t.expect(b.step >= 1 and b.step <= 7).toBe(true)
+				t.expect(#b.why > 0).toBe(true)
+			end
 			for _, b in footPairs do
 				for _, id in b.partners do
 					t.expect(b.roles[id] ~= nil).toBe(true)
@@ -198,6 +201,9 @@ return function(t: TestKit.Kit)
 			local place = pairOf(p, 1).slots[1]
 			t.expect(place ~= nil).toBe(true)
 			Battle.order(s, 1, { kind = "Move", x = place.x, z = place.z, facing = place.facing })
+			run(s, 10)
+			-- ... and then on, 200 studs: it goes with him.
+			Battle.order(s, 1, { kind = "Move", x = place.x, z = place.z + 200, facing = place.facing })
 			run(s, 10)
 			t.expect(RegimentSim.distance(partner.x, partner.z, 0, -420)).toBeGreaterThan(20)
 			-- His place stays clear of the partner's.

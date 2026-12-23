@@ -480,6 +480,7 @@ export type Balance = {
 		meleeHoldMax: number,
 		withdrawDistance: number,
 		gunsFleeCavalry: number,
+		tree: any?, -- Take and Hold: the pair list's numbers (HoldPlanner.choose)
 		weights: { [string]: number },
 		odds: {
 			radius: number,

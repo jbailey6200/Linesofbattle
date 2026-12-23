@@ -15,10 +15,10 @@ local PlaceLine = {}
 
 PlaceLine.NEAR = 6 -- studs from the place within which I count as on it
 PlaceLine.TURN = math.rad(30) -- ... and how far off its facing
-PlaceLine.TICK = 2 -- studs, the ticks at the ends
+PlaceLine.TICK = 5 -- studs, the ticks at the ends (end posts: they mark the ends from the eagle's view)
 PlaceLine.STEP = 6 -- studs per strip (follows the ground)
 PlaceLine.MIN_WIDTH = 8 -- a regiment of a handful still gets a line you can see
-PlaceLine.THICK = 1 -- studs across the strip
+PlaceLine.THICK = 3 -- studs across the strip (1 was about 2 px from the eagle's view, 280 studs up)
 PlaceLine.RAISE = 0.5 -- studs above the grass
 PlaceLine.LABEL_UP = 5 -- studs: the label over the line's middle
 

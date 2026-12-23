@@ -124,7 +124,18 @@ local function play(seed: number): any
 		zoned = 0, -- ... of them ZONES apart
 		zonedNear = 0, -- ... NEAR_ZONES apart
 		zoneNodes = 0, -- ... on different nodes
+		-- The pair list (docs/ai-decision-tree.md): pair-seconds on each line and in each band,
+		-- fighting retreats begun, calls for help made and answered.
+		steps = { 0, 0, 0, 0, 0, 0, 0 },
+		bands = { Ahead = 0, Even = 0, Behind = 0, Swamped = 0 },
+		pairSeconds = 0,
+		retreats = 0,
+		calls = 0,
+		answered = 0,
 	}
+	local wasRetreating: { [string]: boolean } = {}
+	local callOpen: { [string]: boolean } = {} -- a call under way, not yet answered
+	local wasCalling: { [string]: boolean } = {}
 	local fired: { [number]: boolean } = {}
 	local lead = 0
 	local planners = { AIPlanner.new(1, seed), AIPlanner.new(2, seed) }
@@ -333,6 +344,40 @@ local function play(seed: number): any
 					m.zoned += if d > ZONES then 1 else 0
 					m.zonedNear += if d > NEAR_ZONES then 1 else 0
 					m.zoneNodes += if a[3] ~= c[3] then 1 else 0
+				end
+			end
+			for side = 1, 2 do
+				local helpedNow: { [number]: boolean } = {}
+				for _, b in (planners[side] :: any).brigades or {} do
+					if b.kind == "foot" and b.helping then
+						helpedNow[b.helping] = true
+					end
+				end
+				for _, b in (planners[side] :: any).brigades or {} do
+					local key = side .. ":" .. b.id
+					if b.kind == "foot" and #b.members > 0 then
+						m.pairSeconds += 1
+						if b.step and b.step >= 1 then
+							m.steps[b.step] += 1
+						end
+						m.bands[b.band] = (m.bands[b.band] or 0) + 1
+						if b.retreating and not wasRetreating[key] then
+							m.retreats += 1
+						end
+						if b.calling and not wasCalling[key] then
+							m.calls += 1
+							callOpen[key] = true
+						end
+						if callOpen[key] and helpedNow[b.id] then
+							m.answered += 1
+							callOpen[key] = nil
+						end
+						if not b.calling then
+							callOpen[key] = nil
+						end
+					end
+					wasRetreating[key] = b.retreating == true
+					wasCalling[key] = b.calling == true
 				end
 			end
 			local now = math.sign(hold.points[1] - hold.points[2])
@@ -599,6 +644,39 @@ print(
 		100 * sum.zoneNodes / math.max(sum.zoneTime, 1)
 	)
 )
+do
+	local steps, bands = { 0, 0, 0, 0, 0, 0, 0 }, { Ahead = 0, Even = 0, Behind = 0, Swamped = 0 }
+	local total, retreats, calls, answered = 0, 0, 0, 0
+	for _, m in matches do
+		for i = 1, 7 do
+			steps[i] += (m.steps or {})[i] or 0
+		end
+		for k, v in m.bands or {} do
+			bands[k] = (bands[k] or 0) + v
+		end
+		total += m.pairSeconds or 0
+		retreats += m.retreats or 0
+		calls += m.calls or 0
+		answered += m.answered or 0
+	end
+	local share = {}
+	for i = 1, 7 do
+		table.insert(share, string.format("%d: %.0f%%", i, 100 * steps[i] / math.max(total, 1)))
+	end
+	print("pair list: time on each line " .. table.concat(share, ", "))
+	print(
+		string.format(
+			"odds: Ahead %.0f%%, Even %.0f%%, Behind %.0f%%, Swamped %.0f%% of pair time; fighting retreats %.1f a match; calls for help %.1f a match, %.1f answered",
+			100 * bands.Ahead / math.max(total, 1),
+			100 * bands.Even / math.max(total, 1),
+			100 * bands.Behind / math.max(total, 1),
+			100 * bands.Swamped / math.max(total, 1),
+			retreats / n,
+			calls / n,
+			answered / n
+		)
+	)
+end
 -- How the points ran: the average of the winner's and the loser's, each three minutes.
 for minute = 3, 24, 3 do
 	local w, l, k = 0, 0, 0
