@@ -69,6 +69,19 @@ function OrderService.regimentOf(player: Player): number?
 	return owners[player]
 end
 
+-- Hands a player this regiment (the AI, where there is one, then leaves it alone); nil gives him
+-- back his usual one. Studio's DevCommand and the unit testing ground (UnitTestMode) use it.
+function OrderService.command(player: Player, id: number?)
+	if id then
+		owners[player] = id
+		player:SetAttribute("RegimentId", id)
+		publishOwners()
+	else
+		owners[player] = nil
+		assign(player)
+	end
+end
+
 -- Counts as Player attributes, for checks and the perf overlay (nothing secret).
 local function count(player: Player, name: string)
 	player:SetAttribute(name, ((player:GetAttribute(name) :: number?) or 0) + 1)
@@ -157,14 +170,7 @@ function OrderService.start()
 			if player == nil then
 				return
 			end
-			if type(id) == "number" then
-				owners[player] = id
-				player:SetAttribute("RegimentId", id)
-				publishOwners()
-			else
-				owners[player] = nil
-				assign(player)
-			end
+			OrderService.command(player, if type(id) == "number" then id else nil)
 		end)
 	end
 end

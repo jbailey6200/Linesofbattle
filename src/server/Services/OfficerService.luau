@@ -297,6 +297,15 @@ local function step(frameDt: number)
 			remove(player) -- his body fell out of the world or was destroyed: build a new one
 			officer = nil
 		end
+		if officer and state then
+			-- His regiment is now another kind (the unit testing ground's Reset keeps the id): a new
+			-- officer, on foot or mounted to match.
+			local r = Battle.regiment(state, officer.regimentId)
+			if r and OfficerRules.mounted(r.role) ~= officer.mounted then
+				remove(player)
+				officer = nil
+			end
+		end
 		if officer == nil then
 			ensure(player)
 		elseif state then

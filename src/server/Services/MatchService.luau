@@ -8,6 +8,8 @@
 	  ready the battle starts after 3 s.
 	- Battle: the tick runs; MatchRules says when it is over (tickets, a side routed for 10 s, 15:00).
 	  Take and Hold (Util/HoldMode) ends on points or at 25:00 and publishes its score and banners.
+	- The unit testing ground (Util/UnitTestMode) has none of this: Battle from the start, no clock,
+	  no end; its panel starts and resets the regiments.
 	- Results (20 s): the battle is held still while clients show who won and the losses.
 	The state goes to clients as Workspace attributes (they replicate, and late joiners get them):
 	MatchState, MatchEndsAt (server time), MatchRound, and at Results MatchWinner (0 draw, 1, 2),
@@ -24,6 +26,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local HoldMode = require(game:GetService("ServerScriptService").Server.Util.HoldMode)
+local UnitTestMode = require(game:GetService("ServerScriptService").Server.Util.UnitTestMode)
 
 local MatchService = {}
 
@@ -246,7 +249,7 @@ function MatchService.start()
 				end
 			end
 		end
-		if matchState == "Battle" and outcome == nil then
+		if matchState == "Battle" and outcome == nil and not UnitTestMode.on() then
 			local o = MatchRules.outcome(state, watch)
 			if o then
 				outcome = o
@@ -254,6 +257,15 @@ function MatchService.start()
 			end
 		end
 	end)
+	if UnitTestMode.on() then
+		-- The unit testing ground: one endless Battle with no clock; its panel starts and resets it.
+		round = 1
+		matchState = "Battle"
+		endsAt = 0
+		publish()
+		UnitTestMode.start(services)
+		return
+	end
 	enterDeploy()
 	task.spawn(function()
 		while true do

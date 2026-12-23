@@ -20,6 +20,7 @@ local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
 local HoldMode = require(game:GetService("ServerScriptService").Server.Util.HoldMode)
+local UnitTestMode = require(game:GetService("ServerScriptService").Server.Util.UnitTestMode)
 local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
@@ -65,7 +66,10 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	BattleService.stopBattle()
 	battleId = (battleId + 1) % 256
 	local battleSeed = seed or os.time()
-	local ai = services.AIService.hookFor(battleSeed, { 1, 2 }, services.OrderService.isOwned)
+	-- The unit testing ground has no AI at all (UnitTestMode): no planner is even made.
+	local ai = if UnitTestMode.on()
+		then nil
+		else services.AIService.hookFor(battleSeed, { 1, 2 }, services.OrderService.isOwned)
 	-- R8: the hill the players see is the hill the rules use (height bonus to fire and guns, sight).
 	-- 10-stud cells over the whole field; heights from the same map the terrain is built from.
 	local cells = math.floor(Map.HALF * 2 / 10)
@@ -94,6 +98,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		camps = Map.CAMPS :: any, -- Standard mode: the wiped out come back (Respawn)
 	}
 	HoldMode.battle(config) -- Take and Hold: its nodes and the village's grid
+	UnitTestMode.battle(config) -- the unit testing ground: every AI decision off, no camps
 	state = Battle.new(config)
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)
