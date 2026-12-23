@@ -124,6 +124,7 @@ export type Brigade = {
 	joined: number?, -- with a player: the regiment he charges that it charged with him
 	closedUntil: number, -- closed up (each in its place) until then, even with a gap
 	stepAt: number, -- when it went on to its line of the list (steadiness)
+	closedGap: number?, -- the widest gap it last closed up to (a house between them)
 	bandPending: { band: Band, since: number }?, -- the band it is about to take, and since when
 }
 
@@ -1190,6 +1191,8 @@ local function closeUp(p: Planner, state: BattleState, f: Field, b: Brigade, lis
 	-- In its place, it counts as closed up for a while even if a house keeps them apart.
 	if done then
 		b.closedUntil = state.time + ai.dressSeconds
+		-- (steadiness: closed up as far as the ground lets them; it is closed until they drift farther apart)
+		b.closedGap = if HoldPlanner.steadyOf(state) then HoldPlanner.widestGap(list) else nil
 	end
 	setPhase(b, state, if foe and foeD <= t.meetRadius then "fight" else "form")
 end
@@ -2396,6 +2399,31 @@ local function sharedTarget(state: BattleState, list: { Regiment }, enemies: { R
 	return nil
 end
 
+-- Steadiness: a pair that closed up as far as the ground let it (a house between them) counts as
+-- closed until they are a dead zone farther apart than that.
+local function closedGap(b: Brigade, gap: number, steady: any?): number
+	local was = b.closedGap
+	if steady and was and gap <= was + steady.deadZone then
+		return 0
+	end
+	return gap
+end
+
+-- Steadiness: in a fight, one of the pair charging, in hand to hand, or back from a charge within
+-- the commitment is apart for a reason; the other doesn't run after it to close up (it fires on).
+local function apartInFight(state: BattleState, b: Brigade, list: { Regiment }, steady: any?): boolean
+	if steady == nil or b.step ~= 5 then
+		return false
+	end
+	for _, r in list do
+		local since = state.time - (r.chargeStartedAt or -math.huge)
+		if r.charge or r.brawl or state.inMelee[r.id] or since < 20 then
+			return true
+		end
+	end
+	return false
+end
+
 --[[
 	The pair list, for the whole side (docs/ai-decision-tree.md): every pair's Odds first, then who
 	calls for help and who answers it, which free node the pair nearest it takes, and then the line
@@ -2476,7 +2504,8 @@ pairList = function(
 	local answers = HoldPlanner.answer(calls, t.helpRadius, p.answers, if steady then steady.helpKeep else nil)
 	p.answers = answers
 	-- Line 6: losing on points, the pair nearest a free node (not ours, no enemy near) takes it.
-	local losing = HoldPlanner.behind(state, p.side)
+	-- (takeLevel 1: also when level, not only behind: a quiet pair goes for a free node)
+	local losing = HoldPlanner.behind(state, p.side) or (t.takeLevel == 1 and HoldPlanner.notAhead(state, p.side))
 	local freeFor: { [number]: HoldNode } = {}
 	if losing then
 		local open: { HoldNode } = {}
@@ -2517,7 +2546,9 @@ pairList = function(
 			end
 			local rt = b.retreat
 			local v: View = {
-				gap = if state.time < b.closedUntil then 0 else HoldPlanner.widestGap(own[b.id]),
+				gap = if state.time < b.closedUntil or apartInFight(state, b, own[b.id], steady)
+					then 0
+					else closedGap(b, HoldPlanner.widestGap(own[b.id]), steady),
 				band = b.band,
 				friendD = friendD,
 				retreating = rt ~= nil,

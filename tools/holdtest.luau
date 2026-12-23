@@ -60,6 +60,7 @@ local WORKER = process.args[6] == "worker"
 local EARLY = 15 -- seconds after coming back
 local JUMP = 20 -- studs: a move order this far from the last one's target is a new move
 local REVERSE, REVERSE_WITHIN = math.rad(90), 10 -- a reversal: marching this far round from a heading this recent
+local MOVING = 2.5 -- studs in a second: marching, not jostled
 local TURN = math.rad(45) -- a settled turn of the front this big counts
 local QUICK = 5 -- s: a pair's step changing again this soon after the last change
 local TURNED_BACK, WITHIN = math.rad(120), 20 -- a reversal: this far round from a march begun this many s ago
@@ -169,6 +170,9 @@ local function play(seed: number): any
 		reverses = 0,
 		turns = 0,
 		forms = 0,
+		squares = 0, -- ... of them into square
+		jumpsBy = {} :: { [any]: number }, -- moves to a new place by the pair's line of the list
+		flipsBy = {} :: { [any]: number }, -- step changes by "from>to"
 		switches = 0,
 		marching = 0,
 		bandFlips = 0,
@@ -223,6 +227,15 @@ local function play(seed: number): any
 					local was = lastTo[r.id]
 					if was == nil or RegimentSim.distance(was[1], was[2], q.order.x, q.order.z) > JUMP then
 						m.jumps += 1
+						-- (by the line of the list its pair is on)
+						local stepNow = 0
+						local home = ((planners[r.side] :: any).homes or {})[r.id]
+						for _, b in (planners[r.side] :: any).brigades or {} do
+							if b.id == home then
+								stepNow = b.step or 0
+							end
+						end
+						m.jumpsBy[stepNow] = (m.jumpsBy[stepNow] or 0) + 1
 					end
 					lastTo[r.id] = { q.order.x, q.order.z }
 				end
@@ -336,7 +349,7 @@ local function play(seed: number): any
 				end
 				m.marching += if r.move ~= nil and r.charge == nil then 1 else 0
 				local d = RegimentSim.distance(st.x, st.z, r.x, r.z)
-				if r.charge == nil and r.brawl == nil and d > 1 then
+				if r.charge == nil and r.brawl == nil and d > MOVING then
 					local h = RegimentSim.headingTo(st.x, st.z, r.x, r.z)
 					local back = false
 					for _, e in st.heads do
@@ -360,6 +373,7 @@ local function play(seed: number): any
 				end
 				if r.formation ~= st.form then
 					m.forms += 1
+					m.squares += if r.formation == "Square" then 1 else 0
 				end
 				if r.targetId and st.target and r.targetId ~= st.target then
 					m.switches += 1
@@ -375,6 +389,8 @@ local function play(seed: number): any
 						if w then
 							m.bandFlips += if b.band ~= nil and w.band ~= b.band then 1 else 0
 							if b.step ~= w.step then
+								local k = `{w.step}>{b.step}`
+								m.flipsBy[k] = (m.flipsBy[k] or 0) + 1
 								m.stepFlips += 1
 								m.quickFlips += if s.time - w.at < QUICK then 1 else 0
 								w.at = s.time
@@ -640,6 +656,7 @@ for _, m in matches do
 			"reverses",
 			"turns",
 			"forms",
+			"squares",
 			"switches",
 			"marching",
 			"bandFlips",
@@ -824,17 +841,50 @@ do
 	local pm = math.max(sum.pairSeconds, 1) / 60
 	print(
 		string.format(
-			"steadiness, a foot regiment a minute: %.2f move orders, %.2f to a new place (over %d studs), %.2f reversals, %.2f turns of the front, %.2f formation changes, %.2f target switches; marching %.0f%% of the time",
+			"steadiness, a foot regiment a minute: %.2f move orders, %.2f to a new place (over %d studs), %.2f reversals, %.2f turns of the front, %.2f formation changes (%.2f into square), %.2f target switches; marching %.0f%% of the time",
 			sum.steadyMoves / fm,
 			sum.jumps / fm,
 			JUMP,
 			sum.reverses / fm,
 			sum.turns / fm,
 			sum.forms / fm,
+			sum.squares / fm,
 			sum.switches / fm,
 			100 * sum.marching / math.max(sum.footAlive, 1)
 		)
 	)
+	local by, fl = {}, {}
+	for _, m in matches do
+		for k, v in m.jumpsBy or {} do
+			by[k] = (by[k] or 0) + v
+		end
+		for k, v in m.flipsBy or {} do
+			fl[k] = (fl[k] or 0) + v
+		end
+	end
+	local parts = {}
+	for k, v in by do
+		table.insert(parts, { k, v })
+	end
+	table.sort(parts, function(a, b)
+		return a[2] > b[2]
+	end)
+	local text = {}
+	for _, kv in parts do
+		table.insert(text, string.format("%s: %.2f", tostring(kv[1]), kv[2] / fm))
+	end
+	print("  moves to a new place by the pair's line: " .. table.concat(text, ", "))
+	parts, text = {}, {}
+	for k, v in fl do
+		table.insert(parts, { k, v })
+	end
+	table.sort(parts, function(a, b)
+		return a[2] > b[2]
+	end)
+	for i = 1, math.min(10, #parts) do
+		table.insert(text, string.format("%s %.2f", parts[i][1], parts[i][2] / pm))
+	end
+	print("  step changes a pair a minute: " .. table.concat(text, ", "))
 	print(
 		string.format(
 			"steadiness, a pair a minute: %.2f band flips, %.2f step changes (%.2f within %d s of the last)",
