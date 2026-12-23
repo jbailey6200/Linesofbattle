@@ -3,7 +3,7 @@ Every coat cut and hat side by side in one colour scheme, from the files the gam
 texture build_game.py wrote, loaded back in, and the Shirt and Pants pictures. Nothing here is modelled
 for the picture except the stands. The musket and the face are left out: the game's own are on Roblox.
 
-    /path/to/venv/bin/python tools/uniforms/render_variants.py <pictures_dir> <game_dir> <out_dir> <coats|backs|hats|hatbacks|greatcoat|hat:NAME>
+    /path/to/venv/bin/python tools/uniforms/render_variants.py <pictures_dir> <game_dir> <out_dir> <coats|backs|hats|hatbacks|greatcoat|dyes|hat:NAME>
 
 pictures_dir holds what draw_uniform.py wrote. Roblox's own lighting will differ a little.
 """
@@ -24,13 +24,14 @@ import render_sample as rs  # noqa: E402
 PICS, GAME, OUT, SHOT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
 # coat, hat, and what is worn over it
 # coat pictures, hat, and what is worn over the coat
-COATS = [("line-infantry", "shako-flared", "knapsack"), ("closed-single", "bearskin", "knapsack"),
-         ("closed-double", "shako-scooped", "knapsack"), ("closed-double-no-belts", "bicorne", "sash"),
+COATS = [("line-infantry-no-belts", "shako-flared", "cross-belts knapsack"), ("closed-single-no-belts", "bearskin", "cross-belts knapsack"),
+         ("closed-double-no-belts", "shako-scooped", "cross-belts knapsack"), ("closed-double-no-belts", "bicorne", "sash"),
          ("closed-double-no-belts", "tricorne", "double-sash"), ("closed-single-no-belts", "dragoon-helmet", "cuirass"),
-         ("greatcoat", "shako-straight", "greatcoat")]
+         ("greatcoat-no-belts", "shako-straight", "cross-belts greatcoat")]
 STRIDE = {"Left": 27, "Right": -27}  # degrees each thigh swings, for the walking pose
 COAT, FACING, _, FELT, CORD, PLUME = rs.LOOKS[0]
-DYES = {"felt": FELT, "cord": CORD, "plume": PLUME, "facing": FACING, "coat": COAT, "coat_left": COAT, "coat_right": COAT, "sash_under": FACING, "sash": (222, 176, 58), "blanket": (104, 96, 100)}
+DYES = {"felt": FELT, "cord": CORD, "plume": PLUME, "facing": FACING, "coat": COAT, "coat_left": COAT, "coat_right": COAT, "sash_under": FACING, "sash": (222, 176, 58), "blanket": (104, 96, 100),
+        "strap": CORD, "tartan": (168, 34, 36), "tartan_2": (36, 84, 56)}
 
 
 def item(name):
@@ -79,20 +80,21 @@ def camera(s, frm, to, lens):
     cam.rotation_euler = (Vector(to) - Vector(frm)).to_track_quat("-Z", "Y").to_euler()
 
 
-def soldier(s, spot, x, coat, hat, extra, skin, look=rs.LOOKS[0], turn=0.0, stride=0.0):
+def soldier(s, spot, x, coat, hat, extra, skin, look=rs.LOOKS[0], turn=0.0, stride=0.0, dyes=None):
     """One dressed man at x, turned by turn degrees; stride 0..1 swings his legs as the game's walk does."""
     shirt = bpy.data.images.load(str(PICS / f"shirt-{coat}.png"))
     pants = bpy.data.images.load(str(PICS / f"pants-{coat}.png"))
     root = rs.build_soldier(coat, (0, 0, 0), skin, shirt, pants, None, s, [], look)
     root.name = spot
     old, DYES["coat"], DYES["coat_left"], DYES["coat_right"], DYES["facing"] = dict(DYES), look[0], look[0], look[0], look[1]
+    DYES.update(dyes or {})
     legs = {"Left": [], "Right": []}
     for ob in root.children:
         for side in legs:
             if side in ob.name and ("Leg" in ob.name or "Foot" in ob.name):
                 legs[side].append((ob, "LowerLeg" in ob.name or "Foot" in ob.name))
-    for name, at in ((hat, rs.to_bl((0, 2.187, 0))), (extra, Vector())):
-        for ob in item(name) if name else ():
+    for name, at in ((hat, rs.to_bl((0, 2.187, 0))), *((e, Vector()) for e in extra.split())):
+        for ob in item(name):
             ob.matrix_world = Matrix.Translation(at) @ ob.matrix_world
             ob.parent = root
             for side in legs:
@@ -126,8 +128,26 @@ def greatcoats():
     s = stage(1800, 900)
     grey = ((112, 112, 118), *rs.LOOKS[0][1:])
     for i, (turn, stride, look) in enumerate(((-22, 0, rs.LOOKS[0]), (-55, 1, rs.LOOKS[0]), (158, 0, rs.LOOKS[0]), (125, 1, grey), (-22, 1, grey))):
-        soldier(s, f"spot{i}", (i - 2) * 4.6, "greatcoat", "shako-straight", "greatcoat", SKINS[i], look, turn, stride)
+        soldier(s, f"spot{i}", (i - 2) * 4.6, "greatcoat-no-belts", "shako-straight", "cross-belts greatcoat", SKINS[i], look, turn, stride)
     camera(s, (0, -25, 2.0), (0, 0, 0.2), 38)
+    return s
+
+
+def dyes():
+    """The same files in other colours: only part colours change between a man and the next."""
+    s = stage(2100, 820)
+    def hats_piped(cord, plume):
+        return {"cord": cord, "plume": plume}
+
+    men = [("closed-single-no-belts", "highland-bonnet", "cross-belts", {}),
+           ("closed-single-no-belts", "highland-bonnet", "cross-belts", {**hats_piped((226, 180, 60), (240, 240, 236)), "strap": (34, 32, 32), "tartan": (36, 58, 122), "tartan_2": (24, 24, 28)}),
+           ("closed-single-no-belts", "highland-bonnet", "cross-belts", {**hats_piped((24, 24, 28), (200, 40, 44)), "strap": (128, 78, 42), "tartan": (232, 190, 62), "tartan_2": (150, 34, 40)}),
+           ("line-infantry-no-belts", "shako-flared", "cross-belts knapsack", {**hats_piped((226, 180, 60), (226, 180, 60)), "strap": (226, 180, 60)}),
+           ("closed-double-no-belts", "bicorne", "double-sash", {**hats_piped((200, 40, 44), (240, 240, 236)), "sash": (240, 240, 236), "sash_under": (44, 60, 122)}),
+           ("closed-double-no-belts", "tricorne", "double-sash", {**hats_piped((90, 160, 210), (116, 60, 140)), "sash": (116, 60, 140), "sash_under": (90, 160, 210)})]
+    for i, (coat, hat, extra, dye) in enumerate(men):
+        soldier(s, f"spot{i}", (i - 2.5) * 4.9, coat, hat, extra, SKINS[i % 5], turn=-14, dyes=dye)
+    camera(s, (0, -30, 2.2), (0, 0, 0.6), 36)
     return s
 
 
@@ -166,6 +186,8 @@ def heads(names, per_row, back=False):
 OUT.mkdir(parents=True, exist_ok=True)
 if SHOT in ("coats", "backs"):
     scene = coats(SHOT == "backs")
+elif SHOT == "dyes":
+    scene = dyes()
 elif SHOT == "greatcoat":
     scene = greatcoats()
 elif SHOT in ("hats", "hatbacks"):

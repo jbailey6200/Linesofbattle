@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hats  # noqa: E402
 
 SIZE = 1024
-DYED = ("felt", "cord", "plume", "facing", "coat", "coat_left", "coat_right", "sash", "sash_under", "blanket")
+DYED = ("felt", "cord", "plume", "facing", "coat", "coat_left", "coat_right", "sash", "sash_under", "blanket", "strap", "tartan", "tartan_2")
 OUT = Path(sys.argv[1])
 CAGE = {"grenadier": 0.16, "highland-bonnet": 0.2}  # how far out to look for relief, where it stands higher than usual
 NOW = ""

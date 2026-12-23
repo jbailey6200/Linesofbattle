@@ -39,6 +39,9 @@ Upload only `out/shirt-line-infantry.png` and `out/pants-line-infantry.png`, as 
 `draw_uniform.py out_dir` paints four cuts (lapels, closed with one button row, closed with two, greatcoat),
 with white, black or no belts (none goes under a sash or cuirass). `hats.py` holds the 12 hats, knapsack,
 cuirass, sash, double sash, and the greatcoat's collar, hip and two skirts, which weld to the upper legs
-so they part and swing as he walks. `build_game.py` turns each into the files the game uses, in `game/<name>/`: a light FBX
+so they part and swing as he walks. The game wears the `-no-belts` pictures: cross straps are
+the `cross-belts` item, so they have their own dye. What players can colour, by piece name: `strap` (cross
+and pack straps), `sash`, `sash_under`, `plume` (feathers), `cord` (hat piping, cords and the tartan's
+ground), `tartan`, `tartan_2`, `felt`, `facing`, `coat`, `blanket`. `build_game.py` turns each into the files the game uses, in `game/<name>/`: a light FBX
 with one mesh per dye, and one texture. How to set them up in Roblox is in its docstring.
 `render_variants.py` and `sheet.py` render those same files, so the pictures show the final models.

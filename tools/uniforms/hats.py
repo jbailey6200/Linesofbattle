@@ -35,8 +35,9 @@ COLOURS = {  # colour, roughness, metal, bump strength, bump scale
     "steel": ((186, 190, 198), 0.24, 1, 0.03, 30),
     "hide": ((74, 44, 28), 0.75, 0, 0.5, 45),
     "blanket": ((92, 84, 88), 0.95, 0, 0.5, 35),
-    "dice_red": ((168, 34, 36), 0.9, 0, 0.1, 60),
-    "dice_green": ((36, 84, 56), 0.9, 0, 0.1, 60),
+    "tartan": ((168, 34, 36), 0.9, 0, 0.1, 60),
+    "tartan_2": ((36, 84, 56), 0.9, 0, 0.1, 60),
+    "strap": ((236, 234, 226), 0.7, 0, 0.05, 60),
     "sash_under": ((38, 88, 60), 0.8, 0, 0.1, 60),
     "coat_left": ((176, 34, 38), 0.9, 0, 0.12, 60),
     "coat_right": ((176, 34, 38), 0.9, 0, 0.12, 60),
@@ -828,18 +829,16 @@ def fur_crested_helmet(b):
 
 
 def highland_bonnet(b):
-    # the diced band: three rows of white, red and green squares, the same for everyone
+    # the diced band: three rows of squares in three dyes, tartan, tartan_2 and (between them) the cord's
     n = 32
-    if LOW:
-        b.add("white", body, rings=[(-0.3, 0.685, 0.685, 0, 5), (0.06, 0.685, 0.685, 0, 5)], cap=False)
-    for row in range(0 if LOW else 3):
+    for row in range(3):
         for i in range(n):
-            key = "dice_green" if row == 1 and i % 2 == 0 else ("dice_red" if (row + i) % 2 == 0 else "white")
+            key = "tartan_2" if row == 1 and i % 2 == 0 else ("tartan" if (row + i) % 2 == 0 else "cord")
             a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
 
             def fn(u, v, a0=a0, a1=a1, row=row):
                 return (*on_ring(a0 + (a1 - a0) * u, 0.685, 0.685, 5), -0.3 + 0.12 * (row + v))
-            b.add(key, surface, fn=fn, nu=2, nv=1)
+            b.add(key, surface, fn=fn, nu=1 if LOW else 2, nv=1)
     b.add("leather", band, z0=-0.33, z1=-0.29, rx=0.67, n=5)
     # ostrich feathers: a mass that rises and droops over his right side
     prof = [(0.05, 0.69, 0.69, 0, 4.5), (0.3, 0.86, 0.84, 0, 3.2), (0.65, 0.92, 0.88, 0.01, 2.6), (1.0, 0.84, 0.80, 0.02, 2.3), (1.24, 0.6, 0.56, 0.02, 2.1), (1.36, 0.25, 0.22, 0.02, 2)]
@@ -951,7 +950,7 @@ def build(make, mats):
 
 # ---- worn on the body (origin: the middle of the man, as in render_sample's rig)
 def knapsack(b):
-    """Hide pack, rolled blanket, cartridge box: three pieces, straps in the cord colour."""
+    """Hide pack, rolled blanket, cartridge box: three pieces, straps in the cross straps' colour."""
     def puffed(bm, sx, sy, sz, n=7.0, seg=26 if LOW else 36, rows=10, puff=0.05):
         rings = []
         for j in range(rows + 1):
@@ -972,7 +971,7 @@ def knapsack(b):
         return x, y + 0.31 + 0.035 * math.sin(math.pi * w / 1.2), 0.63 - w * 0.5
     b.add("hide", solid, fn=flap, nu=12, nv=18, thick=0.035)
     for x in (-0.45, 0, 0.45):  # straps, buckles, holes
-        b.add("cord", solid, fn=lambda u, v, x=x: (x - 0.05 + 0.10 * u, y + 0.365 + 0.012 * math.sin(math.pi * v), 0.30 - 0.52 * v), nu=2, nv=8, thick=0.025)
+        b.add("strap", solid, fn=lambda u, v, x=x: (x - 0.05 + 0.10 * u, y + 0.365 + 0.012 * math.sin(math.pi * v), 0.30 - 0.52 * v), nu=2, nv=8, thick=0.025)
         if LOW:
             b.add("brass", box, T(x, y + 0.405, -0.02), sx=0.17, sy=0.03, sz=0.14)
         for dx, dz, w, h in () if LOW else ((0, 0.055, 0.17, 0.03), (0, -0.055, 0.17, 0.03), (-0.07, 0, 0.03, 0.14), (0.07, 0, 0.03, 0.14)):
@@ -1000,7 +999,7 @@ def knapsack(b):
         def loop(u, v, x=x):
             a = math.radians(-150 + 330 * u)
             return x - 0.055 + 0.11 * v, y + 0.05 + 0.29 * math.cos(a), 0.86 + 0.245 * math.sin(a)
-        b.add("cord", solid, fn=loop, nu=17 if LOW else 28, nv=1, thick=0.022)
+        b.add("strap", solid, fn=loop, nu=17 if LOW else 28, nv=1, thick=0.022)
         if LOW:
             b.add("brass", box, T(x, y + 0.35, 0.86), sx=0.18, sy=0.035, sz=0.14)
             continue
@@ -1070,10 +1069,9 @@ def cuirass(b):
     b.add("brass", box, T(0, f(0.5, 0.1)[1] - 0.06, -0.465), sx=0.2, sy=0.05, sz=0.17)
 
 
-def sash(b, key="sash", m=Matrix.Identity(4)):
-    """A silk sash from the right shoulder to the left hip, knotted in front of it, with two fringed ends."""
+def over_shoulder(width, relief):
+    """A band from the left hip across the chest, over the right shoulder and down the back; relief(v) is its surface."""
     def fn(u, v):
-        # u runs from the left hip across the chest, over the shoulder and down the back
         path = [(1.04, -0.02, -0.80), (0.86, -0.60, -0.62), (0.0, -0.615, 0.10), (-0.62, -0.60, 0.66), (-0.74, -0.40, 1.03), (-0.76, 0.0, 1.075),
                 (-0.74, 0.40, 1.03), (-0.62, 0.60, 0.66), (0.0, 0.615, 0.10), (0.86, 0.60, -0.62), (1.04, 0.02, -0.80)]
         t = u * (len(path) - 1)
@@ -1085,11 +1083,30 @@ def sash(b, key="sash", m=Matrix.Identity(4)):
         across = Vector((0.62, 0, 0.78)) * (1 - min(1, top)) + Vector((1, 0, 0)) * min(1, top)
         side = min(1, max(0, (q.x - 0.80) / 0.2))
         across = (across * (1 - side) + Vector((0, 0, 1)) * side).normalized()
-        q = q + across * (v - 0.5) * 0.36
+        q = q + across * (v - 0.5) * width
         q.x = max(-1.045, min(1.045, q.x))
-        pleat = 0.022 * abs(math.sin(math.pi * 4 * v)) + 0.03 * math.sin(math.pi * v)
         out = Vector((0, 0, 1)) if top > 0.4 else (Vector((1, 0, 0)) if side > 0.6 else Vector((0, -1 if q.y < 0 else 1, 0)))
-        return q + out * pleat
+        return q + out * relief(v)
+    return fn
+
+
+def cross_belts(b):
+    """Two leather cross straps, one piece with its own dye, and the brass plate where they meet."""
+    for m in (S(1, 0.955, 0.985), S(-1, 0.905, 0.965)):
+        f = over_shoulder(0.20, lambda v: 0.0)
+        b.add("strap", solid, m, fn=f, nu=70, nv=2, thick=0.03)
+        for e in () if LOW else (0.12, 0.88):  # the pressed line along each edge, painted on the light one
+            b.add("strap", tube, m, pts=[Vector(f(i / 120, e)) + Vector((0, (-1 if f(i / 120, e)[1] < 0 else 1) * 0.004, 0)) for i in range(121)], r=0.009)
+    b.add("brass", box, T(0, -0.62, 0.10), sx=0.27, sy=0.045, sz=0.34)
+    if not LOW:
+        for x, z, w, h in ((0, 0.155, 0.27, 0.03), (0, -0.155, 0.27, 0.03), (-0.12, 0, 0.03, 0.34), (0.12, 0, 0.03, 0.34)):
+            b.add("brass", box, T(x, -0.645, 0.10 + z), sx=w, sy=0.02, sz=h)
+        b.add("brass", sphere, T(0, -0.64, 0.10) @ S(0.075, 0.03, 0.10), r=1, u=16, v=10)
+
+
+def sash(b, key="sash", m=Matrix.Identity(4)):
+    """A silk sash from the right shoulder to the left hip, knotted in front of it, with two fringed ends."""
+    fn = over_shoulder(0.36, lambda v: 0.022 * abs(math.sin(math.pi * 4 * v)) + 0.03 * math.sin(math.pi * v))
     b.add(key, solid, m, fn=fn, nu=70, nv=17 if not LOW else 6, thick=0.03)
     kx, ky, kz = 0.74, -0.70, -0.60  # the knot sits on the front of the left hip, clear of the arm
     for d, dz, tilt in ((-1, 0.03, 18), (1, -0.02, 14)):  # the bow
@@ -1164,4 +1181,4 @@ def greatcoat(b):
     b.add("facing", solid, fn=collar, nu=40, nv=8 if LOW else 12, thick=0.03)
 
 
-WORN = {"knapsack": knapsack, "cuirass": cuirass, "sash": sash, "double-sash": double_sash, "greatcoat": greatcoat}
+WORN = {"cross-belts": cross_belts, "knapsack": knapsack, "cuirass": cuirass, "sash": sash, "double-sash": double_sash, "greatcoat": greatcoat}
