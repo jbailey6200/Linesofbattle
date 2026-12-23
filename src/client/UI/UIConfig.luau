@@ -14,6 +14,9 @@ UIConfig.HUD = "brass" :: "brass" | "belt"
 -- docs/ui/forge/hud_sheet.png, uploaded private (Jeremy Dec 22). The brass one, docs/ui/brass/hud_sheet.png,
 -- is rbxassetid://75484770753765 (set HUD_FORGE = false with it).
 UIConfig.HUD_SHEET = "rbxassetid://78301713691945"
+-- The lobby's icons: docs/ui/forge/lobby/lobby_icons.png, uploaded private (Jeremy's yes, Dec 23).
+-- Empty: the plain-frame icons stand in (UI/Lobby/LobbyIcons).
+UIConfig.LOBBY_ICONS = "rbxassetid://134689343615437"
 -- Is it the sheet with the ForgeGUI frames? They have parts the brass one doesn't (UI/Sheet).
 UIConfig.HUD_FORGE = true :: boolean
 -- The line under the stamina bar saying what my AI pair is doing ("With the 3rd: Even, firing on

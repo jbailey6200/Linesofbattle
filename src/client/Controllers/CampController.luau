@@ -33,6 +33,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrassLayout = require(script.Parent.Parent.UI.BrassLayout)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
 
 local CampController = {}
 
@@ -167,7 +168,12 @@ local function skin(o: ImageLabel | ImageButton, name: string, corner: number, p
 end
 
 -- The four panel icons, from plain frames (no uploads): a flag, coins, a gift, a cup.
+local SHEET_ICON = { Regiment = "regiment", Shop = "shop", Reward = "reward", TopKills = "kills" }
+
 local function icon(parent: GuiObject, name: string)
+	if SHEET_ICON[name] and LobbyIcons.put(parent, SHEET_ICON[name]) then
+		return -- the icon sheet's picture
+	end
 	local function bit(x: number, y: number, w: number, h: number, round: boolean?)
 		local f = Instance.new("Frame")
 		f.BorderSizePixel = 0
@@ -328,14 +334,16 @@ local function build(root: Frame, w: number, h: number)
 	skin(gold, "panelNavy", 10 * k, NAVY)
 	box(gold, right - 2 * bw - bg, top, 2 * bw + bg, 36 * k)
 	gold.Parent = root
-	local coin = Instance.new("Frame")
-	coin.BorderSizePixel = 0
-	coin.BackgroundColor3 = GOLD
-	box(coin, 12 * k, 8 * k, 20 * k, 20 * k)
-	local cc = Instance.new("UICorner")
-	cc.CornerRadius = UDim.new(0.5, 0)
-	cc.Parent = coin
-	coin.Parent = gold
+	if not LobbyIcons.put(gold, "coin", UDim2.fromOffset(26 * k, 26 * k), UDim2.fromOffset(9 * k, 5 * k)) then
+		local coin = Instance.new("Frame")
+		coin.BorderSizePixel = 0
+		coin.BackgroundColor3 = GOLD
+		box(coin, 12 * k, 8 * k, 20 * k, 20 * k)
+		local cc = Instance.new("UICorner")
+		cc.CornerRadius = UDim.new(0.5, 0)
+		cc.Parent = coin
+		coin.Parent = gold
+	end
 	local goldWords = label(gold, 20 * k)
 	box(goldWords, 38 * k, 0, 2 * bw + bg - 46 * k, 36 * k)
 	goldWords.TextXAlignment = Enum.TextXAlignment.Right
@@ -355,7 +363,11 @@ local function build(root: Frame, w: number, h: number)
 		b.Parent = root
 		local pic = Instance.new("Frame")
 		pic.BackgroundTransparency = 1
-		box(pic, bw / 2 - 14 * k, 6 * k, 28 * k, 28 * k)
+		if LobbyIcons.has(SHEET_ICON[name] or "") then
+			box(pic, bw / 2 - 17 * k, 2 * k, 34 * k, 34 * k) -- about 60% of the button (icons-preview.jpg)
+		else
+			box(pic, bw / 2 - 14 * k, 6 * k, 28 * k, 28 * k)
+		end
 		pic.Parent = b
 		icon(pic, name)
 		local words = label(b, 13 * k)

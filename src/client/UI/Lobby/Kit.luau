@@ -9,6 +9,7 @@
 
 local Sheet = require(script.Parent.Parent.Sheet)
 local Theme = require(script.Parent.Parent.Theme)
+local LobbyIcons = require(script.Parent.LobbyIcons)
 
 local Kit = {}
 
@@ -174,7 +175,11 @@ function Kit.comma(n: number): string
 	return out
 end
 
-function Kit.coin(parent: Instance, px: number, pos: UDim2?): Frame
+function Kit.coin(parent: Instance, px: number, pos: UDim2?, many: boolean?): GuiObject
+	local pic = LobbyIcons.put(parent, if many then "coins" else "coin", UDim2.fromOffset(px, px), pos)
+	if pic then
+		return pic -- the icon sheet's coin
+	end
 	local c = Instance.new("Frame")
 	c.Size = UDim2.fromOffset(px, px)
 	c.Position = pos or UDim2.new()
@@ -189,6 +194,15 @@ end
 -- A padlock mark in a corner (locked items). onEdge: on the top right corner's edge, off a button's
 -- words (Dec 23 look check: it hid the price on worded buttons).
 function Kit.lock(parent: GuiObject, px: number, onEdge: boolean?)
+	local anchor = if onEdge then Vector2.new(0.5, 0.5) else Vector2.new(1, 1)
+	local at = if onEdge then UDim2.new(1, -3, 0, 3) else UDim2.new(1, -2, 1, -2)
+	local pic = LobbyIcons.put(parent, "lock", UDim2.fromOffset(px + 4, px + 4), at)
+	if pic then
+		pic.Name = "Lock"
+		pic.AnchorPoint = anchor
+		pic.ZIndex = 5
+		return
+	end
 	local l = Instance.new("Frame")
 	l.Name = "Lock"
 	l.Size = UDim2.fromOffset(px, px)

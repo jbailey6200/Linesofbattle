@@ -130,6 +130,14 @@ function ShopPanel.build(root: Frame, panels: any): any
 				b.TextColor3 = Color3.fromRGB(230, 150, 140)
 			end
 		end
+		-- A coin beside a gold price (the icon sheet's; Kit.coin draws a plain one without it).
+		if why ~= "owned" and why ~= "open" then
+			local pad = b:FindFirstChildOfClass("UIPadding")
+			if pad then
+				pad.PaddingLeft = UDim.new(0, 30)
+			end
+			Kit.coin(b, 22, UDim2.new(0, -24, 0.5, -11))
+		end
 		b.Activated:Connect(function()
 			if why == "owned" or why == "open" then
 				return

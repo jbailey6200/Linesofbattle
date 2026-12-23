@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Kit = require(script.Parent.Kit)
+local LobbyIcons = require(script.Parent.LobbyIcons)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LobbyState = require(script.Parent.LobbyState)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
@@ -68,7 +69,9 @@ function RewardPanel.build(root: Frame, panels: any): any
 		local mark = cards[day].mark
 		Kit.clear(mark)
 		local spec = Lobby.CALENDAR[day]
-		if done then
+		if done and LobbyIcons.put(mark, "claimed") then
+			-- the green seal from the icon sheet
+		elseif done then
 			-- A tick from two bars.
 			for _, b in { { 0.18, 0.55, 0.36, 0.12, 45 }, { 0.42, 0.42, 0.62, 0.12, -50 } } do
 				local f = Instance.new("Frame")
@@ -81,7 +84,7 @@ function RewardPanel.build(root: Frame, panels: any): any
 				f.Parent = mark
 			end
 		elseif spec.gold then
-			Kit.coin(mark, 48, UDim2.fromOffset(2, 2))
+			Kit.coin(mark, 48, UDim2.fromOffset(2, 2), (spec.gold :: number) >= 300)
 		elseif spec.item == "emblem" then
 			local lozenge = Instance.new("Frame") -- a gold lozenge: a flag emblem
 			lozenge.AnchorPoint = Vector2.new(0.5, 0.5)

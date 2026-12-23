@@ -21,6 +21,8 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local FlagRules = require(ReplicatedStorage.Shared.Looks.FlagRules)
 local FlagView = require(script.Parent.FlagView)
 local Kit = require(script.Parent.Kit)
+local LobbyIcons = require(script.Parent.LobbyIcons)
+local SLOT_ICON = { coat = "coat", trousers = "trousers", facings = "facings", plume = "plume", hat = "regiment" }
 local LobbyState = require(script.Parent.LobbyState)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
@@ -415,6 +417,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				local pad = b:FindFirstChildOfClass("UIPadding")
 				if pad then
 					pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 3), UDim.new(0, 3)
+				end
+				-- The slot's picture from the icon sheet, left of its name (the hat: the regiment's shako).
+				local pic = SLOT_ICON[s]
+				-- (children sit inside the padding, so the picture reaches back into it)
+				if pic and LobbyIcons.put(b, pic, UDim2.fromOffset(20, 20), UDim2.new(0, -21, 0.5, -10)) and pad then
+					pad.PaddingLeft = UDim.new(0, 23)
 				end
 				local dot = Instance.new("Frame")
 				-- The slot's colour as a bar under its name (Dec 23 look check: a side strip hid the
