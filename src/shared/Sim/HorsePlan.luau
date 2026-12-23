@@ -446,7 +446,7 @@ function HorsePlan.nodeFor(
 		local open = true
 		for _, e in enemies do
 			local d = RegimentSim.distance(e.x, e.z, n.x, n.z)
-			if d <= state.balance.charge.horseClear and (isFoot(e) or d <= own) then
+			if d <= state.balance.charge.horseClear and (isFoot(e) or d <= own + 10) then -- (+10: an even race is no race)
 				open = false
 				break
 			end
