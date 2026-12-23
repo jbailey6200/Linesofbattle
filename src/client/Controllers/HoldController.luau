@@ -24,6 +24,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
 local HoldHud = require(script.Parent.Parent.UI.HoldHud)
+local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local HoldModel = require(script.Parent.Parent.UI.HoldModel)
 local NodeBanners = require(script.Parent.Parent.Render.NodeBanners)
 local PlaceLine = require(script.Parent.Parent.Render.PlaceLine)
@@ -38,11 +39,11 @@ local hud: HoldHud.Handles? = nil
 local controllers: { [string]: any } = {}
 
 -- My place, as MyPlace last gave it (from the map origin, as snapshots), and when.
-type Place = { x: number, z: number, facing: number, node: number, kind: string }
+type Place = { x: number, z: number, facing: number, node: number, kind: string, band: string, words: string }
 local place: Place? = nil
 local placeAt = 0
 local PLACE_STALE = 2 -- seconds without word: the place is gone (a lost "none")
-local GHOST = 0.1 -- the line's transparency while I'm off my place (bright: it must show through smoke)
+local GHOST = 0.3 -- the line's transparency while I'm off my place (it must show through smoke; 3 studs wide now, so a little fainter on the ground)
 local FADE = 0.4 -- seconds to fade in or out
 local LAY_EVERY = 0.25 -- seconds between laying the line again
 local ghost = 1 -- the line's transparency now
@@ -76,6 +77,15 @@ function HoldController.score(): ({ number }, number, { string })
 	local under =
 		HoldModel.under(number("Worth1"), number("Worth2"), TakeAndHold.tickSeconds, goal, short, (Strings :: any).Hold)
 	return { number("Points1"), number("Points2") }, goal, under
+end
+
+-- The line about my pair for the HUD ("With the 3rd: Even, firing on the 4th"), "" with none.
+function HoldController.pairWords(): string
+	local p = place
+	if p == nil or os.clock() - placeAt >= PLACE_STALE then
+		return ""
+	end
+	return p.words
 end
 
 -- The nodes for the map, coloured by the banner that hangs there.
@@ -136,6 +146,8 @@ local function layPlace(now: number)
 		and info ~= nil
 		and pose ~= nil
 		and pose.strength > 0
+		-- Testing only, like the line about my pair (Jeremy Dec 23): UIConfig.AI_PLAN_LINE or ShowAIPlan.
+		and (UIConfig.AI_PLAN_LINE or Workspace:GetAttribute("ShowAIPlan") == true)
 	if hud then
 		HoldHud.objective(hud, if have and p and p.node > 0 then p.node else nil)
 	end
@@ -203,20 +215,23 @@ function HoldController.start()
 		table.insert(list, ground)
 	end
 	groundParams.FilterDescendantsInstances = list
-	Remotes.unreliable("MyPlace").OnClientEvent:Connect(function(x: any, z: any, facing: any, node: any, kind: any)
-		if type(x) == "number" and type(z) == "number" and type(facing) == "number" then
-			place = {
-				x = x,
-				z = z,
-				facing = facing,
-				node = if type(node) == "number" then node else 0,
-				kind = if type(kind) == "string" then kind else "",
-			}
-			placeAt = os.clock()
-		else
-			place = nil
-		end
-	end)
+	Remotes.unreliable("MyPlace").OnClientEvent
+		:Connect(function(x: any, z: any, facing: any, node: any, kind: any, band: any, words: any)
+			if type(x) == "number" and type(z) == "number" and type(facing) == "number" then
+				place = {
+					x = x,
+					z = z,
+					facing = facing,
+					node = if type(node) == "number" then node else 0,
+					kind = if type(kind) == "string" then kind else "",
+					band = if type(band) == "string" then band else "",
+					words = if type(words) == "string" then words else "",
+				}
+				placeAt = os.clock()
+			else
+				place = nil
+			end
+		end)
 	RunService.PreRender:Connect(function(dt: number)
 		stepPlace(os.clock(), dt)
 		local camera = Workspace.CurrentCamera

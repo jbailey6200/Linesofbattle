@@ -14,7 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local AIPlanner = require(ReplicatedStorage.Shared.Sim.AIPlanner)
+local HoldPlanner = require(ReplicatedStorage.Shared.Sim.HoldPlanner)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local AIService = {}
 
@@ -39,8 +41,9 @@ function AIService.planners(): { AIPlanner.Planner }
 	return planners
 end
 
--- The place in its side's line of the regiment `id` (a player's too), and its brigade's objective.
-function AIService.placeOf(state: any, id: number): (any?, any?)
+-- The place in its side's line of the regiment `id` (a player's too), its brigade's objective, and
+-- the brigade.
+function AIService.placeOf(state: any, id: number): (any?, any?, any?)
 	local side: number? = nil
 	for _, r in state.regiments do
 		if r.id == id then
@@ -48,36 +51,42 @@ function AIService.placeOf(state: any, id: number): (any?, any?)
 		end
 	end
 	if side == nil then
-		return nil, nil
+		return nil, nil, nil
 	end
 	for _, p in planners do
 		if p.side == side and p.brigades then
 			for _, b in p.brigades :: { any } do
 				local slot = b.slots[id]
 				if slot then
-					return slot, b.objective
+					return slot, b.objective, b
 				end
 			end
 		end
 	end
-	return nil, nil
+	return nil, nil, nil
 end
 
--- MyPlace to every player: (x, z, facing, node, kind) from the map origin as snapshots send them,
--- or a single `false` once when he no longer has one.
+-- MyPlace to every player: (x, z, facing, node, kind, band, words) from the map origin as snapshots
+-- send them, or a single `false` once when he no longer has one. band and words only for his own
+-- pair (he leads it): its Odds band and a short line of what it is doing, else "".
 local function sendPlaces(state: any)
 	local battle = services.MatchService.getState() == "Battle"
 	local remote = Remotes.unreliable("MyPlace")
 	local ox, oz = services.ReplicationService.originX(), services.ReplicationService.originZ()
 	for _, player in Players:GetPlayers() do
 		local id = services.OrderService.regimentOf(player)
-		local slot, objective = nil, nil
+		local slot, objective, brigade = nil, nil, nil
 		if battle and id then
-			slot, objective = AIService.placeOf(state, id)
+			slot, objective, brigade = AIService.placeOf(state, id)
 		end
 		if slot then
 			local o = objective or {}
-			remote:FireClient(player, slot.x - ox, slot.z - oz, slot.facing, o.node or 0, o.kind or "")
+			local band, words = "", ""
+			if brigade and brigade.player == id then
+				band = brigade.band or ""
+				words = HoldPlanner.pairWords(brigade, id :: number, (Strings :: any).Hold) or ""
+			end
+			remote:FireClient(player, slot.x - ox, slot.z - oz, slot.facing, o.node or 0, o.kind or "", band, words)
 			placed[player] = true
 		elseif placed[player] then
 			remote:FireClient(player, false)

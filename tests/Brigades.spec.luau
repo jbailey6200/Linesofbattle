@@ -73,9 +73,16 @@ return function(t: TestKit.Kit)
 				foot(5, 1, -130, -500),
 				foot(2, 2, 0, 1500),
 			}, NODES)
+			-- (uneven, they close up first: line 1 of the pair list)
 			run(s, 1)
 			t.expect(#p.brigades).toBe(1)
 			local b = p.brigades[1]
+			for _ = 1, 30 do
+				if b.objective and b.objective.node then
+					break
+				end
+				run(s, 1)
+			end
 			t.expect(b.objective.kind).toBe("take")
 			local node = b.objective.node
 			for _, id in { 1, 3, 5 } do

@@ -16,5 +16,10 @@ UIConfig.HUD = "brass" :: "brass" | "belt"
 UIConfig.HUD_SHEET = "rbxassetid://78301713691945"
 -- Is it the sheet with the ForgeGUI frames? They have parts the brass one doesn't (UI/Sheet).
 UIConfig.HUD_FORGE = true :: boolean
+-- The line under the stamina bar saying what my AI pair is doing ("With the 3rd: Even, firing on
+-- the 4th") and the "Your place" line on the ground: for testing only (Jeremy Dec 23). Off in normal play;
+-- a test build turns them on with the
+-- Workspace attribute ShowAIPlan.
+UIConfig.AI_PLAN_LINE = false :: boolean
 
 return UIConfig

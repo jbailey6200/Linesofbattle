@@ -70,7 +70,7 @@ return function(t: TestKit.Kit)
 		t.it("keeps every piece on the screen and off the others", function()
 			local function check(w: number, h: number, touch: boolean, n: number)
 				local l = BrassLayout.new(w, h, touch, n)
-				local all: { any } = { l.map, l.men, l.clock, l.stamina[1], l.stamina[2] }
+				local all: { any } = { l.map, l.men, l.clock, l.stamina[1], l.stamina[2], l.pair[1] }
 				for _, list in { l.plates } do
 					for _, r in list :: { any } do
 						table.insert(all, r)
@@ -98,6 +98,8 @@ return function(t: TestKit.Kit)
 				for k = 1, 2 do
 					t.expect(overlap(l.stamina[k], l.counts[k])).toBe(false)
 					t.expect(l.stamina[k].h >= 10).toBe(true)
+					t.expect(overlap(l.pair[k], l.stamina[k])).toBe(false)
+					t.expect(l.pair[k].h >= 13).toBe(true)
 				end
 			end
 			for _, s in PHONES do

@@ -525,6 +525,7 @@ export type Balance = {
 			squareStayWithin: number,
 			pairTakesTurns: boolean,
 		},
+		tree: any?, -- Take and Hold: the pair list's numbers (HoldPlanner.choose)
 		weights: { [string]: number },
 		odds: {
 			radius: number,

@@ -36,6 +36,7 @@ export type Layout = {
 	ribbons: { Rect },
 	counts: { Rect },
 	stamina: { Rect }, -- under each side's ribbon, its outer end (only my own side's shows)
+	pair: { Rect }, -- Take and Hold: the line about my pair, under my side's stamina bar
 	men: Rect,
 	map: Rect,
 	hint: Rect,
@@ -84,6 +85,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		ribbons = {},
 		counts = {},
 		stamina = {},
+		pair = {},
 		men = { x = 0, y = 0, w = 0, h = 0 },
 		map = { x = 0, y = 0, w = 0, h = 0 },
 		hint = { x = 0, y = 0, w = 0, h = 0 },
@@ -128,6 +130,18 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 	out.men = if touch
 		then { x = cx - 60, y = ty + 48 * v, w = 120, h = 16 }
 		else { x = 11 * u, y = h - 35 * u, w = 117 * u, h = 26 * u }
+	-- The line about my pair (Take and Hold, "With the 3rd: Even, firing on the 4th"): small, under
+	-- the stamina bar, clear of the men count on a phone; 10 px or more.
+	local pairH = math.max(14 * v, 13)
+	local py = ty + 49 * v + sh + 2
+	if touch then
+		py = math.max(py, out.men.y + out.men.h + 2)
+	end
+	local pairW = 200 * v
+	out.pair = {
+		{ x = cx - 186 * v, y = py, w = pairW, h = pairH },
+		{ x = cx + 186 * v - pairW, y = py, w = pairW, h = pairH },
+	}
 	local hh = if touch then 18 else 15 * u
 	out.hint = { x = (left + right) / 2 - 220, y = y0 - hh - (if touch then 8 else 30 * u), w = 440, h = hh }
 	if touch then

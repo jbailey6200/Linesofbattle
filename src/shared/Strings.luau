@@ -250,6 +250,30 @@ local Strings = {
 		EnemyNear = "enemy near",
 		NotOurs = "not ours",
 		YourPlace = "Your place",
+		-- The line under the stamina bar about my pair (MyPlace's band and doing; AIService).
+		PairLine = "With the {partner}: {band}, {doing}",
+		Band = {
+			Ahead = "Ahead",
+			Even = "Even",
+			Behind = "Behind",
+			Swamped = "Swamped",
+		},
+		-- Same keys as HoldPlanner.WORDS. {who} is a regiment ("4th") or a node ("windmill").
+		Doing = {
+			CloseUp = "closing up on the {who}",
+			Retreat = "retreating to the {who}",
+			Hold = "holding ground, calling for help",
+			Help = "going to help the {who}",
+			Fight = "fighting the {who}",
+			Take = "taking the {who}",
+			Advance = "marching on the {who}",
+			Stand = "standing",
+			Wait = "waiting for you",
+			Firing = "firing on the {who}",
+			Charging = "charging the {who}",
+			Marching = "marching with you",
+			With = "standing with you",
+		},
 	},
 
 	Camp = {

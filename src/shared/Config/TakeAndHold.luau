@@ -38,14 +38,11 @@ local TakeAndHold = {
 		together = 200, -- regiments this near each other are one body
 		threatRange = 200, -- an enemy this near a node threatens it
 
-		-- Choosing an objective.
+		-- Choosing an objective (horse on its own; foot pairs go by the pair list, Balance.ai.tree).
 		commitSeconds = 40, -- a group keeps its objective at least this long, unless done or lost
 		sticky = 0.8, -- ... and then only leaves it for one worth this much more
 		behindCommit = 0.5, -- behind on points and banners: this share of commitSeconds ...
 		behindSticky = 0.3, -- ... and this much more is enough
-		fightLimit = 45, -- behind, a pair this long in a fire fight breaks off for another node (one pair at a time)
-		breakSeconds = 25, -- ... and turns only on foot that comes right up to it for this long
-		avoidSeconds = 90, -- ... and leaves that fight's node alone this long
 		lostShare = 0.35, -- lost: under this share of the enemy's men at it
 		quietSeconds = 6, -- no enemy near (or in range) for this long: that is over
 		leastGain = 0.05, -- a node worth less than this isn't worth a march
@@ -53,8 +50,6 @@ local TakeAndHold = {
 		travelSeconds = 90, -- a march this long costs as much as one point of worth
 		sameNode = 1.5, -- worth taken off a node another group is on
 		pathCost = 1, -- ... a node foot would march past enemy foot to reach
-		zone = 0.6, -- ... a node on the other pair's side of the field (half of it added on its own side)
-		zoneWidth = 120, -- studs either side of the main node that belong to both sides
 		horseAvoids = 3, -- ... with enemy foot at it, for horse
 		horseMeets = 0.3, -- ... with as many of the enemy's horse at it, for horse
 		taste = 0.6, -- each group likes some nodes a little more than others, up to this much worth
@@ -65,10 +60,6 @@ local TakeAndHold = {
 		-- The line.
 		circle = 45, -- one regiment's middle this near the pole
 		meetRange = 260, -- enemy foot this near is met in line
-		formUp = 190, -- the line forms this far from the enemy, out of musket range
-		formSeconds = 25, -- ... and goes in after this at the latest
-		waitShare = 0.7, -- weaker than this against them, it waits for the rest to come up ...
-		waitSeconds = 60, -- ... this long at most
 		readyWithin = 25, -- a regiment this near its place is in it
 		attackRange = 115, -- it goes in to this from the enemy's middle
 		closest = 95, -- ... or to this, when it is longer than theirs

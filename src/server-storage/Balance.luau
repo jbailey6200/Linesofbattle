@@ -423,7 +423,7 @@ local Balance = {
 		-- Infantry, when fighting (docs/ai-decision-tree.md, AIPolicy). * the spec's guesses, to tune.
 		foot = {
 			chargeAheadShare = 0.3, -- * Ahead: charges a regiment of this share of its men or fewer (spec 0.5: 35 charges a match)
-			chargeEvenShare = 0.2, -- * Even: ... this share (spec 0.4, the rule before Dec 23: too many charges, holdtest Dec 23)
+			chargeEvenShare = 0, -- * Even: no head-on charge on a weaker regiment (guns and close flanks only). Spec 0.4, then 0.2: too many charges; 0 gave 1.0 a minute over 96 matches, Dec 23
 			flankWithin = 50, -- a flank or rear (or, Behind, guns) this near is charged
 			chargeStamina = 25, -- no charge with less wind than this
 			chargeCooldown = 30, -- seconds from its last charge
@@ -436,6 +436,25 @@ local Balance = {
 			pairFire = 0.2, -- * target value: the pair's shared target (below returnFire)
 			pairTakesTurns = true, -- * one of a pair charges while the other fires (not within chargeCooldown of the other's charge)
 			squareStayWithin = 0, -- 0: off. The spec's leave rule: a square also stays while horse is this near
+		},
+		-- Take and Hold, the pair list (docs/ai-decision-tree.md, Step 2; HoldPlanner.choose). (*) are
+		-- the spec's guesses to tune; the rest is what the game already used.
+		tree = {
+			closeUp = 80, -- (*) studs between a pair's two foot (nearest men) before it closes up
+			retreatStep = 40, -- (*) a fighting retreat steps back this far, facing the enemy, then fires
+			retreatMax = 100, -- (*) ... this far in all
+			retreatFriends = 300, -- (*) ... only with a friendly pair this near
+			retreatEvery = 60, -- (*) ... and at most once in this many seconds
+			retreatSpeed = 0.5, -- (*) under this share of its speed (stepping back walks at movement.backwardsMult)
+			retreatPause = 6, -- (*) s it stands and fires between two steps back
+			retreatAt = 150, -- (*) it has reached its friends this near them (ai.partnerRange)
+			helpRadius = 400, -- (*) a pair Behind or Swamped this near calls; the nearest free pair answers
+			holdNodeEnemy = 200, -- (*) ... unless it holds a node with an enemy this near it
+			meetRadius = 260, -- an enemy this near: drop any march, face them and fight
+			tieDistance = 100, -- (*) two enemy pairs within this of the same distance: the best Odds for us
+			wayWidth = 150, -- (*) a node this near the way to the enemy is "on the way"
+			partnerGap = 15, -- with a player: his AI partner stands this far off his open side (ai.lineGap)
+			standOff = { Ahead = 80, Even = 120, Behind = 150, Swamped = 150 }, -- (*) a line goes in to this from the enemy
 		},
 		weights = {
 			HoldPosition = 1,
