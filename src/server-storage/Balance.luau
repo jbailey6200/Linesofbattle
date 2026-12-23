@@ -84,6 +84,8 @@ local Balance = {
 		lookAhead = 25, -- studs ahead checked for a gap narrower than the front (auto-column)
 		widthMargin = 2.5,
 		autoColumnHold = 4, -- seconds clear of the gap before an auto-column re-forms line on the march (Dec 23)
+		stretchAhead = 80, -- an auto-column marching on stays in column while another gap lies this far along its way (a village: Dec 23)
+		autoColumnStand = 6, -- seconds a halted auto-column stands before it opens into line (the AI halts and sends on again within a few s)
 	},
 
 	collision = {
@@ -474,6 +476,7 @@ local Balance = {
 			faceDeadDeg = 20, -- ... and a front less than this round the same front
 			retargetSeconds = 6, -- it keeps shooting at one regiment this long while it can
 			helpKeep = 1.25, -- a pair going to help keeps on while its caller calls, within helpRadius × this
+			approachSwing = 45, -- degrees: an attack laid afresh turns its side of the enemy at most this much (no walking round a house and back)
 		},
 		weights = {
 			HoldPosition = 1,
