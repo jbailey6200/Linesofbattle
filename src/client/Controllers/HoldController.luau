@@ -24,6 +24,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
 local HoldHud = require(script.Parent.Parent.UI.HoldHud)
+local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local HoldModel = require(script.Parent.Parent.UI.HoldModel)
 local NodeBanners = require(script.Parent.Parent.Render.NodeBanners)
 local PlaceLine = require(script.Parent.Parent.Render.PlaceLine)
@@ -145,6 +146,8 @@ local function layPlace(now: number)
 		and info ~= nil
 		and pose ~= nil
 		and pose.strength > 0
+		-- Testing only, like the line about my pair (Jeremy Dec 23): UIConfig.AI_PLAN_LINE or ShowAIPlan.
+		and (UIConfig.AI_PLAN_LINE or Workspace:GetAttribute("ShowAIPlan") == true)
 	if hud then
 		HoldHud.objective(hud, if have and p and p.node > 0 then p.node else nil)
 	end
