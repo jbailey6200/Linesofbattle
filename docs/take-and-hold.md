@@ -23,24 +23,34 @@ Every number is in `src/shared/Config/TakeAndHold.luau`. The rules are `Sim/Obje
 
 ## How the computer sides play
 
-`Sim/HoldPlanner`, since Dec 22 (Jeremy: "you and the AI didn't work together, didn't make lines you could follow", "they just move erratically around doing whatever"). Each general thinks in brigades:
+`Sim/HoldPlanner`, since Dec 22 (Jeremy: "you and the AI didn't work together, didn't make lines you could follow", "they just move erratically around doing whatever"; then "minimum 2 ai regiments move and act together. one can charge while the other fires, etc. but it almost splits the map into zones", "well it could be AI + human"). Each general thinks in **pairs**:
 
-- The foot is one brigade (three regiments; a bigger side has more, on different nodes). Each horse regiment is a group of its own.
-- A group has one objective, a node to take or to defend, and keeps it until that is done or clearly lost. For 40 s nothing else changes its mind; after that only a much better one does.
-- The brigade is a line of battle: side by side, facing one way, in the order they stand. It forms up out of musket range, goes in together, and halts and fires together. One that gets ahead waits; one that is behind may run.
-- A player's regiment within 150 studs of a brigade has a place in its line. When he halts, the others form on him. If he goes off alone (200 studs) the brigade carries on. A node he is at or heading for counts for a little more.
+- Nobody goes anywhere alone. The foot is cut into pairs at the start, for good. An all-computer side (3 foot, 1 horse): pair A is two foot side by side, pair B is the third foot with the horse, which covers its flank and takes the charge when the foot has worn a regiment down (`HorsePlan`, which gets the partner from `p.partners`). With no horse the odd foot joins the pair beside it.
+- On a player's side his regiment gets the AI foot nearest it at the start as his **partner** (pair A = him + it); pair B is the other AI foot and the horse. The odd foot that rides with the horse is the one nearest the horse at the start.
+- Horse in a pair raises a banner nobody is near within 320 studs of its foot's line; otherwise it covers its foot (`HorsePlan` chooses when to charge).
+- A pair has one objective, a node to take or to defend, and keeps it until that is done or clearly lost (40 s, then only a much better one; behind on points and banners, 20 s and a smaller gain). Two pairs on one node cost worth, so a side's pairs go to different nodes, and each pair has an **area**: the side of the field it started on (a node more than 120 studs over on the other pair's side costs 0.6, one on its own side is worth 0.3 more). A node the foot would have to march past enemy foot to reach costs 1. A pair whose node is safe goes on to the next.
+- **Losing must make the general act.** A pair that has been in a fire fight for 45 s while its side is not ahead (on points and on what its banners bring in) breaks off and goes for the best node it can take; for 25 s it turns only on foot that comes right up to it, and that fight's node is left alone for 90 s. One pair at a time (45 s between); a pair with a player in it goes where he goes.
+- Two lines halted in sight of each other but out of musket range step in: the one nearest the enemy goes to 115 studs from it and the other forms on it.
+- A pair is a small line of battle: side by side, facing one way. It forms up out of musket range, goes in together, and halts and fires together; one that gets ahead waits, one that is behind may run. In a fight one that can fire stays put while the other steps up into range; horse in a pair rides at the regiment its foot has thinned.
+- The last of a pair still standing (no player with it, no horse beside it) goes to the other pair until its partner is back. A regiment that comes back walks to the nearer end of its pair's line, stopping to fire if an enemy is in range on the way.
+- **The player and his partner.** At the start his pair waits for him, up to 30 s of the battle or until he moves off (15 studs, or a march order), so they step off together. His place is the gap the AI left for him in the pair's line, or off its end: never on top of his partner, even when it stands firing where it is. When he halts near them (150 studs) they form on him. When he is farther than 150 studs from his partner, it stands and waits for him up to 20 s (he keeps seeing his place), then goes to him and keeps beside where he is going (phase `"follow"`) until he halts with it; then the pair's objective is the node nearest him. Beyond 700 studs he has left the fight: his partner joins the other pair. With a player in the pair it walks unless he runs. A node he is at or heading for counts for a little more.
+- With his partner down he has a place in the line of the nearest pair while he is within 150 studs of it (400 to leave it).
 - Horse works with one foot partner (`HorsePlan`, Dec 22): close off its open flank, 30 to 100 studs back, never out on its own; it strikes only in its partner's fight (an enemy within 200 studs of the partner, or coming at it), and runs ahead only to its partner's node when no enemy foot is there. The caller names the partner in `planner.partners[horseId] = footId` and may give `planner.roles[id] = "fire" / "move" / "charge"` (on `"move"` the horse only meets what comes at its partner); without them it takes the nearest of its own foot. Enemy horse it meets only when that is after our foot (with 0.8 of its men or more), or at its post with 1.4 times its men; never with a handful or blown.
 
-`planner.brigades` (`AIService.planners()` on the server) is the plan as a plain table, for a client that wants to show it. Only a player's own place goes to clients (`MyPlace`, below).
+`planner.brigades` (`AIService.planners()` on the server) is the plan as a plain table, for a client that wants to show it. Each entry is a pair (or a horse regiment's own group). Only a player's own place goes to clients (`MyPlace`, below).
 
 | Field | Value |
 |---|---|
-| `id`, `kind` | `"foot"` or `"horse"` |
-| `members` | regiment ids, left to right |
+| `id`, `kind` | `"foot"` (a pair, ids 1, 2, ...) or `"horse"` (100 + the regiment's id) |
+| `members` | the regiments in the line now, left to right, a player's too |
+| `partners` | the whole pair: `members`, its horse, and those of it that are down |
+| `roles` | regiment id to what it does now: `"fire"` (foot standing; it fires at anything in range), `"move"`, `"charge"`, `"cover"` (horse standing off its partner's flank), `"down"` |
+| `partnerOf` | horse: the id of the foot pair it rides with, nil on its own |
+| `waitingFor` | a player's regiment the pair stands and waits for, else nil |
 | `objective` | `{ kind = "take" / "defend" / "cover", node = id or nil, x, z }`, nil when all are down |
-| `phase` | `"march"`, `"form"`, `"attack"`, `"fight"`, `"hold"` |
+| `phase` | `"march"`, `"form"`, `"attack"`, `"fight"`, `"hold"`, `"follow"` (going with its player) |
 | `line` | the line's middle and facing: `{ x, z, facing }` |
-| `slots` | regiment id to its place, `{ x, z, facing }`; a player's regiment in the line has one too |
+| `slots` | regiment id to its place, `{ x, z, facing }`; a player's regiment in the pair has one too |
 
 ## What the client gets
 
@@ -63,11 +73,11 @@ Names, places and which node is the main one: `Maps.Current.NODES` (id 1 to 5). 
 
 `MyPlace` (unreliable, server to one player), about 3 times a second in the Battle: `(x, z, facing, node, kind)`, his regiment's place in the line of his side's general.
 
-- `x`, `z`: from the map origin, as in snapshots (add `originX`, `originZ` from `BattleStart`). `facing` in radians.
+- `x`, `z`: from the map origin, as in snapshots (add `originX`, `originZ` from `BattleStart`). `facing` in radians. It is his place beside his partner (the payload is unchanged by the pairs).
 - `node`: his brigade's objective, 0 for none; `kind` `"take"`, `"defend"`, `"cover"` or `""`.
 - When he no longer has a place (his regiment is down, out of every brigade, or the Battle is over): one `false`, then nothing until he has one again. The client also drops a place it hasn't heard of for 2 s, in case that `false` was lost.
 
-`HoldController` draws it (`Render/PlaceLine`, `PlaceLine.spec`): a thin pipeclay line on the grass as wide as his regiment, with short ticks at the ends pointing the way to face, about 0.7 see-through. It fades out while he stands within 6 studs of it facing within 30 degrees of its way, and is gone when he has no place, his regiment is down, or it isn't the Battle. The objective's badge, in the row and over its pole, gets a thin gold ring.
+`HoldController` draws it (`Render/PlaceLine`, `PlaceLine.spec`): a bright pipeclay strip (Neon, 1 stud wide, half a stud off the grass) as wide as his regiment, with short ticks at the ends pointing the way to face, outlined by a `Highlight` drawn on top of everything (`AlwaysOnTop`) so it shows through musket smoke from the eagle's view and on the ground, and a small "Your place" label over its middle (a `BillboardGui`, always on top; `Strings.Hold.YourPlace`). It fades out while he stands within 6 studs of it facing within 30 degrees of its way, and is gone when he has no place, his regiment is down, or it isn't the Battle. The objective's badge, in the row and over its pole, gets a thin gold ring.
 
 ## Hooking it up (client and OfficerService)
 

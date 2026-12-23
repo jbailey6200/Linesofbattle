@@ -5,6 +5,9 @@
 	Prints a line for every match, then the average length, how the points ran, wins a side, how
 	often the banners changed, how much of the time regiments stood in a node with nothing to do
 	there, and spawn killing: men lost within 15 s of coming back.
+	Pairs (Jeremy Dec 22: "minimum 2 ai regiments move and act together", "it almost splits the map
+	into zones"): how much of the time a regiment is within PAIRED studs of a partner, how many charges
+	went in while a partner stood firing near, and how much of the time a side's pairs are apart.
 	"Erratic" (Jeremy Dec 22: "they just move erratically around doing whatever"): how often the
 	generals send a regiment somewhere, turn it back, or change its mind, and how much of the time the
 	foot stands and fires side by side.
@@ -40,6 +43,9 @@ local ALONE = 120 -- studs from every friendly foot regiment, centre to centre
 local APART = 140 -- ... and farther than a neighbour in the line ever stands (110 to 125, and some play)
 local BESIDE = 100 -- ... from a friend's nearest man, or centre to centre (two 40-man lines side by side are 110)
 local TARGETS = { 160, 180, 200, 220, 240, 260, 280, 300 } -- points to win to compare in one go
+local PAIRED = 150 -- studs, centre to centre, from a partner
+local ZONES = 250 -- a side's two pairs this far apart (their middles) are in different places
+local NEAR_ZONES = 150 -- ... and this far: at least not in one fight
 
 local function specs(): { any }
 	local out: { any } = {}
@@ -111,11 +117,39 @@ local function play(seed: number): any
 		footAlive = 0, -- foot regiment-seconds alive
 		firstShot = {} :: { number }, -- by side: when it fired its first volley
 		contact = {} :: { number }, -- each foot regiment's stamina at its first volley (first life)
+		pairTime = 0, -- regiment-seconds with a partner alive
+		paired = 0, -- ... of them within PAIRED of one
+		pairCharges = 0, -- charges begun with a partner within PAIRED standing and firing
+		zoneTime = 0, -- side-seconds with two pairs in the field
+		zoned = 0, -- ... of them ZONES apart
+		zonedNear = 0, -- ... NEAR_ZONES apart
+		zoneNodes = 0, -- ... on different nodes
 	}
 	local fired: { [number]: boolean } = {}
 	local lead = 0
 	local planners = { AIPlanner.new(1, seed), AIPlanner.new(2, seed) }
 	local general = AIPlanner.hook(planners)
+	-- Who each regiment's partners are (the planners' pairs).
+	local function mates(side: number): { [number]: { number } }
+		local out: { [number]: { number } } = {}
+		for _, b in (planners[side] :: any).brigades or {} do
+			if b.kind == "foot" then
+				for _, id in b.partners or {} do
+					out[id] = out[id] or {}
+					for _, o in b.partners do
+						if o ~= id then
+							table.insert(out[id], o)
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
+	local function live(id: number): any
+		local r = Battle.regiment(s, id) :: any
+		return if r and r.strength > 0 then r else nil
+	end
 	local sent: { [number]: { at: number, heading: number } } = {}
 	local goal: { [number]: number } = {}
 	s.ai = function(state: any)
@@ -186,6 +220,21 @@ local function play(seed: number): any
 				end
 			elseif ev.kind == "Charge" then
 				m.charges[ev.what] = (m.charges[ev.what] or 0) + 1
+				local r = live(ev.regiment)
+				if ev.what == "start" and r then
+					for _, id in mates(r.side)[r.id] or {} do
+						local o = live(id)
+						if
+							o
+							and o.move == nil
+							and o.targetId ~= nil
+							and RegimentSim.distance(r.x, r.z, o.x, o.z) <= PAIRED
+						then
+							m.pairCharges += 1
+							break
+						end
+					end
+				end
 			elseif ev.kind == "Volley" then
 				m.volleys += 1
 				local r = Battle.regiment(s, ev.from) :: any
@@ -244,6 +293,47 @@ local function play(seed: number): any
 				local busy = r.move ~= nil or r.charge ~= nil or r.brawl ~= nil or r.targetId ~= nil or r.strength <= 0
 				waiting[r.id] = if busy or off < 30 then 0 else (waiting[r.id] or 0) + 1
 				m.stuck += if waiting[r.id] > 15 then 1 else 0
+			end
+			for side = 1, 2 do
+				local pairsOf = mates(side)
+				for id, list in pairsOf do
+					local r = live(id)
+					if r then
+						local any, near = false, false
+						for _, o in list do
+							local q = live(o)
+							if q then
+								any = true
+								near = near or RegimentSim.distance(r.x, r.z, q.x, q.z) <= PAIRED
+							end
+						end
+						m.pairTime += if any then 1 else 0
+						m.paired += if any and near then 1 else 0
+					end
+				end
+				local middles: { { number } } = {}
+				for _, b in (planners[side] :: any).brigades or {} do
+					if b.kind == "foot" then
+						local sx, sz, k = 0, 0, 0
+						for _, id in b.members do
+							local q = live(id)
+							if q then
+								sx, sz, k = sx + q.x, sz + q.z, k + 1
+							end
+						end
+						if k > 0 then
+							table.insert(middles, { sx / k, sz / k, if b.objective then b.objective.node or 0 else 0 })
+						end
+					end
+				end
+				if #middles >= 2 then
+					m.zoneTime += 1
+					local a, c = middles[1], middles[2]
+					local d = RegimentSim.distance(a[1], a[2], c[1], c[2])
+					m.zoned += if d > ZONES then 1 else 0
+					m.zonedNear += if d > NEAR_ZONES then 1 else 0
+					m.zoneNodes += if a[3] ~= c[3] then 1 else 0
+				end
 			end
 			local now = math.sign(hold.points[1] - hold.points[2])
 			if now ~= 0 and now ~= lead then
@@ -362,6 +452,13 @@ for _, m in matches do
 			"inLine",
 			"square",
 			"footAlive",
+			"pairTime",
+			"paired",
+			"pairCharges",
+			"zoneTime",
+			"zoned",
+			"zonedNear",
+			"zoneNodes",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -486,6 +583,20 @@ print(
 		sum.lowest or 0,
 		100 * (sum.blown or 0) / math.max(sum.contacts or 0, 1),
 		100 * sum.square / math.max(sum.footAlive, 1)
+	)
+)
+print(
+	string.format(
+		"pairs: a regiment within %d studs of a partner %.0f%% of the time; charges begun beside a partner standing and firing %.1f a match (of %.1f); a side's pairs over %d studs apart %.0f%% of the time (over %d: %.0f%%), on different nodes %.0f%%",
+		PAIRED,
+		100 * sum.paired / math.max(sum.pairTime, 1),
+		sum.pairCharges / n,
+		(ch.start or 0) / n,
+		NEAR_ZONES,
+		100 * sum.zonedNear / math.max(sum.zoneTime, 1),
+		ZONES,
+		100 * sum.zoned / math.max(sum.zoneTime, 1),
+		100 * sum.zoneNodes / math.max(sum.zoneTime, 1)
 	)
 )
 -- How the points ran: the average of the winner's and the loser's, each three minutes.

@@ -249,6 +249,7 @@ local Strings = {
 		NodeOpen = "no enemy near",
 		EnemyNear = "enemy near",
 		NotOurs = "not ours",
+		YourPlace = "Your place",
 	},
 
 	Camp = {

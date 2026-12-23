@@ -205,16 +205,17 @@ return function(t: TestKit.Kit)
 			t.expect(Objectives.holder(Objectives.node(s.hold, 1) :: any)).toBe(1)
 		end)
 
-		t.it("splits a big side into brigades with different nodes", function()
+		t.it("splits a big side into pairs with different nodes", function()
 			local list = { foot(2, 2, 0, 1500) }
 			for k = 0, 5 do
 				table.insert(list, foot(k * 2 + 1, 1, -300 + k * 120, -420))
 			end
 			local s, p = battle(list, NODES)
 			run(s, 1)
-			t.expect(#p.brigades).toBe(2)
-			t.expect(#p.brigades[1].members).toBe(3)
+			t.expect(#p.brigades).toBe(3)
+			t.expect(#p.brigades[1].members).toBe(2)
 			t.expect(p.brigades[1].objective.node ~= p.brigades[2].objective.node).toBe(true)
+			t.expect(p.brigades[3].objective.node ~= p.brigades[2].objective.node).toBe(true)
 		end)
 	end)
 end
