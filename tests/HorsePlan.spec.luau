@@ -67,7 +67,7 @@ return function(t: TestKit.Kit)
 				foot.formation = "Line"
 				thin(foot, 14)
 				t.expect(opening() > 0).toBe(true)
-				h.stamina = B.stamina.horse.aiChargeAbove - 1
+				h.stamina = HorsePlan.tune(B).restBelow - 1
 				t.expect(opening()).toBe(0) -- it keeps wind to ride out again
 				h.stamina = 100
 				h.chargeStartedAt = 100 - C.horseBetween + 1
@@ -97,14 +97,9 @@ return function(t: TestKit.Kit)
 			e.charge = { targetId = 3, phase = "Run", startedAt = 100, startX = 0, startZ = 0, runup = 0 }
 			t.expect(HorsePlan.opening(h, e, friends, nil, 100, B) > 0).toBe(true)
 			e.charge = nil
-			-- At its own post, only when clearly the stronger (Dec 22: equal horse fought to 10 and 5 men).
+			-- Not at its own post either, however strong (Dec 23: it meets horse only to guard its foot).
 			local post = { x = 0, z = 40, facing = 0 }
-			t.expect(HorsePlan.opening(h, e, friends, post, 100, B)).toBe(0)
 			thin(e, 20)
-			t.expect(HorsePlan.opening(h, e, friends, post, 100, B) > 0).toBe(true)
-			-- Not when badly outnumbered, even against horse after its foot.
-			e.charge = { targetId = 3, phase = "Run", startedAt = 100, startX = 0, startZ = 0, runup = 0 }
-			thin(h, 10)
 			t.expect(HorsePlan.opening(h, e, friends, post, 100, B)).toBe(0)
 		end)
 
@@ -139,11 +134,11 @@ return function(t: TestKit.Kit)
 				return RegimentSim.distance(slot.x, slot.z, fx, fz) - Visibility.footprint(f).halfWidth
 			end
 			local far = HorsePlan.place(f, 0, side, { enemy }, C.horseClear)
-			t.expect(fromEnd(far)).toBeLessThan(HorsePlan.BESIDE + HorsePlan.BACK[1] + 1)
+			t.expect(fromEnd(far)).toBeLessThan(HorsePlan.DEFAULTS.waitOff + HorsePlan.BACK[1] + 1)
 			-- With the enemy close it goes back, but no farther than BACK[2].
 			local near = HorsePlan.place(f, 0, side, { close }, C.horseClear)
 			t.expect(near.z < far.z).toBe(true)
-			t.expect(fromEnd(near)).toBeLessThan(HorsePlan.BESIDE + HorsePlan.BACK[2] + 1)
+			t.expect(fromEnd(near)).toBeLessThan(HorsePlan.DEFAULTS.waitOff + HorsePlan.BACK[2] + 1)
 			t.expect(fz - near.z).toBeLessThan(HorsePlan.BACK[2] + 1)
 		end)
 
@@ -157,38 +152,6 @@ return function(t: TestKit.Kit)
 			t.expect(HorsePlan.near(away, f)).toBe(false)
 			away.targetId = 1
 			t.expect(HorsePlan.near(away, f)).toBe(true)
-		end)
-
-		t.it("runs to an empty node only near its partner, and leaves ours and the enemy's foot alone", function()
-			local s = battle({
-				regiment(1, 1, 0, 0, 0),
-				horse(3, 1, 60, -40, 0),
-				regiment(2, 2, 0, 900, math.pi),
-				regiment(4, 2, 180, 120, math.pi),
-			}, {})
-			local f, h, enemy = get(s, 1), get(s, 3), get(s, 2)
-			local function node(id: number, x: number, z: number): any
-				return { id = id, x = x, z = z, held = false, banner = 0, up = 0 }
-			end
-			local near, far = node(1, 180, 0), node(2, 0, 500)
-			s.hold = { nodes = { near, far }, points = { 0, 0 } }
-			local x = HorsePlan.nodeFor(s, h, nil, { enemy }, f)
-			t.expect(x).toBe(180)
-			-- Ours already: no.
-			near.held, near.banner, near.up = true, 1, 1
-			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(nil)
-			-- The pair's own node only within NODE; behind on points it reaches farther for another.
-			near.held, near.banner, near.up = false, 0, 0
-			near.x = HorsePlan.SIDE + 40
-			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(nil)
-			s.hold.points = { 10, 50 }
-			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(near.x)
-			-- Enemy foot at it: no.
-			s.hold.points = { 0, 0 }
-			near.x = 180
-			local guard = get(s, 4)
-			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(180)
-			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy, guard }, f)).toBe(nil)
 		end)
 
 		t.it("rides with the partner the caller gives it, not the nearest foot", function()
@@ -212,23 +175,39 @@ return function(t: TestKit.Kit)
 			t.expect(RegimentSim.distance(q.slots[5].x, q.slots[5].z, 0, 0)).toBeLessThan(200)
 		end)
 
-		t.it("waits beside its foot, out of the enemy's muskets, while there is no opening", function()
-			local s = battle({
-				regiment(1, 1, 0, -60, 0, { holdFire = true }),
-				regiment(2, 2, 0, 70, math.pi, { holdFire = true }),
-				horse(3, 1, -90, -120, 0),
-			}, { 1 })
-			local h, foot, own = get(s, 3), get(s, 2), get(s, 1)
-			-- (Nobody loses a man, so no flank is worth riding for.)
-			own.stats = table.clone(own.stats)
-			for _ = 1, 600 do
-				own.reload = 10
-				Battle.step(s)
-				t.expect(h.charge == nil).toBe(true)
+		t.it("Behind, it waits beside its foot out of the muskets; Even, it rides round the pinned flank", function()
+			local function run(band: string): (any, any, any)
+				local p = AIPlanner.new(1, 1) :: any
+				p.bands = { [1] = band, [3] = band }
+				local s = Battle.new({
+					seed = 1,
+					balance = B,
+					regiments = {
+						regiment(1, 1, 0, -60, 0, { holdFire = true }),
+						regiment(2, 2, 0, 70, math.pi, { holdFire = true }),
+						horse(3, 1, -90, -120, 0),
+					},
+					ai = AIPlanner.hook({ p }),
+				})
+				local h, own = get(s, 3), get(s, 1)
+				-- (Nobody loses a man: our foot shoots at the enemy line but never reloads.)
+				for _ = 1, 600 do
+					own.reload = 10
+					Battle.step(s)
+					if h.charge then
+						break
+					end
+				end
+				return h, get(s, 2), own
 			end
+			local h, foot, own = run("Behind")
+			t.expect(h.charge == nil).toBe(true)
 			local d = RegimentSim.distance(h.x, h.z, foot.x, foot.z)
 			t.expect(d).toBeGreaterThan(B.weapons.musket.effectiveRange)
 			t.expect(RegimentSim.distance(h.x, h.z, own.x, own.z)).toBeLessThan(260)
+			-- Even: pin and hit, our foot's fire holds the fresh line, the horse takes its flank.
+			local e = run("Even")
+			t.expect(e.charge ~= nil).toBe(true)
 		end)
 
 		t.it("two horse regiments with their foot far apart don't seek each other out", function()

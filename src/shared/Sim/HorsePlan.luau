@@ -1,27 +1,33 @@
 --!strict
 --[[
-	HorsePlan: how the AI general uses its horse (Jeremy Dec 22: "everyone charges a ton"). Until
-	then the two horse regiments rode at each other on sight, eight times a match, and hardly ever
-	touched the foot. Now horse is a threat that waits:
-	- It works with one foot regiment, its partner (the player's too): it rides close off that one's
-	  open flank, a little back (HorsePlan.place), and never idles out on its own. The partner fires,
-	  the horse charges: it strikes the enemy its partner is wearing down or holding, or one that
-	  turns on its partner (HorsePlan.near). With its partner it may run ahead to the node they are
-	  both going to, when no enemy foot is there; never to a node on its own.
-	  Dec 22 (Studio: both horse waited 170-300 studs out on a flank for four minutes, then fought
-	  each other down to 10 and 5 men).
-	- It rides out when there is an opening (HorsePlan.opening): foot already in hand to hand with
-	  ours, a flank left open by facing our foot, foot on the march or in column, a regiment worn
-	  down, guns. If the prey forms square in time, it goes back and leaves that one alone a while.
-	- It meets enemy horse only when that charges our foot, fights it, or works round its flank; or
-	  when it comes at the horse's own post and the horse clearly outnumbers it. It never goes
-	  looking for it, and a handful of men, or blown horse, leaves horse alone.
-	- A few seconds of hand to hand and it rides out again, winning or losing (AIPolicy's Withdraw),
-	  back behind its foot, and rests there until it has its wind back.
+	HorsePlan: how the AI general uses its horse. The cavalry list of the AI decision tree
+	(docs/ai-decision-tree.md, Dec 23); each second the first line that fits:
+	1. In hand to hand 6-10 s: ride out (ai.horse.rideOut) toward the partner and rest. It stays to
+	   finish an enemy under finishUnder of our men, or when down to lastMen (AIPolicy's Withdraw,
+	   HorsePlan.rideOut).
+	2. Stamina under restBelow: rest behind the partner until back to restUntil.
+	3. Enemy horse charging our partner or round its flank: counter-charge it with counterShare of
+	   its men or more; if not, the partner forms square (p.guardSquare, below).
+	4. An opening, by the pair's band (HorsePlan.opening). Always: guns, foot already in hand to hand
+	   with our foot, foot in column or on the march within colDistance. Ahead: also a flank or rear
+	   of foot worn to wornAhead, foot down to headOnShare of our men head-on, the flank of a fresh
+	   line our foot's fire holds in place within pinnedWithin. Even: the same with wornEven.
+	   Behind or Swamped: only the "always" ones.
+	5. Never a square or a fresh line facing it; prey that forms square in time is left squareLeave s.
+	6. Otherwise it waits waitOff off its partner's open flank, at least waitClear from enemy foot
+	   (as far back as BACK[2] for that).
+	It goes to nodes only with its pair (HoldPlanner decides node trips for the pair): never on its own.
 	AIPlanner calls `plan` last, once the foot has its slots; AIPolicy asks `opening`.
-	Who its partner is and what that pair is doing come from the caller, in the planner (all optional):
+	What it reads from the planner (all optional, safe defaults):
 	  p.partners[horseId] = footId     the foot regiment this horse works with
 	  p.roles[regimentId] = "fire" | "move" | "charge"   what each member of a pair is doing now
+	  p.bands[regimentId] = "Ahead" | "Even" | "Behind" | "Swamped"   its pair's Odds band (nil: Even)
+	  p.pairTarget[regimentId] = enemy id   the pair's shared target (the horse likes it best)
+	What it writes, besides p.slots and p.horse:
+	  p.guardSquare[footId] = true    an enemy horse is charging this partner or round its flank and
+	                                  our horse can't meet it (too few men, resting, blown): the foot
+	                                  list should form square. false: our horse is meeting it, no
+	                                  square needed. nil: no such threat. Rebuilt every plan.
 	A partner that is down or missing is replaced by the nearest of its own foot (the other pair).
 	Deterministic: regiments in id order, no random draws.
 ]]
@@ -30,7 +36,6 @@ local Arcs = require("./Arcs")
 local Charge = require("./Charge")
 local Grid = require("./Grid")
 local Melee = require("./Melee")
-local Objectives = require("./Objectives")
 local Path = require("./Path")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -52,6 +57,7 @@ export type Memory = {
 	preySince: number,
 	waiting: Slot?, -- the waiting place it has
 	foughtAt: number, -- last seen in hand to hand
+	band: string, -- its pair's Odds band when last planned
 	left: { [number]: number }, -- enemies it gave up on (they formed square), until when
 }
 
@@ -59,22 +65,56 @@ export type Memory = {
 type Planner = {
 	side: number,
 	slots: { [number]: Slot },
-	nodes: { [number]: number }?, -- each regiment's objective node, 0 for none (HoldPlanner)
 	horse: { [number]: Memory }?,
 	partners: { [number]: number }?, -- horse id to the foot regiment it works with
 	roles: { [number]: string }?, -- regiment id to "fire", "move" or "charge"
+	bands: { [number]: string }?, -- regiment id to its pair's band
+	pairTarget: { [number]: number }?, -- regiment id to its pair's shared target
+	guardSquare: { [number]: boolean }?, -- written here: partner id to "form square" (see above)
 }
 
--- How close it keeps to its partner (studs, from the partner's nearest end).
-HorsePlan.BESIDE = 30 -- off the end of the partner's line
-HorsePlan.BACK = { 30, 100 } -- ... and this far back: as near as is safe from enemy muskets, never farther
-HorsePlan.STRAYS = 110 -- a place this far from the partner's end is no place to keep
+-- The cavalry list's numbers when a Balance has no ai.horse (test fixtures): the same as Balance's.
+HorsePlan.DEFAULTS = {
+	rideOutAfter = { 6, 10 },
+	rideOut = 130,
+	finishUnder = 0.35,
+	lastMen = 8,
+	restBelow = 65,
+	restUntil = 95,
+	counterShare = 0.6,
+	colDistance = 90,
+	wornAhead = 0.7,
+	wornEven = 0.6,
+	headOnShare = 0.5,
+	pinnedWithin = 120,
+	squareLeave = 40,
+	waitOff = 60,
+	waitClear = 190,
+}
+
+-- How close it keeps to its partner (studs, from the partner's nearest end; out is ai.horse.waitOff).
+HorsePlan.BACK = { 30, 150 } -- this far back: as near as is clear of enemy muskets, never farther
+HorsePlan.STRAYS = 170 -- a place this far from the partner's end is no place to keep
 HorsePlan.REACH = 200 -- it strikes enemies this near its partner, and no others
-HorsePlan.NODE = 220 -- it runs ahead to its pair's node only when the partner is this near it
-HorsePlan.SIDE = 280 -- ... or to another empty node this near its partner
-HorsePlan.LOSING = 380 -- ... this near when its side is behind on points
-HorsePlan.OUTWEIGHS = 1.4 -- horse that is no threat to our foot is met only with this many times its men
-HorsePlan.MEETS = 0.8 -- ... and horse after our foot with this share of its men or more
+
+-- The partner it last planned with, if any.
+function HorsePlan.wardOf(p: Planner, r: Regiment): number?
+	local m = if p.horse then p.horse[r.id] else nil
+	return if m then m.ward else nil
+end
+
+-- The cavalry list's numbers.
+function HorsePlan.tune(balance: Balance): typeof(HorsePlan.DEFAULTS)
+	local ai = balance.ai :: any
+	return (ai and ai.horse) or HorsePlan.DEFAULTS
+end
+
+-- Its pair's Odds band: the planner's (its own, else its partner's), else Even.
+function HorsePlan.band(p: Planner, r: Regiment, wardId: number?): string
+	local bands = p.bands
+	local b = if bands then bands[r.id] or (if wardId then bands[wardId] else nil) else nil
+	return b or "Even"
+end
 
 local function isFoot(r: Regiment): boolean
 	return r.role == "Line" or r.role == "Light"
@@ -113,7 +153,9 @@ end
 -- its flank without showing the flank to our muskets.
 local function pinned(e: Regiment, friends: { Regiment }, balance: Balance): boolean
 	for _, f in friends do
-		if isFoot(f) and active(f) and apart(f, e) <= balance.weapons[e.weapon].effectiveRange + 20 then
+		-- (Our foot must be shooting at it: Dec 23, the cavalry list's "our partner's fire holds it".)
+		local firing = f.targetId == e.id and not f.holdFire
+		if isFoot(f) and active(f) and firing and apart(f, e) <= balance.weapons[e.weapon].effectiveRange + 20 then
 			local cx, cz = RegimentSim.center(f)
 			if Arcs.band(e, cx, cz, balance) == "Front" then
 				return true
@@ -126,24 +168,26 @@ end
 -- The wind it wants before it goes looking for a fight. The last handful of a regiment don't save
 -- themselves: they go in at any opening (and the regiment comes back whole).
 local function windToCharge(r: Regiment, balance: Balance): number
-	return if r.strength <= balance.charge.horseRemnant
-		then balance.stamina.minRun
-		else balance.stamina.horse.aiChargeAbove
+	local t = HorsePlan.tune(balance)
+	return if r.strength <= t.lastMen then balance.stamina.minRun else t.restBelow
 end
 
 --[[
 	What horse r would gain by charging e now, wherever it stands: 0 for nothing, else how good the
-	opening is. `friends` are the regiments of r's side; `post` is where r is posted.
+	opening is. `friends` are the regiments of r's side; `band` its pair's Odds band (nil: Even).
+	(`post`, where r is posted, is no longer used: it meets enemy horse only to guard our foot.)
 ]]
 function HorsePlan.opening(
 	r: Regiment,
 	e: Regiment,
 	friends: { Regiment },
-	post: Slot?,
+	_post: Slot?,
 	now: number,
-	balance: Balance
+	balance: Balance,
+	band: string?
 ): number
 	local c = balance.charge
+	local t = HorsePlan.tune(balance)
 	if not active(e) or e.formation == "Square" or Stakes.between(e, r.x, r.z) ~= nil then
 		return 0
 	end
@@ -151,30 +195,27 @@ function HorsePlan.opening(
 		return 0 -- (the charge would be refused, and it would sit there asking)
 	end
 	if e.role == "Cavalry" then
-		-- Horse meets horse only to keep it off our foot, or off its own post when clearly the
-		-- stronger. Never with a handful of men or blown horse: that is how both ended at 10 and 5.
+		-- 3. Horse meets horse only to keep it off our foot, with counterShare of its men or more,
+		-- and not a handful of men or horse resting (then our foot squares: p.guardSquare). That is
+		-- how both ended at 10 and 5 men (Dec 22).
 		if
-			r.strength < c.horseOdds * e.strength
-			or r.strength <= c.horseRemnant
-			or r.stamina < balance.stamina.minRun
+			r.strength <= t.lastMen
+			or r.stamina < windToCharge(r, balance)
+			or r.strength < t.counterShare * e.strength
+			or not threatens(e, friends, balance)
 		then
 			return 0
 		end
-		if threatens(e, friends, balance) then
-			return if r.strength >= HorsePlan.MEETS * e.strength then 1.1 else 0
-		end
-		local atPost = post ~= nil
-			and RegimentSim.distance(r.x, r.z, post.x, post.z) <= 40
-			and RegimentSim.distance(e.x, e.z, post.x, post.z) <= c.horsePost
-		return if atPost and r.strength >= HorsePlan.OUTWEIGHS * e.strength then 1.05 else 0
+		return 1.1
 	end
 	if now - (r.chargeStartedAt or -math.huge) < c.horseBetween then
 		return 0
 	end
-	-- For the rest it wants wind for the charge and to ride out again.
+	-- 2. For the rest it wants wind for the charge and to ride out again.
 	if r.stamina < windToCharge(r, balance) then
 		return 0
 	end
+	-- 4. Always: guns, foot in hand to hand with ours, foot on the march close.
 	if e.role == "Artillery" then
 		return 1.1 -- guns can't stand a charge from any side
 	end
@@ -191,25 +232,34 @@ function HorsePlan.opening(
 		end
 		return 1.2
 	end
-	local shaken = e.moraleState == "Shaken" or e.moraleState == "Broken"
-	local band = Arcs.band(e, r.x, r.z, balance)
-	-- (Fresh foot is left to the muskets first: they open the door, the horse goes through it.)
-	local bled = shaken or e.strength <= c.horseBled * e.startingStrength
-	if bled and (band == "Rear" or (band == "Flank" and (shaken or e.marching or pinned(e, friends, balance)))) then
-		return if shaken then 1.2 else 1.15
-	elseif band == "Front" and shaken then
-		return 0 -- never into a shaken line's volleys head-on
-	elseif (e.formation == "Column" or e.marching) and gap <= c.horseStrikes + 10 then
+	if (e.formation == "Column" or e.marching) and gap <= t.colDistance then
 		return 1.1 -- on the march, and too near to halt and form up for it (it doesn't ride across for one)
-	elseif e.strength <= c.horseWorn * r.strength then
+	end
+	band = band or "Even"
+	if band ~= "Ahead" and band ~= "Even" then
+		return 0 -- Behind or Swamped: only those
+	end
+	local shaken = e.moraleState == "Shaken" or e.moraleState == "Broken"
+	local arc = Arcs.band(e, r.x, r.z, balance)
+	local worn = if band == "Ahead" then t.wornAhead else t.wornEven
+	if arc ~= "Front" then
+		if shaken or e.strength <= worn * e.startingStrength then
+			return if shaken then 1.2 else 1.15 -- the muskets opened the door, the horse goes through it
+		elseif gap <= t.pinnedWithin and pinned(e, friends, balance) then
+			return 1.0 -- a fresh line held in place by our foot's fire: pin and hit
+		end
+	elseif shaken then
+		return 0 -- never into a shaken line's volleys head-on
+	end
+	if e.strength <= t.headOnShare * r.strength then
 		return 1.05 -- too few muskets left to stop it
 	end
-	return 0 -- a formed line that faces us, or can turn to: no
+	return 0 -- 5. a formed line that faces us: no
 end
 
 -- Can it charge, and is the opening still there? (The order takes up to 1.5 s to arrive: a column
 -- has halted by then.)
-function HorsePlan.still(state: BattleState, r: Regiment, targetId: number?): boolean
+function HorsePlan.still(state: BattleState, r: Regiment, targetId: number?, band: string?): boolean
 	local friends: { Regiment } = {}
 	local target: Regiment? = nil
 	for _, o in state.regiments do
@@ -222,7 +272,7 @@ function HorsePlan.still(state: BattleState, r: Regiment, targetId: number?): bo
 	if target == nil or not Charge.check(state, r, target) then
 		return false
 	end
-	return HorsePlan.opening(r, target, friends, { x = r.x, z = r.z, facing = 0 }, state.time, state.balance) > 0
+	return HorsePlan.opening(r, target, friends, nil, state.time, state.balance, band) > 0
 end
 
 -- (x, z), or the nearest spot toward (tx, tz) that horse can stand on.
@@ -268,14 +318,21 @@ end
 
 --[[
 	Its place beside its partner `f`, facing `h` (toward the enemy): off the end of f's line on the
-	side `side` (1 right, -1 left), BESIDE out and between BACK[1] and BACK[2] back, the nearest of
-	those no enemy foot (`enemies`) reaches with its muskets (`clear` studs). Pure: no grid.
+	side `side` (1 right, -1 left), `beside` out and between BACK[1] and BACK[2] back, the nearest of
+	those at least `clear` studs from all enemy foot (`enemies`). Pure: no grid.
 ]]
-function HorsePlan.place(f: Regiment, h: number, side: number, enemies: { Regiment }, clear: number): Slot
+function HorsePlan.place(
+	f: Regiment,
+	h: number,
+	side: number,
+	enemies: { Regiment },
+	clear: number,
+	beside: number?
+): Slot
 	local wx, wz = RegimentSim.center(f)
 	local fx, fz = RegimentSim.forward(h)
 	local rx, rz = RegimentSim.right(h)
-	local out = Visibility.footprint(f).halfWidth + HorsePlan.BESIDE
+	local out = Visibility.footprint(f).halfWidth + (beside or HorsePlan.DEFAULTS.waitOff)
 	local lo, hi = HorsePlan.BACK[1], HorsePlan.BACK[2]
 	local best: Slot? = nil
 	for back = lo, hi, 10 do
@@ -331,8 +388,16 @@ local function partnerOf(p: Planner, m: Memory, r: Regiment, friends: { Regiment
 	return nearest
 end
 
--- The waiting place beside its partner, facing the enemy foot nearest that one.
-local function wait(r: Regiment, ward: Regiment, friends: { Regiment }, enemies: { Regiment }, balance: Balance): Slot
+-- The waiting place beside its partner, facing the enemy foot nearest that one. Resting: as far
+-- back as it goes (behind the partner, out of everybody's way).
+local function wait(
+	r: Regiment,
+	ward: Regiment,
+	friends: { Regiment },
+	enemies: { Regiment },
+	balance: Balance,
+	resting: boolean
+): Slot
 	local wx, wz = RegimentSim.center(ward)
 	local enemy = nearestFoot(enemies, ward) or enemies[1]
 	local h = ward.facing
@@ -340,7 +405,9 @@ local function wait(r: Regiment, ward: Regiment, friends: { Regiment }, enemies:
 		local ex, ez = RegimentSim.center(enemy)
 		h = RegimentSim.headingTo(wx, wz, ex, ez)
 	end
-	return HorsePlan.place(ward, h, HorsePlan.openSide(ward, h, r, friends), enemies, balance.charge.horseClear)
+	local t = HorsePlan.tune(balance)
+	local clear = if resting then math.huge else t.waitClear
+	return HorsePlan.place(ward, h, HorsePlan.openSide(ward, h, r, friends), enemies, clear, t.waitOff)
 end
 
 -- Where it rides to be in reach of its prey: off the open flank, or straight up to it when the
@@ -372,9 +439,13 @@ local function hunt(
 	friends: { Regiment },
 	enemies: { Regiment },
 	ward: Regiment?,
-	marching: boolean
+	marching: boolean,
+	band: string,
+	shared: number?, -- the pair's shared target
+	guardOnly: boolean -- resting: only enemy horse coming at its partner
 ): (Regiment?, Slot?)
 	local balance, c = state.balance, state.balance.charge
+	local bold = band == "Ahead" or band == "Even"
 	local best: Regiment?, bestSlot: Slot? = nil, nil
 	local bestScore = 0
 	for _, e in enemies do
@@ -389,15 +460,20 @@ local function hunt(
 		if ward and marching and not (e.role == "Cavalry" or (e.charge ~= nil and e.charge.targetId == ward.id)) then
 			continue
 		end
-		local s = HorsePlan.opening(r, e, friends, nil, state.time, balance)
+		if guardOnly and e.role ~= "Cavalry" then
+			continue
+		end
+		local s = HorsePlan.opening(r, e, friends, nil, state.time, balance, band)
 		local round = false
-		if s == 0 and isFoot(e) and e.formation == "Line" and e.formingTo == nil then
-			local ready = e.strength <= c.horseBled * e.startingStrength
-				and state.time - (r.chargeStartedAt or -math.huge) >= c.horseBetween
-			-- Facing us now, but busy with our foot: its flank is there to be ridden round to.
+		if s == 0 and bold and isFoot(e) and e.formation == "Line" and e.formingTo == nil then
+			local ready = state.time - (r.chargeStartedAt or -math.huge) >= c.horseBetween
+			-- Facing us now, but held by our foot's fire: its flank is there to be ridden round to.
 			if ready and r.stamina >= windToCharge(r, balance) and pinned(e, friends, balance) then
 				s, round = 1, true
 			end
+		end
+		if s > 0 and e.id == shared then
+			s += 0.15 -- fire and ride: the one its partner is shooting
 		end
 		if s > 0 then
 			local slot = approach(state, r, e, round)
@@ -416,46 +492,14 @@ local function hunt(
 	return best, bestSlot
 end
 
--- An empty node the horse may run to and take, near its partner: the node its pair is going to
--- (NODE studs from the partner), else any other (SIDE studs; LOSING when its side is behind on
--- points). Not ours yet, no enemy foot near it, nor enemy horse nearer than ours. Its middle, or nil.
-function HorsePlan.nodeFor(
-	state: BattleState,
-	r: Regiment,
-	pairNode: number?,
-	enemies: { Regiment },
-	ward: Regiment
-): (number?, number?)
-	local hold = state.hold
-	if hold == nil then
-		return nil, nil
-	end
-	local wx, wz = RegimentSim.center(ward)
-	local behind = hold.points[r.side] < hold.points[3 - r.side]
-	local bestX: number?, bestZ: number?, bestD = nil, nil, math.huge
-	for _, n in hold.nodes do
-		local fromWard = RegimentSim.distance(wx, wz, n.x, n.z)
-		local reach = if n.id == pairNode then HorsePlan.NODE elseif behind then HorsePlan.LOSING else HorsePlan.SIDE
-		if fromWard > reach or fromWard >= bestD then
-			continue
-		end
-		if Objectives.holder(n) == r.side and n.up >= 1 then
-			continue -- ours already: back to the partner's flank, not sitting out there
-		end
-		local own = RegimentSim.distance(r.x, r.z, n.x, n.z)
-		local open = true
-		for _, e in enemies do
-			local d = RegimentSim.distance(e.x, e.z, n.x, n.z)
-			if d <= state.balance.charge.horseClear and (isFoot(e) or d <= own + 10) then -- (+10: an even race is no race)
-				open = false
-				break
-			end
-		end
-		if open then
-			bestX, bestZ, bestD = n.x, n.z, fromWard
-		end
-	end
-	return bestX, bestZ
+-- Can r meet enemy horse e that is after its partner? (Rule 3; the same tests as `opening`.)
+local function canMeet(r: Regiment, e: Regiment, resting: boolean, now: number, balance: Balance): boolean
+	local t = HorsePlan.tune(balance)
+	return not resting
+		and r.strength > t.lastMen
+		and r.stamina >= windToCharge(r, balance)
+		and r.strength >= t.counterShare * e.strength
+		and now - (r.chargeStartedAt or -math.huge) >= balance.charge.cooldown
 end
 
 -- Fills the slots of this side's horse, after everybody else's.
@@ -468,7 +512,10 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 	end
 	local horse = p.horse or {}
 	p.horse = horse
-	local wind = state.balance.stamina.horse
+	local guard: { [number]: boolean } = {}
+	p.guardSquare = guard
+	local t = HorsePlan.tune(state.balance)
+	local c = state.balance.charge
 	for _, r in friends do
 		if r.role ~= "Cavalry" then
 			continue
@@ -482,6 +529,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 				preySince = 0,
 				waiting = nil,
 				foughtAt = -math.huge,
+				band = "Even",
 				left = {},
 			}
 			horse[r.id] = fresh
@@ -490,28 +538,43 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		if r.brawl ~= nil then
 			m.foughtAt = state.time
 		end
+		-- 1-2. Out of a fight, or short of wind: it rests behind its partner until it has it back.
 		if r.brawl ~= nil or r.stamina < windToCharge(r, state.balance) then
 			m.resting = true -- whatever comes of this fight, it re-forms behind the foot after it
-		elseif r.stamina >= wind.aiRested or r.strength <= state.balance.charge.horseRemnant then
+		elseif r.stamina >= t.restUntil or r.strength <= t.lastMen then
 			m.resting = false
 		end
 		local ward = partnerOf(p, m, r, friends)
+		local band = HorsePlan.band(p, r, if ward then ward.id else nil)
+		m.band = band
 		local wardRole = if ward and p.roles then p.roles[ward.id] else nil
-		local prey: Regiment?, slot: Slot? = nil, nil
-		if not m.resting then
+		-- 3. Enemy horse after its partner: it meets it, or the partner squares.
+		if ward then
 			for _, e in enemies do
-				local gone = e.formation == "Square" or e.formingTo == "Square"
-				if e.id == m.prey and (gone or state.time - m.preySince > state.balance.charge.horsePatience) then
-					m.left[e.id] = state.time + state.balance.charge.horseLeaves
+				if e.role == "Cavalry" and threatens(e, { ward }, state.balance) then
+					local meets = canMeet(r, e, m.resting, state.time, state.balance)
+					guard[ward.id] = (guard[ward.id] == true) or not meets
 				end
 			end
-			prey, slot = hunt(state, m, r, friends, enemies, ward, wardRole == "move")
 		end
+		local prey: Regiment?, slot: Slot? = nil, nil
+		for _, e in enemies do
+			local gone = e.formation == "Square" or e.formingTo == "Square"
+			if e.id == m.prey then
+				if gone then
+					m.left[e.id] = state.time + t.squareLeave -- 5. it formed square in time
+				elseif state.time - m.preySince > c.horsePatience then
+					m.left[e.id] = state.time + c.horseLeaves
+				end
+			end
+		end
+		local shared = if ward and p.pairTarget then p.pairTarget[ward.id] or p.pairTarget[r.id] else nil
+		prey, slot = hunt(state, m, r, friends, enemies, ward, wardRole == "move", band, shared, m.resting)
 		local id = if prey then prey.id else nil
 		if id ~= m.prey then
 			if m.prey and id == nil then
 				-- The opening closed before it got there: it doesn't turn round for that one again at once.
-				m.left[m.prey] = math.max(m.left[m.prey] or 0, state.time + state.balance.charge.horseLeaves / 2)
+				m.left[m.prey] = math.max(m.left[m.prey] or 0, state.time + c.horseLeaves / 2)
 			end
 			m.prey, m.preySince = id, state.time
 		end
@@ -519,21 +582,15 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		local oldWard = m.ward
 		m.waiting = nil
 		m.ward = if ward then ward.id else nil
-		if slot == nil and ward and not m.resting then
-			local nx, nz = HorsePlan.nodeFor(state, r, if p.nodes then p.nodes[ward.id] else nil, enemies, ward)
-			if nx and nz then
-				slot = { x = nx, z = nz, facing = RegimentSim.headingTo(r.x, r.z, nx, nz) }
-			end
-		end
+		-- 6. Otherwise it waits off its partner's open flank (and goes to nodes only with it).
 		if slot == nil and ward then
-			local spot = wait(r, ward, friends, enemies, state.balance) :: Slot
+			local spot = wait(r, ward, friends, enemies, state.balance, m.resting) :: Slot
 			local wx, wz = RegimentSim.center(ward)
 			local x, z = passable(state, spot.x, spot.z, wx, wz)
 			slot = { x = x, z = z, facing = spot.facing }
 			-- It keeps the place it has while that still does: no shuffling after every step of the
 			-- foot. But never one that has drifted away from its partner.
-			local c = state.balance.charge
-			if old and m.ward == oldWard and musketsFrom(enemies, old.x, old.z) >= c.horseClear then
+			if old and m.ward == oldWard and musketsFrom(enemies, old.x, old.z) >= t.waitClear then
 				local shift = RegimentSim.distance(old.x, old.z, x, z)
 				local fromWard = RegimentSim.distance(old.x, old.z, wx, wz) - Visibility.footprint(ward).halfWidth
 				if shift < c.horseShifts * 0.5 and fromWard <= HorsePlan.STRAYS then
@@ -546,8 +603,9 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 	end
 end
 
--- Where horse rides out of a fight: straight away from it, bearing toward its own foot.
-function HorsePlan.rideOut(state: BattleState, r: Regiment): (number, number, number)
+-- Where horse rides out of a fight: straight away from it, bearing toward its partner (`wardId`),
+-- else the nearest of its own foot.
+function HorsePlan.rideOut(state: BattleState, r: Regiment, wardId: number?): (number, number, number)
 	local ex, ez, en = 0, 0, 0
 	local home: Regiment? = nil
 	local homeD = math.huge
@@ -558,8 +616,8 @@ function HorsePlan.rideOut(state: BattleState, r: Regiment): (number, number, nu
 			then
 				local cx, cz = RegimentSim.center(o)
 				ex, ez, en = ex + cx, ez + cz, en + 1
-			elseif o.side == r.side and isFoot(o) and o.brawl == nil and apart(o, r) < homeD then
-				home, homeD = o, apart(o, r)
+			elseif o.side == r.side and isFoot(o) and o.brawl == nil and (o.id == wardId or apart(o, r) < homeD) then
+				home, homeD = o, if o.id == wardId then -math.huge else apart(o, r)
 			end
 		end
 	end
@@ -572,7 +630,7 @@ function HorsePlan.rideOut(state: BattleState, r: Regiment): (number, number, nu
 		away += math.clamp(RegimentSim.angleDiff(toward, away), -math.rad(70), math.rad(70))
 	end
 	local fx, fz = RegimentSim.forward(away)
-	local back = state.balance.charge.horseRidesOut
+	local back = HorsePlan.tune(state.balance).rideOut
 	local x, z = passable(state, r.x + fx * back, r.z + fz * back, r.x, r.z)
 	return x, z, away + math.pi
 end
@@ -591,7 +649,7 @@ function HorsePlan.wantsRun(p: Planner, state: BattleState, r: Regiment, slot: S
 		-- At the run out of the fight, then at the walk: that is where its wind comes back.
 		return state.time - m.foughtAt < 8 and (r.running or r.stamina >= s.minRun)
 	end
-	local keep = s.horse.aiChargeAbove + (if r.running then 5 else 15)
+	local keep = HorsePlan.tune(state.balance).restBelow + (if r.running then 5 else 15)
 	if m and m.prey then
 		return r.stamina >= keep
 	end

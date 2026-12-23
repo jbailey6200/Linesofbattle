@@ -50,6 +50,7 @@ export type Context = {
 	contactStrength: number?, -- men of the enemies in contact with it
 	meleeHoldSeconds: number?, -- this regiment's own 6-10 s before it may give up a losing fight
 	cavalryClearSince: number, -- last time an enemy horse was a threat to it (cavalryThreat)
+	band: string?, -- its pair's Odds band (HoldPlanner's p.bands; nil: Even)
 	balance: Balance,
 }
 
@@ -167,11 +168,11 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		-- Only touching an enemy, with no charge made: it gets clear at once.
 		local stay = if r.brawl == nil then 0 else ctx.meleeHoldSeconds or 8
 		if r.role == "Cavalry" and ctx.inMelee and (ctx.meleeSeconds or 0) >= stay then
-			local c = ctx.balance.charge
+			local h = HorsePlan.tune(ctx.balance)
 			local enemy = ctx.contactStrength or 0
 			-- (A handful fights it out, unless outnumbered: Dec 22, horse fought horse to 10 and 5 men.)
-			local stays = r.strength <= c.horseRemnant and enemy <= r.strength
-			return if not stays and enemy > c.horseFinishes * r.strength then 1.2 else 0, nil
+			local stays = r.strength <= h.lastMen and enemy <= r.strength
+			return if not stays and enemy > h.finishUnder * r.strength then 1.2 else 0, nil
 		end
 		-- In hand to hand (Dec 22): it stays in the fight unless clearly losing (under half the
 		-- enemy's men in the fight), and then only after its own 6-10 s.
@@ -261,7 +262,7 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		for _, e in ctx.enemies do
 			local d = Charge.gap(r, e)
 			if d >= c.cavalryMinRunup and d <= c.cavalryRange then
-				local s = HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot, ctx.now, ctx.balance)
+				local s = HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot, ctx.now, ctx.balance, ctx.band)
 				if s > bestScore then
 					best, bestScore = e, s
 				end
