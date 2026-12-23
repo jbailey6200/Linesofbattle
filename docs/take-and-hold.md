@@ -31,7 +31,7 @@ Every number is in `src/shared/Config/TakeAndHold.luau`. The rules are `Sim/Obje
 - A player's regiment within 150 studs of a brigade has a place in its line. When he halts, the others form on him. If he goes off alone (200 studs) the brigade carries on. A node he is at or heading for counts for a little more.
 - Horse takes nodes with no enemy foot at them; otherwise it covers the end of its own line and rides at a thinned enemy regiment.
 
-`planner.brigades` (`AIService.planners()` on the server) is the plan as a plain table, for a client that wants to show it. Not sent to clients yet.
+`planner.brigades` (`AIService.planners()` on the server) is the plan as a plain table, for a client that wants to show it. Only a player's own place goes to clients (`MyPlace`, below).
 
 | Field | Value |
 |---|---|
@@ -60,6 +60,14 @@ Workspace attributes, twice a second, only in this mode:
 - `open` 1: a regiment of the holder could come back here now.
 
 Names, places and which node is the main one: `Maps.Current.NODES` (id 1 to 5). At the end `MatchReason` can also be `"points"`.
+
+`MyPlace` (unreliable, server to one player), about 3 times a second in the Battle: `(x, z, facing, node, kind)`, his regiment's place in the line of his side's general.
+
+- `x`, `z`: from the map origin, as in snapshots (add `originX`, `originZ` from `BattleStart`). `facing` in radians.
+- `node`: his brigade's objective, 0 for none; `kind` `"take"`, `"defend"`, `"cover"` or `""`.
+- When he no longer has a place (his regiment is down, out of every brigade, or the Battle is over): one `false`, then nothing until he has one again. The client also drops a place it hasn't heard of for 2 s, in case that `false` was lost.
+
+`HoldController` draws it (`Render/PlaceLine`, `PlaceLine.spec`): a thin pipeclay line on the grass as wide as his regiment, with short ticks at the ends pointing the way to face, about 0.7 see-through. It fades out while he stands within 6 studs of it facing within 30 degrees of its way, and is gone when he has no place, his regiment is down, or it isn't the Battle. The objective's badge, in the row and over its pole, gets a thin gold ring.
 
 ## Hooking it up (client and OfficerService)
 

@@ -23,6 +23,7 @@ export type Name =
 	| "RegimentTier"
 	| "Spyglass"
 	| "RespawnAt"
+	| "MyPlace"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -36,6 +37,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "RegimentTier", class = "RemoteEvent" }, -- C→S, (side, tier 1-5); Deploy, alone, 3 per s
 	{ name = "Spyglass", class = "RemoteEvent" }, -- C→S, a boolean: up to the eye or not (Kit); 5 per s
 	{ name = "RespawnAt", class = "RemoteEvent" }, -- C→S, a node id or 0 for a camp (Take and Hold); 5 per s
+	{ name = "MyPlace", class = "UnreliableRemoteEvent" }, -- S→one, ~3 Hz: my place in the AI's line (Take and Hold)
 }
 
 local FOLDER = "Remotes"

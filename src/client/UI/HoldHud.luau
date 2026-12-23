@@ -6,6 +6,7 @@
 	  in the node.
 	- One line about the node my regiment stands in, and a badge with its distance over each far pole.
 	- While my regiment is down: the panel that asks where it comes back.
+	- A thin gold ring round the badge of my brigade's objective (HoldHud.objective), when I have one.
 	A ScreenGui of its own over BrassHud's. Built again only when the screen or the input changes.
 ]]
 
@@ -40,6 +41,7 @@ type Badge = {
 	rim: UIStroke,
 	arrow: Frame,
 	cross: Frame,
+	goal: Frame, -- the thin gold ring: my brigade's objective
 	shown: string, -- what it shows now, to change it only when that changes
 }
 type Card = { button: TextButton, badge: Badge?, name: TextLabel, note: TextLabel, rim: UIStroke }
@@ -56,6 +58,7 @@ export type Handles = {
 	title: TextLabel?,
 	cards: { [number]: Card },
 	chosen: number?,
+	objective: number?, -- the node my brigade is for (the ring), nil for none
 	onChoose: (id: number) -> (),
 	again: () -> (),
 	touch: boolean,
@@ -235,8 +238,19 @@ local function badge(parent: Instance, icon: string, r: Rect): Badge
 		Icons.stroke(cross, 0.5, 0.5, 0.62, 0.14, k * 45, CREAM)
 	end
 	Icons.stroke(arrow, 0.5, 0.54, 0.14, 0.5, 0, GOLD)
+	-- My brigade's objective: a thin gold ring just outside the badge, off unless it is this one.
+	local goal = Instance.new("Frame")
+	goal.Name = "Goal"
+	goal.BackgroundTransparency = 1
+	goal.Position = UDim2.fromScale(-0.16, -0.16)
+	goal.Size = UDim2.fromScale(1.32, 1.32)
+	goal.ZIndex = 3
+	goal.Visible = false
+	corner(goal, UDim.new(0.5, 0))
+	rim(goal, GOLD, math.max(1, r.w * 0.04)).Transparency = 0.25
+	goal.Parent = face
 	face.Parent = parent
-	return { face = face, gradient = gradient, rim = edge, arrow = arrow, cross = cross, shown = "" }
+	return { face = face, gradient = gradient, rim = edge, arrow = arrow, cross = cross, goal = goal, shown = "" }
 end
 
 local function setBadge(b: Badge, n: HoldModel.Node?)
@@ -363,6 +377,7 @@ local function rebuild(h: Handles)
 	end
 	for k, id in HoldModel.ROW do
 		h.badges[id] = badge(h.root, HoldModel.ICON[id], at.badges[k])
+		h.badges[id].goal.Visible = h.objective == id
 	end
 	local words = if h.touch then 14 else 11.5 * l.unit
 	local status = text(h.root, "", at.status, words, GOLD, true)
@@ -403,6 +418,7 @@ function HoldHud.build(
 		title = nil,
 		cards = {},
 		chosen = nil,
+		objective = nil,
 		onChoose = onChoose,
 		again = function() end,
 		touch = false,
@@ -438,6 +454,20 @@ function HoldHud.build(
 	gui.Parent = parent
 	task.defer(again)
 	return h
+end
+
+-- Rings the badge of my brigade's objective (in the row and over its pole), or none with nil.
+function HoldHud.objective(h: Handles, id: number?)
+	if h.objective == id then
+		return
+	end
+	h.objective = id
+	for k, b in h.badges do
+		b.goal.Visible = k == id
+	end
+	for k, m in h.markers do
+		m.badge.goal.Visible = k == id
+	end
 end
 
 function HoldHud.visible(h: Handles, on: boolean)

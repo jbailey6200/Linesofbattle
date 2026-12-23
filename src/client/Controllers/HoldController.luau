@@ -4,6 +4,10 @@
 	- Reads the nodes from the workspace attributes as they change, and remembers when, so banners
 	  glide between the server's two updates a second.
 	- Moves the banners each frame; HudController asks for the rest four times a second.
+	- My place in the AI's line of battle (the MyPlace remote): a faint line on the grass where my
+	  regiment's front should stand (Render/PlaceLine), gone while I stand on it, and a gold ring
+	  round my brigade's objective's badge. Nothing while I have no place, my regiment is down or it
+	  isn't the Battle.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,12 +18,15 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local BuildingKit = require(ReplicatedStorage.Shared.Maps.BuildingKit)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
 local HoldHud = require(script.Parent.Parent.UI.HoldHud)
 local HoldModel = require(script.Parent.Parent.UI.HoldModel)
 local NodeBanners = require(script.Parent.Parent.Render.NodeBanners)
+local PlaceLine = require(script.Parent.Parent.Render.PlaceLine)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local HoldController = {}
 
@@ -27,6 +34,20 @@ local on = Workspace:GetAttribute("GameMode") == "TakeAndHold"
 local nodes: { [number]: HoldModel.Node } = {}
 local readAt: { [number]: number } = {}
 local hud: HoldHud.Handles? = nil
+local controllers: { [string]: any } = {}
+
+-- My place, as MyPlace last gave it (from the map origin, as snapshots), and when.
+type Place = { x: number, z: number, facing: number, node: number, kind: string }
+local place: Place? = nil
+local placeAt = 0
+local PLACE_STALE = 2 -- seconds without word: the place is gone (a lost "none")
+local GHOST = 0.7 -- the line's transparency while I'm off my place
+local FADE = 0.4 -- seconds to fade in or out
+local LAY_EVERY = 0.25 -- seconds between laying the line again
+local ghost = 1 -- the line's transparency now
+local ghostWant = 1
+local laidAt = 0
+local laid = false
 
 function HoldController.on(): boolean
 	return on
@@ -94,7 +115,64 @@ function HoldController.update(inBattle: boolean, side: number, at: Vector3?, ba
 	})
 end
 
-function HoldController.init(_: { [string]: any }) end
+-- Ground height for the place line: the terrain (or Ground part) under it, else the map's.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+local function groundY(x: number, z: number): number
+	local hit = Workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0), groundParams)
+	return if hit then hit.Position.Y else Current.height(x, z)
+end
+
+-- Lays (or clears) the place line and sets the objective's ring; a few times a second.
+local function layPlace(now: number)
+	local p = place
+	local info = controllers.SnapshotController.info()
+	local id = Players.LocalPlayer:GetAttribute("RegimentId")
+	local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
+	local have = p ~= nil
+		and now - placeAt < PLACE_STALE
+		and Workspace:GetAttribute("MatchState") == "Battle"
+		and info ~= nil
+		and pose ~= nil
+		and pose.strength > 0
+	if hud then
+		HoldHud.objective(hud, if have and p and p.node > 0 then p.node else nil)
+	end
+	if not have or p == nil or info == nil or pose == nil then
+		ghostWant = 1
+		return
+	end
+	local x, z = p.x + info.originX, p.z + info.originZ
+	local there = PlaceLine.onPlace(pose.x + info.originX, pose.z + info.originZ, pose.facing, x, z, p.facing)
+	ghostWant = if there then 1 else GHOST
+	if not there or laid then
+		local width = PlaceLine.width(pose.strength, pose.spacing, Formations.FILE_SPACING)
+		PlaceLine.draw(PlaceLine.segments(x, z, p.facing, width), Theme.Belt.Pipeclay, groundY)
+		PlaceLine.fade(ghost)
+		laid = true
+	end
+end
+
+-- Each frame: fades the line towards what layPlace wants, and clears it once faded.
+local function stepPlace(now: number, dt: number)
+	if now - laidAt >= LAY_EVERY then
+		laidAt = now
+		layPlace(now)
+	end
+	if ghost ~= ghostWant then
+		local step = dt * (1 - GHOST) / FADE
+		ghost = if ghost < ghostWant then math.min(ghostWant, ghost + step) else math.max(ghostWant, ghost - step)
+		PlaceLine.fade(ghost)
+	end
+	if laid and ghostWant >= 1 and ghost >= 1 then
+		PlaceLine.draw({}, Theme.Belt.Pipeclay, groundY)
+		laid = false
+	end
+end
+
+function HoldController.init(c: { [string]: any })
+	controllers = c
+end
 
 function HoldController.start()
 	if not on then
@@ -117,7 +195,28 @@ function HoldController.start()
 			Remotes.event("RespawnAt"):FireServer(id)
 		end
 	)
-	RunService.PreRender:Connect(function()
+	local list: { Instance } = { Workspace.Terrain }
+	local ground = Workspace:FindFirstChild("Ground")
+	if ground then
+		table.insert(list, ground)
+	end
+	groundParams.FilterDescendantsInstances = list
+	Remotes.unreliable("MyPlace").OnClientEvent:Connect(function(x: any, z: any, facing: any, node: any, kind: any)
+		if type(x) == "number" and type(z) == "number" and type(facing) == "number" then
+			place = {
+				x = x,
+				z = z,
+				facing = facing,
+				node = if type(node) == "number" then node else 0,
+				kind = if type(kind) == "string" then kind else "",
+			}
+			placeAt = os.clock()
+		else
+			place = nil
+		end
+	end)
+	RunService.PreRender:Connect(function(dt: number)
+		stepPlace(os.clock(), dt)
 		local camera = Workspace.CurrentCamera
 		if camera == nil then
 			return
