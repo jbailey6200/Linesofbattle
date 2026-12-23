@@ -4,8 +4,9 @@
 	- Reads the nodes from the workspace attributes as they change, and remembers when, so banners
 	  glide between the server's two updates a second.
 	- Moves the banners each frame; HudController asks for the rest four times a second.
-	- My place in the AI's line of battle (the MyPlace remote): a faint line on the grass where my
-	  regiment's front should stand (Render/PlaceLine), gone while I stand on it, and a gold ring
+	- My place beside my partner in the AI's pair (the MyPlace remote): a bright line on the grass,
+	  labelled "Your place", where my regiment's front should stand (Render/PlaceLine), gone while I
+	  stand on it, and a gold ring
 	  round my brigade's objective's badge. Nothing while I have no place, my regiment is down or it
 	  isn't the Battle.
 ]]
@@ -41,7 +42,7 @@ type Place = { x: number, z: number, facing: number, node: number, kind: string 
 local place: Place? = nil
 local placeAt = 0
 local PLACE_STALE = 2 -- seconds without word: the place is gone (a lost "none")
-local GHOST = 0.7 -- the line's transparency while I'm off my place
+local GHOST = 0.1 -- the line's transparency while I'm off my place (bright: it must show through smoke)
 local FADE = 0.4 -- seconds to fade in or out
 local LAY_EVERY = 0.25 -- seconds between laying the line again
 local ghost = 1 -- the line's transparency now
@@ -179,6 +180,7 @@ function HoldController.start()
 		return
 	end
 	NodeBanners.build()
+	PlaceLine.LABEL = (Strings :: any).Hold.YourPlace
 	for _, n in Current.NODES do
 		read(n.id)
 		Workspace:GetAttributeChangedSignal(`Node{n.id}`):Connect(function()

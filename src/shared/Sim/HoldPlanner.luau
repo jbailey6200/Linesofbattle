@@ -49,6 +49,13 @@ export type Phase =
 	| "attack" -- going in, in line
 	| "fight" -- halted, firing
 	| "hold" -- standing at its objective
+	| "follow" -- a player's pair: going with him where he goes
+export type Role =
+	"fire" -- foot standing (and firing when anything is in range)
+	| "move" -- on the march
+	| "charge"
+	| "cover" -- horse standing off its partner's flank
+	| "down" -- waiting to come back
 
 --[[
 	A group of regiments with one aim. For a client: members are left to right as the line faces,
@@ -63,6 +70,10 @@ export type Brigade = {
 	phase: Phase,
 	line: Slot?,
 	slots: { [number]: Slot },
+	partners: { number }, -- the whole pair: members, its partner horse, and those down
+	roles: { [number]: Role }, -- what each of them is doing now
+	partnerOf: number?, -- horse: the foot pair it rides with (nil: on its own)
+	waitingFor: number?, -- a player its regiments stand and wait for
 	since: number, -- when it was given this objective
 	-- The general's own notes from here on.
 	phaseAt: number,
@@ -79,6 +90,10 @@ export type Brigade = {
 	size: number, -- its regiments, the fallen ones too (they come back)
 	least: number, -- with fewer men than this it can't move a banner: no objective for it
 	body: { [number]: boolean }, -- who was in the line last time
+	waited: number, -- seconds it has waited for its player since he was last with it
+	follow: boolean, -- its player went off: it goes with him
+	pivotId: number?, -- a player the line was last formed on
+	gapAt: { [number]: Slot }, -- a player's last place in the gap
 }
 
 -- The part of AIPlanner.Planner this uses (AIPlanner requires this module).
@@ -93,6 +108,9 @@ type Planner = {
 	brigades: { Brigade }?,
 	homes: { [number]: number }?, -- regiment id -> its brigade's id
 	run: { [number]: boolean }?, -- who should run now
+	pairOf: { [number]: number }?, -- a player's regiment -> his pair (brigade id)
+	startAt: { [number]: Slot }?, -- where a player's regiment was first seen
+	partners: { [number]: number }?, -- horse regiment id -> the foot regiment it rides with (HorsePlan)
 }
 
 local HORSE_IDS = 100 -- a horse regiment's group is this + the regiment's id
@@ -212,6 +230,71 @@ local function setLine(b: Brigade, order: { Regiment }, slots: { [number]: Slot 
 	end
 	b.slots = slots
 	b.line = line
+end
+
+--[[
+	A player's place in a line whose AI regiments stand at `placed` (their places and widths): the gap
+	between two of them wide enough for him, or off one end, never on top of one. Of those, the one
+	nearest his last place `prev`, or nearest him at (x, z) when he has none, so it doesn't hop about.
+	(In Studio, Dec 22, his place came out 7 studs from an ally that stood firing where it was.)
+]]
+function HoldPlanner.gapSlot(
+	line: Slot,
+	placed: { { x: number, z: number, width: number } },
+	width: number,
+	gap: number,
+	x: number,
+	z: number,
+	prev: Slot?
+): Slot
+	local fx, fz = RegimentSim.forward(line.facing)
+	local rx, rz = RegimentSim.right(line.facing)
+	local items: { { lat: number, ahead: number, width: number } } = {}
+	for _, s in placed do
+		local dx, dz = s.x - line.x, s.z - line.z
+		table.insert(items, { lat = dx * rx + dz * rz, ahead = dx * fx + dz * fz, width = s.width })
+	end
+	if #items == 0 then
+		return { x = line.x, z = line.z, facing = line.facing }
+	end
+	table.sort(items, function(a, b): boolean
+		return a.lat < b.lat
+	end)
+	local spots: { { lat: number, ahead: number } } = {}
+	local first, last = items[1], items[#items]
+	table.insert(spots, { lat = first.lat - (first.width + width) / 2 - gap, ahead = first.ahead })
+	table.insert(spots, { lat = last.lat + (last.width + width) / 2 + gap, ahead = last.ahead })
+	for i = 1, #items - 1 do
+		local a, b = items[i], items[i + 1]
+		local left, right = a.lat + a.width / 2, b.lat - b.width / 2
+		if right - left >= width + gap then
+			table.insert(spots, { lat = (left + right) / 2, ahead = (a.ahead + b.ahead) / 2 })
+		end
+	end
+	local tx, tz = x, z
+	if prev then
+		tx, tz = prev.x, prev.z
+	end
+	local best: Slot, bestD = { x = line.x, z = line.z, facing = line.facing }, math.huge
+	for _, s in spots do
+		local sx, sz = line.x + rx * s.lat + fx * s.ahead, line.z + rz * s.lat + fz * s.ahead
+		local d = RegimentSim.distance(sx, sz, tx, tz)
+		if d < bestD then
+			best, bestD = { x = sx, z = sz, facing = line.facing }, d
+		end
+	end
+	return best
+end
+
+-- At the start a player's pair waits for him (up to ai.startWait s of the battle) until he moves off.
+function HoldPlanner.startWaits(time: number, ai: any, movedOff: boolean): boolean
+	return time < ai.startWait and not movedOff
+end
+
+-- He is `off` studs from the nearest regiment of his pair, and it has waited `waited` s for him
+-- already: does it stand and wait (true), or carry on and go to him?
+function HoldPlanner.catchUp(off: number, waited: number, ai: any): boolean
+	return off > ai.catchFar and waited < ai.catchSeconds
 end
 
 --[[
@@ -603,9 +686,11 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 	end
 	local strength = men(line)
 	-- He halts among them: they form on him.
+	-- (Only near them: far off, he keeps his place in their line and they wait for him a while.)
 	local pivotGuest: Regiment? = nil
 	for _, r in guests do
-		if r.move == nil and r.charge == nil and r.formation == "Line" then
+		local _, d = nearest(together, r.x, r.z)
+		if r.move == nil and r.charge == nil and r.formation == "Line" and d <= ai.guestJoins then
 			pivotGuest = pivotGuest or r
 		end
 	end
@@ -643,6 +728,7 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 			-- (keeping its front if that is near enough: a small turn moves the wings a long way)
 			dress(state, b, line, pivotGuest or lead, if turned or b.line == nil then facing else b.line.facing, group)
 			b.laidAt, b.laidFor, b.enemyX, b.enemyZ = state.time, present, gx, gz
+			b.pivotId = if pivotGuest then pivotGuest.id else nil
 			if fresh then
 				for _, r in together do
 					-- They all stop dead; AIPlanner sends one on again if its place is far off.
@@ -660,8 +746,84 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		end
 	end
 
-	-- 2. Otherwise: on to the objective.
-	if not fighting then
+	-- His pair waits for him at the start, and a while when he falls behind; then it goes with him.
+	local leader: Regiment? = nil
+	local stand = false
+	local paired = false
+	b.waitingFor = nil
+	local pairOf = p.pairOf or {}
+	for _, g in guests do
+		if pairOf[g.id] ~= b.id or fighting then
+			continue
+		end
+		paired = true
+		local _, d = nearest(together, g.x, g.z)
+		local first = (p.startAt or {})[g.id]
+		local moved = g.move ~= nil or (first ~= nil and RegimentSim.distance(g.x, g.z, first.x, first.z) > ai.movedOff)
+		if HoldPlanner.startWaits(state.time, ai, moved) then
+			stand, b.waitingFor = true, g.id
+		elseif d > ai.catchFar or (b.follow and g.move ~= nil) then
+			if not b.follow and HoldPlanner.catchUp(d, b.waited, ai) then
+				stand, b.waitingFor = true, g.id
+				b.waited += ai.planSeconds
+			else
+				b.follow, leader = true, g
+			end
+		else
+			b.waited = 0
+			if b.follow then
+				-- With him again: the pair's next objective is the node nearest him.
+				b.follow = false
+				local best, bestD = nil :: HoldNode?, math.huge
+				for _, n in (state.hold :: SimTypes.Hold).nodes do
+					local nd = RegimentSim.distance(g.x, g.z, n.x, n.z)
+					if nd < bestD then
+						best, bestD = n, nd
+					end
+				end
+				local n = best :: HoldNode
+				give(b, state, {
+					kind = if Objectives.holder(n) == p.side then "defend" else "take",
+					node = n.id,
+					x = n.x,
+					z = n.z,
+				})
+				b.since = state.time
+			end
+		end
+	end
+	if not paired then
+		b.follow, b.waited = false, 0
+	end
+
+	-- 2. Otherwise: on to the objective (or with him).
+	if not fighting and leader then
+		local g = leader :: Regiment
+		setPhase(b, state, "follow")
+		local mv = g.move
+		local gx, gz = if mv then mv.x else g.x, if mv then mv.z else g.z
+		local facing = g.facing
+		if mv and mv.facing then
+			facing = mv.facing :: number
+		elseif mv and RegimentSim.distance(g.x, g.z, gx, gz) > 20 then
+			facing = RegimentSim.headingTo(g.x, g.z, gx, gz)
+		end
+		local moved = RegimentSim.distance(gx, gz, b.enemyX, b.enemyZ) > ai.readyWithin
+		if
+			(moved or present ~= b.laidFor or b.pivotId ~= g.id or b.line == nil)
+			and state.time - b.laidAt >= ai.guestSeconds
+		then
+			-- Beside where he is going, not where he is.
+			local there = table.clone(g)
+			there.x, there.z = gx, gz
+			local list: { Regiment } = {}
+			for _, r in line do
+				table.insert(list, if r == g then there else r)
+			end
+			dress(state, b, list, there, facing)
+			b.laidAt, b.laidFor, b.enemyX, b.enemyZ, b.pivotId = state.time, present, gx, gz, g.id
+		end
+	elseif not fighting then
 		b.least = rulesOfMode(state).minStrength * together[1].startingStrength
 		review(state, p, f, b, strength, px, pz)
 		local objective = b.objective
@@ -734,6 +896,7 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 				end
 				lay(state, b, line, gx + bx * off, gz + bz * off, back + math.pi)
 				b.laidAt, b.laidFor, b.enemyX, b.enemyZ = state.time, present, gx, gz
+				b.pivotId = nil
 			end
 		else
 			if b.phase == "form" or b.phase == "attack" then
@@ -764,8 +927,10 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 				local guest = pivotGuest
 				if guest and distanceTo(guest, n.x, n.z) <= ai.guestCircle then
 					dress(state, b, line, guest, facing)
+					b.pivotId = guest.id
 				else
 					lay(state, b, line, n.x, n.z, facing, ai.circle)
+					b.pivotId = nil
 				end
 				b.laidAt, b.laidFor = state.time, present
 				ready = false
@@ -784,6 +949,25 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		end
 	end
 
+	-- A player's place is the gap they left him, or off an end: never on top of one of them.
+	local placed: { { x: number, z: number, width: number } } = {}
+	for _, r in together do
+		local s = b.slots[r.id]
+		if s then
+			table.insert(placed, { x = s.x, z = s.z, width = lineWidth(r) })
+		end
+	end
+	for _, g in guests do
+		local ln = b.line
+		if g.id ~= b.pivotId and ln and #placed > 0 then
+			local s = HoldPlanner.gapSlot(ln, placed, lineWidth(g), state.balance.ai.lineGap, g.x, g.z, b.gapAt[g.id])
+			s.x, s.z = passable(state, s.x, s.z, ln.x, ln.z)
+			b.slots[g.id], b.gapAt[g.id] = s, s
+		else
+			b.gapAt[g.id] = nil
+		end
+	end
+
 	-- 3. Everyone's slot. One well ahead of the line stands until the others are level again; one
 	-- that is behind steps out. (Straight-line distance left to go: near enough.)
 	local least, most = math.huge, 0
@@ -797,13 +981,16 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		end
 	end
 	-- With a player among them they keep his pace, and wait for him while he is coming along.
-	local fresh = true
+	-- (Only while he is near: far off they wait for him a while, above, and then go to him.)
+	local fresh, guestRuns = true, false
 	for _, r in guests do
 		local s = b.slots[r.id]
-		if r.move and s then
+		local _, d = nearest(together, r.x, r.z)
+		if r.move and s and d <= ai.catchFar then
 			most = math.max(most, RegimentSim.distance(r.x, r.z, s.x, s.z))
 		end
 		fresh = fresh and r.running
+		guestRuns = guestRuns or r.running
 	end
 	for _, r in together do
 		fresh = fresh
@@ -832,9 +1019,15 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		else
 			p.slots[r.id] = s
 		end
-		-- A long march is run by all of them or by none; whoever is behind may always run.
+		-- A long march is run by all of them or by none; whoever is behind may run. With a player
+		-- among them they walk unless he runs (Jeremy: "they need to walk unless they are told to run").
 		run[r.id] = (fresh and least > state.balance.stamina.aiRunBeyond)
-			or (left > least + ai.behind and left > most - ai.behind)
+			or (left > least + ai.behind and left > most - ai.behind and (#guests == 0 or guestRuns))
+		if stand then
+			halt(p, state, r)
+			p.slots[r.id] = here(r)
+			run[r.id] = false
+		end
 	end
 
 	-- 4. Those coming up (from the camp, mostly) go to the nearer end of the line. On the way one
@@ -883,13 +1076,25 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 	end
 end
 
--- One horse regiment: an empty node, or the flank.
-local function horse(p: Planner, state: BattleState, f: Field, b: Brigade, r: Regiment, escort: Brigade?)
+-- One horse regiment: an empty node, or the flank. Paired with foot, only the flank: it rides with
+-- its partner and takes the charge while the foot fires (HorsePlan picks the moment).
+local function horse(
+	p: Planner,
+	state: BattleState,
+	f: Field,
+	b: Brigade,
+	r: Regiment,
+	escort: Brigade?,
+	paired: boolean
+)
 	local ai = rulesOf(state)
 	local cx, cz = RegimentSim.center(r)
 	b.members = { r.id }
 	if state.time < b.restUntil then
 		return
+	end
+	if paired and b.objective and b.objective.kind ~= "cover" then
+		b.objective = nil
 	end
 	local objective = b.objective
 	local job = if objective then jobOf(f.jobs, objective.node) else nil
@@ -903,9 +1108,9 @@ local function horse(p: Planner, state: BattleState, f: Field, b: Brigade, r: Re
 	end
 	-- On cover it stays with the foot a while before it rides off again.
 	local covering = objective ~= nil and objective.kind == "cover" and state.time - b.since < ai.coverSeconds
-	local some = not covering and review(state, p, f, b, r.strength, cx, cz)
+	local some = not covering and not paired and review(state, p, f, b, r.strength, cx, cz)
 	objective = b.objective
-	if some then
+	if some or paired then
 		b.idleSince = state.time
 	elseif objective and objective.kind ~= "cover" and state.time - b.idleSince < ai.dressSeconds then
 		return -- its node is safe and nothing else wants it: it breathes, and lets something come up
@@ -1012,6 +1217,14 @@ local function newBrigade(p: Planner, state: BattleState, id: number, kind: "foo
 		size = 0,
 		least = 0,
 		body = {},
+		partners = {},
+		roles = {},
+		partnerOf = nil,
+		waitingFor = nil,
+		waited = 0,
+		follow = false,
+		pivotId = nil,
+		gapAt = {},
 	}
 end
 
@@ -1025,10 +1238,13 @@ local function brigade(list: { Brigade }, id: number): Brigade?
 end
 
 --[[
-	Which brigade each regiment belongs to, for good: at the start the foot is cut from left to right
-	into as few brigades as hold it. One a player gives up goes to the smallest.
+	Which pair each regiment belongs to, for good (Jeremy Dec 22: "minimum 2 ai regiments move and act
+	together", "well it could be AI + human"). At the start a player's regiment gets the AI foot
+	nearest it as his partner; the rest of the foot is paired from left to right; one left over rides
+	with the horse (the horse covers its flank and takes the charge), else joins the pair beside it.
+	One a player gives up goes to the smallest.
 ]]
-local function enlist(p: Planner, state: BattleState, all: { Regiment })
+local function enlist(p: Planner, state: BattleState, all: { Regiment }, players: { Regiment })
 	local ai = rulesOf(state)
 	local homes = p.homes or {}
 	local list = p.brigades or {}
@@ -1048,12 +1264,44 @@ local function enlist(p: Planner, state: BattleState, all: { Regiment })
 		return
 	end
 	if brigade(list, 1) == nil then
-		local count = math.ceil(#walkers / ai.brigadeFoot)
 		local order = inOrder(walkers, if p.side == 1 then 0 else math.pi)
-		for i, r in order do
-			homes[r.id] = math.ceil(i * count / #order)
+		local groups: { { Regiment } } = {}
+		local pairOf = p.pairOf or {}
+		p.pairOf = pairOf
+		local mine = 0 -- the player's pair
+		for _, pl in players do
+			if isFoot(pl) and #order > 0 then
+				local partner = nearest(order, pl.x, pl.z) :: Regiment
+				table.remove(order, table.find(order, partner) :: number)
+				table.insert(groups, { partner })
+				pairOf[pl.id] = #groups
+				mine = #groups
+				break
+			end
 		end
-		for id = 1, count do
+		local size = ai.brigadeFoot
+		for i = 1, #order, size do
+			table.insert(groups, table.move(order, i, math.min(i + size - 1, #order), 1, {}))
+		end
+		local last = groups[#groups]
+		local spare: Brigade? = nil
+		for _, b in list do
+			if b.kind == "horse" and b.partnerOf == nil then
+				spare = spare or b
+			end
+		end
+		if #last == 1 and #groups ~= mine then
+			if spare then
+				spare.partnerOf = #groups
+			elseif #groups > 1 then
+				table.insert(groups[#groups - 1], last[1])
+				table.remove(groups)
+			end
+		end
+		for id, g in groups do
+			for _, r in g do
+				homes[r.id] = id
+			end
 			table.insert(list, id, newBrigade(p, state, id, "foot"))
 		end
 	end
@@ -1077,13 +1325,22 @@ local function enlist(p: Planner, state: BattleState, all: { Regiment })
 	end
 end
 
--- A player's regiment is in the line of the nearest brigade while it is near it.
+-- A player's regiment is in his pair while he is anywhere near the fight (his partner goes with him);
+-- with his partner down, in the line of the nearest brigade while it is near it.
 local function guestsOf(p: Planner, state: BattleState, players: { Regiment }, own: { [number]: { Regiment } })
 	local ai = rulesOf(state)
 	local homes = p.homes :: { [number]: number }
 	local guests: { [number]: { Regiment } } = {}
+	local pairOf = p.pairOf or {}
 	for _, r in players do
 		local best, bestD = nil :: number?, math.huge
+		local pair = pairOf[r.id]
+		if pair and own[pair] and isFoot(r) then
+			local _, d = nearest(own[pair], r.x, r.z)
+			if d <= ai.partnerLets then
+				best, bestD = pair, -1
+			end
+		end
 		for _, b in p.brigades :: { Brigade } do
 			if b.kind == "foot" and own[b.id] and isFoot(r) then
 				local _, d = nearest(own[b.id], r.x, r.z)
@@ -1166,7 +1423,12 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 			return a.id < b.id
 		end)
 	end
-	enlist(p, state, all)
+	local startAt = p.startAt or {}
+	p.startAt = startAt
+	for _, r in players do
+		startAt[r.id] = startAt[r.id] or here(r)
+	end
+	enlist(p, state, all, players)
 	local homes = p.homes :: { [number]: number }
 	local list = p.brigades :: { Brigade }
 	local own: { [number]: { Regiment } } = {}
@@ -1184,6 +1446,31 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 		end
 	end
 	local guests = guestsOf(p, state, players, own)
+	-- Nobody acts alone: the last of a pair (no player with it, no horse beside it) goes to the other.
+	local horseWith: { [number]: number } = {} -- foot pair -> its live partner horse
+	for _, b in list do
+		if b.kind == "horse" and b.partnerOf and own[b.id] then
+			horseWith[b.partnerOf :: number] = own[b.id][1].id
+		end
+	end
+	for _, b in list do
+		local mine = own[b.id]
+		if b.kind == "foot" and mine and #mine == 1 and guests[b.id] == nil and horseWith[b.id] == nil then
+			local best: Brigade?, bestD = nil, math.huge
+			for _, o in list do
+				if o ~= b and o.kind == "foot" and own[o.id] then
+					local _, d = nearest(own[o.id], mine[1].x, mine[1].z)
+					if d < bestD then
+						best, bestD = o, d
+					end
+				end
+			end
+			if best then
+				table.insert(own[best.id], mine[1])
+				own[b.id] = nil
+			end
+		end
+	end
 	local field: Field = {
 		jobs = jobs(state, p.side, enemies),
 		enemies = enemies,
@@ -1204,6 +1491,8 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 			b.size += if homes[r.id] == b.id then 1 else 0
 		end
 	end
+	local partners: { [number]: number } = {}
+	local escortOf: { [number]: { number } } = {}
 	for _, b in list do
 		local mine = own[b.id]
 		if mine == nil then
@@ -1223,7 +1512,18 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 					end
 				end
 			end
-			horse(p, state, field, b, mine[1], escort)
+			-- Its partner's flank; with its partner down, the nearest pair's.
+			local partner = if b.partnerOf then brigade(list, b.partnerOf :: number) else nil
+			if partner and own[partner.id] and partner.line then
+				escort = partner
+			end
+			local paired = b.partnerOf ~= nil and escort ~= nil and own[(escort :: Brigade).id] ~= nil
+			if paired then
+				partners[mine[1].id] = own[(escort :: Brigade).id][1].id
+				escortOf[(escort :: Brigade).id] = escortOf[(escort :: Brigade).id] or {}
+				table.insert(escortOf[(escort :: Brigade).id], mine[1].id)
+			end
+			horse(p, state, field, b, mine[1], escort, paired)
 		end
 		local o = b.objective
 		if o and o.node then
@@ -1241,6 +1541,39 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 		end
 	end
 	p.nodes = nodes
+	p.partners = partners
+	-- The pairs as a client would show them: who is in each and what each is doing.
+	local byId: { [number]: Regiment } = {}
+	for _, r in state.regiments do
+		byId[r.id] = r
+	end
+	for _, b in list do
+		local ids = table.clone(b.members)
+		for _, id in escortOf[b.id] or {} do
+			table.insert(ids, id)
+		end
+		for _, r in all do
+			if homes[r.id] == b.id and not table.find(ids, r.id) and not nodes[r.id] then
+				table.insert(ids, r.id) -- down
+			end
+		end
+		b.partners = ids
+		b.roles = {}
+		for _, id in ids do
+			local r = byId[id]
+			local role: Role = "fire"
+			if r == nil or r.strength <= 0 or r.moraleState == "Spent" then
+				role = "down"
+			elseif r.charge then
+				role = "charge"
+			elseif r.move then
+				role = "move"
+			elseif r.role == "Cavalry" then
+				role = "cover"
+			end
+			b.roles[id] = role
+		end
+	end
 end
 
 return HoldPlanner

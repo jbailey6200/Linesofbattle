@@ -33,7 +33,8 @@ local TakeAndHold = {
 	-- How the computer sides play it (Sim/HoldPlanner). Studs and seconds.
 	ai = {
 		planSeconds = 1, -- how often it looks (it seldom changes anything)
-		brigadeFoot = 3, -- most foot regiments in one brigade
+		brigadeFoot = 2, -- foot regiments in one pair (Jeremy Dec 22: "minimum 2 ai regiments move and act together")
+		partnerRange = 150, -- a pair keeps within this of each other
 		together = 200, -- regiments this near each other are one body
 		threatRange = 200, -- an enemy this near a node threatens it
 
@@ -76,7 +77,12 @@ local TakeAndHold = {
 
 		-- Players' regiments.
 		guestJoins = 150, -- this near a brigade's regiment, he has a place in its line
-		guestLeaves = 200, -- ... until he is this far away
+		guestLeaves = 400, -- ... until he is this far away (his place stays shown while he is behind)
+		partnerLets = 700, -- his partner follows him until he is this far off: then he has left the fight
+		startWait = 30, -- s: at the start his pair waits for him this long, or until he moves off
+		movedOff = 15, -- ... moved off: this far from where he stood, or on the march
+		catchFar = 150, -- he is this far from the nearest of his pair: they wait for him ...
+		catchSeconds = 20, -- ... this long, and then his partner comes to him
 		guestSeconds = 3, -- they dress their line on him this soon after he halts, comes or goes
 		guestCircle = 60, -- he stands this near the pole: the line forms on him there
 

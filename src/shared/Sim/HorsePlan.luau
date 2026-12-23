@@ -51,6 +51,7 @@ type Planner = {
 	slots: { [number]: Slot },
 	nodes: { [number]: number }?,
 	horse: { [number]: Memory }?,
+	partners: { [number]: number }?, -- Take and Hold: horse id -> the foot regiment it pairs with
 }
 
 local function isFoot(r: Regiment): boolean
@@ -240,12 +241,25 @@ end
 
 -- The waiting place: off the end of the foot regiment nearest the enemy (or nearest us), and back
 -- until no enemy musket reaches it.
-local function wait(state: BattleState, m: Memory, r: Regiment, friends: { Regiment }, enemies: { Regiment }): Slot?
+-- In Take and Hold a horse paired with foot (HoldPlanner, p.partners) covers its partner.
+local function wait(
+	state: BattleState,
+	m: Memory,
+	r: Regiment,
+	friends: { Regiment },
+	enemies: { Regiment },
+	partner: number?
+): Slot?
 	local c = state.balance.charge
 	local ward: Regiment? = nil
 	local bestScore = math.huge
 	for _, f in friends do
-		if isFoot(f) and active(f) then
+		if f.id == partner and isFoot(f) then
+			ward, bestScore = f, -math.huge
+		end
+	end
+	for _, f in friends do
+		if isFoot(f) and active(f) and bestScore > -math.huge then
 			local _, d = nearestFoot(enemies, f)
 			local score = math.min(d, 600) + 0.7 * apart(f, r) - (if m.ward == f.id then 200 else 0)
 			if score < bestScore then
@@ -441,7 +455,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		end
 		if slot == nil then
 			local ward = m.ward
-			slot = wait(state, m, r, friends, enemies)
+			slot = wait(state, m, r, friends, enemies, if p.partners then p.partners[r.id] else nil)
 			-- It keeps the place it has while that still does: no shuffling after every step of the
 			-- foot, and tired horse stays put as long as it is safe and its foot not far.
 			local c = state.balance.charge
