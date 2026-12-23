@@ -124,6 +124,8 @@ local function play(seed: number): any
 		zoned = 0, -- ... of them ZONES apart
 		zonedNear = 0, -- ... NEAR_ZONES apart
 		zoneNodes = 0, -- ... on different nodes
+		pairVolleys = 0, -- foot volleys with a foot partner alive and firing too
+		sameTarget = 0, -- ... of them at the partner's target (the pair's fire on one regiment)
 	}
 	local fired: { [number]: boolean } = {}
 	local lead = 0
@@ -239,6 +241,16 @@ local function play(seed: number): any
 				m.volleys += 1
 				local r = Battle.regiment(s, ev.from) :: any
 				volley(r)
+				if foot(r) and r.targetId then
+					for _, id in mates(r.side)[r.id] or {} do
+						local q = live(id)
+						if q and foot(q) and q.targetId then
+							m.pairVolleys += 1
+							m.sameTarget += if q.targetId == r.targetId then 1 else 0
+							break
+						end
+					end
+				end
 				m.firstShot[r.side] = m.firstShot[r.side] or s.time
 				if foot(r) and not fired[r.id] and not back[r.id] then
 					table.insert(m.contact, r.stamina)
@@ -459,6 +471,8 @@ for _, m in matches do
 			"zoned",
 			"zonedNear",
 			"zoneNodes",
+			"pairVolleys",
+			"sameTarget",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -627,3 +641,10 @@ for k, target in TARGETS do
 		print(string.format("  to %d points: average %s, south wins %d", target, clock(total / n), south))
 	end
 end
+print(
+	string.format(
+		"shared fire: of foot volleys with a partner also firing, %.0f%% at the partner's target (%.0f such volleys a match)",
+		100 * sum.sameTarget / math.max(sum.pairVolleys, 1),
+		sum.pairVolleys / n
+	)
+)

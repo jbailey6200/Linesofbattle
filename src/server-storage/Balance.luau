@@ -252,14 +252,8 @@ local Balance = {
 		missDisorder = 4, -- a missed charge re-forms
 		rushSpeed = 6, -- a locked target's foot steps in to meet the charge
 		pullBackAfter = 3, -- seconds of fighting before a locked regiment may fall back
-		-- The AI's foot charges a regiment this share of its strength or less (0.75 until Dec 22: one
-		-- volley got there, and every fight became a rush). 0 (Dec 23): off, it leaves weak regiments to
-		-- the muskets. At 0.4, once squares were only for horse that came, it ran in on every remnant:
-		-- 30 charges a match, muskets under half the deaths.
-		aiOutnumber = 0,
-		aiUnloaded = 6, -- ... or one with this many seconds of reloading left, close in
-		aiCloseIn = 0, -- the AI marches up to this far beyond reach to charge (80 until Dec 22)
-		aiFlankWithin = 50, -- ... or a flank or rear within this many studs (any distance until Dec 22)
+		-- What the AI's foot may charge is by its pair's Odds now: ai.foot (docs/ai-decision-tree.md).
+		-- (aiOutnumber 0.75 until Dec 22, 0 on Dec 23; aiCloseIn 80 until Dec 22, then 0.)
 		cavalryMinRunup = 30,
 		-- How the AI uses its horse (HorsePlan, Dec 22). Studs unless it says otherwise.
 		horseBeside = 60, -- it waits this far off the end of the foot it covers
@@ -396,6 +390,21 @@ local Balance = {
 		meleeHoldMax = 10,
 		withdrawDistance = 150,
 		gunsFleeCavalry = 100,
+		-- Infantry, when fighting (docs/ai-decision-tree.md, AIPolicy). * the spec's guesses, to tune.
+		foot = {
+			chargeAheadShare = 0.5, -- * Ahead: charges a regiment of this share of its men or fewer
+			chargeEvenShare = 0.4, -- Even: ... this share (the rule before Dec 23)
+			flankWithin = 50, -- a flank or rear (or, Behind, guns) this near is charged
+			chargeStamina = 25, -- no charge with less wind than this
+			chargeCooldown = 30, -- seconds from its last charge
+			keepFiringUntil = 30, -- the partner of a charger fires at its target until our men are this near it
+			standAhead = 80, -- * how close it stands to the enemy it fires at, Ahead
+			standEven = 120, -- Even: the line the general lays (standoffShare × effective range)
+			standBehind = 150, -- * Behind or Swamped: the edge of effective range
+			squareFire = 0.5, -- * target value: an enemy square within musket range (above returnFire)
+			chargeFire = 0.4, -- * target value: the one its partner is charging
+			pairFire = 0.2, -- * target value: the pair's shared target (below returnFire)
+		},
 		weights = {
 			HoldPosition = 1,
 			AdvanceToSlot = 0.9,

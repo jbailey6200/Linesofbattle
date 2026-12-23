@@ -39,6 +39,9 @@ AIPolicy.ACTIONS = {
 
 export type Slot = { x: number, z: number, facing: number }
 
+-- The pair's Odds band (docs/ai-decision-tree.md, step 1; HoldPlanner sets p.bands). nil counts as Even.
+export type Band = "Ahead" | "Even" | "Behind" | "Swamped"
+
 export type Context = {
 	r: Regiment,
 	now: number,
@@ -51,6 +54,13 @@ export type Context = {
 	meleeHoldSeconds: number?, -- this regiment's own 6-10 s before it may give up a losing fight
 	cavalryClearSince: number, -- last time an enemy horse was a threat to it (cavalryThreat)
 	balance: Balance,
+	-- The pair (docs/ai-decision-tree.md, "Infantry, when fighting"). All optional: without them it
+	-- fights as an Even regiment with no partner.
+	band: Band?,
+	pairTarget: Regiment?, -- the pair's shared target (HoldPlanner's p.pairTarget, or the partner's)
+	partner: Regiment?, -- its partner foot regiment, alive
+	partnerIsPlayer: boolean?, -- ... and a person commands it: it leads
+	lastChargeAt: number?, -- when this regiment last began a charge
 }
 
 local function dist(a: Regiment, b: Regiment): number
@@ -119,29 +129,129 @@ function AIPolicy.underThreat(r: Regiment, enemies: { Regiment }, balance: Balan
 	return nil
 end
 
--- The best target in reach: closest × weakest, plus whoever is shooting at us. Returns it and its value.
+-- Is it an enemy square in musket range of this foot regiment (infantry line 2: fire at it)?
+local function squareInRange(r: Regiment, e: Regiment, balance: Balance): boolean
+	if not (e.formation == "Square" or e.formingTo == "Square") or e.moraleState == "Broken" then
+		return false
+	end
+	if r.role ~= "Line" and r.role ~= "Light" then
+		return false
+	end
+	return dist(r, e) <= balance.weapons[r.weapon].effectiveRange
+end
+
+-- Its partner's charge, while the partner is still more than keepFiringUntil from it (infantry
+-- line 4): the target the partner is running at, and whether to keep firing at it (true) or leave it
+-- (false: our men are nearly on it).
+local function partnerCharge(ctx: Context): (number?, boolean)
+	local q = ctx.partner
+	if q == nil or q.strength <= 0 then
+		return nil, false
+	end
+	local id = if q.charge then q.charge.targetId elseif q.charging then q.chargeTargetId else nil
+	if id == nil then
+		return nil, false
+	end
+	for _, e in ctx.enemies do
+		if e.id == id then
+			local gap = Charge.gap(q, e)
+			return id, gap > ctx.balance.ai.foot.keepFiringUntil and q.lockedSince == nil and q.brawl == nil
+		end
+	end
+	return id, false
+end
+
+--[[
+	Who to shoot (infantry lines 2, 4, 6), closest × weakest plus:
+	- an enemy square within musket range, first of all: packed, and it can barely fire back;
+	- the target its charging partner runs at, until our men are keepFiringUntil from it; then not
+	  at all (it switches to the next);
+	- whoever is shooting at us (a line that splits its fire loses the duel);
+	- then the pair's shared target, so the pair's fire lands on one regiment.
+	Returns it and its value.
+]]
 function AIPolicy.bestTarget(ctx: Context): (Regiment?, number)
 	local r, balance = ctx.r, ctx.balance
+	local ai = balance.ai
 	local reach = if r.role == "Artillery"
 		then balance.roundShot.range
 		elseif r.role == "Cavalry" then balance.charge.cavalryRange
 		else balance.weapons[r.weapon].maxRange
+	local chargedId, keep = partnerCharge(ctx)
+	local shared = ctx.pairTarget
 	local best: Regiment? = nil
 	local bestValue = 0
 	for _, e in ctx.enemies do
 		local d = dist(r, e)
-		if d <= reach and e.moraleState ~= "Broken" then
+		if d <= reach and e.moraleState ~= "Broken" and not (e.id == chargedId and not keep) then
 			local close = 1 - d / reach
 			local weak = 1 - e.strength / math.max(e.startingStrength, 1)
-			-- Answer whoever is shooting at us first (a line that splits its fire loses the duel).
-			local threat = if e.targetId == r.id and e.role ~= "Cavalry" then ctx.balance.ai.returnFire else 0
+			local threat = if e.targetId == r.id and e.role ~= "Cavalry" then ai.returnFire else 0
 			local value = 0.5 + 0.35 * close + 0.15 * weak + threat
+			if squareInRange(r, e, balance) then
+				value += ai.foot.squareFire
+			elseif e.id == chargedId then
+				value += ai.foot.chargeFire
+			elseif shared and e.id == shared.id then
+				value += ai.foot.pairFire
+			end
 			if value > bestValue then
 				best, bestValue = e, value
 			end
 		end
 	end
 	return best, bestValue
+end
+
+-- How close it stands to the enemy it fires at, by the pair's band (infantry line 5). Even: nil, the
+-- line the general lays (0.8 of effective range, about 120 studs).
+function AIPolicy.standOff(band: Band?, balance: Balance): number?
+	local f = balance.ai.foot
+	if band == "Ahead" then
+		return f.standAhead
+	elseif band == "Behind" or band == "Swamped" then
+		return f.standBehind
+	end
+	return nil
+end
+
+--[[
+	What a foot regiment may charge, by its pair's band (infantry line 3). Never a square, never horse,
+	never into a regiment twice its size.
+	- Ahead: guns, a flank or rear within flankWithin, or a regiment of chargeAheadShare of our men
+	  or fewer.
+	- Even: the same with chargeEvenShare.
+	- Behind or Swamped: only guns within flankWithin.
+	Returns its score (0: no).
+]]
+function AIPolicy.footChargeScore(r: Regiment, e: Regiment, band: Band?, balance: Balance): number
+	local c, f = balance.charge, balance.ai.foot
+	if e.formation == "Square" or e.formingTo == "Square" or e.role == "Cavalry" or e.strength <= 0 then
+		return 0
+	end
+	if e.role ~= "Artillery" and r.strength < 0.5 * e.strength then
+		return 0
+	end
+	local gap = Charge.gap(r, e)
+	if gap > c.infantryRange then
+		return 0
+	end
+	local b = band or "Even"
+	-- (Above standing and firing, EngageTarget's best is about 0.85 after its weight.)
+	if e.role == "Artillery" then
+		return if b == "Behind" or b == "Swamped" then (if gap <= f.flankWithin then 1.1 else 0) else 1.1
+	end
+	if b == "Behind" or b == "Swamped" then
+		return 0
+	end
+	if gap <= f.flankWithin and Arcs.band(e, r.x, r.z, balance) ~= "Front" then
+		return 1.05 -- a flank or rear, close enough that it can't turn to meet it
+	end
+	local share = if b == "Ahead" then f.chargeAheadShare else f.chargeEvenShare
+	if e.strength <= share * r.strength then
+		return 1.0
+	end
+	return 0
 end
 
 local function slotDistance(ctx: Context): number
@@ -213,44 +323,44 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			return 0, nil -- blown: no wind for the run
 		end
 		if r.role ~= "Cavalry" then
-			-- Foot (item 19, same rules as a player's charge): a formed line within reach charges
-			-- guns, a flank or rear, a regiment it outnumbers well, or one that has just fired close
-			-- in. Never a square, never horse.
+			-- Foot (infantry line 3): a formed line with wind, 30 s after its last charge, charges
+			-- what its pair's band allows (footChargeScore).
 			if r.formation ~= "Line" or r.formingTo ~= nil or r.strength < 0.25 * r.startingStrength then
 				return 0, nil
+			end
+			local f = ctx.balance.ai.foot
+			if r.stamina < f.chargeStamina or ctx.now - (ctx.lastChargeAt or -math.huge) < f.chargeCooldown then
+				return 0, nil
+			end
+			-- Line 2 comes first: an enemy square in musket range is shot at, not left for a charge.
+			for _, e in ctx.enemies do
+				if squareInRange(r, e, ctx.balance) then
+					return 0, nil
+				end
+			end
+			-- With you as the partner: it charges when you charge, if its own band allows.
+			local q = ctx.partner
+			if ctx.partnerIsPlayer and q and (q.charge or q.charging) then
+				local id = if q.charge then q.charge.targetId else q.chargeTargetId
+				local b = ctx.band or "Even"
+				for _, e in ctx.enemies do
+					if
+						e.id == id
+						and (b == "Ahead" or b == "Even")
+						and e.formation ~= "Square"
+						and e.role ~= "Cavalry"
+						and Charge.gap(r, e) <= c.infantryRange
+					then
+						return 1.05, e
+					end
+				end
 			end
 			local best: Regiment? = nil
 			local bestScore = 0
 			for _, e in ctx.enemies do
-				local gap = Charge.gap(r, e)
-				-- Within reach, or close enough to march into reach first (AIPlanner closes in).
-				-- Never into a regiment twice its size (guns aside).
-				local outmatched = e.role ~= "Artillery" and r.strength < 0.5 * e.strength
-				if
-					gap <= c.infantryRange + c.aiCloseIn
-					and e.formation ~= "Square"
-					and e.role ~= "Cavalry"
-					and not outmatched
-				then
-					local inReach = gap <= c.infantryRange
-					local band = Arcs.band(e, r.x, r.z, ctx.balance)
-					local s = 0
-					-- (Above standing and firing, EngageTarget's best is about 0.85 after its weight.)
-					if e.role == "Artillery" then
-						s = 1.1
-					elseif band ~= "Front" and gap <= c.aiFlankWithin then
-						s = 1.05 -- a flank or rear, close enough that it can't turn to meet it
-					elseif e.strength <= c.aiOutnumber * r.strength then
-						s = 1.0
-					end
-					-- (Until Dec 22 it also charged any line that had just fired close in: with a 20 s
-					-- reload that was nearly always, and musketry did under a fifth of the killing.)
-					if s > 0 and not inReach and c.aiCloseIn <= 0 then
-						s = 0
-					end
-					if s > bestScore then
-						best, bestScore = e, s
-					end
+				local s = AIPolicy.footChargeScore(r, e, ctx.band, ctx.balance)
+				if s > bestScore then
+					best, bestScore = e, s
 				end
 			end
 			return bestScore, best
