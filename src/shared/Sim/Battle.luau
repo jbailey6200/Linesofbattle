@@ -134,6 +134,9 @@ local function applyHits(
 		state.tickets[target.side] = math.max(0, state.tickets[target.side] - cost)
 	end
 	state.lost[target.side] += before - target.strength
+	if attacker.side ~= target.side then
+		attacker.killed = (attacker.killed or 0) + kills -- the kills board (Lobby/KillTally)
+	end
 	Odds.record(state, attacker, target, kills)
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)

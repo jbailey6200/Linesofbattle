@@ -1,11 +1,37 @@
 --!strict
 --[[
-	FlagBlocklist
-	Blocked flag combinations (9C.5). Frozen.
+	FlagBlocklist (bible 9C.5, docs/lobby-panels.md "Block flag combinations that look like hate symbols
+	or real extremist flags"). Rules match colour FAMILIES (Palette family), not palette indices, since
+	the palette has several reds. A flag matching any rule is refused by Looks/FlagRules on the server
+	and shown as not allowed in the designer. First list; a person reviews it before launch, and every
+	new rule gets a spec.
 
-	M0 stub.
+	A rule: pattern (or "*"), the field colour families in order (nil = any), emblem (or "*"), the
+	emblem's family (nil = any).
 ]]
 
-local FlagBlocklist = table.freeze({})
+export type Rule = {
+	why: string,
+	pattern: string,
+	fields: { string? }?,
+	emblem: string,
+	emblemFamily: string?,
+}
 
-return FlagBlocklist
+local RULES: { Rule } = {
+	-- A white disc on red: the frame of the Nazi flag. No emblem of ours is a hate symbol, but a
+	-- white roundel on red with anything inside reads as it, so the roundel can't be white on red.
+	{ why = "white disc on red", pattern = "*", fields = { "red" }, emblem = "emb_roundel", emblemFamily = "white" },
+	-- The Confederate battle flag: a blue saltire on red.
+	{ why = "blue saltire on red", pattern = "pat_saltire", fields = { "red", "blue" }, emblem = "*" },
+	-- The black-white-red imperial tricolour, used as a stand-in for banned flags.
+	{ why = "black, white, red bands", pattern = "pat_bands", fields = { "black", "white", "red" }, emblem = "*" },
+	-- A black cross on red: the colours and cross of the Nazi-era war ensign.
+	{ why = "black cross on red", pattern = "pat_cross", fields = { "red", "black" }, emblem = "*" },
+}
+
+for _, r in RULES do
+	table.freeze(r)
+end
+
+return table.freeze(RULES)

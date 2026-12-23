@@ -1,0 +1,214 @@
+--!strict
+--[[
+	Profile (docs/schema.md): the saved data of one player, its version and its migrations. Pure
+	(Lune and Roblox). DataService stores it; only the server's services change it.
+
+	Version 2 (Dec 23, the lobby):
+	{
+		dataVersion = 2,
+		gold = 0,                               -- whole number, never negative (EconomyService)
+		owned = { [itemId] = true },            -- bought or earned items (Config/Catalog ids)
+		unit = "Line",                          -- chosen unit type
+		looks = { Line = Look, Light = Look, Cavalry = Look }, -- Looks/LookRules
+		calendar = { day = 0, lastClaim = -1 }, -- login reward: last day claimed (0..7), UTC day number
+		kills = { total = 0, week = 0, weekId = 0 }, -- enemy soldiers killed by my regiment
+		purchases = { recent = { [purchaseId] = unixTime }, count = 0 }, -- Robux receipts granted
+		battles = { [battleKey] = unixTime },   -- battles already paid (idempotent pay)
+		createdAt = 0, lastSeen = 0,
+	}
+	Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
+	= "YYYY-MM-DD" }, stats = { kills }, purchases.
+]]
+
+local Catalog = require("../Config/Catalog")
+local LookRules = require("../Looks/LookRules")
+
+export type Data = {
+	dataVersion: number,
+	gold: number,
+	owned: { [string]: boolean },
+	unit: string,
+	looks: { [string]: LookRules.Look },
+	calendar: { day: number, lastClaim: number },
+	kills: { total: number, week: number, weekId: number },
+	purchases: { recent: { [string]: number }, count: number },
+	battles: { [string]: number },
+	createdAt: number,
+	lastSeen: number,
+}
+
+local Profile = {}
+
+Profile.VERSION = 2
+
+function Profile.default(now: number?): Data
+	local looks = {}
+	for _, unit in Catalog.UNIT_TYPES do
+		looks[unit] = LookRules.default(unit)
+	end
+	return {
+		dataVersion = Profile.VERSION,
+		gold = 0,
+		owned = {},
+		unit = "Line",
+		looks = looks,
+		calendar = { day = 0, lastClaim = -1 },
+		kills = { total = 0, week = 0, weekId = 0 },
+		purchases = { recent = {}, count = 0 },
+		battles = {},
+		createdAt = now or 0,
+		lastSeen = now or 0,
+	}
+end
+
+-- "2026-12-21" -> days since 1970-01-01 (UTC), or -1.
+local function dayOf(s: any): number
+	if type(s) ~= "string" then
+		return -1
+	end
+	local y, m, d = string.match(s, "^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+	if y == nil then
+		return -1
+	end
+	-- Days from civil (Howard Hinnant's algorithm).
+	local yy, mm, dd = tonumber(y) :: number, tonumber(m) :: number, tonumber(d) :: number
+	if mm <= 2 then
+		yy -= 1
+	end
+	local era = math.floor(yy / 400)
+	local yoe = yy - era * 400
+	local mp = (mm + 9) % 12
+	local doy = math.floor((153 * mp + 2) / 5) + dd - 1
+	local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+	return era * 146097 + doe - 719468
+end
+Profile.dayOf = dayOf
+
+-- migrations[n] turns version n into n + 1 (datastore-persistence.md "Data Migration").
+local migrations: { [number]: (any) -> any } = {
+	[1] = function(old: any): any
+		local new: any = Profile.default(if type(old.createdAt) == "number" then old.createdAt else 0)
+		new.gold = old.gold
+		new.owned = old.owned
+		if type(old.activeRole) == "string" then
+			new.unit = old.activeRole
+		end
+		if type(old.calendar) == "table" then
+			new.calendar = { day = old.calendar.day, lastClaim = dayOf(old.calendar.lastClaim) }
+		end
+		if type(old.stats) == "table" and type(old.stats.kills) == "number" then
+			new.kills.total = old.stats.kills
+		end
+		if type(old.purchases) == "table" then
+			new.purchases = old.purchases
+		end
+		new.dataVersion = 2
+		return new
+	end,
+}
+
+local function whole(v: any, fallback: number): number
+	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+		return fallback
+	end
+	return math.max(0, math.floor(v))
+end
+
+--[[
+	Brings any stored value to the current version and repairs it field by field (Reconcile): a field
+	missing or of the wrong type gets its default; looks are re-checked against today's catalog.
+	Returns (data, ok). ok is false if the data is from a newer version of the game: the caller keeps
+	it untouched and must not save over it.
+]]
+function Profile.migrate(raw: any, now: number?): (Data, boolean)
+	if type(raw) ~= "table" then
+		return Profile.default(now), true
+	end
+	local version = if type(raw.dataVersion) == "number" then raw.dataVersion else 1
+	if version > Profile.VERSION then
+		return raw :: Data, false
+	end
+	local data: any = raw
+	while version < Profile.VERSION do
+		local step = migrations[version]
+		if step == nil then
+			break
+		end
+		data = step(data)
+		version += 1
+	end
+	local out = Profile.default(now)
+	out.gold = whole(data.gold, 0)
+	if type(data.owned) == "table" then
+		for id, v in data.owned do
+			if v == true and Catalog.get(id) then
+				out.owned[id] = true
+			end
+		end
+	end
+	out.unit = if Catalog.isUnit(data.unit) then data.unit else "Line"
+	for _, unit in Catalog.UNIT_TYPES do
+		local looks = if type(data.looks) == "table" then data.looks else {}
+		out.looks[unit] = LookRules.repair(looks[unit], unit)
+	end
+	if type(data.calendar) == "table" then
+		out.calendar.day = math.clamp(whole(data.calendar.day, 0), 0, 7)
+		local last = data.calendar.lastClaim
+		out.calendar.lastClaim = if type(last) == "number" and last == last then math.floor(last) else -1
+	end
+	if type(data.kills) == "table" then
+		out.kills.total = whole(data.kills.total, 0)
+		out.kills.week = whole(data.kills.week, 0)
+		out.kills.weekId = whole(data.kills.weekId, 0)
+	end
+	if type(data.purchases) == "table" then
+		if type(data.purchases.recent) == "table" then
+			for id, t in data.purchases.recent do
+				if type(id) == "string" and type(t) == "number" then
+					out.purchases.recent[id] = t
+				end
+			end
+		end
+		out.purchases.count = whole(data.purchases.count, 0)
+	end
+	if type(data.battles) == "table" then
+		for id, t in data.battles do
+			if type(id) == "string" and type(t) == "number" then
+				out.battles[id] = t
+			end
+		end
+	end
+	out.createdAt = whole(data.createdAt, now or 0)
+	out.lastSeen = whole(data.lastSeen, now or 0)
+	out.dataVersion = Profile.VERSION
+	return out, true
+end
+
+-- Keeps the newest `keep` entries of an id -> time map (receipts, paid battles).
+function Profile.trim(map: { [string]: number }, keep: number)
+	local list = {}
+	for id, t in map do
+		table.insert(list, { id = id, t = t })
+	end
+	if #list <= keep then
+		return
+	end
+	table.sort(list, function(a, b)
+		return a.t > b.t
+	end)
+	for i = keep + 1, #list do
+		map[list[i].id] = nil
+	end
+end
+
+-- Is it safe to write? (bible 5.2: gold a whole number >= 0, no NaN.)
+function Profile.valid(data: any): boolean
+	return type(data) == "table"
+		and type(data.gold) == "number"
+		and data.gold == data.gold
+		and data.gold >= 0
+		and data.gold == math.floor(data.gold)
+		and data.dataVersion == Profile.VERSION
+end
+
+return Profile

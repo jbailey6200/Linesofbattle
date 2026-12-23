@@ -121,6 +121,7 @@ export type Regiment = {
 	cadence: { [string]: number }, -- "<kind>:<attackerId>" -> time of the last morale event
 	recentFire: { { from: number, dirX: number, dirZ: number, at: number } }, -- for crossfire
 	tally: Tally, -- kills made and men lost in the last 2 minutes (Odds: the streak)
+	killed: number?, -- enemy soldiers this regiment has killed this battle (the kills board)
 }
 
 -- Kills and losses in time buckets (Odds.recent): bucket i holds the counts of the window stamp[i].
