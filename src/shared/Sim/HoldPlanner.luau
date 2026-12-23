@@ -339,11 +339,13 @@ local function lay(
 		local rx, rz = RegimentSim.right(f)
 		for _, back in { 0, 20, -20, 40, -40, 60, -60 } do
 			for _, along in { 0, 25, -25, 50, -50 } do
-				local cost = math.abs(turn) / 2 + math.abs(back) / 2 + math.abs(along) / 3
+				local cx, cz = x - fx * back + rx * along, z - fz * back + rz * along
+				-- (Ties go the same way on the map for both sides, not the same way round for each:
+				-- Millfield is a mirror, and the two generals must lay mirror images.)
+				local cost = math.abs(turn) / 2 + math.abs(back) / 2 + math.abs(along) / 3 + 1e-4 * (cx + math.sin(f))
 				if cost >= bestCost then
 					continue
 				end
-				local cx, cz = x - fx * back + rx * along, z - fz * back + rz * along
 				local closest = math.huge
 				for i, w in widths do
 					local sx, sz = cx + rx * offsets[i], cz + rz * offsets[i]
