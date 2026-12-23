@@ -1534,8 +1534,8 @@ local function flatten(rig: Rig, side: number?)
 				)
 			local mesh = if p:IsA("MeshPart") then p.MeshId else ""
 			local keep = false
-			if string.sub(p.Name, 1, 4) == "Flag" then
-				keep = true -- a bearer's pole and colours
+			if string.sub(p.Name, 1, 4) == "Flag" or p.Name == "Moustache" then
+				keep = true -- a bearer's pole and colours; a moustache
 			elseif onHead and HAT_KEEP[p.Name] then
 				keep = true
 				if p.Name == "Plume" then
@@ -1547,8 +1547,6 @@ local function flatten(rig: Rig, side: number?)
 				keep, p.Color = true, felt
 			elseif onHead and string.find(mesh, HAT_TRIM, 1, true) then
 				keep, p.Color = true, trim
-			elseif p.Name == "Moustache" then
-				keep = true
 			end
 			if not keep then
 				p:Destroy()
