@@ -1507,8 +1507,10 @@ local function settleCloth(rig: Rig)
 	end
 end
 
-local HAT_FELT = Vector3.new(1.4531, 1.4903, 2.0077) -- the shako body and its trim, by size
-local HAT_TRIM = Vector3.new(1.4531, 1.4429, 1.6731)
+-- The shako's body and trim in uniform_red_swiss, by mesh (the flat look wears this hat on both
+-- sides, dyed per side: the bearskin figure's pieces aren't the dyeable ones, Dec 23 "missing hats").
+local HAT_FELT = "10919724697"
+local HAT_TRIM = "10919728199"
 local HAT_KEEP: { [string]: boolean } = { Plume = true, Chords = true, Plate = true, Moustache = true }
 
 local function rgb(t: { number }): Color3
@@ -1530,17 +1532,20 @@ local function flatten(rig: Rig, side: number?)
 					((w :: any).Part0 and (w :: any).Part0.Name == "Head")
 					or ((w :: any).Part1 and (w :: any).Part1.Name == "Head")
 				)
+			local mesh = if p:IsA("MeshPart") then p.MeshId else ""
 			local keep = false
-			if onHead and HAT_KEEP[p.Name] then
+			if string.sub(p.Name, 1, 4) == "Flag" then
+				keep = true -- a bearer's pole and colours
+			elseif onHead and HAT_KEEP[p.Name] then
 				keep = true
 				if p.Name == "Plume" then
 					p.Color = plume
 				elseif p.Name == "Chords" then
 					p.Color = trim
 				end
-			elseif onHead and (p.Size - HAT_FELT).Magnitude < 0.02 then
+			elseif onHead and string.find(mesh, HAT_FELT, 1, true) then
 				keep, p.Color = true, felt
-			elseif onHead and (p.Size - HAT_TRIM).Magnitude < 0.02 then
+			elseif onHead and string.find(mesh, HAT_TRIM, 1, true) then
 				keep, p.Color = true, trim
 			elseif p.Name == "Moustache" then
 				keep = true
@@ -1617,7 +1622,9 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 		if rig.r15 then
 			-- Bearers wear the same uniform and hat as their side (Dec 21).
 			local uniforms = SoldierFactory.SIDE_UNIFORMS
-			SoldierFactory.attachDetail(rig, look, "", uniforms[side or 1] or uniforms[1])
+			-- The flat look dyes the shako figure's hat for either side.
+			local figure = if flat and SoldierFactory.FLAT then uniforms[1] else uniforms[side or 1] or uniforms[1]
+			SoldierFactory.attachDetail(rig, look, "", figure)
 		else
 			SoldierFactory.attachDetail(
 				rig,
@@ -1644,7 +1651,7 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 	attachHandsAndShoes(rig, skin, look)
 	if rig.r15 then
 		settleCloth(rig)
-		if flat and SoldierFactory.FLAT and not bearer then
+		if flat and SoldierFactory.FLAT then
 			flatten(rig, side)
 		end
 	end
