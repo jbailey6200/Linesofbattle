@@ -347,7 +347,7 @@ local function think(
 	if not fresh and bestScore < currentScore + ai.switchMargin then
 		return
 	end
-	if not fresh and state.time - m.lastSwitchAt < ai.switchSeconds then
+	if state.time - m.lastSwitchAt < ai.switchSeconds then -- (also after a charge whose opening closed)
 		return
 	end
 	m.pending = {

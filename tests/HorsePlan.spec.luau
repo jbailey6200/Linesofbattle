@@ -6,6 +6,7 @@ local Fixtures = require("./lib/Fixtures")
 local HorsePlan = require("../src/shared/Sim/HorsePlan")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
+local Visibility = require("../src/shared/Sim/Visibility")
 
 local B = Fixtures.realBalance
 local C = B.charge
@@ -96,12 +97,87 @@ return function(t: TestKit.Kit)
 			e.charge = { targetId = 3, phase = "Run", startedAt = 100, startX = 0, startZ = 0, runup = 0 }
 			t.expect(HorsePlan.opening(h, e, friends, nil, 100, B) > 0).toBe(true)
 			e.charge = nil
-			-- At its own post too, but only there.
+			-- At its own post, only when clearly the stronger (Dec 22: equal horse fought to 10 and 5 men).
 			local post = { x = 0, z = 40, facing = 0 }
-			t.expect(HorsePlan.opening(h, e, friends, post, 100, B) > 0).toBe(true)
-			-- Not when badly outnumbered.
-			thin(h, 12)
 			t.expect(HorsePlan.opening(h, e, friends, post, 100, B)).toBe(0)
+			thin(e, 20)
+			t.expect(HorsePlan.opening(h, e, friends, post, 100, B) > 0).toBe(true)
+			-- Not when badly outnumbered, even against horse after its foot.
+			e.charge = { targetId = 3, phase = "Run", startedAt = 100, startX = 0, startZ = 0, runup = 0 }
+			thin(h, 10)
+			t.expect(HorsePlan.opening(h, e, friends, post, 100, B)).toBe(0)
+		end)
+
+		t.it("a handful of horse, or blown horse, leaves enemy horse alone", function()
+			local s = battle({ horse(1, 1, 0, 0, 0), horse(2, 2, 0, 100, math.pi), regiment(3, 1, -100, 0, 0) }, {})
+			local h, e, own = get(s, 1), get(s, 2), get(s, 3)
+			e.charge = { targetId = 3, phase = "Run", startedAt = 100, startX = 0, startZ = 0, runup = 0 }
+			t.expect(HorsePlan.opening(h, e, { h, own }, nil, 100, B) > 0).toBe(true)
+			h.stamina = B.stamina.minRun - 1
+			t.expect(HorsePlan.opening(h, e, { h, own }, nil, 100, B)).toBe(0)
+			h.stamina = 100
+			thin(h, C.horseRemnant)
+			thin(e, C.horseRemnant)
+			t.expect(HorsePlan.opening(h, e, { h, own }, nil, 100, B)).toBe(0)
+		end)
+
+		t.it("its place is close off its partner's open flank, a little back, never far", function()
+			local s = battle({
+				regiment(1, 1, 0, 0, 0),
+				regiment(2, 1, -130, 0, 0),
+				horse(3, 1, -300, -50, 0),
+				regiment(4, 2, 0, 600, math.pi),
+				regiment(6, 2, 60, 120, math.pi),
+			}, {})
+			local f, other, h, enemy, close = get(s, 1), get(s, 2), get(s, 3), get(s, 4), get(s, 6)
+			-- The open side is away from the other foot, whichever side the horse is on now.
+			local side = HorsePlan.openSide(f, 0, h, { f, other, h })
+			local rx = RegimentSim.right(0)
+			t.expect(side * rx > 0).toBe(true) -- (other stands at -x)
+			local fx, fz = RegimentSim.center(f)
+			local function fromEnd(slot: any): number
+				return RegimentSim.distance(slot.x, slot.z, fx, fz) - Visibility.footprint(f).halfWidth
+			end
+			local far = HorsePlan.place(f, 0, side, { enemy }, C.horseClear)
+			t.expect(fromEnd(far)).toBeLessThan(HorsePlan.BESIDE + HorsePlan.BACK[1] + 1)
+			-- With the enemy close it goes back, but no farther than BACK[2].
+			local near = HorsePlan.place(f, 0, side, { close }, C.horseClear)
+			t.expect(near.z < far.z).toBe(true)
+			t.expect(fromEnd(near)).toBeLessThan(HorsePlan.BESIDE + HorsePlan.BACK[2] + 1)
+			t.expect(fz - near.z).toBeLessThan(HorsePlan.BACK[2] + 1)
+		end)
+
+		t.it("strikes only in its partner's fight", function()
+			local s = battle(
+				{ regiment(1, 1, 0, 0, 0), regiment(2, 2, 0, 150, math.pi), regiment(4, 2, 800, 0, 0) },
+				{}
+			)
+			local f, close, away = get(s, 1), get(s, 2), get(s, 4)
+			t.expect(HorsePlan.near(close, f)).toBe(true)
+			t.expect(HorsePlan.near(away, f)).toBe(false)
+			away.targetId = 1
+			t.expect(HorsePlan.near(away, f)).toBe(true)
+		end)
+
+		t.it("rides with the partner the caller gives it, not the nearest foot", function()
+			local s = battle({
+				regiment(1, 1, 0, 0, 0),
+				regiment(3, 1, 400, 0, 0),
+				horse(5, 1, 20, -100, 0),
+				regiment(2, 2, 200, 700, math.pi),
+			}, {})
+			local p = AIPlanner.new(1, 1) :: any
+			p.slots = {}
+			p.partners = { [5] = 3 }
+			HorsePlan.plan(p, s)
+			local slot = p.slots[5]
+			t.expect(RegimentSim.distance(slot.x, slot.z, 400, 0))
+				.toBeLessThan(Visibility.footprint(get(s, 3)).halfWidth + 140)
+			-- Without one it takes the nearest of its foot.
+			local q = AIPlanner.new(1, 1) :: any
+			q.slots = {}
+			HorsePlan.plan(q, s)
+			t.expect(RegimentSim.distance(q.slots[5].x, q.slots[5].z, 0, 0)).toBeLessThan(200)
 		end)
 
 		t.it("waits beside its foot, out of the enemy's muskets, while there is no opening", function()
