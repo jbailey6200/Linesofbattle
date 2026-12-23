@@ -42,7 +42,7 @@ export type Reason =
 
 local FORMATIONS_BY_ROLE: { [string]: { string } } = {
 	Line = { "Line", "Column", "Square" },
-	Light = { "Line", "Column", "Square" },
+	Light = { "Loose", "Column" }, -- Jeremy Dec 23: skirmishers, no square (stakes instead)
 	Cavalry = { "Line", "Column", "Wedge" },
 	Artillery = {},
 }

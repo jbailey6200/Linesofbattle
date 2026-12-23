@@ -316,9 +316,13 @@ local function autoColumn(
 	if grid == nil or r.role == "Artillery" then
 		return nil
 	end
-	local lineFront = Formations.defaultFiles("Line", r.startingStrength) * Formations.FILE_SPACING * r.spacing
+	-- Light infantry opens back into Loose, not Line (Jeremy Dec 23).
+	local open = Formations.openFor(r.role)
+	local lineFront = Formations.defaultFiles(open, r.startingStrength)
+		* Formations.fileSpacing(open)
+		* (if open == "Loose" then 1 else r.spacing)
 	local need = lineFront + balance.paths.widthMargin
-	if r.formation == "Line" then
+	if r.formation == open then
 		-- The next lookAhead studs of the way, round its bends (it ends at the move's end: the map
 		-- edge beyond is not a gap).
 		if narrowAlong(grid, r, need, math.min(balance.paths.lookAhead, remaining), balance) then
@@ -329,16 +333,16 @@ local function autoColumn(
 		-- Marching, the whole column must be clear of the gap; arrived, only the line it opens into
 		-- (Dec 22: a column that squeezed past a building stayed a column at the end of its move,
 		-- because the building was still beside its long tail).
-		local lineRanks = math.ceil(r.startingStrength / Formations.defaultFiles("Line", r.startingStrength))
+		local lineRanks = math.ceil(r.startingStrength / Formations.defaultFiles(open, r.startingStrength))
 		local depth = if arrived
-			then lineRanks * Formations.RANK_SPACING * r.spacing
+			then lineRanks * Formations.rankStep(open, r.spacing)
 			else (r.startingStrength / r.files) * Formations.RANK_SPACING * r.spacing
 		if arrived then
 			-- Arrived, it opens into line even beside a building (Dec 23 Studio watch: a regiment that
 			-- halted in a gap stood in column for over a minute 70 studs from enemy foot, because a
 			-- standing regiment never looks again). A line brushing a wall reads better than that.
 			r.autoClear = 0
-			return setFormation(r, "Line", false)
+			return setFormation(r, open, false)
 		elseif
 			narrowAround(grid, r, heading, need, depth + 5, 0, balance)
 			or narrowAlong(grid, r, need, balance.paths.stretchAhead, balance)
@@ -354,7 +358,7 @@ local function autoColumn(
 			r.autoClear = (r.autoClear or 0) + (dt or 0)
 			if (r.autoClear :: number) >= balance.paths.autoColumnHold then
 				r.autoClear = 0
-				return setFormation(r, "Line", false)
+				return setFormation(r, open, false)
 			end
 		end
 	end
@@ -374,7 +378,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 			regiment.autoClear = (regiment.autoClear or 0) + dt
 			if (regiment.autoClear :: number) >= balance.paths.autoColumnStand then
 				regiment.autoClear = 0
-				return setFormation(regiment, "Line", false)
+				return setFormation(regiment, Formations.openFor(regiment.role), false)
 			end
 		end
 		return nil

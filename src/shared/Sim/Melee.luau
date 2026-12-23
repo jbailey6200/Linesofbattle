@@ -80,7 +80,7 @@ function Melee.engaged(a: Regiment, b: Regiment, balance: Balance): (number, num
 	local front, direct = 0, 0
 	for i = 1, a.startingStrength do
 		local p = layout[i]
-		if p and p.z < Formations.RANK_SPACING * a.spacing / 2 then
+		if p and p.z < Formations.rankStep(a.formation, a.spacing) / 2 then
 			front += 1
 			local w = positions[i]
 			-- A man engages if the line from him straight ahead meets B's box within reach.
@@ -137,6 +137,9 @@ function Melee.expected(a: Regiment, b: Regiment, now: number, balance: Balance,
 	end
 	if b.role == "Artillery" then
 		def *= m.overrun -- the battery is overrun (7B.15)
+	end
+	if b.formation == "Loose" then
+		def *= m.looseTaken or 1 -- skirmishers have no rank beside them
 	end
 	def *= Disorder.taken(b, now, balance)
 	local value = meleeValue(a, now, balance) * (if a.moraleState == "Shaken" then m.shaken else 1)

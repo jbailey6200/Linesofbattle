@@ -123,7 +123,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 			spots[i] = { x = wx, z = wz }
 		end
 	end
-	local rankStep = Formations.RANK_SPACING * r.spacing
+	local rankStep = Formations.rankStep(r.formation, r.spacing)
 	local horse = r.role == "Cavalry"
 	local gap = if horse then Men.HORSE_GAP else Men.MIN_GAP
 	local men = r.men

@@ -7,7 +7,7 @@
 ]]
 
 export type Role = "Line" | "Light" | "Cavalry" | "Artillery"
-export type SimFormation = "Line" | "Column" | "Square" | "Wedge"
+export type SimFormation = "Line" | "Column" | "Square" | "Wedge" | "Loose"
 export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle"
@@ -112,6 +112,7 @@ export type Regiment = {
 	autoClear: number?, -- auto-column: seconds the way has been clear (back to line after autoColumnHold)
 	layoutCache: any?, -- RegimentSim.layout's last answer and what it was for
 	settleUntil: number?, -- turned about on the spot: no volley until the men have faced round
+	skirmishNext: number?, -- Loose: where in its firing men the next aimed shots come from (Fire)
 	running: boolean, -- ordered to run (Stamina): full speed, and it tires
 	stamina: number, -- 0..100
 	lastUnderFireAt: number, -- for recovery (7.5)
@@ -266,7 +267,7 @@ export type Balance = {
 		autoColumnStand: number,
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
-	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number } },
+	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number, spread: number? } },
 	volley: {
 		nearRange: number,
 		nearHit: number,
@@ -277,6 +278,7 @@ export type Balance = {
 		rainReload: number,
 		firingRanks: { [string]: number },
 		reloadJitter: number,
+		skirmishGroup: number?, -- Loose: men who fire together, one after another round the regiment (Fire)
 		ball: {
 			errorDeg: number,
 			bodyRadius: number,
@@ -433,6 +435,8 @@ export type Balance = {
 		impactUnready: number,
 		impactMarching: number,
 		impactCap: number,
+		impactLoose: number?, -- a charge's impact on men in Loose ×
+		impactCapLoose: number?, -- ... up to this share of them
 	},
 	melee: {
 		interval: number,
@@ -449,6 +453,8 @@ export type Balance = {
 		wrapShare: number,
 		routedTaken: number,
 		overrun: number,
+		loose: number?, -- Loose men's blows and impact ×
+		looseTaken: number?, -- blows on Loose men ×
 		brawlAt: number,
 		brawlKill: number,
 		brawlBehind: number,

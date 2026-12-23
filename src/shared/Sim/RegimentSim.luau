@@ -35,7 +35,8 @@ export type Spec = {
 }
 
 function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
-	local formation = spec.formation or "Line"
+	-- Light infantry skirmishes in Loose with rifles unless told otherwise (Jeremy Dec 23).
+	local formation = spec.formation or Formations.openFor(spec.role)
 	local gunReload: { number } = {}
 	for i = 1, spec.guns or 0 do
 		gunReload[i] = 0
@@ -44,7 +45,7 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		id = spec.id,
 		side = spec.side,
 		role = spec.role or "Line",
-		weapon = spec.weapon or "musket",
+		weapon = spec.weapon or (if spec.role == "Light" then "rifle" else "musket"),
 		gunType = spec.gunType or "gun",
 		formation = formation,
 		files = Formations.defaultFiles(formation, spec.strength),
