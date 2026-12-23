@@ -92,6 +92,7 @@ export type Handles = {
 	hintText: string?,
 	map: { face: Frame, arrow: GuiObject, dots: { [number]: Frame } }?,
 	tip: Frame?,
+	tipAt: { plate: Plate, rect: Rect, words: string }?, -- the plate the parchment is over
 }
 
 local function isTouch(): boolean
@@ -151,6 +152,7 @@ local function hideTip(h: Handles)
 		h.tip:Destroy()
 		h.tip = nil
 	end
+	h.tipAt = nil
 end
 
 -- The parchment over a plate: what the order does (mouse only).
@@ -174,6 +176,7 @@ local function showTip(h: Handles, p: Plate, r: Rect)
 	body.TextWrapped = true
 	holder.Parent = h.root
 	h.tip = holder
+	h.tipAt = { plate = p, rect = r, words = it.label .. it.tip }
 end
 
 -- A mouse with its wheel, and an arrow the way it is rolled ("Up" or "Down" shows).
@@ -432,7 +435,8 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		fill.Parent = frame
 		local words =
 			text(frame, (Strings.Hud :: any).Stamina, { x = 0, y = 0, w = r.w, h = r.h }, math.max(r.h * 0.62, 9))
-		words.TextColor3 = Color3.fromHex("1E1A12")
+		-- Cream with a dark edge: it reads over the pale fill and the empty navy alike.
+		outline(words)
 		words.ZIndex = 4
 		table.insert(bars, { frame = frame, fill = fill, inner = inner })
 	end
@@ -551,6 +555,11 @@ local function rebuild(h: Handles)
 	for k, it in list do
 		h.plates[k].frame.Visible = h.platesShown
 		setPlate(h.plates[k], it, h.loaded)
+	end
+	-- The plate under the mouse changed its words (Charge turning "Too Tired"): the parchment follows.
+	local at = h.tipAt
+	if at and at.plate.item and at.words ~= (at.plate.item.label .. (at.plate.item.tip or "")) then
+		showTip(h, at.plate, at.rect)
 	end
 end
 

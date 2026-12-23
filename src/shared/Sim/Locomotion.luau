@@ -28,7 +28,9 @@ Locomotion.TURN_TIME = 0.35 -- seconds for a half turn on the spot
 Locomotion.SIDESTEP = 3 -- studs: a shorter move keeps the ordered facing
 Locomotion.ARRIVE = 0.05 -- studs: closer than this and slow, he is there
 Locomotion.STRIDE = 5 -- studs per full walk cycle (two steps)
-Locomotion.WALK_MAX = 9 -- studs/s: above this he jogs
+-- studs/s: above this he jogs. 10.5 (was 9, Dec 22): a regiment walking in column (7.8 x 1.3 = 10.1)
+-- still walks; the run (13 and up) jogs.
+Locomotion.WALK_MAX = 10.5
 Locomotion.IDLE_BELOW = 0.6 -- studs/s: below this he stands
 Locomotion.HORSE_TURN = 2.4 -- radians/s: the tightest a moving horse turns
 Locomotion.HORSE_SIDE = 45 -- studs/s²: at speed it turns wider (turn rate at most this / speed)
