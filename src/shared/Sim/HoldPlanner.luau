@@ -122,6 +122,7 @@ export type Brigade = {
 	retreatAt: number, -- when its last fighting retreat began
 	openSide: number, -- with a player: 1 his right, -1 his left (0: not chosen yet)
 	joined: number?, -- with a player: the regiment he charges that it charged with him
+	closedUntil: number, -- closed up (each in its place) until then, even with a gap
 }
 
 type Retreat = { done: number, stepping: boolean, stepAt: number, arrivedAt: number }
@@ -958,6 +959,32 @@ local function closeUp(p: Planner, state: BattleState, f: Field, b: Brigade, lis
 	end
 	if pivot.move ~= nil and not state.inMelee[pivot.id] then
 		halt(p, state, pivot)
+	end
+	-- The others are sent up themselves: one with a target in range would stand where it is
+	-- (AIPlanner holds a regiment that is firing near its slot).
+	local done = true
+	for _, r in list do
+		local slot = b.slots[r.id]
+		if r ~= pivot and slot then
+			local off = RegimentSim.distance(r.x, r.z, slot.x, slot.z)
+			local m = p.memory[r.id]
+			local sent = m and m.issuedSlot
+			done = done and off <= ai.readyWithin
+			if
+				off > state.balance.ai.atSlot
+				and r.charge == nil
+				and r.lockedSince == nil
+				and not state.inMelee[r.id]
+				and (sent == nil or RegimentSim.distance(sent.x, sent.z, slot.x, slot.z) > 1 or r.move == nil)
+				and (m == nil or state.time - (m.issuedAt or -math.huge) >= 3)
+			then
+				send(p, state, b, r, slot)
+			end
+		end
+	end
+	-- In its place, it counts as closed up for a while even if a house keeps them apart.
+	if done then
+		b.closedUntil = state.time + ai.dressSeconds
 	end
 	setPhase(b, state, if foe and foeD <= t.meetRadius then "fight" else "form")
 end
@@ -1955,6 +1982,7 @@ local function newBrigade(p: Planner, state: BattleState, id: number, kind: "foo
 		retreatAt = -math.huge,
 		openSide = 0,
 		joined = nil,
+		closedUntil = -math.huge,
 	}
 end
 
@@ -2270,7 +2298,7 @@ pairList = function(
 			end
 			local rt = b.retreat
 			local v: View = {
-				gap = HoldPlanner.widestGap(own[b.id]),
+				gap = if state.time < b.closedUntil then 0 else HoldPlanner.widestGap(own[b.id]),
 				band = b.band,
 				friendD = friendD,
 				retreating = rt ~= nil,
