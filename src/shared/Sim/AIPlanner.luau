@@ -244,14 +244,18 @@ local function act(
 	elseif action == "LeaveSquare" then
 		Battle.order(state, r.id, { kind = "Formation", formation = "Line" })
 		m.issuedSlot = nil
-	elseif action == "Charge" and r.role == "Cavalry" and not HorsePlan.still(state, r, targetId) then
+	elseif
+		action == "Charge"
+		and r.role == "Cavalry"
+		and not HorsePlan.still(state, r, targetId, HorsePlan.band(p :: any, r))
+	then
 		m.action = nil -- the opening closed while the order was on its way
 	elseif action == "Charge" then
 		issueCharge(state, r, targetId)
 	elseif action == "Withdraw" then
 		local x, z, facing = retreatPoint(state, r, enemies)
 		if r.role == "Cavalry" then
-			x, z, facing = HorsePlan.rideOut(state, r)
+			x, z, facing = HorsePlan.rideOut(state, r, HorsePlan.wardOf(p :: any, r))
 		end
 		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 	elseif action == "EngageTarget" and targetId ~= m.issuedTargetId then
@@ -278,7 +282,8 @@ local function think(
 	if inMelee then
 		m.meleeSince = m.meleeSince or state.time
 		if m.meleeHold == nil then
-			m.meleeHold = p.rng:range(ai.meleeHoldMin, ai.meleeHoldMax)
+			local hold = if r.role == "Cavalry" then HorsePlan.tune(balance).rideOutAfter else nil
+			m.meleeHold = p.rng:range(hold and hold[1] or ai.meleeHoldMin, hold and hold[2] or ai.meleeHoldMax)
 		end
 		for _, e in enemies do
 			local inBrawl = r.brawl ~= nil and e.brawl == r.brawl
@@ -300,6 +305,7 @@ local function think(
 		contactStrength = contact,
 		meleeHoldSeconds = m.meleeHold,
 		cavalryClearSince = m.cavalryClearSince,
+		band = HorsePlan.band(p :: any, r),
 		balance = balance,
 	}
 	local bestAction: AIPolicy.Action? = nil
@@ -319,7 +325,7 @@ local function think(
 				and target.id == m.targetId
 			then
 				-- Marched up into reach (or the charge missed): charge (or close in) again.
-				if r.role == "Cavalry" and not HorsePlan.still(state, r, target.id) then
+				if r.role == "Cavalry" and not HorsePlan.still(state, r, target.id, ctx.band) then
 					m.action = nil -- back to riding for a better place
 				else
 					issueCharge(state, r, target.id)
