@@ -446,7 +446,7 @@ return function(t: TestKit.Kit)
 			Battle.order(s, 1, { kind = "Follow", on = true })
 			run(s, 1)
 			-- He runs 80 studs to the rear.
-			run(s, 40, function()
+			run(s, 80, function() -- (8 s: the word of command, then about at 30°/s; Dec 23 weight)
 				Battle.setFollowPoint(s, 1, 0, -80)
 			end)
 			t.expect(r.followMarching).toBe(true)

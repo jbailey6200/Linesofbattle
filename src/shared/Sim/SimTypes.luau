@@ -13,7 +13,15 @@ export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle"
 
 -- slide: keep facing (Follow); marchForward: a long move, walked facing the way of travel
-export type MoveOrder = { x: number, z: number, facing: number?, slide: boolean?, marchForward: boolean? }
+export type MoveOrder = {
+	x: number,
+	z: number,
+	facing: number?,
+	slide: boolean?,
+	marchForward: boolean?,
+	wait: number?, -- seconds left before a standing regiment steps off (the word of command)
+	brisk: boolean?, -- a charge's turn-away or falter: full pace at once, no word of command
+}
 
 export type ChargeState = {
 	targetId: number,
@@ -100,6 +108,8 @@ export type Regiment = {
 	needsRepath: boolean, -- a wheel moved the front center off its path; re-plan when it steps off
 	autoColumn: boolean, -- in Column only for a narrow gap; returns to Line after (7.3)
 	marching: boolean,
+	pace: number?, -- studs/s it is moving at now: picks up and slows down over about a second (weight)
+	settleUntil: number?, -- turned about on the spot: no volley until the men have faced round
 	running: boolean, -- ordered to run (Stamina): full speed, and it tires
 	stamina: number, -- 0..100
 	lastUnderFireAt: number, -- for recovery (7.5)
@@ -229,10 +239,16 @@ export type Balance = {
 		wheelThresholdDeg: number,
 		wheelDegPerSec: number,
 		columnTurnDegPerSec: number,
+		horseTurnDegPerSec: number,
 		arriveDistance: number,
 		sidewaysMult: number,
 		backwardsMult: number,
 		shortMove: number,
+		accelSeconds: number,
+		brakeSeconds: number,
+		creep: number,
+		stepOffSeconds: number,
+		aboutFaceSeconds: number,
 		terrain: { wood: number, ford: number, roadColumn: number, uphill: number },
 	},
 	paths: {

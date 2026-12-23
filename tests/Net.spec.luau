@@ -68,7 +68,7 @@ return function(t: TestKit.Kit)
 				for i, r in snap.regiments do
 					local d = back.regiments[i]
 					assert(d.id == r.id, "id")
-					assert(near(d.x, r.x, 0.025) and near(d.z, r.z, 0.025), "position")
+					assert(near(d.x, r.x, 0.025 + 1e-6) and near(d.z, r.z, 0.025 + 1e-6), "position") -- (half a step, and float noise)
 					local df = math.abs(((d.facing - r.facing + math.pi) % (2 * math.pi)) - math.pi)
 					assert(df <= math.pi / 256 + 1e-9, "facing")
 					assert(d.formation == r.formation and d.moraleState == r.moraleState, "enums")

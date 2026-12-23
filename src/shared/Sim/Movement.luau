@@ -11,6 +11,10 @@
 	  its front (a bridge, a lane between woods), and back to Line once the whole column is through.
 	  Instant for now; the 6 s change of 7B.19 comes with formation timings.
 	Collisions are Collisions.luau.
+	Weight (Jeremy Dec 23: "Super fast, turn on a dime. Like the terminator"): a regiment has a pace
+	(regiment.pace) that picks up over movement.accelSeconds and slows over brakeSeconds, braking to
+	a stop on its spot rather than halting dead; a standing regiment waits for the word of command
+	(stepOffSeconds, a little different for each regiment, longer for poor drill) before it steps off.
 ]]
 
 local Formations = require("./Formations")
@@ -80,9 +84,41 @@ end
 local function turnRate(regiment: Regiment, balance: Balance): number
 	local deg = if regiment.formation == "Column"
 		then balance.movement.columnTurnDegPerSec
+		elseif regiment.role == "Cavalry" then balance.movement.horseTurnDegPerSec
 		else balance.movement.wheelDegPerSec
 	-- Discipline turns them faster (Config/StatTiers: lower Discipline multiplier, quicker drill).
 	return deg * math.pi / 180 / regiment.stats.discipline
+end
+
+--[[
+	The word-of-command delay for an order to (x, z): 0.6 .. 1.4 of stepOffSeconds, x Discipline. It
+	varies from order to order by where it is sent, never by the Rng or the regiment's id, so two
+	generals sending mirror-image orders get the same delays (Mirror.spec).
+]]
+function Movement.stepOffDelay(regiment: Regiment, x: number, z: number, balance: Balance): number
+	local a, b = math.floor(x / 7) % 1009, math.floor(math.abs(z) / 7) % 1009
+	local h = ((a * 7919 + b * 104729 + 13) % 101) / 100
+	return balance.movement.stepOffSeconds * (0.6 + 0.8 * h) * regiment.stats.discipline
+end
+
+--[[
+	Moves the regiment's pace toward `want` (studs/s): up over accelSeconds, down over brakeSeconds,
+	and never faster than lets it stop within `toStop` studs (nil: no stop ahead). Returns the pace.
+]]
+function Movement.pick(regiment: Regiment, want: number, toStop: number?, dt: number, balance: Balance): number
+	local mv = balance.movement
+	local pace = regiment.pace or 0
+	local brake = want / mv.brakeSeconds
+	if toStop then
+		want = math.min(want, math.max(math.sqrt(2 * math.max(brake, 1e-6) * toStop), mv.creep))
+	end
+	if pace < want then
+		pace = math.min(want, pace + want / mv.accelSeconds * dt)
+	else
+		pace = math.max(want, pace - math.max(brake, pace / mv.brakeSeconds) * dt)
+	end
+	regiment.pace = pace
+	return pace
 end
 
 -- Turns toward a heading by at most maxStep. Returns the angle still to turn (radians, >= 0).
@@ -117,6 +153,28 @@ local function unreachable(grid: Grid.Grid, sx: number, sz: number, tx: number, 
 	return si ~= nil and ti ~= nil
 end
 
+-- Studs to the end of the move along the path from here (nil while a long path still has bends
+-- ahead beyond the next waypoint: no braking yet).
+function Movement.toStop(regiment: Regiment, dist: number, finalLeg: boolean): number?
+	if finalLeg then
+		return dist
+	end
+	local path = regiment.path
+	if path == nil then
+		return nil
+	end
+	local total = dist
+	local i = regiment.pathIndex
+	while i < #path do
+		total += RegimentSim.distance(path[i].x, path[i].z, path[i + 1].x, path[i + 1].z)
+		i += 1
+		if total > 60 then
+			return nil
+		end
+	end
+	return total
+end
+
 local HORSE_BACKS = 30 -- studs a horse regiment will back
 
 function Movement.order(regiment: Regiment, x: number, z: number, facing: number?, grid: Grid.Grid?, balance: Balance?)
@@ -135,8 +193,28 @@ function Movement.order(regiment: Regiment, x: number, z: number, facing: number
 		)
 	-- A long move marches facing the way it goes; with no facing asked it turns back to the front
 	-- it had when it arrives (an AI move into a slot beside it mustn't end up facing sideways).
-	regiment.move =
-		{ x = x, z = z, facing = facing or (if far then regiment.facing else nil), marchForward = far or nil }
+	-- The word of command: a standing regiment takes a moment to step off. A fresh order to one
+	-- still waiting keeps what is left of its wait (the AI re-plans every second); one already on
+	-- the move goes on at once.
+	local wait: number? = nil
+	if balance ~= nil then
+		local old = regiment.move
+		if old ~= nil and old.wait ~= nil then
+			wait = old.wait
+		elseif old == nil and (regiment.pace or 0) < 0.5 and not regiment.withdrawing and regiment.brawl == nil then
+			-- (Getting out of a fight is no time for drill: no wait.)
+			wait = Movement.stepOffDelay(regiment, x, z, balance :: Balance)
+		end
+	end
+	regiment.move = {
+		x = x,
+		z = z,
+		facing = facing or (if far then regiment.facing else nil),
+		marchForward = far or nil,
+		wait = wait,
+		-- Charge (turning away, faltering) orders without a Balance: horse bolts, men break back.
+		brisk = balance == nil or nil,
+	}
 	regiment.pathIndex = 1
 	regiment.path = if grid and balance then Path.find(grid, regiment.x, regiment.z, x, z, balance) else nil
 	if grid and regiment.path == nil and unreachable(grid, regiment.x, regiment.z, x, z) then
@@ -145,6 +223,7 @@ function Movement.order(regiment: Regiment, x: number, z: number, facing: number
 end
 
 function Movement.halt(regiment: Regiment)
+	regiment.pace = 0
 	regiment.move = nil
 	regiment.path = nil
 	regiment.marching = false
@@ -221,7 +300,15 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	local move = regiment.move
 	regiment.marching = false
 	if not move then
+		regiment.pace = 0
 		return nil
+	end
+	if move.wait ~= nil then
+		local left = (move.wait :: number) - dt
+		move.wait = if left > 0 then left else nil
+		if left > 0 then
+			return nil
+		end
 	end
 	local rate = turnRate(regiment, balance) * dt
 	local path = regiment.path
@@ -263,6 +350,10 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 		if move.slide then
 			speed *= balance.follow.slide
 		end
+		speed = if move.brisk
+			then speed / (if regiment.running then 1 else balance.stamina.walk) -- at the run
+			else Movement.pick(regiment, speed, Movement.toStop(regiment, dist, finalLeg), dt, balance)
+		regiment.pace = speed
 		local stepLen = math.min(speed * dt, dist)
 		local fx, fz = RegimentSim.forward(heading)
 		regiment.x += fx * stepLen
@@ -280,6 +371,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 			-- A point nearer than the frontage can't be reached by wheeling (the front center would
 			-- orbit it): turn about the center instead.
 			local width = Formations.width(RegimentSim.layout(regiment), #regiment.alive)
+			regiment.pace = 0
 			if dist < width then
 				turnToward(regiment, heading, rate)
 				return event
@@ -300,6 +392,10 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 		end
 		turnToward(regiment, heading, rate)
 		local speed = Movement.speed(regiment, balance) * Movement.terrainMult(grid, regiment, heading, balance)
+		speed = if move.brisk
+			then speed / (if regiment.running then 1 else balance.stamina.walk) -- at the run
+			else Movement.pick(regiment, speed, Movement.toStop(regiment, dist, finalLeg), dt, balance)
+		regiment.pace = speed
 		local stepLen = math.min(speed * dt, dist)
 		local fx, fz = RegimentSim.forward(heading)
 		regiment.x += fx * stepLen
@@ -309,6 +405,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	end
 
 	regiment.x, regiment.z = move.x, move.z
+	regiment.pace = 0
 	local event: Event? = nil
 	if regiment.autoColumn then
 		event = autoColumn(regiment, regiment.facing, 0, grid, balance, true)

@@ -35,17 +35,22 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Locomotion (Jeremy Dec 21: men walk to their spots)", function()
-		t.it("never goes past the cap, and the cap is at most 1.5x the regiment's speed", function()
+		t.it("never goes past the cap, and the cap is at most 1.2x the regiment's speed (Dec 23)", function()
+			-- Weight: catching up no faster than 1.2x (was 1.5x), and a man closing up in a standing
+			-- line walks (about 5 studs/s, was 9): no sprinting into place.
 			local cap = Locomotion.cap(13)
-			t.expect(cap).toBeNear(19.5, 1e-6)
-			t.expect(Locomotion.cap(0)).toBeNear(Locomotion.MIN_SPEED * 1.5, 1e-6)
+			t.expect(cap).toBeNear(13 * 1.2, 1e-6)
+			t.expect(Locomotion.cap(0)).toBeNear(Locomotion.MIN_SPEED * 1.2, 1e-6)
+			t.expect(Locomotion.cap(0) <= 5.5).toBe(true)
+			t.expect(Locomotion.cap(0) >= 4.5).toBe(true)
 			local s = Locomotion.new(0, 0, 0)
 			local _, top = walk(s, 0, 100, 0, cap, 0, 30)
 			t.expect(top <= cap + 1e-6).toBe(true)
 			t.expect(top > cap * 0.95).toBe(true)
 		end)
 
-		t.it("speeds up over about a quarter second, not at once", function()
+		t.it("speeds up over ACCEL_TIME (0.7 s, Dec 23), not at once", function()
+			t.expect(Locomotion.ACCEL_TIME >= 0.6).toBe(true)
 			local s = Locomotion.new(0, 0, 0)
 			local cap = 10
 			local v = Locomotion.step(s, 0, 50, 0, 0.05, cap, 0)
@@ -83,7 +88,7 @@ return function(t: TestKit.Kit)
 		t.it("faces the way he walks, then turns to the ordered facing on arrival", function()
 			local s = Locomotion.new(0, 0, 0)
 			-- Walk 20 studs along +x; the order faces -z (pi).
-			for _ = 1, 30 do
+			for _ = 1, 110 do
 				Locomotion.step(s, 20, 0, math.pi, DT, 10, 0)
 			end
 			t.expect(s.yaw).toBeNear(math.pi / 2, 0.05) -- facing +x, the way he walks
@@ -94,7 +99,7 @@ return function(t: TestKit.Kit)
 			t.expect(math.abs(math.abs(s.yaw) - math.pi) < 1e-6).toBe(true)
 		end)
 
-		t.it("an about-face with no move is only a turn, done in about a third of a second", function()
+		t.it("an about-face with no move is only a turn, eased in and out over about TURN_TIME", function()
 			local s = Locomotion.new(5, 5, 0)
 			local time = 0
 			while math.abs(math.abs(s.yaw) - math.pi) > 1e-6 and time < 2 do
@@ -103,7 +108,46 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(s.x).toBe(5)
 			t.expect(s.z).toBe(5)
-			t.expect(time).toBeNear(Locomotion.TURN_TIME, 0.05)
+			t.expect(time).toBeNear(Locomotion.TURN_TIME, 0.12)
+			t.expect(time >= 0.75).toBe(true) -- not on a dime (Dec 23; was 0.35 s)
+		end)
+
+		t.it("eases into a turn: slow at first, quickest half way, slow at the end", function()
+			local s = Locomotion.new(0, 0, 0)
+			local rates = {}
+			local last = 0
+			for i = 1, 60 do
+				Locomotion.step(s, 0, 0, math.pi, DT, 10, 0)
+				rates[i] = math.abs(s.yaw - last) / DT
+				last = s.yaw
+			end
+			local peak = 0
+			for _, r in rates do
+				peak = math.max(peak, r)
+			end
+			t.expect(rates[2] < peak * 0.25).toBe(true)
+			t.expect(peak <= 2 * math.pi / Locomotion.TURN_TIME + 1e-6).toBe(true)
+		end)
+
+		t.it("turns about only once his start delay is up (an about-face ripples through the block)", function()
+			local s = Locomotion.new(0, 0, 0)
+			for _ = 1, 20 do -- 1/3 s inside a 0.5 s delay; his spot moved a little (the block's depth)
+				Locomotion.step(s, 0, -1, math.pi, DT, 10, 0.5)
+			end
+			t.expect(s.yaw).toBe(0)
+			for _ = 1, 90 do
+				Locomotion.step(s, 0, -1, math.pi, DT, 10, 0.5)
+			end
+			t.expect(math.abs(math.abs(s.yaw) - math.pi) < 1e-6).toBe(true)
+		end)
+
+		t.it("a standing man nudged a hair off his spot stays put (no fidgeting)", function()
+			local s = Locomotion.new(0, 0, 0)
+			s.x = 0.2 -- pushed by a neighbour
+			for _ = 1, 30 do
+				Locomotion.step(s, 0, 0, 0, DT, 10, 0)
+			end
+			t.expect(s.x).toBe(0.2)
 		end)
 
 		t.it("a sidestep under 3 studs keeps the ordered facing", function()

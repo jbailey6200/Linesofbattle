@@ -92,7 +92,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			orderKind = if r.move then ORDER_KIND_MOVE else 0,
 			flags = flagsOf(r, fired[r.id] == true, state.time, state.inMelee[r.id] == true),
 			reloadPhase = 255 * (1 - math.clamp(r.reload / reloadTotal, 0, 1)),
-			speed = if r.marching then Movement.speed(r, balance) else 0,
+			speed = if r.marching then (r.pace or Movement.speed(r, balance)) else 0,
 			targetId = r.targetId or 0,
 			files = RegimentSim.liveFiles(r :: any), -- the width it shows now (gaps closed)
 			spacing = (r :: any).spacing, -- open order (item 10)

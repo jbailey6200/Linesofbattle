@@ -95,9 +95,17 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 				r.x -= fx * depth
 				r.z -= fz * depth
 			end
+			-- The men face round on the spot (Locomotion): no volley until they have (Dec 23).
+			local turn = math.abs(RegimentSim.angleDiff(facing, r.facing))
+			if turn > math.rad(20) then
+				r.settleUntil = state.time + state.balance.movement.aboutFaceSeconds * turn / math.pi
+			end
 			r.facing = facing
-			if reversed and r.role == "Cavalry" then
-				Men.aboutFace(r) -- horses turn where they stand, not ride through each other
+			if reversed then
+				-- Everyone turns where he stands and takes the nearest spot in the new front, as the
+				-- clients draw it (Dec 23: the Sim's foot walked through the block to the mirrored
+				-- spot, 5 s and more; horses already did this).
+				Men.aboutFace(r)
 			end
 		end
 	end

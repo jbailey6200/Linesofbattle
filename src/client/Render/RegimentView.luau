@@ -399,7 +399,7 @@ function RegimentView.update(
 			local u = (follow - 2.6) / 2.4
 			-- After a loss each man closes up at his own moment, 0.5 to 2 s later; otherwise a
 			-- small stagger as the line steps off.
-			local delay = if now - view.closingAt < 0.3 then 0.5 + u * 1.5 else u * 0.3
+			local delay = if now - view.closingAt < 0.3 then 0.5 + u * 1.5 else u * 0.8 -- Dec 23: was 0.3
 			if fighter then
 				-- In a brawl the drawn brawl moves him (SoldierRenderer steps it); his speed from
 				-- how far he went.

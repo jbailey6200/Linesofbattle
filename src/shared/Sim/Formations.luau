@@ -89,6 +89,44 @@ end
 	aliveMask has one entry per slot (soldiers then the two bearers). positions[i] is slot i's
 	position, or nil when slot i is dead. Iterate it with a numeric for over 1..#aliveMask.
 ]]
+--[[
+	Each soldier's home in the full-strength block: its rank and file (0-based), as the cells are
+	dealt out with everyone alive (the colours in the middle of the front rank). Cached by shape.
+]]
+type Homes = { list: { { rank: number, file: number } }, colourFile: number }
+local homeCache: { [string]: Homes } = {}
+function Formations.homes(formation: string, files: number, strength: number, ranks: number?): Homes
+	local key = `{formation}:{files}:{strength}:{ranks or 0}`
+	local cached = homeCache[key]
+	if cached then
+		return cached
+	end
+	local cells = strength + Formations.BEARERS
+	local width = if ranks
+		then math.clamp(math.ceil(math.max(strength, 1) / math.max(ranks, 1)), 1, files)
+		else math.clamp(cells, 1, files)
+	width = math.min(math.max(width, Formations.BEARERS), cells)
+	local first = (width - Formations.BEARERS) // 2
+	local out: { { rank: number, file: number } } = {}
+	local totalRanks = math.ceil(cells / width)
+	local lastShift = (width - (cells - (totalRanks - 1) * width)) / 2 -- a short last rank is centred
+	local k, rank, col = 0, 0, 0
+	while k < strength do
+		local colour = rank == 0 and col >= first and col < first + Formations.BEARERS
+		if not colour then
+			k += 1
+			out[k] = { rank = rank, file = col + (if rank == totalRanks - 1 then lastShift else 0) }
+		end
+		col += 1
+		if col >= width then
+			col, rank = 0, rank + 1
+		end
+	end
+	local homes = { list = out, colourFile = first }
+	homeCache[key] = homes
+	return homes
+end
+
 function Formations.layout(
 	formation: FormationName,
 	files: number,
@@ -143,36 +181,118 @@ function Formations.layout(
 		then math.clamp(math.ceil(math.max(n, 1) / math.max(ranks, 1)), 1, files)
 		else math.clamp(cells, 1, files)
 	width = math.min(math.max(width, colours), cells) -- room for both colours in the front rank
-	local colourCol: { [number]: number } = {} -- column -> bearer slot
-	local first = (width - colours) // 2
-	for k, b in bearers do
-		local col = math.clamp(first + k - 1, 0, width - 1)
-		colourCol[col] = b
-	end
 	local totalRanks = math.ceil(cells / width)
 	local lastCount = cells - (totalRanks - 1) * width
-	local k = 0
+	-- The cells, rank by rank, left to right (colour cells kept apart).
+	local rankCells: { { number } } = {}
 	for rank = 0, totalRanks - 1 do
 		local inRank = if rank == totalRanks - 1 then lastCount else width
 		local shift = (width - inRank) / 2 -- centre a short last rank
+		local xs: { number } = {}
 		for col = 0, inRank - 1 do
 			-- Item 22: in a line, every second rank stands half a file over, so each rear man fires
 			-- through the gap between two front men (ranks alternate a quarter file each way, so
 			-- the block stays centred). Columns keep their files straight.
 			local stagger = if formation == "Line" then (if rank % 2 == 0 then -0.25 else 0.25) else 0
-			local x = (col + shift + stagger - (width - 1) / 2) * fileSpacing
-			local z = rank * rankSpacing
-			local colour = if rank == 0 then colourCol[col] else nil
-			if colour then
-				positions[colour] = Vec2.new(x, z)
+			table.insert(xs, (col + shift + stagger - (width - 1) / 2) * fileSpacing)
+		end
+		rankCells[rank + 1] = xs
+	end
+	--[[
+		Who takes which cell (Dec 23, "Idk why our battles are so messy"): every man keeps his place
+		in the full-strength block (his home rank and file) and the rank and file order among the
+		living. A gap in a rank is filled by the man behind it nearest to it, and the rest of that rank
+		only edges along. Before, cells were dealt out in slot order, so every death moved each man
+		after it one cell on and the man at the end of each rank across the whole line to the next.
+	]]
+	local homes = Formations.homes(formation, files, strength, ranks)
+	local home = homes.list
+	local pool: { number } = table.clone(living) -- in slot order = home rank, then file
+	for rank = 1, totalRanks do
+		local need = #rankCells[rank] - (if rank == 1 then colours else 0)
+		if need <= 0 and rank > 1 then
+			continue
+		end
+		-- The living from the frontmost home rank left, then as many from behind as it takes, each
+		-- the nearest to a gap (by home file).
+		local taken: { number } = {}
+		local rest: { number } = {}
+		local level = if #pool > 0 then home[pool[1]].rank else 0
+		for _, slot in pool do
+			if home[slot].rank == level and #taken < need then
+				table.insert(taken, slot)
 			else
-				k += 1
-				local slot = living[k]
-				if slot then
-					positions[slot] = Vec2.new(x, z)
+				table.insert(rest, slot)
+			end
+		end
+		-- A gap is a home file of this level (not the colours') with nobody taken: the nearest man
+		-- behind fills it.
+		local gaps: { number } = {}
+		if #taken < need then
+			local used: { [number]: boolean } = {}
+			for _, slot in taken do
+				used[home[slot].file] = true
+			end
+			for i = 1, strength do
+				local h = home[i]
+				if h.rank == level and not used[h.file] then
+					used[h.file] = true
+					table.insert(gaps, h.file)
 				end
 			end
 		end
+		while #taken < need and #rest > 0 do
+			-- The nearest pair of a gap and a man behind (the nearer rank first).
+			local best, bestGap, bestD = 1, 0, math.huge
+			for k, slot in rest do
+				local h = home[slot]
+				if #gaps == 0 then
+					local d = (h.rank - level) * 1000
+					if d < bestD then
+						best, bestD = k, d
+					end
+				end
+				for gi, gapFile in gaps do
+					local d = (h.rank - level) * 1000 + math.abs(h.file - gapFile)
+					if d < bestD then
+						best, bestGap, bestD = k, gi, d
+					end
+				end
+			end
+			if bestGap > 0 then
+				table.remove(gaps, bestGap)
+			end
+			table.insert(taken, table.remove(rest, best) :: number)
+		end
+		table.sort(taken, function(a: number, b: number): boolean
+			local ha, hb = home[a], home[b]
+			if ha.file ~= hb.file then
+				return ha.file < hb.file
+			end
+			return a < b
+		end)
+		local xs = rankCells[rank]
+		local z = (rank - 1) * rankSpacing
+		-- The colours stand in the front rank between the men of the left and the right of the
+		-- block (near its middle), so nobody walks through them when the line narrows.
+		local start = #xs + 1
+		if rank == 1 and colours > 0 then
+			local left = 0
+			for _, slot in taken do
+				if home[slot].file < homes.colourFile then
+					left += 1
+				end
+			end
+			start = math.clamp(left, 0, #xs - colours) + 1
+			for k, b in bearers do
+				positions[b] = Vec2.new(xs[start + k - 1], 0)
+			end
+		end
+		for k, slot in taken do
+			local cell = if k >= start then k + colours else k
+			positions[slot] = Vec2.new(xs[cell], z)
+		end
+		pool = rest
 	end
 
 	return positions

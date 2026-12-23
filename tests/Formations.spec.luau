@@ -195,6 +195,31 @@ return function(t: TestKit.Kit)
 				end
 			end)
 
+			t.it("a man falling moves the others a few files at most: nobody crosses the line (Dec 23)", function()
+				-- Before, the cells were dealt out in slot order: one death moved every man after him
+				-- a cell on, and the last man of each rank across the whole line to the next rank.
+				local rng = Rng.new(7)
+				local mask = Formations.fullMask(60)
+				local before = Formations.layout("Line", 30, mask)
+				for _ = 1, 20 do
+					local victim
+					repeat
+						victim = rng:int(1, 60)
+					until mask[victim]
+					mask[victim] = false
+					local after = Formations.layout("Line", 30, mask)
+					local most = 0
+					for i = 1, 62 do
+						if before[i] and after[i] then
+							most = math.max(most, math.abs(after[i].x - before[i].x))
+						end
+					end
+					t.expect(most <= 5 * F + 1e-6).toBe(true) -- a few files at most (the line is 30 wide)
+					t.expect(noOverlap(after, 62)).toBe(true)
+					before = after
+				end
+			end)
+
 			t.it("leaves only the bearers when every soldier is dead", function()
 				local mask = Formations.fullMask(80)
 				for i = 1, 80 do

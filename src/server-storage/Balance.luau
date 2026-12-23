@@ -23,7 +23,7 @@ local Balance = {
 	tickSeconds = 0.1,
 
 	-- Jeremy Dec 22: men walk unless told to run. movement.speeds are the RUN; the walk is this
-	-- share of it (line 7.8 studs/s). Per second: a run spends `run` (a full bar is 25 s, about 325
+	-- share of it (line 5.4 studs/s, about the quick step; Dec 23, was 7.8: a jog). Per second: a run spends `run` (a full bar is 25 s, about 325
 	-- studs for the line), a charge's run `charge`, hand to hand `fight`; standing gives back
 	-- `restGain` (empty to full in 25 s), walking `walkGain`. Empty, it walks, and it cannot run or
 	-- charge again under minRun. The AI runs to a place over aiRunBeyond studs off while it has
@@ -34,7 +34,7 @@ local Balance = {
 	-- one good charge in it, then walks back and rests about half a minute. The AI's horse picks a
 	-- fight only over aiChargeAbove, and once below it rests until aiRested.
 	stamina = {
-		walk = 0.6,
+		walk = 0.45, -- Dec 23: was 0.6
 		run = 4,
 		charge = 6,
 		fight = 2,
@@ -47,18 +47,30 @@ local Balance = {
 	},
 
 	movement = {
-		speeds = { Line = 13, Light = 16, Cavalry = 19, Artillery = 10 }, -- Jeremy Dec 21: feel first (was 8/10/12/6)
-		columnSpeedMult = 1.3,
+		-- The run. Dec 23 (weight): Line 12, Light 14 (were 13, 16); Jeremy Dec 21 had 8/10/12/6.
+		speeds = { Line = 12, Light = 14, Cavalry = 19, Artillery = 10 },
+		columnSpeedMult = 1.15, -- Dec 23: was 1.3 (a column only a little quicker than a line)
 		squareSpeedMult = 0.3,
 		wheelThresholdDeg = 30,
-		wheelDegPerSec = 50, -- was 15
-		columnTurnDegPerSec = 90,
+		wheelDegPerSec = 30, -- the block's turn and auto-face (Dec 23: was 50; 15 before that)
+		columnTurnDegPerSec = 45, -- Dec 23: was 90
+		horseTurnDegPerSec = 50, -- horse comes about quicker than a line of men (the old 50)
 		arriveDistance = 0.5,
 		-- Moving like people (Jeremy Dec 21): speed by direction against the facing, and how far a
 		-- move may be before the men turn and march forwards instead of stepping sideways or back.
 		sidewaysMult = 0.6,
 		backwardsMult = 0.45,
 		shortMove = 15,
+		-- Weight (Jeremy Dec 23: "Super fast, turn on a dime. Like the terminator"): a regiment
+		-- takes accelSeconds to reach its pace and brakeSeconds to stop (braking onto its spot, at
+		-- least `creep` studs/s), waits for the word of command (stepOffSeconds, 0.6..1.4 of it per
+		-- regiment, x Discipline) before stepping off, and an about-face on the spot holds its fire
+		-- aboutFaceSeconds while the men face round (less for a smaller turn).
+		accelSeconds = 1.2,
+		brakeSeconds = 1.0,
+		creep = 1.5,
+		stepOffSeconds = 0.8,
+		aboutFaceSeconds = 2.2,
 		terrain = { wood = 0.5, ford = 0.5, roadColumn = 1.25, uphill = 0.8 },
 	},
 

@@ -5,13 +5,17 @@
 
 	The Sim stays authoritative: it says where each man's spot is. This only decides how the drawn
 	man gets there:
-	- position and velocity, about 0.25 s to reach full speed and 0.25 s to brake;
-	- a speed cap near the regiment's own speed, at most CATCH_UP times it to catch up;
+	- position and velocity, about ACCEL_TIME to reach full speed and as long to brake;
+	- a speed cap near the regiment's own speed, at most CATCH_UP times it to catch up (never a
+	  sprint into place: a man closing up in a standing line walks, MIN_SPEED x CATCH_UP);
 	- he brakes so he arrives without creeping, and never overshoots his spot;
 	- a small start delay per man, so a line steps off as men, not as one block;
 	- while walking he faces the way he walks; once there he turns on the spot to the ordered
-	  facing in about 0.35 s. An about-face with no move is only the turn. A sidestep under
-	  SIDESTEP studs keeps the ordered facing.
+	  facing, easing into and out of the turn, a half turn in TURN_TIME (and not before his start
+	  delay is up, so an about-face ripples through the block). An about-face with no move is only
+	  the turn. A sidestep under SIDESTEP studs keeps the ordered facing.
+	Weight (Jeremy Dec 23: "These are supposed to mimic people"): Dec 21's 0.25 s pick-up, 0.35 s
+	half turn, 1.5x catch-up and 6 studs/s re-forming made them look like machines.
 	- gait (idle, walk or jog) and its playback rate come from his own speed, so feet don't skate.
 
 	Horsemen (state.mounted, Jeremy Dec 22: "dragging the horse lines"): a horse goes where it points.
@@ -21,11 +25,12 @@
 
 local Locomotion = {}
 
-Locomotion.ACCEL_TIME = 0.25 -- seconds from standing to full speed (and back)
-Locomotion.CATCH_UP = 1.5 -- the most a man goes above the regiment's speed to catch up
-Locomotion.MIN_SPEED = 6 -- studs/s a reforming man walks even when the regiment stands
-Locomotion.TURN_TIME = 0.35 -- seconds for a half turn on the spot
+Locomotion.ACCEL_TIME = 0.7 -- seconds from standing to full speed (and back); Dec 23, was 0.25
+Locomotion.CATCH_UP = 1.2 -- the most a man goes above the regiment's speed to catch up; was 1.5
+Locomotion.MIN_SPEED = 4.5 -- studs/s a reforming man walks (x CATCH_UP) when the regiment stands; was 6
+Locomotion.TURN_TIME = 0.9 -- seconds for a half turn on the spot, eased in and out; was 0.35
 Locomotion.SIDESTEP = 3 -- studs: a shorter move keeps the ordered facing
+Locomotion.DEAD_ZONE = 0.3 -- studs: a standing man nudged less than this off his spot stays put (no fidgeting)
 Locomotion.ARRIVE = 0.05 -- studs: closer than this and slow, he is there
 Locomotion.STRIDE = 5 -- studs per full walk cycle (two steps)
 -- studs/s: above this he jogs. 10.5 (was 9, Dec 22): a regiment walking in column (7.8 x 1.3 = 10.1)
@@ -57,6 +62,7 @@ export type State = {
 	stuck: number?, -- Steer: seconds far off his goal without getting closer
 	mounted: boolean?, -- a horseman: moves as a horse (Locomotion.ride)
 	held: boolean?, -- this trip's start delay has been taken (so a spot moving every step doesn't renew it)
+	yawV: number?, -- radians/s he is turning at (the turn eases in and out)
 }
 
 export type Gait = "idle" | "walk" | "jog"
@@ -185,7 +191,14 @@ function Locomotion.step(
 	local desiredX, desiredZ = 0, 0
 	if s.wait > 0 then
 		s.wait -= dt
-	elseif dist > 1e-6 then
+	elseif
+		dist > 1e-6
+		and not (
+			dist < Locomotion.DEAD_ZONE
+			and s.vx * s.vx + s.vz * s.vz < Locomotion.IDLE_BELOW * Locomotion.IDLE_BELOW
+			and not s.held
+		)
+	then
 		-- As fast as he may go, but no faster than lets him brake to a stop on his spot.
 		local want = math.min(cap, math.sqrt(2 * accel * dist))
 		desiredX, desiredZ = dx / dist * want, dz / dist * want
@@ -236,14 +249,35 @@ function Locomotion.step(
 	if s.walkFacing and speed > Locomotion.IDLE_BELOW then
 		wantYaw = math.atan2(s.vx, s.vz)
 	end
-	local diff = wrap(wantYaw - s.yaw)
-	local rate = math.pi / Locomotion.TURN_TIME
-	if math.abs(diff) <= rate * dt then
-		s.yaw = wantYaw
-	else
-		s.yaw = wrap(s.yaw + (if diff > 0 then 1 else -1) * rate * dt)
+	if s.wait > 0 and not s.walkFacing then
+		wantYaw = s.yaw -- the word of command first: he turns once his start delay is up
 	end
+	Locomotion.turn(s, wantYaw, dt)
 	return speed
+end
+
+--[[
+	Turns him toward `want` by dt, easing in and out: he speeds his turn up and slows it down at the
+	same angular rate, so a half turn from standing takes TURN_TIME.
+]]
+function Locomotion.turn(s: State, want: number, dt: number)
+	local diff = wrap(want - s.yaw)
+	local accel = 4 * math.pi / (Locomotion.TURN_TIME * Locomotion.TURN_TIME)
+	local top = 2 * math.pi / Locomotion.TURN_TIME
+	local v = s.yawV or 0
+	local wantV = math.sign(diff) * math.min(top, math.sqrt(2 * accel * math.abs(diff)))
+	local change = math.clamp(wantV - v, -accel * dt, accel * dt)
+	v += change
+	local step = v * dt
+	if
+		math.abs(diff) < 1e-4 or (step ~= 0 and math.abs(step) >= math.abs(diff) and math.sign(step) == math.sign(diff))
+	then
+		s.yaw = want
+		s.yawV = 0
+		return
+	end
+	s.yaw = wrap(s.yaw + step)
+	s.yawV = v
 end
 
 -- Gait from his own speed, and the playback rate that keeps his feet on the ground for an

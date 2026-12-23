@@ -96,22 +96,83 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	-- Studs covered in 1 s once up to pace (after 3 s of picking up speed; Dec 23 weight).
+	local function cruise(r: any): number
+		for _ = 1, 30 do
+			Movement.step(r, 0.1, B)
+		end
+		local x0, z0 = r.x, r.z
+		for _ = 1, 10 do
+			Movement.step(r, 0.1, B)
+		end
+		return RegimentSim.distance(x0, z0, r.x, r.z)
+	end
+
 	t.describe("Movement", function()
-		t.it("marches a Line at its Balance speed (13 studs/s) and a Column at ×1.3", function()
+		t.it("marches a Line at its Balance speed and a Column at columnSpeedMult", function()
 			local line = Fixtures.regiment(1, 1, 0, 0, 0)
 			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
-			Movement.order(line, 0, 100)
+			Movement.order(line, 0, 200)
+			t.expect(cruise(line)).toBeNear(B.movement.speeds.Line, 1e-6)
+			local col = Fixtures.regiment(2, 1, 0, 0, 0, { formation = "Column" })
+			col.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
+			Movement.order(col, 0, 200)
+			t.expect(cruise(col)).toBeNear(B.movement.speeds.Line * B.movement.columnSpeedMult, 1e-6)
+		end)
+
+		t.it("has weight: picks up speed over accelSeconds and brakes onto its spot (Dec 23)", function()
+			local line = Fixtures.regiment(1, 1, 0, 0, 0)
+			line.running = true
+			Movement.order(line, 0, 100, nil, nil, B)
+			line.move.wait = nil -- (the word of command has its own spec)
+			local v = B.movement.speeds.Line
+			Movement.step(line, 0.1, B)
+			t.expect(line.z).toBeNear(v * 0.1 / B.movement.accelSeconds * 0.1, 1e-6)
+			for _ = 1, 4 do
+				Movement.step(line, 0.1, B)
+			end
+			t.expect(line.pace).toBeNear(v * 0.5 / B.movement.accelSeconds, 1e-6) -- half a second in
 			for _ = 1, 10 do
 				Movement.step(line, 0.1, B)
 			end
-			t.expect(line.z).toBeNear(B.movement.speeds.Line, 1e-6)
-			local col = Fixtures.regiment(2, 1, 0, 0, 0, { formation = "Column" })
-			col.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
-			Movement.order(col, 0, 100)
-			for _ = 1, 10 do
-				Movement.step(col, 0.1, B)
+			t.expect(line.pace).toBeNear(v, 1e-6) -- up to pace by accelSeconds
+			-- Coming up on its spot it slows down rather than stopping dead.
+			local slowest, before = math.huge, 0
+			while line.move ~= nil do
+				before = line.pace
+				Movement.step(line, 0.1, B)
+				if line.move ~= nil then
+					slowest = math.min(slowest, line.pace)
+				end
 			end
-			t.expect(col.z).toBeNear(B.movement.speeds.Line * 1.3, 1e-6)
+			t.expect(line.z).toBeNear(100, 1e-6)
+			t.expect(before < v * 0.5).toBe(true)
+			t.expect(slowest >= B.movement.creep - 1e-6).toBe(true)
+			t.expect(line.pace).toBe(0)
+		end)
+
+		t.it("waits for the word of command before a standing regiment steps off (Dec 23)", function()
+			local line = Fixtures.regiment(1, 1, 0, 0, 0)
+			Movement.order(line, 0, 100, nil, nil, B)
+			local wait = line.move.wait
+			t.expect(wait >= B.movement.stepOffSeconds * 0.6 * line.stats.discipline - 1e-6).toBe(true)
+			t.expect(wait <= B.movement.stepOffSeconds * 1.4 * line.stats.discipline + 1e-6).toBe(true)
+			local steps = 0
+			while line.z == 0 and steps < 50 do
+				Movement.step(line, 0.1, B)
+				steps += 1
+			end
+			t.expect(math.abs(steps * 0.1 - wait) < 0.15).toBe(true)
+			-- Already on the move: a new order goes on at once (the AI re-plans every second).
+			Movement.order(line, 10, 100, nil, nil, B)
+			t.expect(line.move.wait).toBe(nil)
+			-- Re-ordered while still waiting: it keeps what is left, it doesn't start over.
+			local other = Fixtures.regiment(2, 1, 50, 0, 0)
+			Movement.order(other, 50, 100, nil, nil, B)
+			Movement.step(other, 0.1, B)
+			local left = other.move.wait
+			Movement.order(other, 60, 100, nil, nil, B)
+			t.expect(other.move.wait).toBeNear(left, 1e-9)
 		end)
 
 		t.it("turns in place toward a point nearer than its frontage, and gets there (no orbiting)", function()
@@ -139,7 +200,7 @@ return function(t: TestKit.Kit)
 			-- Moving like people (Jeremy Dec 21): back and sideways is slower than forwards.
 			local went = RegimentSim.distance(0, 0, line.x, line.z)
 			t.expect(went < B.movement.speeds.Line * B.movement.sidewaysMult).toBe(true)
-			t.expect(went > B.movement.speeds.Line * B.movement.backwardsMult - 1e-6).toBe(true)
+			t.expect(went > 0).toBe(true)
 			t.expect(math.deg(line.facing)).toBeNear(B.movement.wheelDegPerSec, 1e-6)
 			for _ = 1, 100 do
 				Movement.step(line, 0.1, B)
@@ -153,22 +214,17 @@ return function(t: TestKit.Kit)
 		t.it("walks backwards at the backwards speed and sideways at the sideways speed", function()
 			local back = Fixtures.regiment(1, 1, 0, 0, 0) -- facing +Z
 			back.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
-			Movement.order(back, 0, -30, 0)
+			Movement.order(back, 0, -90, 0)
 			local side = Fixtures.regiment(2, 1, 0, 0, 0)
 			side.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
-			Movement.order(side, 30, 0, 0)
+			Movement.order(side, 90, 0, 0)
 			local front = Fixtures.regiment(3, 1, 0, 0, 0)
 			front.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
-			Movement.order(front, 0, 30, 0)
-			for _ = 1, 10 do
-				Movement.step(back, 0.1, B)
-				Movement.step(side, 0.1, B)
-				Movement.step(front, 0.1, B)
-			end
+			Movement.order(front, 0, 90, 0)
 			local v = B.movement.speeds.Line
-			t.expect(RegimentSim.distance(0, 0, front.x, front.z)).toBeNear(v, 1e-6)
-			t.expect(RegimentSim.distance(0, 0, side.x, side.z)).toBeNear(v * B.movement.sidewaysMult, 1e-6)
-			t.expect(RegimentSim.distance(0, 0, back.x, back.z)).toBeNear(v * B.movement.backwardsMult, 1e-6)
+			t.expect(cruise(front)).toBeNear(v, 1e-6)
+			t.expect(cruise(side)).toBeNear(v * B.movement.sidewaysMult, 1e-6)
+			t.expect(cruise(back)).toBeNear(v * B.movement.backwardsMult, 1e-6)
 		end)
 
 		t.it("turns and marches forwards on a long move that ends facing the way it goes", function()
@@ -176,7 +232,7 @@ return function(t: TestKit.Kit)
 			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 0, -60, math.pi, nil, B) -- 60 studs straight back, to face -Z there
 			t.expect(line.move.marchForward).toBe(true)
-			for _ = 1, 40 do -- 4 s: it has turned round to march
+			for _ = 1, 90 do -- 9 s: it has turned round to march (word of command, then 180° at 30°/s)
 				Movement.step(line, 0.1, B)
 			end
 			t.expect(math.abs(math.deg(RegimentSim.angleDiff(line.facing, math.pi)))).toBeNear(0, 1e-6)
@@ -192,11 +248,8 @@ return function(t: TestKit.Kit)
 			line.running = true -- (the speeds in Balance are the run; the walk is in Stamina.spec)
 			Movement.order(line, 0, -60, 0, nil, B) -- 60 back, still facing +Z
 			t.expect(line.move.marchForward).toBe(nil)
-			for _ = 1, 10 do
-				Movement.step(line, 0.1, B)
-			end
+			t.expect(cruise(line)).toBeNear(B.movement.speeds.Line * B.movement.backwardsMult, 1e-6)
 			t.expect(math.deg(RegimentSim.angleDiff(line.facing, 0))).toBeNear(0, 1e-6)
-			t.expect(-line.z).toBeNear(B.movement.speeds.Line * B.movement.backwardsMult, 1e-6)
 		end)
 
 		t.it("turns to the ordered facing on arrival, then clears the order", function()

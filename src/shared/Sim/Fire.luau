@@ -200,7 +200,13 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 				if target then
 					table.insert(landing, volley(state, r, target, true, hooks))
 				end
-			elseif target and r.reload <= 0 and not r.holdFire and not r.marching then
+			elseif
+				target
+				and r.reload <= 0
+				and not r.holdFire
+				and not r.marching
+				and state.time >= (r.settleUntil or -math.huge) -- still facing round (Dec 23)
+			then
 				-- Range by man: enemy men within effective range of its men (Targeting.reach).
 				if Targeting.reach(r, target) <= weapon.effectiveRange or r.fireNow then
 					table.insert(landing, volley(state, r, target, false, hooks))

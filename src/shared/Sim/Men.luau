@@ -27,7 +27,13 @@ local Men = {}
 
 Men.MIN_GAP = 1.1 -- studs: men closer than this are pushed apart (a man is about 2 wide, 1 deep)
 Men.HORSE_GAP = 3.4 -- studs: horses keep this far apart (0.88 scale: about 2 wide, 8 long)
-Men.MAX_DELAY = 0.4 -- seconds: the longest start delay a man takes on a new order
+-- Start delay on a new order (Dec 23, was up to 0.4 s at random): RANK_DELAY a rank, front rank
+-- first, so the step-off ripples back through the block, plus up to MAX_DELAY of his own.
+Men.MAX_DELAY = 0.35
+Men.RANK_DELAY = 0.2
+Men.ABOUT_WORD = 0.4 -- seconds: an about-face, from the word to the first man turning
+Men.ABOUT_SPREAD = 0.8 -- seconds: and to the last
+Men.RANKS_DELAYED = 3 -- ranks further back wait no longer than the third
 Men.SNAP = 25
 Men.PASSES = 2 -- relaxation passes of the keep-room push
 Men.enabled = true -- tools/mentime turns it off to time the Sim without the men -- studs: a man further than this from his spot (a teleport, a respawn) jumps to it
@@ -44,7 +50,7 @@ end
 
 -- The regiment's speed now (studs/s), for the men's cap.
 local function pace(r: Regiment, speed: number): number
-	return if r.marching then speed else 0
+	return if r.marching then (r.pace or speed) else 0
 end
 
 --[[
@@ -87,6 +93,12 @@ function Men.aboutFace(r: Regiment)
 	end
 	for slot, s in placed do
 		men[slot] = s
+		-- The word of command, then each man faces about at his own moment (Dec 23): the block has
+		-- turned in about 1.5 to 2 s, a ripple rather than all at once.
+		if not s.mounted then
+			s.wait = Men.ABOUT_WORD + Men.hash01(r.id, slot, 1) * Men.ABOUT_SPREAD
+			s.held = true
+		end
 	end
 end
 
@@ -98,7 +110,16 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 	if r.brawl ~= nil and r.men ~= nil then
 		return -- in a brawl every man is his own fighter (Brawl moves him); nobody refills anything
 	end
-	local spots = RegimentSim.worldPositions(r)
+	local layout = RegimentSim.layout(r)
+	local spots: { [number]: Vec2 } = {}
+	for i = 1, #r.alive do
+		local q = layout[i]
+		if q then
+			local wx, wz = RegimentSim.toWorld(r, q.x, q.z)
+			spots[i] = { x = wx, z = wz }
+		end
+	end
+	local rankStep = Formations.RANK_SPACING * r.spacing
 	local horse = r.role == "Cavalry"
 	local gap = if horse then Men.HORSE_GAP else Men.MIN_GAP
 	local men = r.men
@@ -121,7 +142,8 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
 			men[slot] = Locomotion.new(x, z, r.facing, horse)
 		else
-			local delay = Men.hash01(r.id, slot, 0) * Men.MAX_DELAY
+			local rank = math.min(math.floor(math.max(layout[slot].z, 0) / rankStep + 0.5), Men.RANKS_DELAYED - 1)
+			local delay = rank * Men.RANK_DELAY + Men.hash01(r.id, slot, 0) * Men.MAX_DELAY
 			if world then
 				Steer.step(world, s, p.x, p.z, r.facing, dt, cap, delay)
 			else

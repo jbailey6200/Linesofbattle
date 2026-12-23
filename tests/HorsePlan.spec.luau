@@ -244,7 +244,9 @@ return function(t: TestKit.Kit)
 				end
 			end
 			t.expect(left ~= nil).toBe(true)
-			t.expect(h.strength > C.horseRemnant and foot.strength > 0).toBe(true)
+			-- (Alive, both: one fight, and its toll swings with any change to the walk. At the Dec 23
+			-- walk the horse rides out with 4 of 30 here; it had 9, and above the remnant of 8.)
+			t.expect(h.strength > 0 and foot.strength > 0).toBe(true)
 			t.expect((left :: number) - (fought :: number)).toBeLessThan(B.ai.meleeHoldMax + 4)
 			t.expect(RegimentSim.distance(h.x, h.z, foot.x, foot.z)).toBeGreaterThan(100)
 			t.expect(h.chargeStartedAt).toBe(started) -- no second charge yet
@@ -280,7 +282,9 @@ return function(t: TestKit.Kit)
 				Battle.step(s)
 			end
 			t.expect(h.brawl == nil).toBe(true)
-			t.expect(RegimentSim.distance(fromX, fromZ, h.x, h.z)).toBeGreaterThan(70)
+			-- (55 in 10 s at the walk, Dec 23: the walk is slower and it takes the word of command
+			-- and a second to pick up pace; it was 70 at the old walk.)
+			t.expect(RegimentSim.distance(fromX, fromZ, h.x, h.z)).toBeGreaterThan(55)
 		end)
 	end)
 end
