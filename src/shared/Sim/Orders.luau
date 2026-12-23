@@ -204,7 +204,8 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			table.clear(r.waypoints)
 			startMove(state, r, order.x, order.z, order.facing)
 		end
-		if r.withdrawing and r.move then
+		if r.withdrawing and r.move and r.role ~= "Cavalry" then
+			-- (Horse turns and rides off: it can't back away, and at that pace it never got clear.)
 			-- Fall back facing the enemy (no wheeling about through it); it turns at the end.
 			r.move.slide = true
 		end

@@ -28,6 +28,11 @@ local Balance = {
 	-- `restGain` (empty to full in 25 s), walking `walkGain`. Empty, it walks, and it cannot run or
 	-- charge again under minRun. The AI runs to a place over aiRunBeyond studs off while it has
 	-- aiRunAbove left (so it arrives with wind to fight).
+	--
+	-- Horse has its own costs (Dec 22): a full-length charge takes about a third of the bar and 8 s
+	-- of hand to hand a quarter, and it comes back slower than the foot's, so a horse regiment has
+	-- one good charge in it, then walks back and rests about half a minute. The AI's horse picks a
+	-- fight only over aiChargeAbove, and once below it rests until aiRested.
 	stamina = {
 		walk = 0.6,
 		run = 4,
@@ -38,6 +43,7 @@ local Balance = {
 		minRun = 25,
 		aiRunBeyond = 220,
 		aiRunAbove = 60,
+		horse = { charge = 10, fight = 3, restGain = 2, walkGain = 1, aiChargeAbove = 65, aiRested = 95 },
 	},
 
 	movement = {
@@ -251,6 +257,24 @@ local Balance = {
 		aiCloseIn = 0, -- the AI marches up to this far beyond reach to charge (80 until Dec 22)
 		aiFlankWithin = 50, -- ... or a flank or rear within this many studs (any distance until Dec 22)
 		cavalryMinRunup = 30,
+		-- How the AI uses its horse (HorsePlan, Dec 22). Studs unless it says otherwise.
+		horseBeside = 60, -- it waits this far off the end of the foot it covers
+		horseClear = 190, -- ... and no nearer to enemy foot than this (they fire at 150, and form square for horse at 140 from the end of their line)
+		horseSees = 260, -- it rides out at an opening this near
+		horseStrikes = 80, -- ... to this far from its prey, and charges
+		horseSafe = 120, -- ... if no other enemy foot is this near that spot
+		horseGuards = 90, -- enemy horse this near our foot's flank or rear is met
+		horsePost = 80, -- ... or this near where the horse is posted
+		horseOdds = 0.6, -- it takes on horse only with this share of its men or more
+		horseWorn = 0.5, -- foot down to this share of the horse's men is charged head-on
+		horseBled = 0.7, -- a flank or rear is ridden for once the muskets have it down to this share
+		horseBetween = 120, -- seconds from one charge of its own choosing to the next
+		horseShifts = 80, -- it keeps its waiting place until a better one is this far off
+		horsePatience = 25, -- seconds it goes after one prey
+		horseLeaves = 40, -- seconds it leaves alone one that formed square or got away
+		horseRidesOut = 130, -- out of a fight, before it goes back to its place
+		horseFinishes = 0.35, -- it stays to finish an enemy under this share of its own men
+		horseRemnant = 8, -- men: this few fight it out
 		reactionAim = 1.2, -- the target's point-blank reaction volley
 		shockMorale = 10, -- Steady charger arriving on a Shaken target
 		falterShort = 20,

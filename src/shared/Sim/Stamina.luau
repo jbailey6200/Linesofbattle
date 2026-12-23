@@ -4,7 +4,8 @@
 	A regiment marches at the walk. Ordered to run (the Pace order) it moves at its full speed and
 	spends stamina; it gets it back standing still, and more slowly at the walk. Out of stamina it
 	drops to the walk by itself, and cannot run or charge again until it has minRun back. A charge's
-	run and hand to hand spend it too. The Stamina stat (Config/StatTiers) scales what is spent.
+	run and hand to hand spend it too, and horse pays more for both and rests slower (stamina.horse),
+	so a charge is something it has to save up for. The Stamina stat (Config/StatTiers) scales what is spent.
 	Pure: no engine calls.
 ]]
 
@@ -40,12 +41,13 @@ function Stamina.step(state: BattleState, r: Regiment, dt: number)
 		r.stamina, r.running = Stamina.FULL, false
 		return
 	end
+	local own = if r.role == "Cavalry" then s.horse else s
 	local spend = 0
 	local charge = r.charge
 	if r.brawl ~= nil or state.inMelee[r.id] then
-		spend = s.fight
+		spend = own.fight
 	elseif charge ~= nil then
-		spend = if charge.runFrom ~= nil then s.charge else 0
+		spend = if charge.runFrom ~= nil then own.charge else 0
 	elseif r.marching and r.moraleState == "Broken" then
 		spend = 0
 	elseif r.marching and r.running then
@@ -57,7 +59,7 @@ function Stamina.step(state: BattleState, r: Regiment, dt: number)
 			r.running = false -- blown: back to the walk
 		end
 	else
-		local gain = if r.marching or charge ~= nil then s.walkGain else s.restGain
+		local gain = if r.marching or charge ~= nil then own.walkGain else own.restGain
 		r.stamina = math.min(Stamina.FULL, r.stamina + gain * dt)
 	end
 end

@@ -9,9 +9,9 @@
 
 local Arcs = require("./Arcs")
 local Charge = require("./Charge")
+local HorsePlan = require("./HorsePlan")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
-local Stakes = require("./Stakes")
 
 type Regiment = SimTypes.Regiment
 type Balance = SimTypes.Balance
@@ -44,6 +44,7 @@ export type Context = {
 	now: number,
 	slot: Slot?,
 	enemies: { Regiment }, -- alive, not Spent, in id order
+	friends: { Regiment }?, -- its own side, alive, not Spent, in id order (for the horse)
 	inMelee: boolean,
 	meleeSeconds: number?, -- how long it has been in this fight
 	contactStrength: number?, -- men of the enemies in contact with it
@@ -122,6 +123,17 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 	if action == "Withdraw" then
 		if ai.withdrawOnLosses and strengthShare < ai.withdrawStrength and not ctx.inMelee then
 			return 1, nil
+		end
+		-- Horse rides out of a fight after its own 6-10 s, winning or losing, to re-form and come
+		-- again: it hits and goes, it doesn't stand and hack until one side is gone. It stays to
+		-- finish an enemy it has all but beaten, and to the end when only a handful are left.
+		-- (Not a withdrawal for its losses: those stay off, withdrawOnLosses.)
+		-- Only touching an enemy, with no charge made: it gets clear at once.
+		local stay = if r.brawl == nil then 0 else ctx.meleeHoldSeconds or 8
+		if r.role == "Cavalry" and ctx.inMelee and (ctx.meleeSeconds or 0) >= stay then
+			local c = ctx.balance.charge
+			local enemy = ctx.contactStrength or 0
+			return if r.strength > c.horseRemnant and enemy > c.horseFinishes * r.strength then 1.2 else 0, nil
 		end
 		-- In hand to hand (Dec 22): it stays in the fight unless clearly losing (under half the
 		-- enemy's men in the fight), and then only after its own 6-10 s.
@@ -207,33 +219,13 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 			end
 			return bestScore, best
 		end
+		-- Horse charges openings, and enemy horse only to keep it off our foot (HorsePlan).
 		local best: Regiment? = nil
 		local bestScore = 0
 		for _, e in ctx.enemies do
 			local d = Charge.gap(r, e)
-			if
-				e.formation ~= "Square"
-				and Stakes.between(e, r.x, r.z) == nil
-				and d >= ctx.balance.charge.cavalryMinRunup
-				and d <= ctx.balance.charge.cavalryRange
-			then
-				local band = Arcs.band(e, r.x, r.z, ctx.balance)
-				local shaken = e.moraleState == "Shaken" or e.moraleState == "Broken"
-				local s: number
-				if e.role == "Artillery" then
-					s = 0.9 -- guns can't stand a charge from any side
-				elseif e.role == "Cavalry" then
-					s = 0.85 -- horse meets horse
-				elseif e.brawl ~= nil then
-					s = 0.95 -- pinned by our own foot
-				elseif band ~= "Front" then
-					s = if shaken then 1 else 0.95
-				elseif shaken then
-					s = 0 -- never into a shaken line's volleys head-on
-				else
-					-- A line's front only while it can't answer: on the march.
-					s = if e.marching then 0.8 else 0
-				end
+			if d >= c.cavalryMinRunup and d <= c.cavalryRange then
+				local s = HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot, ctx.now, ctx.balance)
 				if s > bestScore then
 					best, bestScore = e, s
 				end

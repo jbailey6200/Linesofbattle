@@ -3,10 +3,9 @@
 	AIPlanner (bible 7.8): the AI general for one side. It plays by the same rules as players: it
 	only queues orders (Battle.order), sees what clients see, and has a reaction delay.
 	- Side planner (every 5 s): a line of foot regiments facing the enemy at about 0.8 × effective
-	  musket range from the enemy's center, 15 studs apart; cavalry in reserve off the right flank,
-	  guns off the left flank (behind the center needs high ground: M2 maps); the
-	  horse rides for the flank of the enemy guns, or else of the enemy foot. (Sectors,
-	  objectives and high ground come with M2 maps.)
+	  musket range from the enemy's center, 15 studs apart; guns off the left flank (behind the
+	  center needs high ground: M2 maps); the horse by HorsePlan, out of musket range beside the
+	  foot until there is an opening. (Sectors, objectives and high ground come with M2 maps.)
 	- Regiment utility (every 1 s, staggered): AIPolicy scores × Balance.ai weights; it switches
 	  only when a new action beats the current one by 0.15, at most once per 3 s, and acts after a
 	  0.5 to 1.5 s reaction delay. Positioning runs alongside: a regiment that isn't charging,
@@ -19,11 +18,11 @@ local Battle = require("./Battle")
 local Charge = require("./Charge")
 local Formations = require("./Formations")
 local HoldPlanner = require("./HoldPlanner")
+local HorsePlan = require("./HorsePlan")
 local Melee = require("./Melee")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
-local Visibility = require("./Visibility")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -98,6 +97,7 @@ end
 function AIPlanner.plan(p: Planner, state: BattleState)
 	if state.hold then
 		HoldPlanner.plan(p :: any, state) -- Take and Hold: slots at the nodes
+		HorsePlan.plan(p :: any, state)
 		return
 	end
 	local own: { Regiment }, enemies: { Regiment } = {}, {}
@@ -175,53 +175,6 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 			lat += w + ai.lineGap
 		end
 	end
-	-- The horse rides for a flank: an enemy battery's if there is one (guns can't turn fast, and a
-	-- charge into a battery hits ×1.5), else that of an enemy foot regiment our own foot has come up
-	-- to (one in hand to hand first, then the weakest); never a square's. From there a flank charge
-	-- is never braced. With no prey it waits in reserve off the right of the line.
-	local prey: Regiment? = nil
-	for _, e in enemies do
-		if e.role == "Artillery" and e.moraleState ~= "Broken" then
-			prey = e
-			break
-		end
-	end
-	if prey == nil then
-		local bestValue = -math.huge
-		for _, e in enemies do
-			if (e.role ~= "Line" and e.role ~= "Light") or e.formation == "Square" or e.formingTo == "Square" then
-				continue
-			end
-			local met = #foot == 0 or e.moraleState == "Shaken"
-			local ecx, ecz = RegimentSim.center(e)
-			for _, o in foot do
-				local cx, cz = RegimentSim.center(o)
-				met = met or RegimentSim.distance(cx, cz, ecx, ecz) <= standoff + ai.horseWaits
-			end
-			if met then
-				local value = (if e.brawl ~= nil then 1 else 0) - e.strength / math.max(e.startingStrength, 1)
-				if value > bestValue then
-					prey, bestValue = e, value
-				end
-			end
-		end
-	end
-	for k, r in horse do
-		local target = prey
-		if target then
-			local gx, gz = RegimentSim.center(target)
-			local grx, grz = RegimentSim.right(target.facing)
-			local box = Visibility.footprint(target)
-			-- The flank on the side nearer to this horse, clear of the target's front.
-			local side = if (r.x - gx) * grx + (r.z - gz) * grz >= 0 then 1 else -1
-			local d = box.halfWidth + ai.gunFlankDistance + (k - 1) * ai.cavalryOut
-			local sx, sz = gx + grx * side * d, gz + grz * side * d
-			p.slots[r.id] = { x = sx, z = sz, facing = RegimentSim.headingTo(sx, sz, gx, gz) }
-		else
-			local l = total / 2 + ai.cavalryOut + (k - 1) * ai.cavalryOut
-			p.slots[r.id] = { x = px + rx * l - fx * ai.reserveBack, z = pz + rz * l - fz * ai.reserveBack, facing = f }
-		end
-	end
 	-- Guns: on flat ground a battery behind its own line can't fire through it (7B.3), so it stands
 	-- off the line's left flank, a little back (the horse takes the right). High ground behind the
 	-- center comes with the M2 maps' crest cells.
@@ -230,6 +183,7 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 		local l = -(total / 2 + ai.gunsOut + battery / 2 + (k - 1) * (battery + ai.gunSpread))
 		p.slots[r.id] = { x = px + rx * l - fx * ai.gunsBack, z = pz + rz * l - fz * ai.gunsBack, facing = f }
 	end
+	HorsePlan.plan(p :: any, state) -- the horse waits by the foot for an opening
 end
 
 local function note(p: Planner, state: BattleState, text: string)
@@ -287,10 +241,15 @@ local function act(
 	elseif action == "LeaveSquare" then
 		Battle.order(state, r.id, { kind = "Formation", formation = "Line" })
 		m.issuedSlot = nil
+	elseif action == "Charge" and r.role == "Cavalry" and not HorsePlan.still(state, r, targetId) then
+		m.action = nil -- the opening closed while the order was on its way
 	elseif action == "Charge" then
 		issueCharge(state, r, targetId)
 	elseif action == "Withdraw" then
 		local x, z, facing = retreatPoint(state, r, enemies)
+		if r.role == "Cavalry" then
+			x, z, facing = HorsePlan.rideOut(state, r)
+		end
 		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 	elseif action == "EngageTarget" and targetId ~= m.issuedTargetId then
 		m.issuedTargetId = targetId
@@ -298,7 +257,14 @@ local function act(
 	end
 end
 
-local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, enemies: { Regiment })
+local function think(
+	p: Planner,
+	state: BattleState,
+	r: Regiment,
+	m: Memory,
+	enemies: { Regiment },
+	friends: { Regiment }
+)
 	local balance = state.balance
 	local ai = balance.ai
 	for _, e in enemies do
@@ -331,6 +297,7 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 		now = state.time,
 		slot = p.slots[r.id],
 		enemies = enemies,
+		friends = friends,
 		inMelee = inMelee,
 		meleeSeconds = if m.meleeSince then state.time - m.meleeSince else 0,
 		contactStrength = contact,
@@ -355,7 +322,11 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 				and target.id == m.targetId
 			then
 				-- Marched up into reach (or the charge missed): charge (or close in) again.
-				issueCharge(state, r, target.id)
+				if r.role == "Cavalry" and not HorsePlan.still(state, r, target.id) then
+					m.action = nil -- back to riding for a better place
+				else
+					issueCharge(state, r, target.id)
+				end
 			end
 			if target and m.targetId and target.id ~= m.targetId and action == "EngageTarget" then
 				-- Same action, a better target: retarget without counting a switch.
@@ -437,7 +408,7 @@ end
 -- Walk or run (Stamina, Dec 22): the general's men walk, like a player's. It runs them only on a
 -- long march with wind to spare, and drops to the walk near its place so they arrive able to fight.
 -- In Take and Hold the brigade decides (run): a line runs together or not at all.
-local function pace(state: BattleState, r: Regiment, slot: AIPolicy.Slot?, run: boolean?)
+local function pace(p: Planner, state: BattleState, r: Regiment, slot: AIPolicy.Slot?, run: boolean?)
 	local s = state.balance.stamina
 	local far = slot ~= nil
 		and r.move ~= nil
@@ -447,6 +418,9 @@ local function pace(state: BattleState, r: Regiment, slot: AIPolicy.Slot?, run: 
 		far = run and r.move ~= nil and r.charge == nil
 	end
 	local want = far and (if r.running then r.stamina > s.minRun else r.stamina >= s.aiRunAbove)
+	if r.role == "Cavalry" then
+		want = HorsePlan.wantsRun(p :: any, state, r, slot)
+	end
 	if want ~= r.running then
 		Battle.order(state, r.id, { kind = "Pace", run = want })
 	end
@@ -459,10 +433,10 @@ function AIPlanner.step(p: Planner, state: BattleState)
 		p.nextPlanAt = state.time + ai.planSeconds
 		AIPlanner.plan(p, state)
 	end
-	local enemies: { Regiment } = {}
+	local enemies: { Regiment }, friends: { Regiment } = {}, {}
 	for _, r in state.regiments do
-		if r.side ~= p.side and active(r) then
-			table.insert(enemies, r)
+		if active(r) then
+			table.insert(if r.side == p.side then friends else enemies, r)
 		end
 	end
 	local k = 0
@@ -498,10 +472,10 @@ function AIPlanner.step(p: Planner, state: BattleState)
 			end
 			if #enemies > 0 and state.time >= mem.nextThinkAt then
 				mem.nextThinkAt = state.time + ai.thinkSeconds
-				think(p, state, r, mem, enemies)
+				think(p, state, r, mem, enemies, friends)
 				position(state, r, mem, p.slots[r.id])
 				local run = p.run
-				pace(state, r, p.slots[r.id], if run then run[r.id] == true else nil)
+				pace(p, state, r, p.slots[r.id], if run then run[r.id] == true else nil)
 			end
 		end
 	end

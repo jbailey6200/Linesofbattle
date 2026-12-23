@@ -117,14 +117,22 @@ local function unreachable(grid: Grid.Grid, sx: number, sz: number, tx: number, 
 	return si ~= nil and ti ~= nil
 end
 
+local HORSE_BACKS = 30 -- studs a horse regiment will back
+
 function Movement.order(regiment: Regiment, x: number, z: number, facing: number?, grid: Grid.Grid?, balance: Balance?)
 	-- A long move turns and marches forwards, unless it is asked to end facing back the way it
 	-- came (falling back facing the enemy): that is walked backwards, at the backwards pace.
+	-- Horse only backs a few steps: any farther it turns, rides there and turns about again (Dec 22;
+	-- it used to back 130 studs out of a fight at 5 studs/s).
 	local heading = RegimentSim.headingTo(regiment.x, regiment.z, x, z)
 	local endFacing = facing or regiment.facing
+	local studs = RegimentSim.distance(regiment.x, regiment.z, x, z)
 	local far = balance ~= nil
-		and RegimentSim.distance(regiment.x, regiment.z, x, z) > (balance :: any).movement.shortMove
-		and math.abs(RegimentSim.angleDiff(endFacing, heading)) <= math.pi / 2
+		and studs > (balance :: any).movement.shortMove
+		and (
+			math.abs(RegimentSim.angleDiff(endFacing, heading)) <= math.pi / 2
+			or (regiment.role == "Cavalry" and studs > HORSE_BACKS)
+		)
 	-- A long move marches facing the way it goes; with no facing asked it turns back to the front
 	-- it had when it arrives (an AI move into a slot beside it mustn't end up facing sideways).
 	regiment.move =
