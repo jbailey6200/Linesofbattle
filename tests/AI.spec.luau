@@ -9,6 +9,22 @@ local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
+
+-- The horse's old rule (ai.horse.engagedPrey): steady line foot in a firefight with ours counts as prey.
+-- Off since Dec 23 (light infantry: the horse's job is light in the open and foot that can't square).
+local function withEngaged(fn: () -> ())
+	local was = B :: any
+	local copy = table.clone(was)
+	copy.ai = table.clone(was.ai)
+	copy.ai.horse = table.clone(was.ai.horse)
+	copy.ai.horse.engagedPrey = true
+	B = copy
+	local ok, err = pcall(fn)
+	B = was
+	if not ok then
+		error(err, 0)
+	end
+end
 -- (Balance ships chargeEvenShare 0 since Dec 23: an Even pair charges only guns and close flanks.
 -- These specs test the share rule itself, so they run it at the old 0.2.)
 local function withEvenShare(b: any): any
@@ -271,24 +287,26 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it(
-			"rides out with its horse at steady foot and charges the flank (Dec 22: it used to stand and wait)",
+			"rides out with its horse at steady foot and charges the flank (Dec 22: it used to stand and wait; engagedPrey since Dec 23)",
 			function()
-				local state, ai = battle({
-					line(1, 1, 0, -110, 0, { strength = 40 }),
-					line(2, 2, 0, 110, math.pi, { strength = 40, holdFire = true }),
-					line(3, 1, -90, -120, 0, { role = "Cavalry", strength = 30 }),
-				}, { 1 });
-				(Battle.regiment(state, 2) :: any).holdFacing = true -- (it would turn to meet the horse before the order comes)
-				local band = nil :: string?
-				run(state, 90, function(s: any): boolean
-					local horse, foot = Battle.regiment(s, 3) :: any, Battle.regiment(s, 2) :: any
-					if horse.charge then
-						band = Arcs.band(foot, horse.x, horse.z, B)
-					end
-					return horse.charge ~= nil
+				withEngaged(function()
+					local state, ai = battle({
+						line(1, 1, 0, -110, 0, { strength = 40 }),
+						line(2, 2, 0, 110, math.pi, { strength = 40, holdFire = true }),
+						line(3, 1, -90, -120, 0, { role = "Cavalry", strength = 30 }),
+					}, { 1 });
+					(Battle.regiment(state, 2) :: any).holdFacing = true -- (it would turn to meet the horse before the order comes)
+					local band = nil :: string?
+					run(state, 90, function(s: any): boolean
+						local horse, foot = Battle.regiment(s, 3) :: any, Battle.regiment(s, 2) :: any
+						if horse.charge then
+							band = Arcs.band(foot, horse.x, horse.z, B)
+						end
+						return horse.charge ~= nil
+					end)
+					t.expect(AIPlanner.actionOf(ai[1], 3)).toBe("Charge")
+					t.expect(band).toBe("Flank")
 				end)
-				t.expect(AIPlanner.actionOf(ai[1], 3)).toBe("Charge")
-				t.expect(band).toBe("Flank")
 			end
 		)
 

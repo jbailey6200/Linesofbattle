@@ -26,6 +26,7 @@ local HorsePlan = require("../src/shared/Sim/HorsePlan")
 local MatchRules = require("../src/shared/Sim/MatchRules")
 local Millfield = require("../src/shared/Maps/Millfield")
 local Objectives = require("../src/shared/Sim/Objectives")
+local Odds = require("../src/shared/Sim/Odds")
 local StatTiers = require("../src/shared/Config/StatTiers")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
@@ -89,6 +90,28 @@ local NEAR_ZONES = 150 -- ... and this far: at least not in one fight
 local LOOP_TURN, LOOP_SECONDS, LOOP_NET = math.rad(270), 30, 40
 local FLICK = 30
 local HORSE_NEAR = 80 -- studs, nearest men: a horse standing this near its partner foot stands by it
+-- Light infantry (Jeremy Dec 23): HOLD_LIGHT=k makes the k-th foot of each side light infantry with a
+-- rifle (default 2: the foot nearest the horse at Millfield's starts, the one HoldPlanner pairs with
+-- it); HOLD_LIGHT=0: all line. (Until feature/light-unit's roster makes it.)
+local LIGHT_K = tonumber(process.env.HOLD_LIGHT or "2") or 0
+local BROKE = 0.6 -- a light regiment caught by horse and left with under this share of its men was broken
+local SETTLE = 20 -- s after the impact to see how it ended
+-- Kills by who made them (Battle's applyHits -> Odds.record), for the match being played.
+local current: any = nil
+do
+	local record = Odds.record;
+	(Odds :: any).record = function(state: any, attacker: any, target: any, kills: number)
+		local m = current
+		if m and kills > 0 then
+			local role = attacker.role
+			m.kills[role] = (m.kills[role] or 0) + kills
+			m.losses[target.role] = (m.losses[target.role] or 0) + kills
+			local arm = if role == "Cavalry" then "horse" else (attacker.weapon or "musket")
+			m.byArm[arm] = (m.byArm[arm] or 0) + kills
+		end
+		return record(state, attacker, target, kills)
+	end
+end
 
 local function specs(): { any }
 	local out: { any } = {}
@@ -99,7 +122,8 @@ local function specs(): { any }
 			table.insert(out, {
 				id = (k - 1) * 2 + side,
 				side = side,
-				role = if horse then "Cavalry" else "Line",
+				role = if horse then "Cavalry" elseif k == LIGHT_K then "Light" else "Line",
+				weapon = if not horse and k == LIGHT_K then "rifle" else nil,
 				strength = if horse then 30 else 40,
 				x = at.x,
 				z = at.z,
@@ -217,7 +241,25 @@ local function play(seed: number): any
 		horseByWard150 = 0,
 		horseNew = {} :: { [string]: number }, -- new waiting places by why
 		horseWhy = {} :: { [string]: number }, -- horse move orders by what the slot was for
+		-- Light infantry: kills made and men lost by role, men killed by arm (musket, rifle, horse),
+		-- regiment-seconds alive by role; horse charges: all, at light and how they ended (broken: the
+		-- light left with under BROKE of its men SETTLE s after the impact; held: caught but not broken;
+		-- escaped: no impact), and charges that ended on a square (bounced off it).
+		kills = {} :: { [string]: number },
+		losses = {} :: { [string]: number },
+		byArm = {} :: { [string]: number },
+		roleSec = {} :: { [string]: number },
+		hcAll = 0,
+		hcLight = 0,
+		hcLightBroken = 0,
+		hcLightHeld = 0,
+		hcLightEscaped = 0,
+		hcSquare = 0,
+		hcImpact = 0,
+		lightBack = 0, -- light move orders back from foot or horse (HoldPlanner.lightPlace)
 	}
+	current = m
+	local rides: { [number]: any } = {} -- horse regiment -> its charge under way
 	local steady: { [number]: any } = {}
 	local horseSt: { [number]: any } = {}
 	local pairWas: { [string]: any } = {}
@@ -311,6 +353,10 @@ local function play(seed: number): any
 					lastTo[r.id] = { q.order.x, q.order.z }
 				else
 					m.steadyMoves += 1
+					local lm = ((planners[r.side] :: any).light or {})[r.id]
+					if r.role == "Light" and lm and (lm.why == "back" or lm.why == "horse") and lm.at and lm.at.x == q.order.x and lm.at.z == q.order.z then
+						m.lightBack += 1
+					end
 					local was = lastTo[r.id]
 					if was == nil or RegimentSim.distance(was[1], was[2], q.order.x, q.order.z) > JUMP then
 						m.jumps += 1
@@ -384,6 +430,35 @@ local function play(seed: number): any
 				end
 			elseif ev.kind == "Charge" then
 				m.charges[ev.what] = (m.charges[ev.what] or 0) + 1
+				local cr = Battle.regiment(s, ev.regiment) :: any
+				if cr and cr.role == "Cavalry" then
+					local ride = rides[cr.id]
+					if ev.what == "start" then
+						local tg = Battle.regiment(s, ev.target) :: any
+						local light = tg ~= nil and tg.role == "Light"
+						rides[cr.id] = { target = ev.target, light = light, men = tg and tg.strength or 0 }
+						m.hcAll += 1
+						m.hcLight += if light then 1 else 0
+					elseif ride and ride.impactAt == nil then
+						if ev.what == "bounce" then
+							local tg = Battle.regiment(s, ride.target) :: any
+							m.hcSquare += if tg and (tg.formation == "Square" or tg.formingTo == "Square") then 1 else 0
+							m.hcLightEscaped += if ride.light then 1 else 0
+							rides[cr.id] = nil
+						elseif ev.what == "impact" then
+							ride.impactAt = s.time
+							m.hcImpact += 1
+						elseif
+							ev.what == "missed"
+							or ev.what == "faltered"
+							or ev.what == "end"
+							or ev.what == "refused"
+						then
+							m.hcLightEscaped += if ride.light then 1 else 0
+							rides[cr.id] = nil
+						end
+					end
+				end
 				local r = live(ev.regiment)
 				if ev.what == "start" and r then
 					m.footCharges += if foot(r) then 1 else 0
@@ -461,6 +536,22 @@ local function play(seed: number): any
 							)
 						)
 					end
+				end
+			end
+			for _, r in s.regiments do
+				if r.strength > 0 then
+					m.roleSec[r.role] = (m.roleSec[r.role] or 0) + 1
+				end
+			end
+			for id, ride in rides do
+				if ride.impactAt and s.time - ride.impactAt >= SETTLE then
+					local tg = Battle.regiment(s, ride.target) :: any
+					if ride.light then
+						local broken = tg == nil or tg.strength <= BROKE * ride.men or tg.goneAt ~= nil
+						m.hcLightBroken += if broken then 1 else 0
+						m.hcLightHeld += if broken then 0 else 1
+					end
+					rides[id] = nil
 				end
 			end
 			for _, r in s.regiments do
@@ -918,9 +1009,22 @@ for _, m in matches do
 			"horseByWard",
 			"horseCharges",
 			"horseByWard150",
+			"hcAll",
+			"hcLight",
+			"hcLightBroken",
+			"hcLightHeld",
+			"hcLightEscaped",
+			"hcSquare",
+			"hcImpact",
+			"lightBack",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
+	end
+	for _, part in { "kills", "losses", "byArm", "roleSec" } do
+		for k, v in m[part] or {} do
+			sum[part .. ":" .. k] = (sum[part .. ":" .. k] or 0) + v
+		end
 	end
 	sum.lost = (sum.lost or 0) + m.lost[1] + m.lost[2]
 	sum.loser = (sum.loser or 0) + math.min(m.points[1], m.points[2])
@@ -1255,3 +1359,57 @@ print(
 		sum.pairVolleys / n
 	)
 )
+do
+	-- Light infantry and the horse's job (Jeremy Dec 23).
+	local function per(role: string): (number, number, number)
+		local mins = (sum["roleSec:" .. role] or 0) / 60
+		return (sum["kills:" .. role] or 0) / math.max(mins, 1e-9),
+			(sum["losses:" .. role] or 0) / math.max(mins, 1e-9),
+			mins
+	end
+	local lk, ll, lmins = per("Light")
+	local nk, nl = per("Line")
+	local hk, hl = per("Cavalry")
+	print(
+		string.format(
+			"light: a regiment a minute kills %.2f, loses %.2f (line %.2f, %.2f; horse %.2f, %.2f); light alive %.0f regiment-minutes a match; %.1f light moves back a match",
+			lk,
+			ll,
+			nk,
+			nl,
+			hk,
+			hl,
+			lmins / n,
+			sum.lightBack / n
+		)
+	)
+	local all = 0
+	for _, arm in { "musket", "rifle", "horse" } do
+		all += sum["byArm:" .. arm] or 0
+	end
+	all = math.max(all, 1)
+	print(
+		string.format(
+			"men killed by arm: musket %.0f%%, rifle %.0f%%, horse %.0f%%",
+			100 * (sum["byArm:musket"] or 0) / all,
+			100 * (sum["byArm:rifle"] or 0) / all,
+			100 * (sum["byArm:horse"] or 0) / all
+		)
+	)
+	local hm = math.max(sum.horseAlive, 1) / 60
+	print(
+		string.format(
+			"horse charges %.1f a match, %.2f move orders a horse a minute; at light %.1f a match (%.0f%% of horse charges): light broken %.1f, held %.1f, escaped %.1f; ended on a square %.1f a match (%.0f%%); impacts %.1f",
+			sum.hcAll / n,
+			sum.horseMoves / hm,
+			sum.hcLight / n,
+			100 * sum.hcLight / math.max(sum.hcAll, 1),
+			sum.hcLightBroken / n,
+			sum.hcLightHeld / n,
+			sum.hcLightEscaped / n,
+			sum.hcSquare / n,
+			100 * sum.hcSquare / math.max(sum.hcAll, 1),
+			sum.hcImpact / n
+		)
+	)
+end

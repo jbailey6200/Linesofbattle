@@ -402,6 +402,14 @@ local Balance = {
 			-- Rest after a ride out (Jeremy Dec 23: horse rode at foot about once a minute, mostly to see it square):
 			restAfter = 25, -- seconds it rests at its waiting place by its partner after a charge, a fight or a ride given up ...
 			restStrike = 120, -- ... unless enemy horse is after its partner, or an opening is this near (gap)
+			-- Light infantry gives the horse a job (Jeremy Dec 23: "it'll give cav a Job?"). In this order:
+			-- 1. enemy light in the open, 2. guard our own light from enemy horse, 3. foot that can't square.
+			lightCover = 100, -- enemy light with formed enemy line foot this near it (or between) is covered: left alone
+			lightReach = 350, -- it rides at uncovered light this near its partner (other prey: HorsePlan.REACH)
+			lightBetween = 60, -- seconds from its last charge before it rides at light again (others: charge.horseBetween)
+			guardLight = 300, -- enemy horse this near our light: our horse stands between them ...
+			guardBetween = 70, -- ... this far out from our light, toward the enemy horse
+			engagedPrey = false, -- true: steady line foot in a firefight with ours counts as prey (and pin-and-hit); false: only foot that can't square in time
 		},
 		reserveBack = 60,
 		gunsBack = 20,
@@ -426,6 +434,7 @@ local Balance = {
 		squareFlankDeg = 40,
 		squareFront = 120,
 		squareClose = 50,
+		squareDest = 110, -- a horse riding our way counts only if its ride ends this near our nearest man (it comes to charge from charge.horseStrikes; waiting places are 190 off)
 		leaveSquareSeconds = 3,
 		-- Jeremy Dec 22: troops stay till they're gone. Off: the AI never pulls a regiment out for its
 		-- losses (nor out of a losing brawl); true brings back the withdrawal below.
@@ -452,6 +461,20 @@ local Balance = {
 			pairFire = 0.2, -- * target value: the pair's shared target (below returnFire)
 			pairTakesTurns = true, -- * one of a pair charges while the other fires (not within chargeCooldown of the other's charge)
 			squareStayWithin = 0, -- 0: off. The spec's leave rule: a square also stays while horse is this near
+			lightCharge = 140, -- enemy light this near is charged (out of reach: marched at), Ahead or Even
+		},
+		-- Light infantry (Jeremy Dec 23; HoldPlanner.lightPlace): skirmishes at rifle range off enemy line
+		-- foot, never charges, never squares, never anchors a line or a node.
+		light = {
+			keepNear = 200, -- it stands and shoots while the nearest enemy foot is this far ...
+			keepFar = 240, -- ... to this far (beyond keepFar + 20 it closes to keep)
+			keep = 220, -- where it goes to when it moves
+			stepBack = 120, -- formed enemy foot this near (or a charge at it): one clear move back toward friends, to keep
+			sees = 320, -- it skirmishes with enemy foot this near; farther off it goes with its pair
+			horseSees = 220, -- enemy horse riding at it this near (or within horseAt from anywhere) ...
+			horseAt = 120, -- ...: it falls back on the nearest friendly line foot or its own horse
+			behind = 35, -- ... to this far behind that friend, away from the enemy horse
+			formation = "Line", -- the open order it deploys in (feature/light-unit: "Loose")
 		},
 		-- Take and Hold, the pair list (docs/ai-decision-tree.md, Step 2; HoldPlanner.choose). (*) are
 		-- the spec's guesses to tune; the rest is what the game already used.

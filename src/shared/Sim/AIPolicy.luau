@@ -112,6 +112,12 @@ function AIPolicy.cavalryThreat(r: Regiment, e: Regiment, balance: Balance): boo
 	if math.abs(RegimentSim.angleDiff(going, at)) > math.rad(ai.squareCloseDeg) then
 		return false
 	end
+	-- Really coming (Jeremy Dec 23, light infantry): its ride ends near us, not at a place short of us
+	-- (a horse going to its waiting place 150 studs off that happens to face us is no threat).
+	local dest = ai.squareDest
+	if dest and RegimentSim.distance(move.x, move.z, mx, mz) > dest then
+		return false
+	end
 	if r.formation == "Square" or r.formingTo == "Square" or gap <= ai.squareFront then
 		return true
 	end
@@ -234,10 +240,19 @@ function AIPolicy.footChargeScore(r: Regiment, e: Regiment, band: Band?, balance
 		return 0
 	end
 	local gap = Charge.gap(r, e)
+	local b = band or "Even"
+	-- Enemy light that comes too close is charged (or marched at, out of reach): it can't stand a
+	-- charge (Jeremy Dec 23). Ahead or Even; Behind only one within flankWithin.
+	local lightCharge = f.lightCharge
+	if lightCharge and e.role == "Light" and r.role == "Line" and gap <= lightCharge then
+		if b == "Ahead" or b == "Even" or gap <= f.flankWithin then
+			return 1.1
+		end
+		return 0
+	end
 	if gap > c.infantryRange then
 		return 0
 	end
-	local b = band or "Even"
 	-- (Above standing and firing, EngageTarget's best is about 0.85 after its weight.)
 	if e.role == "Artillery" then
 		return if b == "Behind" or b == "Swamped" then (if gap <= f.flankWithin then 1.1 else 0) else 1.1
@@ -303,7 +318,8 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		end
 		return 0, nil
 	elseif action == "FormSquare" then
-		if not foot or r.formation == "Square" then
+		-- (light infantry has no square: it falls back on its friends instead, HoldPlanner.lightPlace)
+		if not foot or r.role == "Light" or r.formation == "Square" then
 			return 0, nil
 		end
 		local e = AIPolicy.underThreat(r, ctx.enemies, ctx.balance)
@@ -316,7 +332,8 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		-- enemy in range never opened up again: Dec 23, squares of 40 s with no horse near.)
 		return if ctx.now - ctx.cavalryClearSince >= ai.leaveSquareSeconds then 1.2 else 0, nil
 	elseif action == "Charge" then
-		if r.charge ~= nil or r.lockedSince ~= nil or ctx.inMelee or r.role == "Artillery" then
+		-- (light infantry never charges: it shoots from afar and steps back)
+		if r.charge ~= nil or r.lockedSince ~= nil or ctx.inMelee or r.role == "Artillery" or r.role == "Light" then
 			return 0, nil
 		end
 		local c = ctx.balance.charge
@@ -381,7 +398,8 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		for _, e in ctx.enemies do
 			local d = Charge.gap(r, e)
 			if d >= c.cavalryMinRunup and d <= c.cavalryRange then
-				local s = HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot, ctx.now, ctx.balance, ctx.band)
+				local s =
+					HorsePlan.opening(r, e, ctx.friends or {}, ctx.slot, ctx.now, ctx.balance, ctx.band, ctx.enemies)
 				if s > bestScore then
 					best, bestScore = e, s
 				end

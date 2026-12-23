@@ -497,6 +497,12 @@ export type Balance = {
 			watchSquare: number,
 			restAfter: number,
 			restStrike: number,
+			lightCover: number?,
+			lightReach: number?,
+			lightBetween: number?,
+			guardLight: number?,
+			guardBetween: number?,
+			engagedPrey: boolean?,
 		}?,
 		reserveBack: number,
 		gunsBack: number,
@@ -516,6 +522,7 @@ export type Balance = {
 		squareFlankDeg: number,
 		squareFront: number,
 		squareClose: number,
+		squareDest: number?,
 		leaveSquareSeconds: number,
 		withdrawOnLosses: boolean,
 		withdrawStrength: number,
@@ -538,9 +545,11 @@ export type Balance = {
 			chargeFire: number,
 			pairFire: number,
 			squareStayWithin: number,
+			lightCharge: number?,
 			pairTakesTurns: boolean,
 		},
 		tree: any?, -- Take and Hold: the pair list's numbers (HoldPlanner.choose)
+		light: any?, -- light infantry's skirmish numbers (HoldPlanner.lightPlace)
 		weights: { [string]: number },
 		odds: {
 			radius: number,

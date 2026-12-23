@@ -34,6 +34,7 @@ local RegimentSim = require("./RegimentSim")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
 local Targeting = require("./Targeting")
+local Visibility = require("./Visibility")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -149,6 +150,7 @@ type Planner = {
 	bands: { [number]: Band }?, -- regiment id -> its pair's Odds band (AIPolicy, HorsePlan)
 	pairTarget: { [number]: number }?, -- regiment id -> its pair's shared target (AIPolicy, HorsePlan)
 	answers: { [number]: number }?, -- the last plan's help answers, helper pair -> caller (steadiness)
+	light: { [number]: any }?, -- light regiment id -> its skirmish memo (lightPlace: why, at, since, urgentUntil)
 }
 
 local pairList: (...any) -> ()
@@ -729,9 +731,12 @@ local function deploy(state: BattleState, r: Regiment)
 	-- (An auto-column opens into line by itself, a few seconds after it stops: Movement. A formation
 	-- order would stand it still 6 s, and the march on through a village would form column again.)
 	if r.formation == "Column" and not r.autoColumn and r.formingTo == nil and not state.inMelee[r.id] then
+		-- (light infantry opens into its own open order, Balance.ai.light.formation)
+		local light = (state.balance.ai :: any).light
+		local open = if r.role == "Light" and light then light.formation else "Line"
 		table.insert(
 			state.orders,
-			{ regimentId = r.id, kind = "Formation", order = { kind = "Formation", formation = "Line" } }
+			{ regimentId = r.id, kind = "Formation", order = { kind = "Formation", formation = open } }
 		)
 	end
 end
@@ -1039,6 +1044,11 @@ function HoldPlanner.urgent(p: Planner, state: BattleState, r: Regiment): boolea
 	-- formed square: it reins in).
 	local hm = ((p :: any).horse or {})[r.id]
 	if hm and (hm.urgentUntil or -math.huge) > state.time then
+		return true
+	end
+	-- Light: a move back from horse or foot goes at once.
+	local lm = (p.light or {})[r.id]
+	if lm and (lm.urgentUntil or -math.huge) > state.time then
 		return true
 	end
 	if m.issuedFor ~= sentFor(p, r) then
@@ -2291,6 +2301,16 @@ local function enlist(p: Planner, state: BattleState, all: { Regiment }, players
 		end
 		if #order % size == 1 and mount then
 			single = nearest(order, mount.x, mount.z)
+			-- (light infantry rides with the horse: it screens, the horse guards it, Jeremy Dec 23)
+			local lights: { Regiment } = {}
+			for _, r in order do
+				if r.role == "Light" then
+					table.insert(lights, r)
+				end
+			end
+			if #lights > 0 then
+				single = nearest(lights, mount.x, mount.z)
+			end
 			table.remove(order, table.find(order, single) :: number)
 		end
 		for i = 1, #order, size do
@@ -2603,6 +2623,205 @@ pairList = function(
 	end
 end
 
+--[[
+	Light infantry (Jeremy Dec 23: "light infantry, which are susceptible to cavalry and infantry charges
+	but have a further range and spread out.. it'll give cav a Job?"; Balance.ai.light). Where an AI light
+	regiment goes, from what it sees; the first that fits:
+	1. Enemy horse coming at it (charging it, riding at it within horseSees, or within horseAt): back on
+	   the nearest friendly line foot or its own horse, `behind` studs behind that one, away from the horse.
+	2. Charged by foot, or formed enemy line foot within stepBack: one clear move back toward its friends
+	   to `keep` studs from that foot.
+	3. Enemy foot within `sees`: farther than keepFar + 20 (out of rifle reach) it closes to `keep`;
+	   otherwise it stands where it is and shoots ("keep").
+	Nil with no enemy foot within `sees`: it goes with its pair. It never charges (AIPolicy), never
+	squares, and never stands as a line's or a node's anchor in a fight.
+	`friends`: its own side, alive; `horse`: its own pair's horse, if any. Returns the slot and why:
+	"horse", "back", "close", "keep" or "none".
+]]
+function HoldPlanner.lightPlace(
+	state: BattleState,
+	r: Regiment,
+	friends: { Regiment },
+	enemies: { Regiment },
+	ownHorse: Regiment?
+): (Slot?, string)
+	local L = (state.balance.ai :: any).light
+	if L == nil then
+		return nil, "none"
+	end
+	local cx, cz = RegimentSim.center(r)
+	local function fights(e: Regiment): boolean
+		return e.strength > 0 and e.moraleState ~= "Broken" and e.moraleState ~= "Spent"
+	end
+	-- The friend it falls back on: the nearest friendly line foot not in hand to hand, or its own horse.
+	local function friendOf(): Regiment?
+		local best: Regiment?, bestD = nil, math.huge
+		for _, f in friends do
+			if f ~= r and fights(f) and f.brawl == nil and (f.role == "Line" or f == ownHorse) then
+				local d = distanceTo(f, cx, cz)
+				if d < bestD then
+					best, bestD = f, d
+				end
+			end
+		end
+		return best
+	end
+	-- 1. Horse coming.
+	local foe: Regiment?, foeGap = nil, math.huge
+	for _, e in enemies do
+		if e.role == "Cavalry" and fights(e) and e.brawl == nil then
+			local gap, mx, mz = Charge.gap(e, r)
+			local coming = (e.charge ~= nil and e.charge.targetId == r.id) or gap <= L.horseAt
+			local mv = e.move
+			if not coming and mv and gap <= L.horseSees then
+				local going = RegimentSim.headingTo(e.x, e.z, mv.x, mv.z)
+				local at = RegimentSim.headingTo(e.x, e.z, mx, mz)
+				coming = math.abs(RegimentSim.angleDiff(going, at)) <= math.rad(35)
+					and RegimentSim.distance(mv.x, mv.z, mx, mz) <= L.horseSees * 0.6
+			end
+			if coming and gap < foeGap then
+				foe, foeGap = e, gap
+			end
+		end
+	end
+	if foe then
+		local hx, hz = RegimentSim.center(foe)
+		local f = friendOf()
+		if f then
+			local fx, fz = RegimentSim.center(f)
+			local h = RegimentSim.headingTo(hx, hz, fx, fz) -- from the horse through the friend
+			local ax, az = RegimentSim.forward(h)
+			local back = L.behind + (if f.role == "Line" then Visibility.footprint(f).halfDepth else 10)
+			local x, z = passable(state, fx + ax * back, fz + az * back, fx, fz)
+			return { x = x, z = z, facing = (h + math.pi) % (2 * math.pi) }, "horse"
+		end
+		local away = RegimentSim.headingTo(hx, hz, cx, cz)
+		local ax, az = RegimentSim.forward(away)
+		local x, z = passable(state, r.x + ax * L.keep / 2, r.z + az * L.keep / 2, r.x, r.z)
+		return { x = x, z = z, facing = (away + math.pi) % (2 * math.pi) }, "horse"
+	end
+	-- 2. Formed enemy foot close, or a charge at it.
+	local near: Regiment?, nearD = nil, math.huge
+	local close: Regiment?, closeD = nil, math.huge
+	for _, e in enemies do
+		if isFoot(e) and fights(e) then
+			local d = distanceTo(e, cx, cz)
+			if d < nearD then
+				near, nearD = e, d
+			end
+			local charging = e.charge ~= nil and e.charge.targetId == r.id
+			local formed = e.role == "Line" and e.brawl == nil and e.formation ~= "Square" and e.formingTo ~= "Square"
+			if (charging or (formed and d <= L.stepBack)) and d < closeD then
+				close, closeD = e, d
+			end
+		end
+	end
+	if near == nil or nearD > L.sees then
+		return nil, "none"
+	end
+	local e = close or near :: Regiment
+	local ex, ez = RegimentSim.center(e)
+	local face = RegimentSim.headingTo(cx, cz, ex, ez)
+	if close then
+		-- Away from it, bent toward its friends (not past them), to `keep` from it.
+		local ux, uz = cx - ex, cz - ez
+		local ul = math.max(math.sqrt(ux * ux + uz * uz), 1)
+		ux, uz = ux / ul, uz / ul
+		local f = friendOf()
+		if f then
+			local fx, fz = RegimentSim.center(f)
+			local vx, vz = fx - cx, fz - cz
+			local vl = math.sqrt(vx * vx + vz * vz)
+			if vl > 1 and (vx * ux + vz * uz) / vl > -0.3 then
+				ux, uz = ux + 0.7 * vx / vl, uz + 0.7 * vz / vl
+				local l = math.max(math.sqrt(ux * ux + uz * uz), 1e-3)
+				ux, uz = ux / l, uz / l
+			end
+		end
+		-- |c + u s - e| = keep: s = -b + sqrt(b^2 - (|c - e|^2 - keep^2)), b = u . (c - e)
+		local wx, wz = cx - ex, cz - ez
+		local b = ux * wx + uz * wz
+		local q = b * b - (wx * wx + wz * wz - L.keep * L.keep)
+		local step = if q > 0 then -b + math.sqrt(q) else L.keep - closeD
+		step = math.max(step, 20)
+		local x, z = passable(state, r.x + ux * step, r.z + uz * step, r.x, r.z)
+		return { x = x, z = z, facing = RegimentSim.headingTo(x, z, ex, ez) }, "back"
+	end
+	if nearD > L.keepFar + 20 then
+		local share = L.keep / math.max(nearD, 1)
+		local x, z = passable(state, ex + (cx - ex) * share, ez + (cz - ez) * share, r.x, r.z)
+		return { x = x, z = z, facing = RegimentSim.headingTo(x, z, ex, ez) }, "close"
+	end
+	return { x = r.x, z = r.z, facing = face }, "keep"
+end
+
+-- The AI light regiments of a pair: where lightPlace puts them, steadily. A move back (horse, foot)
+-- goes at once and at the run, and is carried through; a close in goes by the usual commitment; in
+-- its band it halts where it is and turns only when the enemy is well off its front.
+local function skirmish(
+	p: Planner,
+	state: BattleState,
+	b: Brigade,
+	list: { Regiment },
+	friends: { Regiment },
+	enemies: { Regiment },
+	ownHorse: Regiment?
+)
+	local ai = rulesOf(state)
+	local memo = p.light or {}
+	p.light = memo
+	local run = p.run or {}
+	for _, r in list do
+		if r.role ~= "Light" or skipped(p, r) then
+			continue
+		end
+		local m = memo[r.id]
+		if m == nil then
+			m = { why = "none", at = nil, urgentUntil = -math.huge, since = -math.huge }
+			memo[r.id] = m
+		end
+		local slot, why = HoldPlanner.lightPlace(state, r, friends, enemies, ownHorse)
+		-- (a move back under way is carried through while it is still needed, not laid afresh each second)
+		local was = m.why
+		if
+			slot
+			and (was == "back" or was == "horse")
+			and m.at
+			and r.move ~= nil
+			and (why == "back" or why == "horse" or why == "keep")
+			and state.time - m.since < 15
+		then
+			slot, why = m.at, was
+		end
+		if why ~= was then
+			m.since = state.time
+		end
+		m.why, m.at = why, slot
+		if slot == nil or state.inMelee[r.id] or r.lockedSince ~= nil then
+			continue
+		end
+		local s = slot :: Slot
+		p.slots[r.id], b.slots[r.id] = s, s
+		if why == "horse" or why == "back" then
+			if was ~= why then
+				m.urgentUntil = state.time + 2
+			end
+			run[r.id] = r.stamina >= state.balance.stamina.minRun
+			send(p, state, b, r, s)
+		elseif why == "keep" then
+			run[r.id] = false
+			if r.move ~= nil and was ~= "close" then
+				halt(p, state, r)
+			end
+			if r.move == nil and math.abs(RegimentSim.angleDiff(s.facing, r.facing)) > math.rad(ai.faceDeg) then
+				send(p, state, b, r, s) -- (a move to where it stands only turns it)
+			end
+		else
+			run[r.id] = false
+		end
+	end
+end
+
 function HoldPlanner.plan(p: Planner, state: BattleState)
 	local hold = state.hold :: SimTypes.Hold
 	local ai = hold.rules.ai
@@ -2714,6 +2933,12 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 		byId[r.id] = r
 	end
 	pairList(p, state, field, list, own, guests, horseWith, byId)
+	local friendsAll: { Regiment } = {}
+	for _, r in state.regiments do
+		if r.side == p.side and r.strength > 0 and r.moraleState ~= "Spent" then
+			table.insert(friendsAll, r)
+		end
+	end
 	local partners: { [number]: number } = {}
 	local escortOf: { [number]: { number } } = {}
 	for _, b in list do
@@ -2724,8 +2949,10 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 			b.phase, b.laidAt = "march", -math.huge
 		elseif b.kind == "foot" and b.player then
 			withPlayer(p, state, field, b, mine, byId[b.player :: number])
+			skirmish(p, state, b, mine, friendsAll, enemies, nil)
 		elseif b.kind == "foot" then
 			foot(p, state, field, b, mine, guests[b.id] or {})
+			skirmish(p, state, b, mine, friendsAll, enemies, if horseWith[b.id] then byId[horseWith[b.id]] else nil)
 			local shared = sharedTarget(state, mine, enemies)
 			local pairTarget = p.pairTarget :: { [number]: number }
 			for _, r in mine do

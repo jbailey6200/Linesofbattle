@@ -117,6 +117,12 @@ HorsePlan.DEFAULTS = {
 	watchSquare = 20,
 	restAfter = 25,
 	restStrike = 120,
+	lightCover = 100,
+	lightReach = 350,
+	lightBetween = 60,
+	guardLight = 300,
+	guardBetween = 70,
+	engagedPrey = false,
 }
 
 -- How close it keeps to its partner (studs, from the partner's nearest end; out is ai.horse.waitOff).
@@ -172,6 +178,15 @@ local function threatens(e: Regiment, friends: { Regiment }, balance: Balance): 
 					return true
 				end
 			end
+			-- Light infantry can't stand a charge from any side: horse riding at it is after it.
+			if f.role == "Light" and e.move and e.brawl == nil then
+				local gap, mx, mz = Charge.gap(e, f)
+				local going = RegimentSim.headingTo(e.x, e.z, e.move.x, e.move.z)
+				local at = RegimentSim.headingTo(e.x, e.z, mx, mz)
+				if gap <= c.horseSees * 0.8 and math.abs(RegimentSim.angleDiff(going, at)) <= math.rad(35) then
+					return true
+				end
+			end
 		end
 	end
 	return false
@@ -187,6 +202,44 @@ local function pinned(e: Regiment, friends: { Regiment }, balance: Balance): boo
 			local cx, cz = RegimentSim.center(f)
 			if Arcs.band(e, cx, cz, balance) == "Front" then
 				return true
+			end
+		end
+	end
+	return false
+end
+
+--[[
+	Is this enemy light covered (Jeremy Dec 23: the horse's first job is enemy light "in the open")?
+	Covered: formed enemy line foot (`foes`: the light's own side) within lightCover of it (nearest men),
+	or standing between the horse r and it. Then the horse leaves it alone: the line would shoot it down
+	or meet it. Pure.
+]]
+function HorsePlan.covered(r: Regiment, e: Regiment, foes: { Regiment }, balance: Balance): boolean
+	local t = HorsePlan.tune(balance)
+	local cover = t.lightCover or HorsePlan.DEFAULTS.lightCover
+	local ex, ez = RegimentSim.center(e)
+	local dx, dz = ex - r.x, ez - r.z
+	local long = dx * dx + dz * dz
+	for _, o in foes do
+		if
+			o ~= e
+			and o.role == "Line"
+			and active(o)
+			and o.brawl == nil
+			and o.moraleState ~= "Broken"
+			and o.formation ~= "Column"
+			and not o.marching
+		then
+			if Charge.gap(o, e) <= cover then
+				return true
+			end
+			local ox, oz = RegimentSim.center(o)
+			local k = if long > 0 then ((ox - r.x) * dx + (oz - r.z) * dz) / long else 0
+			if k > 0 and k < 1 then
+				local px, pz = r.x + dx * k, r.z + dz * k
+				if RegimentSim.distance(px, pz, ox, oz) <= Visibility.footprint(o).halfWidth + 20 then
+					return true
+				end
 			end
 		end
 	end
@@ -246,12 +299,17 @@ function HorsePlan.fairPrey(r: Regiment, e: Regiment, friends: { Regiment }, now
 	if e.formation == "Square" or e.formingTo == "Square" then
 		return false
 	end
+	-- (Dec 23, light infantry: a steady line in a firefight that can square in time is no longer prey,
+	-- unless ai.horse.engagedPrey; in hand to hand it can't square.)
+	local engaged = if HorsePlan.tune(balance).engagedPrey
+		then HorsePlan.engaged(e, friends, balance)
+		else e.brawl ~= nil
 	return e.formation == "Column"
 		or e.marching
 		or e.moraleState == "Shaken"
 		or e.moraleState == "Broken"
 		or Disorder.active(e, now)
-		or HorsePlan.engaged(e, friends, balance)
+		or engaged
 		or not HorsePlan.squaresInTime(r, e, now, balance)
 end
 
@@ -274,7 +332,8 @@ function HorsePlan.opening(
 	_post: Slot?,
 	now: number,
 	balance: Balance,
-	band: string?
+	band: string?,
+	foes: { Regiment }? -- e's side, for whether enemy light is covered (nil: it isn't)
 ): number
 	local c = balance.charge
 	local t = HorsePlan.tune(balance)
@@ -297,6 +356,19 @@ function HorsePlan.opening(
 			return 0
 		end
 		return 1.1
+	end
+	-- 1. Enemy light in the open, not covered by a formed line: the horse's first job (Jeremy Dec 23).
+	-- Any band: it can't stand a charge and can't square.
+	if e.role == "Light" then
+		if
+			now - (r.chargeStartedAt or -math.huge) < (t.lightBetween or c.horseBetween)
+			or r.stamina < windToCharge(r, balance)
+			or e.brawl ~= nil
+			or (foes ~= nil and HorsePlan.covered(r, e, foes, balance))
+		then
+			return 0
+		end
+		return 1.4
 	end
 	if now - (r.chargeStartedAt or -math.huge) < c.horseBetween then
 		return 0
@@ -353,19 +425,22 @@ end
 -- Can it charge, and is the opening still there? (The order takes up to 1.5 s to arrive: a column
 -- has halted by then.)
 function HorsePlan.still(state: BattleState, r: Regiment, targetId: number?, band: string?): boolean
-	local friends: { Regiment } = {}
+	local friends: { Regiment }, foes: { Regiment } = {}, {}
 	local target: Regiment? = nil
 	for _, o in state.regiments do
 		if o.id == targetId then
 			target = o
-		elseif o.side == r.side and active(o) then
+		end
+		if o.side == r.side and active(o) and o.id ~= targetId then
 			table.insert(friends, o)
+		elseif o.side ~= r.side and active(o) then
+			table.insert(foes, o)
 		end
 	end
 	if target == nil or not Charge.check(state, r, target) then
 		return false
 	end
-	return HorsePlan.opening(r, target, friends, nil, state.time, state.balance, band) > 0
+	return HorsePlan.opening(r, target, friends, nil, state.time, state.balance, band, foes) > 0
 end
 
 -- (x, z), or the nearest spot toward (tx, tz) that horse can stand on.
@@ -675,8 +750,12 @@ local function hunt(
 		if gap > c.horseSees or (m.left[e.id] or 0) > state.time then
 			continue
 		end
-		-- Only its partner's fight; on the march, only what comes at the partner.
-		if ward and not HorsePlan.near(e, ward) then
+		-- Only its partner's fight (enemy light: within lightReach of it); on the march, only what comes
+		-- at the partner.
+		local lightPrey = e.role == "Light"
+			and ward ~= nil
+			and apart(e, ward) <= (HorsePlan.tune(balance).lightReach or 0)
+		if ward and not HorsePlan.near(e, ward) and not lightPrey then
 			continue
 		end
 		if ward and marching and not (e.role == "Cavalry" or (e.charge ~= nil and e.charge.targetId == ward.id)) then
@@ -688,9 +767,16 @@ local function hunt(
 		if near and e.role ~= "Cavalry" and gap > near then
 			continue
 		end
-		local s = HorsePlan.opening(r, e, friends, nil, state.time, balance, band)
+		local s = HorsePlan.opening(r, e, friends, nil, state.time, balance, band, enemies)
 		local round = false
-		if s == 0 and bold and isFoot(e) and e.formation == "Line" and e.formingTo == nil then
+		if
+			s == 0
+			and bold
+			and HorsePlan.tune(balance).engagedPrey
+			and isFoot(e)
+			and e.formation == "Line"
+			and e.formingTo == nil
+		then
 			local ready = state.time - (r.chargeStartedAt or -math.huge) >= c.horseBetween
 			-- Facing us now, but held by our foot's fire: its flank is there to be ridden round to.
 			if
@@ -911,6 +997,37 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 				m.watch = nil
 			end
 		end
+		-- 2. Guard our light (Jeremy Dec 23): enemy horse near it, ours stands between them, facing it,
+		-- and meets it if it rides at the light (opening: threatens).
+		local guardSlot: Slot? = nil
+		local gl = t.guardLight
+		if slot == nil and ward and ward.role == "Light" and not m.resting and gl then
+			local foe: Regiment?, foeD = nil, gl
+			for _, e in enemies do
+				if e.role == "Cavalry" and e.brawl == nil then
+					local d = apart(e, ward)
+					if d <= foeD then
+						foe, foeD = e, d
+					end
+				end
+			end
+			if foe then
+				local wx, wz = RegimentSim.center(ward)
+				local ex, ez = RegimentSim.center(foe)
+				local h = RegimentSim.headingTo(wx, wz, ex, ez)
+				local fx, fz = RegimentSim.forward(h)
+				local out = Visibility.footprint(ward).halfWidth + (t.guardBetween or 70)
+				local x, z = passable(state, wx + fx * out, wz + fz * out, wx, wz)
+				local g: Slot = { x = x, z = z, facing = h }
+				if old and m.why == "guard" and RegimentSim.distance(old.x, old.z, x, z) < t.guardDead then
+					g = old -- (it stands while the place moves a little)
+				elseif m.why ~= "guard" then
+					m.urgentUntil = state.time + 2
+				end
+				guardSlot, slot = g, g
+				m.waiting = g
+			end
+		end
 		if slot == nil and ward then
 			local oldSide = m.side
 			m.ward = oldWard -- (wait keeps its side only with the same partner)
@@ -952,6 +1069,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		end
 		m.why = if prey
 			then "prey"
+			elseif guardSlot and slot == guardSlot then "guard"
 			elseif m.watch and slot == m.watch.at then "watch"
 			elseif m.waiting == nil then nil
 			elseif m.waiting == old then "keep"

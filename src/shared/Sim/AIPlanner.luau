@@ -477,8 +477,9 @@ local function position(
 	end
 	-- Charged (Dec 22): it stands and meets it with its volley rather than walking off to its slot
 	-- (the charge would run it down on the march, and chase it across the field).
+	-- (Not light infantry: it can't stand a charge, and gets away to its friends: HoldPlanner.lightPlace.)
 	for _, o in state.regiments do
-		if o.side ~= r.side and o.charge and o.charge.targetId == r.id then
+		if r.role ~= "Light" and o.side ~= r.side and o.charge and o.charge.targetId == r.id then
 			if r.move ~= nil then
 				Battle.order(state, r.id, { kind = "Halt" })
 				m.issuedSlot = nil
@@ -494,7 +495,7 @@ local function position(
 	-- How close it stands, by its pair's band (infantry line 5): Ahead it goes in to standAhead of
 	-- the one it fires at; Behind it comes no nearer than standBehind (the general's line is Even's).
 	local stand = AIPolicy.standOff(band, state.balance)
-	if stand and target and isFoot(r) and m.action == "EngageTarget" then
+	if stand and target and r.role == "Line" and m.action == "EngageTarget" then
 		local tx, tz = RegimentSim.center(target)
 		local d = RegimentSim.distance(r.x, r.z, tx, tz)
 		local nearer = RegimentSim.distance(slot.x, slot.z, tx, tz) < d
@@ -519,7 +520,9 @@ local function position(
 		end
 	end
 	slot = slot :: AIPolicy.Slot
-	if engaged and RegimentSim.distance(r.x, r.z, slot.x, slot.z) <= ai.holdWhenEngaged then
+	-- (Light infantry keeps its own distance and dead zone, HoldPlanner.lightPlace: its slot is where it stands
+	-- unless it must move.)
+	if engaged and r.role ~= "Light" and RegimentSim.distance(r.x, r.z, slot.x, slot.z) <= ai.holdWhenEngaged then
 		return
 	end
 	local issued = m.issuedSlot

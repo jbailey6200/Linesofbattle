@@ -9,6 +9,22 @@ local TestKit = require("./lib/TestKit")
 local Visibility = require("../src/shared/Sim/Visibility")
 
 local B = Fixtures.realBalance
+
+-- The horse's old rule (ai.horse.engagedPrey): steady line foot in a firefight with ours counts as prey.
+-- Off since Dec 23 (light infantry: the horse's job is light in the open and foot that can't square).
+local function withEngaged(fn: () -> ())
+	local was = B :: any
+	local copy = table.clone(was)
+	copy.ai = table.clone(was.ai)
+	copy.ai.horse = table.clone(was.ai.horse)
+	copy.ai.horse.engagedPrey = true
+	B = copy
+	local ok, err = pcall(fn)
+	B = was
+	if not ok then
+		error(err, 0)
+	end
+end
 local C = B.charge
 
 local function regiment(id: number, side: number, x: number, z: number, facing: number, extra: any?): any
@@ -206,9 +222,13 @@ return function(t: TestKit.Kit)
 			local d = RegimentSim.distance(h.x, h.z, foot.x, foot.z)
 			t.expect(d).toBeGreaterThan(B.weapons.musket.effectiveRange)
 			t.expect(RegimentSim.distance(h.x, h.z, own.x, own.z)).toBeLessThan(260)
-			-- Even: pin and hit, our foot's fire holds the fresh line, the horse takes its flank.
-			local e = run("Even")
-			t.expect(e.charge ~= nil).toBe(true)
+			-- Even: pin and hit, our foot's fire holds the fresh line, the horse takes its flank (only with
+			-- engagedPrey since Dec 23: a steady line that can square in time is not the horse's job).
+			t.expect(run("Even").charge == nil).toBe(true)
+			withEngaged(function()
+				local e = run("Even")
+				t.expect(e.charge ~= nil).toBe(true)
+			end)
 		end)
 
 		t.it("two horse regiments with their foot far apart don't seek each other out", function()
