@@ -47,7 +47,7 @@ return function(t: TestKit.Kit)
 			"sees an opening in foot that fights, marches in column, or is worn down; not in a line facing it",
 			function()
 				local s = battle(
-					{ horse(1, 1, 0, 0, 0), regiment(2, 2, 0, 90, math.pi), regiment(3, 1, 200, 0, 0) },
+					{ horse(1, 1, 0, 0, 0), regiment(2, 2, 0, 75, math.pi), regiment(3, 1, 200, 0, 0) },
 					{}
 				)
 				local h, foot, own = get(s, 1), get(s, 2), get(s, 3)
@@ -76,7 +76,7 @@ return function(t: TestKit.Kit)
 		)
 
 		t.it("doesn't charge a square, nor one that will be formed before it gets there", function()
-			local s = battle({ horse(1, 1, 0, 0, 0), regiment(2, 2, 0, 100, math.pi) }, {})
+			local s = battle({ horse(1, 1, 0, 0, 0), regiment(2, 2, 0, 75, math.pi) }, {})
 			local h, foot = get(s, 1), get(s, 2)
 			foot.formation = "Column"
 			foot.formingTo, foot.formingUntil = "Square", 101
@@ -157,6 +157,38 @@ return function(t: TestKit.Kit)
 			t.expect(HorsePlan.near(away, f)).toBe(false)
 			away.targetId = 1
 			t.expect(HorsePlan.near(away, f)).toBe(true)
+		end)
+
+		t.it("runs to an empty node only near its partner, and leaves ours and the enemy's foot alone", function()
+			local s = battle({
+				regiment(1, 1, 0, 0, 0),
+				horse(3, 1, 60, -40, 0),
+				regiment(2, 2, 0, 900, math.pi),
+				regiment(4, 2, 250, 120, math.pi),
+			}, {})
+			local f, h, enemy = get(s, 1), get(s, 3), get(s, 2)
+			local function node(id: number, x: number, z: number): any
+				return { id = id, x = x, z = z, held = false, banner = 0, up = 0 }
+			end
+			local near, far = node(1, 250, 0), node(2, 0, 500)
+			s.hold = { nodes = { near, far }, points = { 0, 0 } }
+			local x = HorsePlan.nodeFor(s, h, nil, { enemy }, f)
+			t.expect(x).toBe(250)
+			-- Ours already: no.
+			near.held, near.banner, near.up = true, 1, 1
+			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(nil)
+			-- The pair's own node only within NODE; behind on points it reaches farther for another.
+			near.held, near.banner, near.up = false, 0, 0
+			near.x = HorsePlan.SIDE + 40
+			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(nil)
+			s.hold.points = { 10, 50 }
+			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(near.x)
+			-- Enemy foot at it: no.
+			s.hold.points = { 0, 0 }
+			near.x = 250
+			local guard = get(s, 4)
+			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(250)
+			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy, guard }, f)).toBe(nil)
 		end)
 
 		t.it("rides with the partner the caller gives it, not the nearest foot", function()

@@ -71,7 +71,10 @@ HorsePlan.BACK = { 30, 100 } -- ... and this far back: as near as is safe from e
 HorsePlan.STRAYS = 110 -- a place this far from the partner's end is no place to keep
 HorsePlan.REACH = 200 -- it strikes enemies this near its partner, and no others
 HorsePlan.NODE = 220 -- it runs ahead to its pair's node only when the partner is this near it
+HorsePlan.SIDE = 280 -- ... or to another empty node this near its partner
+HorsePlan.LOSING = 380 -- ... this near when its side is behind on points
 HorsePlan.OUTWEIGHS = 1.4 -- horse that is no threat to our foot is met only with this many times its men
+HorsePlan.MEETS = 0.8 -- ... and horse after our foot with this share of its men or more
 
 local function isFoot(r: Regiment): boolean
 	return r.role == "Line" or r.role == "Light"
@@ -158,7 +161,7 @@ function HorsePlan.opening(
 			return 0
 		end
 		if threatens(e, friends, balance) then
-			return 1.1
+			return if r.strength >= HorsePlan.MEETS * e.strength then 1.1 else 0
 		end
 		local atPost = post ~= nil
 			and RegimentSim.distance(r.x, r.z, post.x, post.z) <= 40
@@ -196,8 +199,8 @@ function HorsePlan.opening(
 		return if shaken then 1.2 else 1.15
 	elseif band == "Front" and shaken then
 		return 0 -- never into a shaken line's volleys head-on
-	elseif e.formation == "Column" or (e.marching and gap <= c.horseStrikes + 10) then
-		return 1.1 -- on the march, and too near to halt and form up for it
+	elseif (e.formation == "Column" or e.marching) and gap <= c.horseStrikes + 10 then
+		return 1.1 -- on the march, and too near to halt and form up for it (it doesn't ride across for one)
 	elseif e.strength <= c.horseWorn * r.strength then
 		return 1.05 -- too few muskets left to stop it
 	end
@@ -413,39 +416,46 @@ local function hunt(
 	return best, bestSlot
 end
 
--- The node its pair is going to, if the horse may run ahead and take it: near the partner, not
--- ours yet, no enemy foot near it nor horse nearer than ours. Its middle, else nil.
-local function nodeOpen(
+-- An empty node the horse may run to and take, near its partner: the node its pair is going to
+-- (NODE studs from the partner), else any other (SIDE studs; LOSING when its side is behind on
+-- points). Not ours yet, no enemy foot near it, nor enemy horse nearer than ours. Its middle, or nil.
+function HorsePlan.nodeFor(
 	state: BattleState,
 	r: Regiment,
-	nodeId: number?,
+	pairNode: number?,
 	enemies: { Regiment },
 	ward: Regiment
 ): (number?, number?)
 	local hold = state.hold
-	if hold == nil or nodeId == nil then
+	if hold == nil then
 		return nil, nil
 	end
+	local wx, wz = RegimentSim.center(ward)
+	local behind = hold.points[r.side] < hold.points[3 - r.side]
+	local bestX: number?, bestZ: number?, bestD = nil, nil, math.huge
 	for _, n in hold.nodes do
-		if n.id == nodeId then
-			local own = RegimentSim.distance(r.x, r.z, n.x, n.z)
-			local wx, wz = RegimentSim.center(ward)
-			if RegimentSim.distance(wx, wz, n.x, n.z) > HorsePlan.NODE or own > HorsePlan.NODE + 100 then
-				return nil, nil -- the pair goes together: it only runs ahead the last stretch
+		local fromWard = RegimentSim.distance(wx, wz, n.x, n.z)
+		local reach = if n.id == pairNode then HorsePlan.NODE elseif behind then HorsePlan.LOSING else HorsePlan.SIDE
+		if fromWard > reach or fromWard >= bestD then
+			continue
+		end
+		if Objectives.holder(n) == r.side and n.up >= 1 then
+			continue -- ours already: back to the partner's flank, not sitting out there
+		end
+		local own = RegimentSim.distance(r.x, r.z, n.x, n.z)
+		local open = true
+		for _, e in enemies do
+			local d = RegimentSim.distance(e.x, e.z, n.x, n.z)
+			if d <= state.balance.charge.horseClear and (isFoot(e) or d <= own) then
+				open = false
+				break
 			end
-			if Objectives.holder(n) == r.side and n.up >= 1 then
-				return nil, nil -- ours already: back to the partner's flank, not sitting out there
-			end
-			for _, e in enemies do
-				local d = RegimentSim.distance(e.x, e.z, n.x, n.z)
-				if d <= state.balance.charge.horseClear and (isFoot(e) or d <= own) then
-					return nil, nil
-				end
-			end
-			return n.x, n.z
+		end
+		if open then
+			bestX, bestZ, bestD = n.x, n.z, fromWard
 		end
 	end
-	return nil, nil
+	return bestX, bestZ
 end
 
 -- Fills the slots of this side's horse, after everybody else's.
@@ -510,7 +520,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		m.waiting = nil
 		m.ward = if ward then ward.id else nil
 		if slot == nil and ward and not m.resting then
-			local nx, nz = nodeOpen(state, r, if p.nodes then p.nodes[ward.id] else nil, enemies, ward)
+			local nx, nz = HorsePlan.nodeFor(state, r, if p.nodes then p.nodes[ward.id] else nil, enemies, ward)
 			if nx and nz then
 				slot = { x = nx, z = nz, facing = RegimentSim.headingTo(r.x, r.z, nx, nz) }
 			end

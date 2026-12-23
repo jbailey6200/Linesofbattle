@@ -29,7 +29,7 @@ Every number is in `src/shared/Config/TakeAndHold.luau`. The rules are `Sim/Obje
 - A group has one objective, a node to take or to defend, and keeps it until that is done or clearly lost. For 40 s nothing else changes its mind; after that only a much better one does.
 - The brigade is a line of battle: side by side, facing one way, in the order they stand. It forms up out of musket range, goes in together, and halts and fires together. One that gets ahead waits; one that is behind may run.
 - A player's regiment within 150 studs of a brigade has a place in its line. When he halts, the others form on him. If he goes off alone (200 studs) the brigade carries on. A node he is at or heading for counts for a little more.
-- Horse takes nodes with no enemy foot at them; otherwise it covers the end of its own line and rides at a thinned enemy regiment.
+- Horse works with one foot partner (`HorsePlan`, Dec 22): close off its open flank, 30 to 100 studs back, never out on its own; it strikes only in its partner's fight (an enemy within 200 studs of the partner, or coming at it), and runs ahead only to its partner's node when no enemy foot is there. The caller names the partner in `planner.partners[horseId] = footId` and may give `planner.roles[id] = "fire" / "move" / "charge"` (on `"move"` the horse only meets what comes at its partner); without them it takes the nearest of its own foot. Enemy horse it meets only when that is after our foot (with 0.8 of its men or more), or at its post with 1.4 times its men; never with a handful or blown.
 
 `planner.brigades` (`AIService.planners()` on the server) is the plan as a plain table, for a client that wants to show it. Only a player's own place goes to clients (`MyPlace`, below).
 
