@@ -31,7 +31,7 @@ function Visibility.footprint(r: Regiment): LineOfSight.Box
 	return {
 		cx = r.x - fx * (halfDepth - 1),
 		cz = r.z - fz * (halfDepth - 1),
-		halfWidth = maxX + Formations.FILE_SPACING * r.spacing / 2,
+		halfWidth = maxX + Formations.FILE_SPACING * r.spacing / 2, -- (Loose: its men stand in this much)
 		halfDepth = halfDepth,
 		facing = r.facing,
 	}
@@ -62,7 +62,8 @@ function Visibility.sightFrom(
 	local blockers: { LineOfSight.Box } = {}
 	local myGround = groundAt(state, fromX, fromZ)
 	for _, f in state.regiments do
-		if f ~= a and f.side == a.side and RegimentSim.isAlive(f) then
+		-- Skirmishers in Loose never block a friend's fire (7B.13): it goes through their gaps.
+		if f ~= a and f.side == a.side and f.formation ~= "Loose" and RegimentSim.isAlive(f) then
 			local over = a.role == "Artillery"
 				and myGround - groundAt(state, f.x, f.z) >= balance.los.gunOverFriendHeight
 			if not over then

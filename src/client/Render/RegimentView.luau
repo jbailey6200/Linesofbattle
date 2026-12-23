@@ -61,6 +61,7 @@ export type View = {
 	volleyAt: number, -- the volley the shots below belong to
 	starts: { number }, -- where along the front (-1..1) this volley's fire began
 	shot: { boolean }, -- which men have fired in it
+	volleys: number?, -- volleys seen (Loose: which few men fire this time)
 	files: number, -- the width drawn (0: the formation's default)
 	spacing: number, -- open order drawn (item 10)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
@@ -156,6 +157,7 @@ end
 RegimentView.SMOKE_LIFE = 12 -- seconds a volley's smoke bank lasts (VfxController CLOUD_LIFE)
 RegimentView.SMOKE_AHEAD = 20 -- the camera this far in front of the regiment: the bank is between
 RegimentView.SMOKE_FAR = 90 -- and this far away
+RegimentView.LOOSE_EVERY = 10 -- Loose: one man in this many fires each time the regiment fires (4 of 40)
 
 local function slotCFrame(x: number, z: number, facing: number, lx: number, lz: number, y: number): CFrame
 	lx, lz = Formations.drawn(lx, lz)
@@ -236,7 +238,9 @@ function RegimentView.relayout(
 	spacing: number?
 )
 	local strength = view.slots - Formations.BEARERS
-	local name: Formations.FormationName = if formation == "Column" or Formations.fixedShape(formation)
+	local name: Formations.FormationName = if formation == "Column"
+			or formation == "Loose"
+			or Formations.fixedShape(formation)
 		then formation :: any
 		else "Line"
 	local widthChanged = ((files or 0) ~= view.files or (spacing or 1) ~= view.spacing) and view.drawn[1] ~= nil
@@ -332,6 +336,7 @@ function RegimentView.update(
 	local volleyAt = firedAt or -math.huge
 	if volleyAt ~= view.volleyAt then
 		view.volleyAt = volleyAt
+		view.volleys = (view.volleys or 0) + 1
 		table.clear(view.shot)
 		table.clear(view.starts)
 		for _ = 1, 2 + math.random(0, 1) do
@@ -455,7 +460,10 @@ function RegimentView.update(
 				hinge.Transform = CFrame.Angles(0, math.sin(now * 2.3 - k * 0.9 + i) * (0.18 + 0.1 * k), 0)
 			end
 			local manPose, manTime = pose, poseTime or now
-			if since < 2.5 then
+			-- Loose order fires aimed shots a few men at a time (Sim Fire.skirmishers): each time the
+			-- regiment fires, only every LOOSE_EVERY-th man, a different few each time.
+			local inThisShot = view.formation ~= "Loose" or (i + (view.volleys or 0)) % RegimentView.LOOSE_EVERY == 0
+			if since < 2.5 and inThisShot then
 				local nearest = math.huge
 				for _, s in view.starts do
 					nearest = math.min(nearest, math.abs(local2.X / halfWidth - s))

@@ -113,6 +113,7 @@ return function(t: TestKit.Kit)
 						cover = 0,
 						spread = math.rad(4.2),
 						seed = 4321,
+						shooters = 4,
 					},
 					{
 						kind = "RoundShot",

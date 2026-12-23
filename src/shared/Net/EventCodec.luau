@@ -5,7 +5,8 @@
 	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister, 4 melee, 5 charge impact)
 	  2 Volley      from u8, to u8, hits u8, band u8 (0 front, 1 flank, 2 rear), cover u8 (the target's
 	                covered share × 255): for FLANKED!, ENFILADE! and IN COVER (7B.20, 7B.23),
-	                spread u8 (the ball spread in 0.1° steps), seed u16 (item 9: the clients' misses)
+	                spread u8 (the ball spread in 0.1° steps), seed u16 (item 9: the clients' misses),
+	                shooters u8 (men who fired; a Loose regiment's aimed shots are a few at a time)
 	  3 RoundShot   from u8, to u8, hits u8, raking u8, gun x u16, z u16, graze x u16, z u16 (0.05-stud
 	                steps from the map origin), heading u8 (256 steps): enough to draw the ball's path
 	  4 Shell       from u8, to u8, hits u8
@@ -32,6 +33,7 @@ export type Record =
 		cover: number?,
 		spread: number?, -- radians
 		seed: number?,
+		shooters: number?, -- men who fired (nil: not sent)
 	}
 	| {
 		kind: "RoundShot",
@@ -65,7 +67,7 @@ local KIND_IDS: { [string]: number } = {
 	Charge = 8,
 	Canister = 9,
 }
-local PAYLOAD: { number } = { 3, 8, 13, 3, 2, 3, 4, 3, 8 }
+local PAYLOAD: { number } = { 3, 9, 13, 3, 2, 3, 4, 3, 8 }
 local BANDS: { string } = { "Front", "Flank", "Rear" } -- bytes after the kind byte, by kind id
 local CAUSES: { string } = { "volley", "ball", "shell", "canister", "melee", "charge" }
 -- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
@@ -108,6 +110,7 @@ function EventCodec.encode(batch: Batch): buffer
 			buffer.writeu8(b, o + 4, math.clamp(math.round((r.cover or 0) * 255), 0, 255))
 			buffer.writeu8(b, o + 5, math.clamp(math.round(math.deg(r.spread or 0) * 10), 0, 255))
 			buffer.writeu16(b, o + 6, math.clamp(math.floor(r.seed or 0), 0, 65535))
+			buffer.writeu8(b, o + 8, math.clamp(math.floor(r.shooters or 0), 0, 255))
 		elseif r.kind == "Shell" then
 			buffer.writeu8(b, o, r.from)
 			buffer.writeu8(b, o + 1, r.to)
@@ -188,6 +191,7 @@ function EventCodec.decode(b: buffer): Batch?
 				cover = buffer.readu8(b, o + 4) / 255,
 				spread = math.rad(buffer.readu8(b, o + 5) / 10),
 				seed = buffer.readu16(b, o + 6),
+				shooters = if buffer.readu8(b, o + 8) > 0 then buffer.readu8(b, o + 8) else nil,
 			}
 		elseif kind == 3 then
 			rec = {

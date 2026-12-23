@@ -95,7 +95,9 @@ local Balance = {
 
 	weapons = {
 		musket = { maxRange = 200, effectiveRange = 150, reload = 20 },
-		rifle = { maxRange = 260, effectiveRange = 220, reload = 25 },
+		-- Light infantry (Jeremy Dec 23: "a further range"): outranges the musket, slower to load, and
+		-- aimed: its balls spread 0.6 as wide (Ballistics).
+		rifle = { maxRange = 260, effectiveRange = 220, reload = 25, spread = 0.6 },
 	},
 
 	volley = {
@@ -106,8 +108,11 @@ local Balance = {
 		shakenAim = 0.8,
 		shakenReload = 1.25,
 		rainReload = 1.15,
-		firingRanks = { Line = 2, Column = 1 },
+		firingRanks = { Line = 2, Column = 1, Loose = 2 },
 		reloadJitter = 0.15, -- each reload is up to 15% shorter or longer
+		-- Loose order fires aimed shots man by man, not volleys: this many at a time, round the
+		-- regiment, each man still once a reload (40 men, 25 s: 4 shots every 2.5 s).
+		skirmishGroup = 4,
 		-- A ball per shooter (stage 2 item 7): angle error, body radius, and the chance a ball
 		-- that passes within the radius strikes (going high or low), times base(range).
 		ball = {
@@ -321,6 +326,10 @@ local Balance = {
 		impactUnready = 1.25, -- caught reloading (on the march: impactMarching, and no surge to meet it)
 		impactMarching = 1.5,
 		impactCap = 0.5, -- at most this share of a regiment falls to impact
+		-- Light infantry in Loose (Jeremy Dec 23: "susceptible to cavalry and infantry charges"): a
+		-- charge, horse or foot, kills this many times as many at impact, up to this share of it.
+		impactLoose = 1.6,
+		impactCapLoose = 0.75,
 	},
 
 	melee = {
@@ -336,6 +345,10 @@ local Balance = {
 		wrapShare = 0.25,
 		routedTaken = 1.5,
 		overrun = 2, -- 7B.15: an enemy in contact with a battery kills crews at melee ×2
+		-- Loose order hand to hand (7.2: melee ×0.6): a skirmisher's blows and impact ×loose, blows on
+		-- him ×looseTaken (no rank beside him).
+		loose = 0.6,
+		looseTaken = 1.3,
 		-- The brawl (Jeremy Dec 22: a clash, everyone piles in): a foot charge dissolves both blocks
 		-- at brawlAt studs; each landed blow kills with brawlKill (× Bayonet, × charge bonus).
 		brawlAt = 20,

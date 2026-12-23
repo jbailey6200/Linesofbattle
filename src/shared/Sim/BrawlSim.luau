@@ -99,6 +99,14 @@ function BrawlSim.impactChance(state: BattleState, r: Regiment, enemy: Regiment,
 		elseif caught == "reload" then
 			base *= c.impactUnready
 		end
+		-- Skirmishers caught scattered (Jeremy Dec 23: light infantry "susceptible to cavalry and
+		-- infantry charges"): no ranks to meet it, each man alone.
+		if enemy.formation == "Loose" then
+			base *= c.impactLoose or 1
+		end
+	end
+	if r.formation == "Loose" then
+		base *= state.balance.melee.loose or 1 -- scattered men strike weakly, charging or meeting one
 	end
 	return math.clamp(base, 0, 0.9)
 end
@@ -132,7 +140,10 @@ function BrawlSim.join(state: BattleState, r: Regiment, id: number, charging: bo
 	end
 	r.fighters = fighters
 	r.impactTaken = 0
-	r.impactCapMen = math.floor(state.balance.charge.impactCap * r.strength)
+	local cap = if r.formation == "Loose"
+		then (state.balance.charge.impactCapLoose or state.balance.charge.impactCap)
+		else state.balance.charge.impactCap
+	r.impactCapMen = math.floor(cap * r.strength)
 	if enemy then
 		local p = BrawlSim.impactChance(state, r, enemy, charging)
 		for _, f in fighters do
@@ -313,6 +324,14 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 					end
 					if b.behind then
 						p *= balance.melee.brawlBehind
+					end
+					-- Loose order in the melee (Jeremy Dec 23): a skirmisher strikes weakly and, with
+					-- nobody beside him, is struck down more easily.
+					if ar.formation == "Loose" then
+						p *= balance.melee.loose or 1
+					end
+					if dr.formation == "Loose" then
+						p *= balance.melee.looseTaken or 1
 					end
 				end
 				if state.rng:next() < math.clamp(p, 0, 0.9) then

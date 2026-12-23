@@ -17,6 +17,11 @@
 	server uses it at once.
 
 	Wedge (horse, Jeremy Dec 22) is a point one man wide, two more in each rank behind it.
+
+	Loose (light infantry, Jeremy Dec 23: "light infantry ... have a further range and spread out"):
+	two staggered ranks like a line but LOOSE_FILE studs between files and LOOSE_RANK between ranks,
+	each man a small fixed offset off his spot (from his slot number, so every run, the server and
+	every client agree) so the screen reads scattered. It closes ranks like a line.
 ]]
 
 -- Sim modules require siblings by relative string path; this works the same in Lune and Roblox
@@ -26,7 +31,7 @@ local Vec2 = require("./Vec2")
 local Formations = {}
 
 export type Vec2 = Vec2.Vec2
-export type FormationName = "Line" | "Column" | "Square" | "Wedge"
+export type FormationName = "Line" | "Column" | "Square" | "Wedge" | "Loose"
 
 --[[
 	Real spacing (stage 2 item 8, R7): the Sim's men stand where they are seen. Files 5 studs apart
@@ -50,8 +55,34 @@ function Formations.drawn(x: number, z: number): (number, number)
 end
 -- Bearers stand this far either side of the center line.
 Formations.BEARER_HALF_GAP = 2.5
+-- Loose order: studs between files and between the two ranks, and the most a man stands off his spot.
+Formations.LOOSE_FILE = 10
+Formations.LOOSE_RANK = 10
+Formations.LOOSE_JITTER = 2
 
-local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true, Wedge = true }
+-- Studs between files in a formation (open order not counted).
+function Formations.fileSpacing(formation: string): number
+	return if formation == "Loose" then Formations.LOOSE_FILE else Formations.FILE_SPACING
+end
+
+-- Studs between ranks (open order counted; Loose has its own and ignores it).
+function Formations.rankStep(formation: string, spacing: number?): number
+	return if formation == "Loose" then Formations.LOOSE_RANK else Formations.RANK_SPACING * (spacing or 1)
+end
+
+-- The formation a role opens into: light infantry skirmishes in Loose, the rest forms Line.
+function Formations.openFor(role: string?): FormationName
+	return if role == "Light" then "Loose" else "Line"
+end
+
+-- A slot's fixed offset in Loose order, (dx, dz) within ±LOOSE_JITTER: the same for every run.
+function Formations.looseJitter(slot: number): (number, number)
+	local a = (slot * 7919 + 13) % 97 / 96 -- two cheap, well spread hashes in 0..1
+	local b = (slot * 104729 + 71) % 89 / 88
+	return (a * 2 - 1) * Formations.LOOSE_JITTER, (b * 2 - 1) * Formations.LOOSE_JITTER
+end
+
+local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true, Wedge = true, Loose = true }
 
 --[[
 	Files a formation starts with for a given strength (bible 7.2):
@@ -67,7 +98,7 @@ function Formations.defaultFiles(formation: FormationName, strength: number): nu
 	if formation == "Wedge" then
 		return 2 * math.ceil(math.sqrt(strength + Formations.BEARERS)) - 1 -- the widest rank
 	end
-	if formation == "Line" then
+	if formation == "Line" or formation == "Loose" then
 		return math.ceil(strength / 2)
 	end
 	return math.ceil(strength / 10)
@@ -157,9 +188,11 @@ function Formations.layout(
 	end
 	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
 
-	local open = math.clamp(spacing or 1, 1, Formations.MAX_SPACING)
-	local fileSpacing = Formations.FILE_SPACING * open
-	local rankSpacing = Formations.RANK_SPACING * open * (rankScale or 1)
+	local loose = formation == "Loose"
+	-- (Loose is open order already: the drag's wheel doesn't spread it further.)
+	local open = if loose then 1 else math.clamp(spacing or 1, 1, Formations.MAX_SPACING)
+	local fileSpacing = (if loose then Formations.LOOSE_FILE else Formations.FILE_SPACING) * open
+	local rankSpacing = if loose then Formations.LOOSE_RANK else Formations.RANK_SPACING * open * (rankScale or 1)
 
 	-- The living, in slot order (arrays only, for determinism).
 	local living: { number } = {}
@@ -203,7 +236,7 @@ function Formations.layout(
 			-- Item 22: in a line, every second rank stands half a file over, so each rear man fires
 			-- through the gap between two front men (ranks alternate a quarter file each way, so
 			-- the block stays centred). Columns keep their files straight.
-			local stagger = if formation == "Line" then (if rank % 2 == 0 then -0.25 else 0.25) else 0
+			local stagger = if formation == "Line" or loose then (if rank % 2 == 0 then -0.25 else 0.25) else 0
 			table.insert(xs, (col + shift + stagger - (width - 1) / 2) * fileSpacing)
 		end
 		rankCells[rank + 1] = xs
@@ -307,7 +340,12 @@ function Formations.layout(
 		end
 		for k, slot in taken do
 			local cell = if k >= start then k + colours else k
-			positions[slot] = Vec2.new(xs[cell], z)
+			if loose then
+				local jx, jz = Formations.looseJitter(slot)
+				positions[slot] = Vec2.new(xs[cell] + jx, math.max(0, z + jz))
+			else
+				positions[slot] = Vec2.new(xs[cell], z)
+			end
 		end
 		pool = rest
 	end

@@ -65,7 +65,9 @@ function Collisions.resolve(state: BattleState, dt: number)
 		if active(a) then
 			for j = i + 1, #regiments do
 				local b = regiments[j]
-				if active(b) and a.side == b.side and a.brawl == nil and b.brawl == nil then
+				-- Light infantry in Loose and friends pass through each other (7B.13, Jeremy Dec 23).
+				local passes = a.formation == "Loose" or b.formation == "Loose"
+				if active(b) and a.side == b.side and a.brawl == nil and b.brawl == nil and not passes then
 					local depth, nx, nz = Collisions.overlap(Targeting.footprint(a), Targeting.footprint(b))
 					if depth > 0 then
 						local friends = a.side == b.side
