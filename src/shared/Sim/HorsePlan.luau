@@ -318,7 +318,7 @@ local function musketsFrom(enemies: { Regiment }, x: number, z: number, but: Reg
 	return best
 end
 
-local function nearestFoot(list: { Regiment }, to: Regiment): (Regiment?, number)
+local function _nearestFoot(list: { Regiment }, to: Regiment): (Regiment?, number)
 	local best: Regiment? = nil
 	local bestD = math.huge
 	for _, e in list do
@@ -443,7 +443,7 @@ end
 -- it goes (behind the partner, out of everybody's way). It keeps to the side it waits on while that
 -- is open (the rest of our foot doesn't stand there).
 local function wait(
-	p: Planner,
+	_p: Planner,
 	m: Memory,
 	r: Regiment,
 	ward: Regiment,

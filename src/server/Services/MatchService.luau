@@ -188,7 +188,26 @@ local function marchOut()
 	outcome = nil
 	watch = MatchRules.newWatch()
 	watch.battleSeconds = timers.battle
+	-- Who goes where is settled first, so each player's regiment is built as his own unit type.
+	local marching = {}
+	for _, p in Players:GetPlayers() do
+		if not busy[p] then
+			table.insert(marching, p)
+		end
+	end
+	local seats = {}
+	for k = 1, lobbyRules.regimentsPerSide do
+		for side = 1, 2 do
+			table.insert(seats, { id = (k - 1) * 2 + side, side = side })
+		end
+	end
+	local roles = {}
+	for p, id in LobbyRules.marchOut(marching, seats, lobbyRules) do
+		roles[id] = services.ShopService and services.ShopService.unitOf(p) or "Line"
+	end
+	HoldMode.lobbyRoles = roles
 	services.BattleService.startPrototype(os.time() + round, regimentSize, tiers)
+	HoldMode.lobbyRoles = nil
 	local state = services.BattleService.current()
 	state.deploying = false
 	watch.startTime = state.time
@@ -196,12 +215,6 @@ local function marchOut()
 	matchState = "Battle"
 	LobbyRules.marchedOut(l, now(), timers.battle)
 	endsAt = l.endsAt
-	local marching = {}
-	for _, p in Players:GetPlayers() do
-		if not busy[p] then
-			table.insert(marching, p)
-		end
-	end
 	for p, id in LobbyRules.marchOut(marching, state.regiments, lobbyRules) do
 		services.OrderService.command(p, id)
 		local r = state.regiments[1]

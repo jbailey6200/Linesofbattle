@@ -170,19 +170,29 @@ function LobbyRules.marchOut<T>(players: { T }, regiments: { any }, rules: Rules
 end
 
 --[[
-	The battle's regiments: always regimentsPerSide line infantry a side, at the map's start spots
+	The battle's regiments: always regimentsPerSide a side, line infantry unless roles gives a
+	player's own unit type for that id, at the map's start spots
 	(starts[side][k]). Ids run 1, 3, 5... on side 1 and 2, 4, 6... on side 2.
 ]]
-function LobbyRules.roster(starts: { { Spot } }, strength: number, tiers: { number }, rules: Rules): { any }
+function LobbyRules.roster(
+	starts: { { Spot } },
+	strength: number,
+	tiers: { number },
+	rules: Rules,
+	roles: { [number]: string }?,
+	horseStrength: number?
+): { any }
 	local specs = {}
 	for k = 1, rules.regimentsPerSide do
 		for side = 1, 2 do
 			local at = starts[side][k]
+			local id = (k - 1) * 2 + side
+			local role = roles and roles[id] or "Line" -- a player's own pick (Jeremy Dec 23), bots line
 			table.insert(specs, {
-				id = (k - 1) * 2 + side,
+				id = id,
 				side = side,
-				role = "Line",
-				strength = strength,
+				role = role,
+				strength = if role == "Cavalry" then horseStrength or strength else strength,
 				x = at.x,
 				z = at.z,
 				facing = at.facing,

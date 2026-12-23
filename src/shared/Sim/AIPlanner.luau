@@ -136,11 +136,11 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 	local fx, fz = RegimentSim.forward(f)
 	local rx, rz = RegimentSim.right(f)
 	local ai = state.balance.ai
-	local foot: { Regiment }, horse: { Regiment }, guns: { Regiment } = {}, {}, {}
+	local foot: { Regiment }, _horse: { Regiment }, guns: { Regiment } = {}, {}, {}
 	local standoff = 0
 	for _, r in own do
 		if r.role == "Cavalry" then
-			table.insert(horse, r)
+			table.insert(_horse, r)
 		elseif r.role == "Artillery" then
 			table.insert(guns, r)
 		else

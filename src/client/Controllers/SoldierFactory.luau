@@ -1762,13 +1762,13 @@ local function flatten(rig: Rig, side: number?, light: boolean?, custom: Custom?
 		elseif string.find(n, "Leg") or string.find(n, "Foot") then
 			p.Color = trousers
 		end
-		local body = string.find(n, "Torso")
+		local isBody = string.find(n, "Torso")
 			or string.find(n, "Arm")
 			or string.find(n, "Leg")
 			or string.find(n, "Foot")
 			or string.find(n, "Hand")
 			or n == "Head"
-		if body then
+		if isBody then
 			p.Transparency = 0 -- (the pack uniform hid some of the real body behind its pieces)
 		end
 	end

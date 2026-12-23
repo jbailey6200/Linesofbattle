@@ -82,6 +82,29 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	t.describe("Lobby: a player's own unit type", function()
+		t.it("builds a marching player's regiment as his unit type; bots stay line", function()
+			local specs = LobbyRules.roster(
+				Millfield.STARTS :: any,
+				40,
+				{ 1, 1 },
+				R,
+				{ [1] = "Cavalry", [2] = "Light" },
+				30
+			)
+			local byId = {}
+			for _, sp in specs do
+				byId[sp.id] = sp
+			end
+			t.expect(byId[1].role).toBe("Cavalry")
+			t.expect(byId[1].strength).toBe(30)
+			t.expect(byId[2].role).toBe("Light")
+			t.expect(byId[2].strength).toBe(40)
+			t.expect(byId[3].role).toBe("Line")
+			t.expect(#specs).toBe(2 * R.regimentsPerSide)
+		end)
+	end)
+
 	t.describe("Lobby: sides and slots", function()
 		t.it("always 5 line regiments a side, ids odd on side 1 and even on side 2", function()
 			local specs = roster()

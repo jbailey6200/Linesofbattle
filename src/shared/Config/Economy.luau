@@ -7,9 +7,10 @@
 
 local Lobby = {}
 
--- "Until saving and the shop exist, all unit types stay open for testing" (Jeremy, Dec 23). While
--- this is true every unit type is open to everyone and the shop shows them as open, not for sale.
-Lobby.ALL_UNITS_OPEN = true
+-- "Until saving and the shop exist, all unit types stay open for testing" (Jeremy, Dec 23). Saving
+-- and the shop exist now, so light infantry and cavalry are bought (docs/lobby-panels.md); true
+-- opens every unit type to everyone again.
+Lobby.ALL_UNITS_OPEN = false
 
 -- Gold prices (docs/lobby-panels.md "Shop").
 Lobby.PRICES = table.freeze({

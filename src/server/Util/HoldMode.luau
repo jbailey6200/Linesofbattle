@@ -59,12 +59,16 @@ function HoldMode.playerRegiments(): { number }?
 	return ids
 end
 
+-- The camp's march out sets this (regiment id -> unit type) just before the battle is built.
+HoldMode.lobbyRoles = nil :: { [number]: string }?
+
 function HoldMode.roster(strength: number, tiers: { number }): { any }?
 	if not on then
 		return nil
 	end
 	if LobbyMode.on() then
-		return LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any) -- the camp's 5 v 5 line
+		-- The camp's 5 v 5: line bots, and each marching player's own unit type (HoldMode.lobbyRoles).
+		return LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any, HoldMode.lobbyRoles, HORSE)
 	end
 	local specs = {}
 	local roster = TakeAndHold.roster
