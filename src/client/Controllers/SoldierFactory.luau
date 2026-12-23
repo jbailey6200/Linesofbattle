@@ -38,6 +38,12 @@ SoldierFactory.FLAT_LOOKS = {
 	{ { 176, 34, 38 }, { 38, 88, 60 }, { 206, 206, 204 }, { 34, 34, 37 }, { 236, 234, 226 }, { 38, 88, 56 } },
 	{ { 44, 60, 122 }, { 190, 38, 42 }, { 232, 230, 222 }, { 34, 34, 37 }, { 200, 40, 44 }, { 200, 40, 44 } },
 }
+-- Light infantry (Dec 23): the same uniform in dark rifle green, plume to match, so a light regiment
+-- is told apart at a glance; facings and trim keep the side's colour (red army red, blue army blue).
+SoldierFactory.FLAT_LIGHT_LOOKS = {
+	{ { 36, 66, 44 }, { 176, 34, 38 }, { 62, 64, 60 }, { 26, 28, 27 }, { 176, 34, 38 }, { 30, 74, 40 } },
+	{ { 36, 66, 44 }, { 44, 60, 122 }, { 62, 64, 60 }, { 26, 28, 27 }, { 60, 80, 150 }, { 30, 74, 40 } },
+}
 SoldierFactory.BEARER_ARM = 0.6 -- radians a bearer's right arm is raised forward to hold the pole
 -- Drawn soldiers are a little smaller than a Roblox character, so files 2.5 studs apart (the Sim's
 -- spacing) show clear gaps between the men instead of a wall of bodies (Jeremy Dec 21).
@@ -1519,8 +1525,9 @@ end
 
 -- The flat test uniform: strip the pack uniform's pieces but the shako's six, dye the body and hat,
 -- and put the two pictures on (tools/uniforms/README.md).
-local function flatten(rig: Rig, side: number?)
-	local scheme = SoldierFactory.FLAT_LOOKS[side or 1] or SoldierFactory.FLAT_LOOKS[1]
+local function flatten(rig: Rig, side: number?, light: boolean?)
+	local looks = if light then SoldierFactory.FLAT_LIGHT_LOOKS else SoldierFactory.FLAT_LOOKS
+	local scheme = looks[side or 1] or looks[1]
 	local coat, facings, trousers = rgb(scheme[1]), rgb(scheme[2]), rgb(scheme[3])
 	local felt, trim, plume = rgb(scheme[4]), rgb(scheme[5]), rgb(scheme[6])
 	local detail = rig.model:FindFirstChild("Detail")
@@ -1581,7 +1588,15 @@ local function flatten(rig: Rig, side: number?)
 end
 
 -- flat: wear the flat test uniform (foot only; SoldierFactory.FLAT must be on too).
-function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?, flat: boolean?)
+function SoldierFactory.dress(
+	rig: Rig,
+	look: Look,
+	slot: number,
+	bearer: boolean,
+	side: number?,
+	flat: boolean?,
+	light: boolean?
+)
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
 	-- A pooled rig may have worn the flat uniform before: no pictures unless it is worn again.
 	local oldShirt = rig.model:FindFirstChildOfClass("Shirt")
@@ -1650,7 +1665,7 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 	if rig.r15 then
 		settleCloth(rig)
 		if flat and SoldierFactory.FLAT then
-			flatten(rig, side)
+			flatten(rig, side, light)
 		end
 	end
 	rig.model:ScaleTo(SoldierFactory.SCALE)
