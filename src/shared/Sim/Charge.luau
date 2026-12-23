@@ -336,18 +336,21 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, applyHi
 	if target.formation == "Square" then
 		-- Bounce: the square's volley, one exchange, disorder, and back off out of musket range
 		-- (Dec 22: they re-formed under the square's guns and were shot down standing there).
-		local result = Combat.volley(target, r, state.rng, balance)
-		local cx, cz = RegimentSim.center(target)
-		local kills = applyHits(
-			state,
-			target,
-			r,
-			result.victims,
-			{ kills = #result.victims, band = result.band },
-			r.x - cx,
-			r.z - cz
-		)
-		Fire.record(state, target, r, kills, result.shooters, result.band)
+		-- A square told to hold fire holds it (Jeremy Dec 23): no volley, only the bayonets.
+		if not target.holdFire then
+			local result = Combat.volley(target, r, state.rng, balance)
+			local cx, cz = RegimentSim.center(target)
+			local kills = applyHits(
+				state,
+				target,
+				r,
+				result.victims,
+				{ kills = #result.victims, band = result.band },
+				r.x - cx,
+				r.z - cz
+			)
+			Fire.record(state, target, r, kills, result.shooters, result.band)
+		end
 		Melee.strike(state, target, r, applyHits)
 		Morale.charged(target, r.id, true, state.time, balance)
 		turnAway(state, r, target)

@@ -161,6 +161,23 @@ return function(t: TestKit.Kit)
 			t.expect(losses(s, 2)).toBeLessThan(4) -- the square barely suffers
 		end)
 
+		t.it("a square holding fire gives no volley as horse bounces off it (Jeremy Dec 23)", function()
+			local function horseLost(hold: boolean): number
+				local s = battle({ cavalryAt(0), lineAt(65, math.pi, { formation = "Square" }) })
+				if hold then
+					Battle.order(s, 2, { kind = "FireMode", holdFire = true })
+				end
+				Battle.order(s, 1, { kind = "Charge", targetId = 2 })
+				local seen = run(s, 60, function(st: any): boolean
+					return (Battle.regiment(st, 1) :: any).charge == nil and st.tick > 2
+				end)
+				t.expect(seen.bounce).toBe(1)
+				return losses(s, 1)
+			end
+			local open, held = horseLost(false), horseLost(true)
+			t.expect(held).toBeLessThan(open)
+		end)
+
 		t.it("needs 30 studs of run-up and a target in range", function()
 			local close = battle({ cavalryAt(0), lineAt(20, math.pi) })
 			Battle.order(close, 1, { kind = "Charge", targetId = 2 })
