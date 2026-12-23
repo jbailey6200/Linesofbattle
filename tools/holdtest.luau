@@ -30,6 +30,26 @@ local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 
 local JOBS = 4
 local B = Balance :: any
+-- HOLD_TUNE="ai.foot.chargeEvenShare=0.3,charge.cooldown=40": try Balance numbers without editing it.
+local tune = process.env.HOLD_TUNE
+if tune and tune ~= "" then
+	local function copy(t: any): any
+		local out = {}
+		for k, v in t do
+			out[k] = if type(v) == "table" then copy(v) else v
+		end
+		return out
+	end
+	B = copy(Balance)
+	for path, value in string.gmatch(tune, "([%w%.]+)=([^,]+)") do
+		local keys = string.split(path, ".")
+		local t = B
+		for i = 1, #keys - 1 do
+			t = t[keys[i]]
+		end
+		t[keys[#keys]] = if value == "true" then true elseif value == "false" then false else tonumber(value)
+	end
+end
 local SEEDS = tonumber(process.args[1]) or 48
 local FOOT = tonumber(process.args[2]) or TakeAndHold.roster.foot
 local HORSE = tonumber(process.args[3]) or TakeAndHold.roster.horse
@@ -124,6 +144,9 @@ local function play(seed: number): any
 		zoned = 0, -- ... of them ZONES apart
 		zonedNear = 0, -- ... NEAR_ZONES apart
 		zoneNodes = 0, -- ... on different nodes
+		footCharges = 0, -- charges begun by foot
+		pairVolleys = 0, -- foot volleys with a foot partner alive and firing too
+		sameTarget = 0, -- ... of them at the partner's target (the pair's fire on one regiment)
 	}
 	local fired: { [number]: boolean } = {}
 	local lead = 0
@@ -222,6 +245,7 @@ local function play(seed: number): any
 				m.charges[ev.what] = (m.charges[ev.what] or 0) + 1
 				local r = live(ev.regiment)
 				if ev.what == "start" and r then
+					m.footCharges += if foot(r) then 1 else 0
 					for _, id in mates(r.side)[r.id] or {} do
 						local o = live(id)
 						if
@@ -239,6 +263,16 @@ local function play(seed: number): any
 				m.volleys += 1
 				local r = Battle.regiment(s, ev.from) :: any
 				volley(r)
+				if foot(r) and r.targetId then
+					for _, id in mates(r.side)[r.id] or {} do
+						local q = live(id)
+						if q and foot(q) and q.targetId then
+							m.pairVolleys += 1
+							m.sameTarget += if q.targetId == r.targetId then 1 else 0
+							break
+						end
+					end
+				end
 				m.firstShot[r.side] = m.firstShot[r.side] or s.time
 				if foot(r) and not fired[r.id] and not back[r.id] then
 					table.insert(m.contact, r.stamina)
@@ -459,6 +493,9 @@ for _, m in matches do
 			"zoned",
 			"zonedNear",
 			"zoneNodes",
+			"pairVolleys",
+			"sameTarget",
+			"footCharges",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -627,3 +664,12 @@ for k, target in TARGETS do
 		print(string.format("  to %d points: average %s, south wins %d", target, clock(total / n), south))
 	end
 end
+print(
+	string.format(
+		"foot charges %.1f a match (%.2f a minute); shared fire: of foot volleys with a partner also firing, %.0f%% at the partner's target (%.0f such volleys a match)",
+		sum.footCharges / n,
+		60 * sum.footCharges / sum.seconds,
+		100 * sum.sameTarget / math.max(sum.pairVolleys, 1),
+		sum.pairVolleys / n
+	)
+)

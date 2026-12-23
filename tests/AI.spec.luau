@@ -116,11 +116,11 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it(
-			"with charge.aiOutnumber set, charges a much weaker regiment, marching into reach first (item 19)",
+			"Even, charges a regiment of chargeEvenShare of its men or fewer, once it is within reach (item 19)",
 			function()
-				local tuned = Fixtures.balanceWith({ charge = { aiOutnumber = 0.4 } })
+				local tuned = B
 				local state, ai = battle({
-					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+					line(1, 1, 0, 0, 0, { holdFire = true, strength = 15 }),
 					line(2, 2, 0, 50, math.pi, { holdFire = true }),
 				}, { 2 }, nil, tuned)
 				local seen = false
@@ -132,7 +132,7 @@ return function(t: TestKit.Kit)
 				t.expect(ai ~= nil).toBe(true)
 				-- 170 studs off, beyond reach: it marches up first, then charges from inside the reach.
 				local near, ai2 = battle({
-					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+					line(1, 1, 0, 0, 0, { holdFire = true, strength = 15 }),
 					line(2, 2, 0, 170, math.pi, { holdFire = true }),
 				}, { 2 }, nil, tuned)
 				local started: number? = nil
@@ -147,7 +147,7 @@ return function(t: TestKit.Kit)
 				t.expect(ai2 ~= nil).toBe(true)
 				-- Far off (350 studs): no charge.
 				local far, ai3 = battle({
-					line(1, 1, 0, 0, 0, { holdFire = true, strength = 30 }),
+					line(1, 1, 0, 0, 0, { holdFire = true, strength = 15 }),
 					line(2, 2, 0, 350, math.pi, { holdFire = true }),
 				}, { 2 }, nil, tuned)
 				run(far, 3)
@@ -155,11 +155,12 @@ return function(t: TestKit.Kit)
 			end
 		)
 
-		t.it("leaves a weaker regiment in front of it to the muskets (Dec 23: charge.aiOutnumber 0)", function()
+		t.it("Behind, leaves a weaker regiment in front of it to the muskets (docs/ai-decision-tree.md)", function()
 			local state, ai = battle({
 				line(1, 1, 0, 0, 0, { holdFire = true, strength = 18 }),
 				line(2, 2, 0, 50, math.pi, { holdFire = true }),
 			}, { 2 })
+			ai[2].bands = { [2] = "Behind" }
 			local seen = false
 			for _ = 1, 60 do
 				run(state, 0.1)

@@ -20,6 +20,7 @@ local Formations = require("./Formations")
 local HoldPlanner = require("./HoldPlanner")
 local HorsePlan = require("./HorsePlan")
 local Melee = require("./Melee")
+local Odds = require("./Odds")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -42,6 +43,7 @@ type Memory = {
 	stoodAt: number?, -- Take and Hold: last saw an enemy in range on its way to its brigade
 	meleeSince: number?, -- in hand to hand since (Dec 22)
 	meleeHold: number?, -- its own 6-10 s before giving up a losing fight
+	band: AIPolicy.Band?, -- its pair's Odds band at its last think
 }
 
 export type Planner = {
@@ -58,6 +60,11 @@ export type Planner = {
 	homes: { [number]: number }?,
 	nodes: { [number]: number }?,
 	run: { [number]: boolean }?,
+	-- The pairs (HoldPlanner, docs/ai-decision-tree.md): each regiment's Odds band, the pair's shared
+	-- target, and a player's regiment -> his pair. Without them every regiment fights as Even.
+	bands: { [number]: AIPolicy.Band }?,
+	pairTarget: { [number]: number? }?,
+	pairOf: { [number]: number }?,
 	-- Standard: where the line of battle was last put, and for whom.
 	battleLine: { x: number, z: number, facing: number, who: string }?,
 }
@@ -264,6 +271,41 @@ local function act(
 	end
 end
 
+local function isFoot(r: Regiment): boolean
+	return r.role == "Line" or r.role == "Light"
+end
+
+-- Its partner foot regiment in its pair (Take and Hold: the same brigade, a player's regiment too),
+-- alive, the nearest if there are more; and whether a person commands it.
+local function partnerOf(p: Planner, state: BattleState, r: Regiment): (Regiment?, boolean)
+	local homes = p.homes
+	if homes == nil or not isFoot(r) then
+		return nil, false
+	end
+	local home = homes[r.id]
+	if home == nil then
+		return nil, false
+	end
+	local pairOf = p.pairOf or {}
+	local best: Regiment?, bestD = nil, math.huge
+	for _, o in state.regiments do
+		if
+			o ~= r
+			and o.side == r.side
+			and isFoot(o)
+			and active(o)
+			and (homes[o.id] == home or pairOf[o.id] == home)
+		then
+			local d = RegimentSim.distance(r.x, r.z, o.x, o.z)
+			if d < bestD then
+				best, bestD = o, d
+			end
+		end
+	end
+	local skip = p.skip
+	return best, best ~= nil and skip ~= nil and skip(best.id)
+end
+
 local function think(
 	p: Planner,
 	state: BattleState,
@@ -276,6 +318,13 @@ local function think(
 	local ai = balance.ai
 	if AIPolicy.underThreat(r, enemies, balance) then
 		m.cavalryClearSince = state.time -- (it leaves square once no horse has threatened it a while)
+	elseif r.formation == "Square" and ai.foot.squareStayWithin > 0 then
+		-- (the spec's leave rule: also while any enemy horse is within squareStayWithin)
+		for _, e in enemies do
+			if e.role == "Cavalry" and e.strength > 0 and Charge.gap(e, r) <= ai.foot.squareStayWithin then
+				m.cavalryClearSince = state.time
+			end
+		end
 	end
 	local inMelee = state.inMelee[r.id] == true
 	local contact = 0
@@ -307,7 +356,32 @@ local function think(
 		cavalryClearSince = m.cavalryClearSince,
 		band = HorsePlan.band(p :: any, r),
 		balance = balance,
+		lastChargeAt = r.chargeStartedAt,
 	}
+	-- The pair: its partner, and the one regiment the pair's fire should land on (infantry line 6).
+	-- With you as the partner it fires at what you fire at; then the general's shared target; then
+	-- what its partner is firing at.
+	local partner, isPlayer = partnerOf(p, state, r)
+	ctx.partner, ctx.partnerIsPlayer = partner, isPlayer
+	-- Its band: the general's (HoldPlanner's p.bands); with none, in Take and Hold, the pair's own
+	-- Odds (with your regiment as the partner, yours); otherwise Even.
+	local band: AIPolicy.Band? = if p.bands then p.bands[r.id] else nil
+	if p.bands == nil and state.hold and isFoot(r) and (state.balance.ai :: any).odds then
+		local _, b = Odds.compute(state, if partner then { r, partner } else { r }, r.side)
+		band = b
+	end
+	ctx.band, m.band = band, band
+	local sharedId = if p.pairTarget then p.pairTarget[r.id] else nil
+	if partner and (isPlayer or sharedId == nil) then
+		sharedId = partner.assignedTargetId or partner.targetId or sharedId
+	end
+	if sharedId then
+		for _, e in enemies do
+			if e.id == sharedId then
+				ctx.pairTarget = e
+			end
+		end
+	end
 	local bestAction: AIPolicy.Action? = nil
 	local bestScore, bestTarget = 0, nil :: Regiment?
 	local currentScore = 0
@@ -372,7 +446,7 @@ local function inReach(state: BattleState, r: Regiment, target: Regiment): boole
 end
 
 -- Keep walking to the slot (unless charging, withdrawing or in square).
-local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPolicy.Slot?)
+local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPolicy.Slot?, band: AIPolicy.Band?)
 	if slot == nil or r.charge ~= nil or r.formation == "Square" or state.inMelee[r.id] then
 		return -- (in hand to hand it stays in the fight: only Withdraw takes it out)
 	end
@@ -395,6 +469,34 @@ local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPoli
 	-- (Only if it can fire: out of its musket's effective range it comes on.)
 	local target = Battle.regiment(state, r.targetId or m.targetId or 0)
 	local engaged = m.action == "EngageTarget" and target ~= nil and inReach(state, r, target)
+	-- How close it stands, by its pair's band (infantry line 5): Ahead it goes in to standAhead of
+	-- the one it fires at; Behind it comes no nearer than standBehind (the general's line is Even's).
+	local stand = AIPolicy.standOff(band, state.balance)
+	if stand and target and isFoot(r) and m.action == "EngageTarget" then
+		local tx, tz = RegimentSim.center(target)
+		local d = RegimentSim.distance(r.x, r.z, tx, tz)
+		local nearer = RegimentSim.distance(slot.x, slot.z, tx, tz) < d
+		if stand < state.balance.ai.foot.standEven and engaged then
+			if d <= stand + ai.atSlot then
+				if r.move ~= nil then
+					Battle.order(state, r.id, { kind = "Halt" })
+					m.issuedSlot = nil
+				end
+				return
+			end
+			-- In to stand from it, facing it.
+			local h = RegimentSim.headingTo(r.x, r.z, tx, tz)
+			local fx, fz = RegimentSim.forward(h)
+			slot = { x = tx - fx * stand, z = tz - fz * stand, facing = h }
+		elseif stand > state.balance.ai.foot.standEven and nearer and d <= stand + ai.atSlot then
+			if r.move ~= nil then
+				Battle.order(state, r.id, { kind = "Halt" })
+				m.issuedSlot = nil
+			end
+			return -- it holds here, at the edge of its muskets' reach, waiting for help
+		end
+	end
+	slot = slot :: AIPolicy.Slot
 	if engaged and RegimentSim.distance(r.x, r.z, slot.x, slot.z) <= ai.holdWhenEngaged then
 		return
 	end
@@ -478,7 +580,7 @@ function AIPlanner.step(p: Planner, state: BattleState)
 			if #enemies > 0 and state.time >= mem.nextThinkAt then
 				mem.nextThinkAt = state.time + ai.thinkSeconds
 				think(p, state, r, mem, enemies, friends)
-				position(state, r, mem, p.slots[r.id])
+				position(state, r, mem, p.slots[r.id], mem.band)
 				local run = p.run
 				pace(p, state, r, p.slots[r.id], if run then run[r.id] == true else nil)
 			end
