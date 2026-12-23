@@ -33,6 +33,7 @@ export type Modifiers = {
 	defense: number?, -- any other defensive multiplier (smoke, defilade, disorder 1/0.7)
 	offense: number?, -- any other offensive multiplier (skills, fire by command)
 	longShot: boolean?, -- fire now: men fire out to the weapon's max range, not its effective range
+	slots: { number }?, -- only these men fire (Loose: aimed shots man by man); default the firing ranks
 }
 
 export type VolleyResult = {
@@ -130,7 +131,7 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 		)
 	end
 
-	local slots = Arcs.firingSlots(shooter, balance)
+	local slots = m.slots or Arcs.firingSlots(shooter, balance)
 	local fireFacing = shooter.facing
 	if shooter.formation == "Square" then
 		slots, fireFacing = Arcs.squareFace(shooter, cx, cz)

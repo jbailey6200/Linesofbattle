@@ -27,6 +27,8 @@ function Arcs.regimentHalfAngle(regiment: Regiment, balance: Balance): number
 		return rad(balance.arcs.columnHalfDeg)
 	elseif regiment.formation == "Square" then
 		return math.pi -- every face can fire
+	elseif regiment.formation == "Loose" then
+		return rad(balance.arcs.looseHalfDeg) -- skirmishers turn to fire where they stand
 	end
 	return rad(balance.arcs.regimentHalfDeg)
 end
@@ -155,7 +157,7 @@ function Arcs.firingSlots(regiment: Regiment, balance: Balance): { number }
 	local ranks = balance.volley.firingRanks[regiment.formation] or 1
 	local layout = RegimentSim.layout(regiment)
 	local out: { number } = {}
-	local limit = (ranks - 0.5) * Formations.RANK_SPACING * regiment.spacing
+	local limit = (ranks - 0.5) * Formations.rankStep(regiment.formation, regiment.spacing)
 	for i = 1, regiment.startingStrength do
 		local p = layout[i]
 		if p and p.z < limit then

@@ -82,8 +82,7 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 		local depth = 0
 		if reversed then
 			depth = (math.ceil(r.strength / math.max(RegimentSim.liveFiles(r), 1)) - 1)
-				* Formations.RANK_SPACING
-				* r.spacing
+				* Formations.rankStep(r.formation, r.spacing)
 				* (if r.role == "Cavalry" then Formations.CAVALRY_RANKS else 1)
 		end
 		local near = state.balance.movement.shortMove + (if r.role == "Cavalry" then depth else 0)
@@ -195,7 +194,7 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		if order.files and not Formations.fixedShape(r.formation) and r.formingTo == nil then
 			-- The dragged-out width: a line of that many files (2 = a column of twos), taken up on
 			-- the move rather than as a standing 6 s change (Jeremy Dec 21).
-			r.formation = "Line"
+			r.formation = Formations.openFor(r.role) -- light infantry stays Loose
 			r.files = order.files
 			r.ranks = math.ceil(math.max(r.strength, 1) / order.files) -- the depth to keep as men fall
 			r.autoColumn = false

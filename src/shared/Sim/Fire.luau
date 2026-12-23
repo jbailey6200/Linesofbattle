@@ -12,7 +12,13 @@
 	  the target an extra -5 morale.
 	- Every volley uses cover (7B.4), partial sight ×0.75 (7B.23) and smoke on the line (7B.6), and
 	  leaves its own smoke cloud.
+	- Loose order (light infantry, Jeremy Dec 23) fires no volleys: aimed shots man by man, a few
+	  men at a time (Balance volley.skirmishGroup) going round the regiment, each man still once a
+	  reload. Each group is a Volley event with its few shooters and a small puff of smoke.
+	  Fire by command still gives a full volley.
 ]]
+
+local Arcs = require("./Arcs")
 
 local Ballistics = require("./Ballistics")
 local Combat = require("./Combat")
@@ -81,7 +87,36 @@ end
 
 -- Aims a volley now and returns how to land it. Fire.infantry lands every volley of the tick after
 -- all of them are aimed, so volleys in the same tick are simultaneous (no edge to the lower id).
-local function volley(state: BattleState, r: Regiment, target: Regiment, commanded: boolean, hooks: Hooks): () -> ()
+--[[
+	The next few men of a Loose regiment to fire: Balance volley.skirmishGroup of its firing men,
+	going round from where the last shots left off. Returns them and the share of the regiment's
+	firing men they are (so the next shots come that share of a reload later).
+]]
+function Fire.skirmishers(state: BattleState, r: Regiment): ({ number }, number)
+	local all = Arcs.firingSlots(r, state.balance)
+	local n = #all
+	if n == 0 then
+		return all, 1
+	end
+	local group = math.clamp(state.balance.volley.skirmishGroup or 4, 1, n)
+	local start = ((r.skirmishNext or 0) % n)
+	local out: { number } = {}
+	for k = 0, group - 1 do
+		table.insert(out, all[(start + k) % n + 1])
+	end
+	r.skirmishNext = (start + group) % n
+	return out, group / n
+end
+
+local function volley(
+	state: BattleState,
+	r: Regiment,
+	target: Regiment,
+	commanded: boolean,
+	hooks: Hooks,
+	group: { number }?,
+	share: number?
+): () -> ()
 	local balance = state.balance
 	local cx, cz = RegimentSim.center(target)
 	local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
@@ -98,6 +133,7 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 		defense = partial * smoke * Disorder.taken(target, state.time, balance),
 		offense = hill * (if close then balance.command.closeAim else 1) * Disorder.fire(r, state.time, balance),
 		longShot = r.fireNow == true,
+		slots = group,
 	})
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
@@ -111,7 +147,7 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 	if r.moraleState == "Shaken" then
 		reload *= balance.volley.shakenReload
 	end
-	r.reload = reload
+	r.reload = reload * (share or 1)
 	r.fireNow = false
 	r.loadedSince = nil
 	return function()
@@ -122,7 +158,7 @@ local function volley(state: BattleState, r: Regiment, target: Regiment, command
 			moraleMult = Cover.moraleMult(coveredShare, balance),
 			extra = if close then balance.command.closeMorale else nil,
 		}, dirX, dirZ)
-		Fire.record(state, r, target, kills, result.shooters, result.band, coveredShare)
+		Fire.record(state, r, target, kills, result.shooters, result.band, coveredShare, group)
 	end
 end
 
@@ -138,7 +174,8 @@ function Fire.record(
 	kills: number,
 	shooters: number,
 	band: SimTypes.Band,
-	coveredShare: number?
+	coveredShare: number?,
+	group: { number }? -- Loose: the few men who fired (their puff of smoke is theirs only)
 )
 	local event: SimTypes.Event = {
 		kind = "Volley",
@@ -154,6 +191,30 @@ function Fire.record(
 		seed = state.rng:int(0, 65535),
 	}
 	table.insert(state.events, event)
+	if group then
+		-- Aimed shots: a small puff where those men stand, not a bank along the front.
+		local positions = RegimentSim.worldPositions(r)
+		local sx, sz, n = 0, 0, 0
+		for _, slot in group do
+			local p = positions[slot]
+			if p then
+				sx, sz, n = sx + p.x, sz + p.z, n + 1
+			end
+		end
+		if n > 0 then
+			Smoke.add(
+				state.clouds,
+				sx / n,
+				sz / n,
+				r.facing,
+				n * Formations.LOOSE_FILE,
+				state.time,
+				state.weather,
+				state.balance
+			)
+		end
+		return
+	end
 	local files = math.min(RegimentSim.liveFiles(r), math.ceil(r.strength / 2))
 	local facing = r.facing
 	if r.formation == "Square" then
@@ -209,7 +270,12 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 			then
 				-- Range by man: enemy men within effective range of its men (Targeting.reach).
 				if Targeting.reach(r, target) <= weapon.effectiveRange or r.fireNow then
-					table.insert(landing, volley(state, r, target, false, hooks))
+					if r.formation == "Loose" then
+						local group, share = Fire.skirmishers(state, r)
+						table.insert(landing, volley(state, r, target, false, hooks, group, share))
+					else
+						table.insert(landing, volley(state, r, target, false, hooks))
+					end
 				end
 			end
 		end

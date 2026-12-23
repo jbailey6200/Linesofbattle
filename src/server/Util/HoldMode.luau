@@ -61,12 +61,17 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 		return nil
 	end
 	local specs = {}
+	local roster = TakeAndHold.roster
+	local lineUps = {}
+	for side = 1, 2 do
+		lineUps[side] = TakeAndHold.lineUp(Map.STARTS[side], roster.foot, roster.horse, roster.light)
+	end
 	each(function(id, side, k, horse)
-		local at = Map.STARTS[side][k]
+		local at = lineUps[side][k]
 		table.insert(specs, {
 			id = id,
 			side = side,
-			role = if horse then "Cavalry" else "Line",
+			role = at.role, -- 2 Line, 1 Light (paired with the horse), 1 Cavalry
 			strength = if horse then HORSE else strength,
 			x = at.x,
 			z = at.z,

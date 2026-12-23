@@ -155,7 +155,20 @@ local function onEvents(b: buffer)
 				controllers.SoldierRenderer.holdShots(rec.to, victims, 1.0 + d / 380)
 			end
 			controllers.VfxController.armVolley(rec.from, rec.to, victims, rec.spread or 0.1, rec.seed or 0)
-			if p then
+			if p and SnapshotCodec.FORMATIONS[p.formation] == "Loose" and rec.shooters then
+				-- Aimed shots from a skirmish screen: a few men, a small puff somewhere along it
+				-- (the seed places it, so every client agrees).
+				local files = math.ceil(p.strength / 2)
+				local along = ((rec.seed or 0) % 1000 / 999 - 0.5) * (files - 1) * Formations.LOOSE_FILE
+				local rx, rz = math.cos(p.facing), -math.sin(p.facing)
+				controllers.VfxController.volley(
+					p.x + meta.originX + rx * along,
+					p.z + meta.originZ + rz * along,
+					p.facing,
+					rec.shooters * Formations.LOOSE_FILE,
+					rec.shooters
+				)
+			elseif p then
 				local files = math.ceil(p.strength / 2)
 				controllers.VfxController.volley(
 					p.x + meta.originX,

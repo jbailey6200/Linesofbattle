@@ -133,6 +133,7 @@ function SnapshotBuilder.events(state: BattleState, opts: Options): EventCodec.B
 					cover = e.cover,
 					spread = e.spread,
 					seed = e.seed,
+					shooters = e.shooters,
 				} :: any
 			)
 		elseif e.kind == "RoundShot" then
