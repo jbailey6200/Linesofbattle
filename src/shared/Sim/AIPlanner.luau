@@ -20,6 +20,7 @@ local Formations = require("./Formations")
 local HoldPlanner = require("./HoldPlanner")
 local HorsePlan = require("./HorsePlan")
 local Melee = require("./Melee")
+local Odds = require("./Odds")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -42,6 +43,7 @@ type Memory = {
 	stoodAt: number?, -- Take and Hold: last saw an enemy in range on its way to its brigade
 	meleeSince: number?, -- in hand to hand since (Dec 22)
 	meleeHold: number?, -- its own 6-10 s before giving up a losing fight
+	band: AIPolicy.Band?, -- its pair's Odds band at its last think
 }
 
 export type Planner = {
@@ -341,7 +343,6 @@ local function think(
 		meleeHoldSeconds = m.meleeHold,
 		cavalryClearSince = m.cavalryClearSince,
 		balance = balance,
-		band = if p.bands then p.bands[r.id] else nil,
 		lastChargeAt = r.chargeStartedAt,
 	}
 	-- The pair: its partner, and the one regiment the pair's fire should land on (infantry line 6).
@@ -349,6 +350,14 @@ local function think(
 	-- what its partner is firing at.
 	local partner, isPlayer = partnerOf(p, state, r)
 	ctx.partner, ctx.partnerIsPlayer = partner, isPlayer
+	-- Its band: the general's (HoldPlanner's p.bands); with none, in Take and Hold, the pair's own
+	-- Odds (with your regiment as the partner, yours); otherwise Even.
+	local band: AIPolicy.Band? = if p.bands then p.bands[r.id] else nil
+	if p.bands == nil and state.hold and isFoot(r) and (state.balance.ai :: any).odds then
+		local _, b = Odds.compute(state, if partner then { r, partner } else { r }, r.side)
+		band = b
+	end
+	ctx.band, m.band = band, band
 	local sharedId = if p.pairTarget then p.pairTarget[r.id] else nil
 	if partner and (isPlayer or sharedId == nil) then
 		sharedId = partner.assignedTargetId or partner.targetId or sharedId
@@ -558,7 +567,7 @@ function AIPlanner.step(p: Planner, state: BattleState)
 			if #enemies > 0 and state.time >= mem.nextThinkAt then
 				mem.nextThinkAt = state.time + ai.thinkSeconds
 				think(p, state, r, mem, enemies, friends)
-				position(state, r, mem, p.slots[r.id], if p.bands then p.bands[r.id] else nil)
+				position(state, r, mem, p.slots[r.id], mem.band)
 				local run = p.run
 				pace(p, state, r, p.slots[r.id], if run then run[r.id] == true else nil)
 			end
