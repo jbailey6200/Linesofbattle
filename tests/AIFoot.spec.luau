@@ -8,7 +8,16 @@ local Fixtures = require("./lib/Fixtures")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
-local B = Fixtures.balance
+-- (Balance ships chargeEvenShare 0 since Dec 23: an Even pair charges only guns and close flanks.
+-- These specs test the share rule itself, so they run it at the old 0.2.)
+local function withEvenShare(b: any): any
+	local copy = table.clone(b)
+	copy.ai = table.clone(b.ai)
+	copy.ai.foot = table.clone(b.ai.foot)
+	copy.ai.foot.chargeEvenShare = 0.2
+	return copy
+end
+local B = withEvenShare(Fixtures.balance)
 
 local function line(id: number, side: number, x: number, z: number, facing: number, extra: { [string]: any }?): any
 	local s: { [string]: any } = { id = id, side = side, strength = 80, x = x, z = z, facing = facing }
