@@ -92,13 +92,17 @@ local function quirk(slot: number): (number, number, number)
 	return 2.6 + u * 2.4, (v - 0.5) * math.rad(3), (u - 0.5) * 0.3
 end
 
-function RegimentView.new(id: number, side: number, slots: number, role: string?): View
+-- saved: the commanding player's own look from the roster (ShopService.lookFor), nil for the side's dress.
+function RegimentView.new(id: number, side: number, slots: number, role: string?, saved: any?): View
 	local look = SoldierFactory.sideLook(side)
 	local strength = slots - Formations.BEARERS
 	local rigs: { SoldierFactory.Rig } = {}
+	local custom = if type(saved) == "table" and role ~= "Artillery"
+		then SoldierFactory.custom(saved, role or "Line")
+		else nil
 	for slot = 1, slots do
 		local rig = SoldierFactory.acquire()
-		SoldierFactory.dress(rig, look, slot, slot > strength, side, role ~= "Cavalry", role == "Light")
+		SoldierFactory.dress(rig, look, slot, slot > strength, side, role ~= "Cavalry", role == "Light", custom)
 		rigs[slot] = rig
 	end
 	local view: View = {

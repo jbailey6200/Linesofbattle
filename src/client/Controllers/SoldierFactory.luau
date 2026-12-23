@@ -14,6 +14,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
+local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
 
 local SoldierFactory = {}
@@ -63,6 +67,22 @@ local COAT_PIECES_R15 = 2 -- R15 has more body parts of its own (about 30 a man 
 local HAT_SKIP = { BattalionDot = true, ChinstrapUp = true }
 
 export type Look = { coat: Color3, trousers: Color3, facings: Color3 }
+-- A player's own look (docs/lobby-panels.md "Unit designer"), from a saved Looks/LookRules look by
+-- SoldierFactory.custom: the flat uniform's dyes (foot) or a pack figure worn whole (cavalry), a hat,
+-- and the regiment's flag. Worn the same in battle, in the designer's preview and outside the tent.
+export type Flag = { pattern: string, colours: { Color3 }, emblem: string, emblemColour: Color3 }
+export type Custom = {
+	coat: Color3,
+	facings: Color3,
+	trousers: Color3,
+	felt: Color3,
+	trim: Color3,
+	plume: Color3,
+	hatAsset: string?, -- Assets/Hats model in place of the shako (foot)
+	figure: string?, -- Assets/Uniforms figure (cavalry)
+	plumed: boolean, -- the hat keeps the shako's plume
+	flag: Flag,
+}
 export type Rig = {
 	model: Model,
 	root: BasePart,
@@ -761,6 +781,38 @@ local function applyArms()
 	table.clear(clipped)
 end
 
+local function dyeColour(n: number?, fallback: Color3): Color3
+	local d = if n then Palette.get(n) else nil
+	return if d then Color3.fromRGB(d.rgb[1], d.rgb[2], d.rgb[3]) else fallback
+end
+
+-- A saved look (Looks/LookRules, as the server sends it in the roster) as colours and pieces. A look
+-- that doesn't pass LookRules.clean (an old or broken one) gives the unit's default.
+function SoldierFactory.custom(raw: any, unit: string): Custom
+	local look = LookRules.clean(raw, unit) or LookRules.default(unit)
+	local hat = Catalog.get(look.hat)
+	local d = look.dyes
+	local base = Color3.fromRGB(236, 234, 226)
+	local f = look.flag
+	return {
+		coat = dyeColour(d.coat, Color3.fromRGB(176, 34, 38)),
+		facings = dyeColour(d.facings, Color3.fromRGB(38, 88, 60)),
+		trousers = dyeColour(d.trousers, base),
+		felt = dyeColour(d.hat, Color3.fromRGB(34, 34, 37)),
+		trim = base,
+		plume = dyeColour(d.plume, Color3.fromRGB(38, 88, 56)),
+		hatAsset = if hat then hat.asset else nil,
+		figure = if hat then hat.figure else nil,
+		plumed = d.plume ~= nil,
+		flag = {
+			pattern = f.pattern,
+			colours = { dyeColour(f.colours[1], base), dyeColour(f.colours[2], base), dyeColour(f.colours[3], base) },
+			emblem = f.emblem,
+			emblemColour = dyeColour(f.emblemColour, base),
+		},
+	}
+end
+
 -- The default look for a side until the customizer (9B) sends real looks.
 function SoldierFactory.sideLook(side: number): Look
 	return SIDE_LOOKS[side] or SIDE_LOOKS[1]
@@ -1256,7 +1308,88 @@ end
 -- gold crossed muskets. Our own design: no disc, ring, star, crescent or cross, nothing that reads
 -- as a real nation's flag at a distance. Lives in Detail, so a re-dress clears it.
 local GOLD = Color3.fromRGB(212, 178, 92)
-local function attachFlag(rig: Rig, look: Look)
+-- A flat piece laid over a flag segment, a little thicker than the cloth so it shows on both faces.
+local function overlay(holder: Instance, cloth: BasePart, size: Vector3, at: CFrame, colour: Color3, name: string)
+	local p = newPart(name, size)
+	p.Color = colour
+	p.Parent = holder
+	weld(cloth, p, at, CFrame.identity)
+	return p
+end
+
+-- The field pattern of a flag recipe on its three segments (Config/Catalog "pat_"), segment 1 at the pole.
+local SALTIRE = math.atan(1.95 / 3)
+local function drawPattern(holder: Instance, cloths: { BasePart }, flag: Flag)
+	local c = flag.colours
+	for k, cloth in cloths do
+		cloth.Color = c[1]
+		if flag.pattern == "pat_hoist" and k == 1 then
+			cloth.Color = c[2]
+		elseif flag.pattern == "pat_pales" then
+			cloth.Color = c[k]
+		elseif flag.pattern == "pat_bands" then
+			overlay(holder, cloth, Vector3.new(1, 0.65, 0.06), CFrame.new(0, 0, 0), c[2], "FlagPattern")
+			overlay(holder, cloth, Vector3.new(1, 0.65, 0.06), CFrame.new(0, -0.65, 0), c[3], "FlagPattern")
+		elseif flag.pattern == "pat_cross" then
+			overlay(holder, cloth, Vector3.new(1, 0.4, 0.06), CFrame.identity, c[2], "FlagPattern")
+			if k == 2 then
+				overlay(holder, cloth, Vector3.new(0.4, 1.95, 0.06), CFrame.identity, c[2], "FlagPattern")
+			end
+		elseif flag.pattern == "pat_canton" and k == 1 then
+			overlay(holder, cloth, Vector3.new(1, 0.975, 0.06), CFrame.new(0, 0.4875, 0), c[2], "FlagPattern")
+		elseif flag.pattern == "pat_saltire" then
+			local x = k - 2 -- the segment's middle from the flag's middle
+			local len = 1 / math.cos(SALTIRE)
+			for _, dir in { -1, 1 } do
+				local y = dir * x * math.tan(SALTIRE)
+				local at = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, dir * SALTIRE)
+				overlay(holder, cloth, Vector3.new(len, 0.3, 0.06), at, c[2], "FlagPattern")
+			end
+		end
+	end
+end
+
+-- The emblem in the middle of the flag (segment 2), built from parts (Config/Catalog "emb_").
+local function drawEmblem(holder: Instance, cloth: BasePart, id: string, colour: Color3)
+	if id == "emb_muskets" or id == "emb_swords" then
+		local swords = id == "emb_swords"
+		for _, side in { -1, 1 } do
+			local tilt = CFrame.Angles(0, 0, side * math.rad(32))
+			local width = if swords then 0.06 else 0.09
+			overlay(
+				holder,
+				cloth,
+				Vector3.new(width, 1.45, 0.08),
+				CFrame.new(0.3 * side, 0, 0) * tilt,
+				colour,
+				"FlagEmblem"
+			)
+			local grip = overlay(
+				holder,
+				cloth,
+				if swords then Vector3.new(0.3, 0.07, 0.09) else Vector3.new(0.2, 0.36, 0.09),
+				CFrame.new(0.3 * side, 0, 0) * tilt * CFrame.new(0, if swords then -0.5 else -0.62, 0),
+				if swords then colour else Color3.fromRGB(70, 46, 28),
+				"FlagEmblem"
+			)
+			grip.Name = "FlagEmblem"
+		end
+	elseif id == "emb_diamond" then
+		overlay(holder, cloth, Vector3.new(0.62, 0.62, 0.08), CFrame.Angles(0, 0, math.rad(45)), colour, "FlagEmblem")
+	elseif id == "emb_roundel" then
+		local disc = overlay(
+			holder,
+			cloth,
+			Vector3.new(0.08, 0.85, 0.85),
+			CFrame.Angles(0, math.pi / 2, 0),
+			colour,
+			"FlagEmblem"
+		)
+		disc.Shape = Enum.PartType.Cylinder
+	end
+end
+
+local function attachFlag(rig: Rig, look: Look, recipe: Flag?)
 	table.clear(rig.flagJoints)
 	local holder = rig.model:FindFirstChild("Detail")
 	local torso, shift = torsoOf(rig)
@@ -1287,6 +1420,7 @@ local function attachFlag(rig: Rig, look: Look)
 	local prev: BasePart = pole
 	local prevOffset = CFrame.new(0, 4.4, 0)
 	local segment = 1.0
+	local cloths: { BasePart } = {}
 	for k = 1, 3 do
 		local cloth = newPart("FlagCloth", Vector3.new(segment, 1.95, 0.05))
 		-- A band in the facing colour at the pole, then the field in the coat colour.
@@ -1307,7 +1441,8 @@ local function attachFlag(rig: Rig, look: Look)
 			edge.Parent = holder
 			weld(cloth, edge, CFrame.new(0, y, 0), CFrame.identity)
 		end
-		if k == 2 then
+		table.insert(cloths, cloth)
+		if k == 2 and recipe == nil then
 			-- Crossed muskets in gold: two long barrels with a dark stock at the lower end each.
 			for _, side in { -1, 1 } do
 				local barrel = newPart("FlagEmblem", Vector3.new(0.09, 1.45, 0.08))
@@ -1322,6 +1457,10 @@ local function attachFlag(rig: Rig, look: Look)
 			end
 		end
 		prev, prevOffset = cloth, CFrame.new(segment / 2, 0, 0)
+	end
+	if recipe then
+		drawPattern(holder, cloths, recipe)
+		drawEmblem(holder, cloths[2], recipe.emblem, recipe.emblemColour)
 	end
 end
 
@@ -1519,17 +1658,71 @@ local HAT_FELT = "10919724697"
 local HAT_TRIM = "10919728199"
 local HAT_KEEP: { [string]: boolean } = { Plume = true, Chords = true, Plate = true, Moustache = true }
 
+-- A hat from Assets/Hats on the head of an R15 rig, its main colour dyed (the designer's hat dye).
+local function wearHat(rig: Rig, name: string, felt: Color3)
+	local hat = asset("Hats", name)
+	local head = rig.model:FindFirstChild("Head") :: BasePart?
+	local holder = rig.model:FindFirstChild("Detail")
+	if hat == nil or head == nil or holder == nil then
+		return
+	end
+	local h = hat:Clone()
+	local handle = h.PrimaryPart
+	local att = handle and handle:FindFirstChild("HatAttachment") :: Attachment?
+	if handle == nil or att == nil then
+		h:Destroy()
+		return
+	end
+	local main = mainColour(h)
+	local counts: { [string]: number } = {}
+	for _, part in h:GetDescendants() do
+		if part:IsA("BasePart") then
+			counts[part.BrickColor.Name] = (counts[part.BrickColor.Name] or 0) + 1
+		end
+	end
+	if main == nil then
+		local best: any, n = nil, 0
+		for colourName, c in counts do
+			if c > n then
+				best, n = colourName, c
+			end
+		end
+		main = if best then (BrickColor.new :: any)(best).Color else nil
+	end
+	local mainName = if main then BrickColor.new(main :: Color3).Name else nil
+	for _, part in h:GetChildren() do
+		if part:IsA("BasePart") then
+			if mainName and part.BrickColor.Name == mainName then
+				part.Color = felt
+			end
+			part.Parent = holder
+		end
+	end
+	local place = if name == BEARER_HAT
+		then CFrame.new(0, 0.5, 0) * CFrame.Angles(0, math.pi / 2, 0)
+		else CFrame.new(0, 0.6, 0) -- the head's own HatAttachment height, as Roblox wears hats
+	weld(head, handle, place, att.CFrame)
+	h:Destroy()
+end
+
 local function rgb(t: { number }): Color3
 	return Color3.fromRGB(t[1], t[2], t[3])
 end
 
 -- The flat test uniform: strip the pack uniform's pieces but the shako's six, dye the body and hat,
 -- and put the two pictures on (tools/uniforms/README.md).
-local function flatten(rig: Rig, side: number?, light: boolean?)
+local function flatten(rig: Rig, side: number?, light: boolean?, custom: Custom?)
 	local looks = if light then SoldierFactory.FLAT_LIGHT_LOOKS else SoldierFactory.FLAT_LOOKS
 	local scheme = looks[side or 1] or looks[1]
 	local coat, facings, trousers = rgb(scheme[1]), rgb(scheme[2]), rgb(scheme[3])
 	local felt, trim, plume = rgb(scheme[4]), rgb(scheme[5]), rgb(scheme[6])
+	-- Another hat in place of the shako: the shako's pieces go (the moustache stays).
+	local noShako = false
+	if custom then
+		coat, facings, trousers = custom.coat, custom.facings, custom.trousers
+		felt, trim, plume = custom.felt, custom.trim, custom.plume
+		noShako = custom.hatAsset ~= nil
+	end
 	local detail = rig.model:FindFirstChild("Detail")
 	for _, p in if detail then detail:GetDescendants() else {} do
 		if p:IsA("BasePart") then
@@ -1543,6 +1736,8 @@ local function flatten(rig: Rig, side: number?, light: boolean?)
 			local keep = false
 			if string.sub(p.Name, 1, 4) == "Flag" or p.Name == "Moustache" then
 				keep = true -- a bearer's pole and colours; a moustache
+			elseif noShako or (custom and not custom.plumed and p.Name == "Plume") then
+				keep = false
 			elseif onHead and HAT_KEEP[p.Name] then
 				keep = true
 				if p.Name == "Plume" then
@@ -1585,6 +1780,9 @@ local function flatten(rig: Rig, side: number?, light: boolean?)
 	if pants then
 		pants.PantsTemplate, pants.Color3 = SoldierFactory.FLAT_PANTS, Color3.new(1, 1, 1)
 	end
+	if custom and custom.hatAsset then
+		wearHat(rig, custom.hatAsset, felt)
+	end
 end
 
 -- flat: wear the flat test uniform (foot only; SoldierFactory.FLAT must be on too).
@@ -1595,9 +1793,14 @@ function SoldierFactory.dress(
 	bearer: boolean,
 	side: number?,
 	flat: boolean?,
-	light: boolean?
+	light: boolean?,
+	custom: Custom?
 )
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
+	if custom then
+		-- The player's own look: his coat, facings and trousers on the body parts as well.
+		look = { coat = custom.coat, trousers = custom.trousers, facings = custom.facings }
+	end
 	-- A pooled rig may have worn the flat uniform before: no pictures unless it is worn again.
 	local oldShirt = rig.model:FindFirstChildOfClass("Shirt")
 	local oldPants = rig.model:FindFirstChildOfClass("Pants")
@@ -1636,7 +1839,12 @@ function SoldierFactory.dress(
 			-- Bearers wear the same uniform and hat as their side (Dec 21).
 			local uniforms = SoldierFactory.SIDE_UNIFORMS
 			-- The flat look dyes the shako figure's hat for either side.
-			local figure = if flat and SoldierFactory.FLAT then uniforms[1] else uniforms[side or 1] or uniforms[1]
+			local figure = if flat and (SoldierFactory.FLAT or custom ~= nil)
+				then uniforms[1]
+				else uniforms[side or 1] or uniforms[1]
+			if custom and custom.figure then
+				figure = custom.figure -- cavalry: the pack uniform the player picked, worn whole
+			end
 			SoldierFactory.attachDetail(rig, look, "", figure)
 		else
 			SoldierFactory.attachDetail(
@@ -1656,7 +1864,7 @@ function SoldierFactory.dress(
 		end
 	end
 	if bearer then
-		attachFlag(rig, look)
+		attachFlag(rig, look, if custom then custom.flag else nil)
 	else
 		table.clear(rig.flagJoints)
 	end
@@ -1664,8 +1872,10 @@ function SoldierFactory.dress(
 	attachHandsAndShoes(rig, skin, look)
 	if rig.r15 then
 		settleCloth(rig)
-		if flat and SoldierFactory.FLAT then
-			flatten(rig, side, light)
+		-- The flat uniform: in the test build (FLAT), and always for a player's own look on foot (its
+		-- dyes only show on it; Config/Lobby, docs/lobby-panels.md "Unit designer").
+		if flat and (SoldierFactory.FLAT or custom ~= nil) then
+			flatten(rig, side, light, custom)
 		end
 	end
 	rig.model:ScaleTo(SoldierFactory.SCALE)
