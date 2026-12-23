@@ -726,7 +726,9 @@ end
 
 -- A regiment that came through a gap may still stand in column, and a column hardly fires.
 local function deploy(state: BattleState, r: Regiment)
-	if r.formation == "Column" and r.formingTo == nil and not state.inMelee[r.id] then
+	-- (An auto-column opens into line by itself, a few seconds after it stops: Movement. A formation
+	-- order would stand it still 6 s, and the march on through a village would form column again.)
+	if r.formation == "Column" and not r.autoColumn and r.formingTo == nil and not state.inMelee[r.id] then
 		table.insert(
 			state.orders,
 			{ regimentId = r.id, kind = "Formation", order = { kind = "Formation", formation = "Line" } }
@@ -1345,14 +1347,24 @@ local function engage(
 		return false
 	end
 	local gx, gz = middle(group)
-	local back = RegimentSim.headingTo(gx, gz, px, pz)
-	local bx, bz = RegimentSim.forward(back)
 	local sinceLaid = state.time - b.laidAt
 	local moved = RegimentSim.distance(gx, gz, b.enemyX, b.enemyZ) > ai.enemyMoved and sinceLaid >= ai.dressSeconds
+	-- Which side of them to stand: where the pair is, but once the attack is under way the side
+	-- turns at most steady.approachSwing degrees from the line already laid each time it is laid
+	-- afresh (Dec 23 Studio watch: a regiment walked round a house for 30 s; its path round the house
+	-- moved the pair's middle, the line was laid afresh round the enemy from there, and its new place
+	-- sent it back round the house).
+	local back = RegimentSim.headingTo(gx, gz, px, pz)
+	local steady = HoldPlanner.steadyOf(state)
 	if b.phase ~= "attack" then
 		setPhase(b, state, "attack")
 		moved = true
+	elseif b.line and steady and steady.approachSwing then
+		local was = RegimentSim.headingTo(gx, gz, b.line.x, b.line.z)
+		local swing = math.rad(steady.approachSwing)
+		back = was + math.clamp(RegimentSim.angleDiff(back, was), -swing, swing)
 	end
+	local bx, bz = RegimentSim.forward(back)
 	local joined = present ~= b.laidFor and sinceLaid >= (if guests > 0 then ai.guestSeconds else ai.dressSeconds)
 	local ready = true
 	for _, r in together do

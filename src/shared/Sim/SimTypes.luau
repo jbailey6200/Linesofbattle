@@ -262,6 +262,8 @@ export type Balance = {
 		lookAhead: number,
 		widthMargin: number,
 		autoColumnHold: number,
+		stretchAhead: number,
+		autoColumnStand: number,
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
 	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number } },

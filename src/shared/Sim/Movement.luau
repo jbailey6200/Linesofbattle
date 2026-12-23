@@ -7,9 +7,12 @@
 	- Wheeling: a Line that must turn more than 30° swings about one end at 15°/s (the end on the
 	  inside of the turn stays put), then steps off. Smaller turns are made while marching. A Column
 	  turns freely (90°/s).
-	- Auto-column: a Line turns to Column on its own when the next 25 studs hold a gap narrower than
-	  its front (a bridge, a lane between woods), and back to Line once the whole column is through
-	  and the way has stayed clear for paths.autoColumnHold seconds (no flicking in and out).
+	- Auto-column: a Line turns to Column on its own when the next 25 studs of its way (round the
+	  path's bends) hold a gap narrower than its front (a bridge, a lane between woods, a village
+	  street), and back to Line once the whole column is through, no other gap lies within
+	  paths.stretchAhead studs along the rest of its way (a village is one stretch, not house by
+	  house) and the way has stayed clear for paths.autoColumnHold seconds (no flicking in and out).
+	  Arrived, it opens into line at once; halted on the way, after paths.autoColumnStand seconds.
 	  Instant for now; the 6 s change of 7B.19 comes with formation timings.
 	Collisions are Collisions.luau.
 	Weight (Jeremy Dec 23: "Super fast, turn on a dime. Like the terminator"): a regiment has a pace
@@ -261,6 +264,45 @@ local function narrowAround(
 	return false
 end
 
+-- Is there a gap narrower than `width` along the rest of the way, up to `ahead` studs on (following
+-- the path's bends, not just the present heading)?
+local function narrowAlong(grid: Grid.Grid, r: Regiment, width: number, ahead: number, balance: Balance): boolean
+	local points: { { x: number, z: number } } = { { x = r.x, z = r.z } }
+	local path = r.path
+	if path then
+		for i = r.pathIndex, #path do
+			table.insert(points, path[i])
+		end
+	elseif r.move then
+		table.insert(points, { x = (r.move :: any).x, z = (r.move :: any).z })
+	end
+	local step = 5
+	local went = 0
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		local len = RegimentSim.distance(a.x, a.z, b.x, b.z)
+		if len > 1e-6 then
+			local fx, fz = (b.x - a.x) / len, (b.z - a.z) / len
+			local d = 0
+			while d <= len and went + d <= ahead do
+				local x, z = a.x + fx * d, a.z + fz * d
+				if
+					Path.passableAt(grid, x, z, balance)
+					and Path.width(grid, x, z, fx, fz, width / 2 + 5, balance) < width
+				then
+					return true
+				end
+				d += step
+			end
+			went += len
+			if went > ahead then
+				break
+			end
+		end
+	end
+	return false
+end
+
 -- Auto-column in and out. Returns an event when the formation changed.
 local function autoColumn(
 	r: Regiment,
@@ -276,10 +318,11 @@ local function autoColumn(
 	end
 	local lineFront = Formations.defaultFiles("Line", r.startingStrength) * Formations.FILE_SPACING * r.spacing
 	local need = lineFront + balance.paths.widthMargin
-	-- Look no further than the move's end (the map edge beyond it is not a gap).
-	local ahead = math.min(balance.paths.lookAhead, remaining)
 	if r.formation == "Line" then
-		if narrowAround(grid, r, heading, need, 0, ahead, balance) then
+		-- The next lookAhead studs of the way, round its bends (it ends at the move's end: the map
+		-- edge beyond is not a gap).
+		if narrowAlong(grid, r, need, math.min(balance.paths.lookAhead, remaining), balance) then
+			r.autoClear = 0
 			return setFormation(r, "Column", true)
 		end
 	elseif r.autoColumn then
@@ -296,7 +339,14 @@ local function autoColumn(
 			-- standing regiment never looks again). A line brushing a wall reads better than that.
 			r.autoClear = 0
 			return setFormation(r, "Line", false)
-		elseif narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
+		elseif
+			narrowAround(grid, r, heading, need, depth + 5, 0, balance)
+			or narrowAlong(grid, r, need, balance.paths.stretchAhead, balance)
+		then
+			-- Through a village (Dec 23 Studio watch: foot flicked line, column, line, column as they
+			-- passed one house after another): it stays in column while the tail is still in a gap or
+			-- another gap lies within stretchAhead studs along its way, and opens into line once,
+			-- clear of the whole built-up stretch.
 			r.autoClear = 0
 		else
 			-- Hysteresis (Dec 23: a regiment flicking into column and back reads as erratic): on the
@@ -317,6 +367,16 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	regiment.marching = false
 	if not move then
 		regiment.pace = 0
+		if regiment.autoColumn and regiment.formingTo == nil then
+			-- Halted on the way (the AI stops its foot when a fight starts and sends them on a moment
+			-- later): it stays in column for autoColumnStand s, so going on through the village needs
+			-- no line and column again, then opens into line where it stands.
+			regiment.autoClear = (regiment.autoClear or 0) + dt
+			if (regiment.autoClear :: number) >= balance.paths.autoColumnStand then
+				regiment.autoClear = 0
+				return setFormation(regiment, "Line", false)
+			end
+		end
 		return nil
 	end
 	if move.wait ~= nil then

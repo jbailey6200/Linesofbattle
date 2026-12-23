@@ -56,6 +56,14 @@ local HORSE = tonumber(process.args[3]) or TakeAndHold.roster.horse
 local POINTS = tonumber(process.args[4]) or TakeAndHold.pointsToWin
 local FIRST = tonumber(process.args[5]) or 1
 local WORKER = process.args[6] == "worker"
+-- HOLD_TRACE="regiment:from:to" (seconds) with one seed: that regiment's march and orders, a line
+-- each second and each order (to look into a loop the detector found).
+local TRACE: { id: number, from: number, to: number }? = nil
+if process.env.HOLD_TRACE then
+	local parts = string.split(process.env.HOLD_TRACE, ":")
+	TRACE =
+		{ id = tonumber(parts[1]) :: number, from = tonumber(parts[2]) :: number, to = tonumber(parts[3]) :: number }
+end
 
 local EARLY = 15 -- seconds after coming back
 local JUMP = 20 -- studs: a move order this far from the last one's target is a new move
@@ -71,6 +79,12 @@ local TARGETS = { 160, 180, 200, 220, 240, 260, 280, 300 } -- points to win to c
 local PAIRED = 150 -- studs, centre to centre, from a partner
 local ZONES = 250 -- a side's two pairs this far apart (their middles) are in different places
 local NEAR_ZONES = 150 -- ... and this far: at least not in one fight
+-- Loops (Studio watch Dec 23: a regiment walked round and round by a house for 30 s): its front turns
+-- through over LOOP_TURN in all within LOOP_SECONDS on the march, ending under LOOP_NET studs from
+-- where it was, having walked over LOOP_NET. Flicks: a formation change back to the one it had
+-- within FLICK s (column, line, column).
+local LOOP_TURN, LOOP_SECONDS, LOOP_NET = math.rad(270), 30, 40
+local FLICK = 30
 
 local function specs(): { any }
 	local out: { any } = {}
@@ -172,6 +186,10 @@ local function play(seed: number): any
 		turns = 0,
 		forms = 0,
 		squares = 0, -- ... of them into square
+		autoForms = 0, -- ... the march's own auto-column in or out
+		flicks = 0, -- ... back to the formation it had within FLICK s
+		loops = 0, -- walks round in a loop (LOOP_TURN)
+		loopList = {} :: { any }, -- { time, regiment, x, z }
 		jumpsBy = {} :: { [any]: number }, -- moves to a new place by the pair's line of the list
 		flipsBy = {} :: { [any]: number }, -- step changes by "from>to"
 		switches = 0,
@@ -218,6 +236,19 @@ local function play(seed: number): any
 		general(state)
 		for i = before + 1, #state.orders do
 			local q = state.orders[i]
+			if TRACE and TRACE.id == q.regimentId and s.time >= TRACE.from and s.time <= TRACE.to then
+				local o = q.order :: any
+				print(
+					string.format(
+						"  %6.1f order %s to (%s, %s) facing %s",
+						s.time,
+						q.kind,
+						tostring(o.x and math.floor(o.x)),
+						tostring(o.z and math.floor(o.z)),
+						tostring(o.facing and math.floor(math.deg(o.facing))) .. (o.formation or "")
+					)
+				)
+			end
 			if q.kind == "Move" then
 				local r = Battle.regiment(s, q.regimentId) :: any
 				local h = RegimentSim.headingTo(r.x, r.z, q.order.x, q.order.z)
@@ -338,6 +369,44 @@ local function play(seed: number): any
 			end
 		end
 		if s.tick % 10 == 0 then
+			local tr = TRACE and Battle.regiment(s, TRACE.id) :: any
+			if tr and TRACE and s.time >= TRACE.from and s.time <= TRACE.to then
+				local mv = tr.move
+				print(
+					string.format(
+						"  %6.1f at (%.0f, %.0f) facing %3.0f %s%s pace %.1f move %s path %s/%d charge %s brawl %s target %s",
+						s.time,
+						tr.x,
+						tr.z,
+						math.deg(tr.facing),
+						tr.formation,
+						if tr.autoColumn then "(auto)" else "",
+						tr.pace or 0,
+						if mv then string.format("(%.0f, %.0f)", mv.x, mv.z) else "-",
+						tostring(tr.pathIndex),
+						if tr.path then #tr.path else 0,
+						tostring(tr.charge ~= nil),
+						tostring(tr.brawl ~= nil),
+						tostring(tr.targetId)
+					)
+				)
+				local pl = planners[tr.side] :: any
+				local home = (pl.homes or {})[tr.id]
+				for _, b in pl.brigades or {} do
+					if b.id == home then
+						local sl = pl.slots[tr.id]
+						print(
+							string.format(
+								"         step %s phase %s band %s slot %s",
+								tostring(b.step),
+								tostring(b.phase),
+								tostring(b.band),
+								if sl then string.format("(%.0f, %.0f)", sl.x, sl.z) else "-"
+							)
+						)
+					end
+				end
+			end
 			for _, r in s.regiments do
 				if not foot(r) then
 					steady[r.id] = nil
@@ -345,7 +414,17 @@ local function play(seed: number): any
 				end
 				local st = steady[r.id]
 				if st == nil then
-					st = { x = r.x, z = r.z, heads = {}, face = r.facing, ref = r.facing, form = r.formation }
+					st = {
+						x = r.x,
+						z = r.z,
+						heads = {},
+						face = r.facing,
+						ref = r.facing,
+						form = r.formation,
+						trail = {},
+						forms = {},
+						auto = r.autoColumn,
+					}
 					steady[r.id] = st
 				end
 				m.marching += if r.move ~= nil and r.charge == nil then 1 else 0
@@ -373,8 +452,62 @@ local function play(seed: number): any
 					st.ref = r.facing
 				end
 				if r.formation ~= st.form then
+					if process.env.HOLD_FORMS then
+						print(
+							string.format(
+								"  %6.1f regiment %d %s > %s%s at (%.0f, %.0f) %s",
+								s.time,
+								r.id,
+								st.form,
+								r.formation,
+								if r.autoColumn then " (auto)" else "",
+								r.x,
+								r.z,
+								if r.move
+									then string.format("moving to (%.0f, %.0f)", r.move.x, r.move.z)
+									else "standing"
+							)
+						)
+					end
 					m.forms += 1
 					m.squares += if r.formation == "Square" then 1 else 0
+					m.autoForms += if r.autoColumn or st.auto then 1 else 0
+					for _, f in st.forms do
+						if s.time - f[1] <= FLICK and f[2] == r.formation then
+							m.flicks += 1
+							break
+						end
+					end
+					table.insert(st.forms, { s.time, st.form })
+					while #st.forms > 0 and s.time - st.forms[1][1] > FLICK do
+						table.remove(st.forms, 1)
+					end
+				end
+				st.auto = r.autoColumn
+				-- Loops: the last LOOP_SECONDS on the march (a charge, a fight or a stop starts it over).
+				if r.move ~= nil and r.charge == nil and r.brawl == nil then
+					table.insert(st.trail, { s.time, r.x, r.z, r.facing })
+					while s.time - st.trail[1][1] > LOOP_SECONDS do
+						table.remove(st.trail, 1)
+					end
+					local turn, walked = 0, 0
+					for i = 2, #st.trail do
+						local a, b = st.trail[i - 1], st.trail[i]
+						turn += math.abs(RegimentSim.angleDiff(b[4], a[4]))
+						walked += RegimentSim.distance(a[2], a[3], b[2], b[3])
+					end
+					local first = st.trail[1]
+					if
+						turn > LOOP_TURN
+						and walked > LOOP_NET
+						and RegimentSim.distance(first[2], first[3], r.x, r.z) < LOOP_NET
+					then
+						m.loops += 1
+						table.insert(m.loopList, { s.time, r.id, r.x, r.z, turn, walked })
+						st.trail = {}
+					end
+				else
+					st.trail = {}
 				end
 				if r.targetId and st.target and r.targetId ~= st.target then
 					m.switches += 1
@@ -658,6 +791,9 @@ for _, m in matches do
 			"turns",
 			"forms",
 			"squares",
+			"autoForms",
+			"flicks",
+			"loops",
 			"switches",
 			"marching",
 			"bandFlips",
@@ -854,6 +990,35 @@ do
 			100 * sum.marching / math.max(sum.footAlive, 1)
 		)
 	)
+	print(
+		string.format(
+			"  formation changes a foot regiment a minute: %.2f the march's own column in or out, %.2f back within %d s; loops (front round %d degrees in %d s, ending within %d studs): %d in %d matches",
+			sum.autoForms / fm,
+			sum.flicks / fm,
+			FLICK,
+			math.deg(LOOP_TURN),
+			LOOP_SECONDS,
+			LOOP_NET,
+			sum.loops,
+			#matches
+		)
+	)
+	for _, m in matches do
+		for _, l in m.loopList or {} do
+			print(
+				string.format(
+					"    loop: seed %d at %s, regiment %d near (%.0f, %.0f), turned %.0f degrees, walked %.0f studs",
+					m.seed,
+					clock(l[1]),
+					l[2],
+					l[3],
+					l[4],
+					math.deg(l[5]),
+					l[6]
+				)
+			)
+		end
+	end
 	local by, fl = {}, {}
 	for _, m in matches do
 		for k, v in m.jumpsBy or {} do
