@@ -13,6 +13,7 @@ import json
 import math
 import random
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy  # noqa: I001 (bpy must load before bmesh)
@@ -24,9 +25,10 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import build_kit  # noqa: E402
 
-SHIRT, PANTS, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-SHOT = sys.argv[4]
-OUT.mkdir(parents=True, exist_ok=True)
+if __name__ == "__main__":
+    SHIRT, PANTS, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+    SHOT = sys.argv[4]
+    OUT.mkdir(parents=True, exist_ok=True)
 
 rig = json.loads((REPO / "docs/rig/soldier-rig.json").read_text())
 PARTS = {p["name"]: p for p in rig["bodyParts"]}
@@ -232,7 +234,7 @@ def build_soldier(name, origin, skin, shirt_img, pants_img, seed, scene, kit, lo
     # head: skin with our face decal on the front
     centre, size = REST["Head"]
     face = face_image(seed)
-    path = OUT / f"_face{seed}.png"
+    path = Path(tempfile.gettempdir()) / f"_face{seed}.png"
     face.save(path)
     fimg = bpy.data.images.load(str(path))
     hm = body_material(name + "_head", skin, [(fimg, white)])
@@ -325,4 +327,5 @@ def main():
     bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

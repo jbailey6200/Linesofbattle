@@ -58,9 +58,9 @@ class Builder:
             self.slots.append(key)
         return self.slots.index(key)
 
-    def add(self, key, fn, matrix=Matrix.Identity(4), **kw):
+    def add(self, key, make, matrix=Matrix.Identity(4), **kw):
         tmp = bmesh.new()
-        fn(tmp, **kw)
+        make(tmp, **kw)
         bmesh.ops.transform(tmp, matrix=matrix, verts=tmp.verts)
         idx = self.slot(key)
         for f in tmp.faces:

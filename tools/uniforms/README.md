@@ -33,3 +33,10 @@ Upload only `out/shirt-line-infantry.png` and `out/pants-line-infantry.png`, as 
 2. Coat, facings, trousers, plume and hat in three schemes, `LOOKS` in `render_sample.py`.
 3. Only then the regiments: fps marching and in the 3-regiment melee, CPU render ms, part count and
    memory, against the same build with the old uniform measured in the same sitting.
+
+## Coat cuts, hats and worn kit
+
+`draw_uniform.py out_dir` paints three cuts (lapels, closed with one button row, closed with two), each
+with white or black belts. `hats.py` models 12 hats, the knapsack and the cuirass, each piece keyed by
+its dye. `render_variants.py` and `sheet.py` make the side-by-side pictures. The models are preview
+quality (about 3,000 to 13,000 triangles a hat): make lighter versions before a whole regiment wears them.
