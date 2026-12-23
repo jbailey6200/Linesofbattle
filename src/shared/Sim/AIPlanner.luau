@@ -344,8 +344,9 @@ local function think(
 	if not fresh and bestScore < currentScore + ai.switchMargin then
 		return
 	end
-	-- (Horse riding in doesn't wait out the 3 s: a square takes 6 s to form as it is.)
-	if not fresh and state.time - m.lastSwitchAt < ai.switchSeconds and bestAction ~= "FormSquare" then
+	-- (Horse riding in doesn't wait out the 3 s: a square takes 6 s to form as it is. The wait holds
+	-- also after a charge whose opening closed.)
+	if state.time - m.lastSwitchAt < ai.switchSeconds and bestAction ~= "FormSquare" then
 		return
 	end
 	m.pending = {

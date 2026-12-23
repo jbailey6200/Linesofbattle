@@ -28,6 +28,8 @@ local SEEDS = tonumber(process.args[1]) or 16
 local FIRST = tonumber(process.args[2]) or 1
 local WORKER = process.args[3] == "worker"
 local FOOT, HORSE = TakeAndHold.roster.foot, TakeAndHold.roster.horse
+local FAR = 200 -- studs: horse this far from every friend is off on its own
+local LOOSE = 160 -- ... and this far from the middle of every friendly foot regiment is not with the line
 
 type Count = { [string]: number }
 
@@ -113,7 +115,15 @@ local function play(seed: number): any
 		square = 0,
 		turns = 0, -- times the place a horse regiment is sent to jumped 60 studs or more
 		tired = 0, -- horse regiment-seconds under the stamina a charge needs
+		far = 0, -- horse regiment-seconds over FAR studs from every friend (centre to centre)
+		loose = 0, -- ... over LOOSE studs from the centre of every friendly foot regiment
+		alive = 0, -- horse regiment-seconds alive
+		allCharges = 0, -- charges started by anyone
+		raised = 0, -- banners raised to the top
+		hvh = {} :: Count, -- horse on horse hand to hand: how many, and how each ended
 	}
+	-- Horse on horse hand to hand going on: "a:b" to both strengths when it began.
+	local melees: { [string]: { a: any, b: any, sa: number, sb: number } } = {}
 	local born: { [number]: number } = {}
 	-- A horse charge that reached its man: both strengths then, until the horse is out of the brawl.
 	local fights: { [number]: { t: any, own: number, enemy: number, key: string } } = {}
@@ -122,7 +132,9 @@ local function play(seed: number): any
 		local started: { [number]: boolean } = {}
 		for _, e in Battle.step(s) do
 			local ev = e :: any
-			if ev.kind == "Death" then
+			if ev.kind == "Banner" and ev.what == "up" then
+				m.raised += 1
+			elseif ev.kind == "Death" then
 				local r = Battle.regiment(s, ev.regiment) :: any
 				if ev.slot <= r.startingStrength then -- (not the colours)
 					add(m.deaths, `{arm(r)} {ev.cause or "volley"}`)
@@ -131,6 +143,7 @@ local function play(seed: number): any
 				local r = Battle.regiment(s, ev.regiment) :: any
 				local t = Battle.regiment(s, ev.target) :: any
 				if ev.what == "start" and t then
+					m.allCharges += 1
 					started[r.id] = true
 					local first = t.charge ~= nil and t.charge.startedAt == s.time and not started[t.id]
 					add(m.charges, `{arm(r)} on {arm(t)}: {reason(r, t, first)}`)
@@ -142,6 +155,31 @@ local function play(seed: number): any
 					add(m.what, ev.what)
 					if ev.what == "impact" and t then
 						fights[r.id] = { t = t, own = r.strength, enemy = t.strength, key = arm(t) }
+					end
+				end
+			end
+		end
+		-- Horse on horse: begun when two enemy horse regiments share a brawl, ended when they don't.
+		for _, a in s.regiments do
+			for _, b in s.regiments do
+				if a.role == "Cavalry" and b.role == "Cavalry" and a.side == 1 and b.side == 2 then
+					local key = `{a.id}:{b.id}`
+					local together = a.brawl ~= nil and a.brawl == b.brawl and a.strength > 0 and b.strength > 0
+					local f = melees[key]
+					if together and f == nil then
+						melees[key] = { a = a, b = b, sa = a.strength, sb = b.strength }
+						add(m.hvh, "fights")
+					elseif not together and f then
+						melees[key] = nil
+						local low = math.min(a.strength, b.strength)
+						add(m.hvh, "men lost", (f.sa - a.strength) + (f.sb - b.strength))
+						add(
+							m.hvh,
+							if low <= 0
+								then "ended: one wiped out"
+								elseif low <= B.charge.horseRemnant then "ended: one down to a handful"
+								else "ended: both rode out"
+						)
 					end
 				end
 			end
@@ -189,6 +227,21 @@ local function play(seed: number): any
 					add(m.time, "all")
 					if r.strength > 0 and r.stamina < B.stamina.minRun then
 						m.tired += 1
+					end
+					if r.strength > 0 then
+						m.alive += 1
+						local friend, foot = math.huge, math.huge
+						for _, q in s.regiments do
+							if q ~= r and q.side == r.side and q.strength > 0 then
+								local d = math.sqrt((q.x - r.x) ^ 2 + (q.z - r.z) ^ 2)
+								friend = math.min(friend, d)
+								if q.role ~= "Cavalry" then
+									foot = math.min(foot, d)
+								end
+							end
+						end
+						m.far += if friend > FAR then 1 else 0
+						m.loose += if foot > LOOSE then 1 else 0
 					end
 				end
 			end
@@ -258,7 +311,13 @@ end
 local wins, seconds, a, b, most = { [0] = 0, 0, 0 }, 0, 0, 0, 0
 local lives: { number } = {}
 local tired, turns, foot, square = 0, 0, 0, 0
+local far, loose, alive, allCharges, raised = 0, 0, 0, 0, 0
 for _, m in matches do
+	far += m.far
+	loose += m.loose
+	alive += m.alive
+	allCharges += m.allCharges
+	raised += m.raised
 	wins[m.winner] += 1
 	seconds += m.seconds
 	a += m.horseCharges[1]
@@ -317,6 +376,25 @@ print("the horse's time:")
 list(time, "  %-34s %5.1f%%", time.all / 100)
 print(string.format("  too blown to charge %.1f%%", 100 * tired / time.all))
 print(string.format("  sent somewhere else (60 studs or more) %.1f times a minute", 60 * turns / time.all))
+print(
+	string.format(
+		"  alive and over %d studs from every friend %.1f%%, over %d from every foot regiment's middle %.1f%%",
+		FAR,
+		100 * far / math.max(alive, 1),
+		LOOSE,
+		100 * loose / math.max(alive, 1)
+	)
+)
+print("horse on horse hand to hand, a match:")
+list(total("hvh"), "  %-34s %5.1f", n)
+print(
+	string.format(
+		"charges started by anyone %.1f a match (%.2f a minute); banners raised %.1f a match",
+		allCharges / n,
+		allCharges / (seconds / 60),
+		raised / n
+	)
+)
 print(string.format("the foot stood in square %.1f%% of the time", 100 * square / foot))
 local deaths = total("deaths")
 print("men lost, a match:")

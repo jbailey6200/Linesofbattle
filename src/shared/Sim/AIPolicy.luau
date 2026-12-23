@@ -169,7 +169,9 @@ function AIPolicy.score(action: Action, ctx: Context): (number, Regiment?)
 		if r.role == "Cavalry" and ctx.inMelee and (ctx.meleeSeconds or 0) >= stay then
 			local c = ctx.balance.charge
 			local enemy = ctx.contactStrength or 0
-			return if r.strength > c.horseRemnant and enemy > c.horseFinishes * r.strength then 1.2 else 0, nil
+			-- (A handful fights it out, unless outnumbered: Dec 22, horse fought horse to 10 and 5 men.)
+			local stays = r.strength <= c.horseRemnant and enemy <= r.strength
+			return if not stays and enemy > c.horseFinishes * r.strength then 1.2 else 0, nil
 		end
 		-- In hand to hand (Dec 22): it stays in the fight unless clearly losing (under half the
 		-- enemy's men in the fight), and then only after its own 6-10 s.
