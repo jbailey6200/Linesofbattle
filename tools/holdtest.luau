@@ -55,6 +55,7 @@ end
 local SEEDS = tonumber(process.args[1]) or 48
 local FOOT = tonumber(process.args[2]) or TakeAndHold.roster.foot
 local HORSE = tonumber(process.args[3]) or TakeAndHold.roster.horse
+local LIGHT = tonumber(process.env.HOLD_LIGHT) or TakeAndHold.roster.light -- HOLD_LIGHT=0: all line foot
 local POINTS = tonumber(process.args[4]) or TakeAndHold.pointsToWin
 local FIRST = tonumber(process.args[5]) or 1
 local WORKER = process.args[6] == "worker"
@@ -93,13 +94,14 @@ local HORSE_NEAR = 80 -- studs, nearest men: a horse standing this near its part
 local function specs(): { any }
 	local out: { any } = {}
 	for side = 1, 2 do
+		local lineUp = TakeAndHold.lineUp((Millfield.STARTS :: any)[side], FOOT, HORSE, LIGHT)
 		for k = 1, FOOT + HORSE do
-			local at = (Millfield.STARTS :: any)[side][k]
+			local at = lineUp[k]
 			local horse = k > FOOT
 			table.insert(out, {
 				id = (k - 1) * 2 + side,
 				side = side,
-				role = if horse then "Cavalry" else "Line",
+				role = at.role, -- the same army as HoldMode.roster
 				strength = if horse then 30 else 40,
 				x = at.x,
 				z = at.z,

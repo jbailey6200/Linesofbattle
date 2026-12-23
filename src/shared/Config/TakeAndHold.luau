@@ -25,7 +25,9 @@ local TakeAndHold = {
 	maxCounting = 3, -- regiments that add up
 	minStrength = 0.25, -- under this share of its men a regiment can't move a banner (it still contests)
 
-	roster = { foot = 3, horse = 1 }, -- regiments a side until players bring their own
+	-- Regiments a side until players bring their own; `light` of the foot are light infantry (Jeremy
+	-- Dec 23: "it'll give cav a Job"): the foot that pairs with the horse, so 2 Line, 1 Light, 1 horse.
+	roster = { foot = 3, horse = 1, light = 1 },
 
 	respawnSeconds = 20,
 	respawnClear = 200, -- studs round a held node with no enemy, for a regiment to come back there
@@ -96,5 +98,48 @@ local TakeAndHold = {
 		coverBack = 120, -- ... this far behind: nearer, it keeps the enemy's foot in square and quiet
 	},
 }
+
+export type Start = { role: string, x: number, z: number, facing: number }
+
+--[[
+	What each regiment of a side is and where it starts, k = 1 .. foot + horse (foot first, light
+	infantry the last of the foot; ids are (k - 1) * 2 + side). `starts` is the map's start spots for
+	the side (Millfield.STARTS[side]: the middle outwards, left and right in turn). The line
+	regiments take the first spots. Light infantry stands off starts[2]'s end of them, one spot left empty
+	(Loose is twice as wide as a line), and the horse beyond it, so the light foot is the one nearest
+	the horse and pairs with it (HoldPlanner: the odd foot rides with the horse nearest it) and the
+	player's regiment (k = 1) is paired with a line regiment as before. With no light infantry every
+	regiment takes spot k as before.
+]]
+function TakeAndHold.lineUp(starts: { any }, foot: number, horse: number, light: number?): { Start }
+	local lights = math.clamp(light or 0, 0, foot)
+	local lines = foot - lights
+	local out: { Start } = {}
+	local function at(k: number, role: string, s: any)
+		out[k] = { role = role, x = s.x, z = s.z, facing = s.facing }
+	end
+	if lights == 0 then
+		for k = 1, foot + horse do
+			at(k, if k > foot then "Cavalry" else "Line", starts[k])
+		end
+		return out
+	end
+	for k = 1, lines do
+		at(k, "Line", starts[k])
+	end
+	-- The spots on starts[2]'s side (the map mirrors the two sides): starts[2], then as far again each.
+	local first, step = starts[2], starts[2].x - starts[1].x
+	local function right(m: number): any
+		return { x = first.x + step * (m - 1), z = first.z, facing = first.facing }
+	end
+	local m = lines // 2 + 2 -- the spot after the lines' last one on that side, one left empty
+	for j = 1, lights do
+		at(lines + j, "Light", right(m + 2 * (j - 1)))
+	end
+	for h = 1, horse do
+		at(foot + h, "Cavalry", right(m + 2 * (lights - 1) + h))
+	end
+	return out
+end
 
 return table.freeze(TakeAndHold)

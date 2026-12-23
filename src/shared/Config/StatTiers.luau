@@ -29,7 +29,15 @@ local LINE = {
 local StatTiers = {
 	-- 11B.2 names per role.
 	Line = LINE,
-	Light = table.clone(LINE),
+	-- Light infantry (Dec 23): picked shots who load a rifle; Aim climbs faster than the line's (aimed
+	-- fire, man by man), Reload a little faster with experience; the rest as the line.
+	Light = {
+		Aim = { 1, 1.025, 1.05, 1.075, 1.1 },
+		Reload = { 1, 0.98, 0.96, 0.94, 0.92 },
+		Discipline = LINE.Discipline,
+		Stamina = LINE.Stamina,
+		Bayonet = LINE.Bayonet,
+	},
 	Cavalry = {
 		Aim = { 1, 1.2, 1.4, 1.6, 1.8 }, -- carbines
 		Reload = { 1, 0.95, 0.9, 0.85, 0.8 },
