@@ -68,7 +68,7 @@ Line 5 is above the points lines on purpose: a pair marching to a node stops and
 4. **Opening to charge?** What counts depends on the Odds:
    1. Always: guns, foot already in hand to hand with our partner (the best moment), or foot in column or on the march within 90 studs.
    2. Ahead: also a flank or rear of foot worn to 70%, foot down to half our men head-on, and the flank of a fresh line our partner’s fire is holding in place within 120 studs.\*
-   3. Even: a flank or rear of foot worn to 60%\*, or foot down to half our men head-on.
+   3. Even: a flank or rear of foot worn to 60%\*, foot down to half our men head-on, and (Jeremy, Dec 22 10:17 PM: "Also when even") the flank of a fresh line our partner’s fire is holding in place within 120 studs.\*
    4. Behind or Swamped: only the “always” ones.
 5. **Never** charge a square or a fresh line facing us. If the prey forms square in time, leave it alone for 40 s.
 6. **Otherwise,** wait 60 studs off the partner’s open flank and at least 190 studs from enemy foot.
@@ -118,4 +118,4 @@ There is no player rating in the game yet, so “outskilled” means the regimen
 
 1. **Fighting retreat when Swamped.** Your rule is that troops stay till they’re gone. A Swamped pair backing up toward help while still firing keeps that rule, since it never leaves the fight. Keep it, or have Swamped pairs stand and fight like Behind?
 2. **How much a person counts.** ×1.2, and ×1.4 on a streak. Higher makes the AI more careful against players.
-3. **Cavalry on a fresh flank.** Only when Ahead, as written, or also when Even?
+3. **Cavalry on a fresh flank.** ANSWERED Dec 22 10:17 PM: also when Even. And a person counting ×1.2 / ×1.4 is "okay for now".
