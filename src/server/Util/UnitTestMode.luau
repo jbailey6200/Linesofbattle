@@ -32,7 +32,7 @@ local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
-local UnitTest = require(ServerScriptService.Server.Util.UnitTest)
+local UnitTest = require(ReplicatedStorage.Shared.Net.UnitTestRules)
 
 local UnitTestMode = {}
 

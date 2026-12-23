@@ -1,8 +1,9 @@
 --!strict
 --[[
-	UnitTest: the unit testing ground's rules as plain Luau (Jeremy Dec 23: "Let's clear our AI
+	UnitTestRules: the unit testing ground's rules as plain Luau (Jeremy Dec 23: "Let's clear our AI
 	decisions and just build and test the unit types"). No Roblox APIs, so Lune tests it
-	(tests/UnitTest.spec.luau); UnitTestMode is its server side.
+	(tests/UnitTest.spec.luau); server/Util/UnitTestMode is its server side. Only the server uses it
+	(it sits by OrderRules so both Lune and Roblox find Sim/Formations by a relative require).
 	- battle: the one switch that turns every AI decision off (no planner, pairs, Odds plans, horse
 	  plan, nodes, camps). A regiment without orders stands, keeps its facing and fires at what is in
 	  range and arc (the Sim's own standing fire).
@@ -12,12 +13,14 @@
 	- limits: Start/Reset and the buttons, per player.
 ]]
 
+local Formations = require("../Sim/Formations")
+
 local UnitTest = {}
 
 UnitTest.KINDS = table.freeze({ "Line", "Light", "Cavalry" })
 UnitTest.ORDERS = table.freeze({ "stand", "hold", "walk", "run", "charge", "square", "column", "line" })
 UnitTest.GAP = 250 -- studs between the two fronts at the start
-UnitTest.SIDE_GAP = 140 -- studs between two regiments of one side, middle to middle
+UnitTest.SIDE_ROOM = 30 -- studs between two regiments of one side, flank to flank
 UnitTest.HORSE = 30 -- men in a regiment of cavalry (as HoldMode)
 UnitTest.MAX_COUNT = 2
 
@@ -25,10 +28,11 @@ UnitTest.MAX_COUNT = 2
 UnitTest.START_LIMIT = table.freeze({ maxRequests = 1, windowSeconds = 2 })
 UnitTest.BUTTON_LIMIT = table.freeze({ maxRequests = 8, windowSeconds = 2 })
 
--- The formations each kind may take (as OrderRules has them).
+-- The formations each kind may take (as OrderRules has them). The "Line" button gives light
+-- infantry its open order, Loose.
 local FORMATIONS: { [string]: { string } } = {
 	Line = { "Line", "Column", "Square" },
-	Light = { "Line", "Column", "Square" },
+	Light = { "Loose", "Column" }, -- skirmishers: no square
 	Cavalry = { "Line", "Column", "Wedge" },
 }
 
@@ -75,16 +79,28 @@ end
 function UnitTest.roster(s: Setup, footStrength: number, tiers: { number }?): { any }
 	local specs = {}
 	local half = UnitTest.GAP / 2
+	local function strengthOf(kind: string): number
+		return if kind == "Cavalry" then UnitTest.HORSE else footStrength
+	end
+	-- Two of a side stand this far apart, middle to middle: the wider kind's front and some room,
+	-- the same on both sides so the 1st faces the 2nd and the 3rd the 4th.
+	local apart = 140
+	for _, kind in { s.mine, s.enemy } do
+		local open = Formations.openFor(kind)
+		local front = Formations.defaultFiles(open, strengthOf(kind)) * Formations.fileSpacing(open)
+		apart = math.max(apart, front + UnitTest.SIDE_ROOM)
+	end
 	for side = 1, 2 do
 		local kind = if side == 1 then s.mine else s.enemy
 		local n = if side == 1 then s.mineCount else s.enemyCount
+		local strength = strengthOf(kind)
 		for k = 1, n do
-			local x = if n == 1 then 0 else (k - 1.5) * UnitTest.SIDE_GAP
+			local x = if n == 1 then 0 else (k - 1.5) * apart
 			table.insert(specs, {
 				id = (k - 1) * 2 + side,
 				side = side,
 				role = kind,
-				strength = if kind == "Cavalry" then UnitTest.HORSE else footStrength,
+				strength = strength,
 				x = x, -- face to face: the 1st across from the 2nd, the 3rd from the 4th
 				z = if side == 1 then -half else half,
 				facing = if side == 1 then 0 else math.pi,
@@ -177,7 +193,11 @@ function UnitTest.enemyOrders(state: any, name: string, ids: { number }): ({ Iss
 					end
 				end
 			else
-				local formation = if name == "square" then "Square" elseif name == "column" then "Column" else "Line"
+				local formation = if name == "square"
+					then "Square"
+					elseif name == "column" then "Column"
+					elseif r.role == "Light" then "Loose"
+					else "Line"
 				if table.find(FORMATIONS[r.role] or {}, formation) then
 					give(id, { kind = "Formation", formation = formation })
 				end

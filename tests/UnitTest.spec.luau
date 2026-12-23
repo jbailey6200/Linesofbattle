@@ -1,11 +1,11 @@
 --!strict
--- The unit testing ground (server/Util/UnitTest): request checks, the roster, and the AI-off switch.
+-- The unit testing ground (shared/Net/UnitTestRules): request checks, the roster, and the AI-off switch.
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("./lib/Fixtures")
 local RateLimiter = require("../src/server/Util/RateLimiter")
 local TestKit = require("./lib/TestKit")
-local UnitTest = require("../src/server/Util/UnitTest")
+local UnitTest = require("../src/shared/Net/UnitTestRules")
 
 local B = Fixtures.realBalance
 
@@ -120,13 +120,27 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	t.describe("UnitTest spacing", function()
+		t.it("puts two of a side far enough apart that their fronts don't touch, and face to face", function()
+			local specs = UnitTest.roster({ mine = "Light", mineCount = 2, enemy = "Line", enemyCount = 2 }, 40)
+			local x = {}
+			for _, s in specs do
+				x[s.id] = s.x
+			end
+			-- Loose: 20 files 10 studs apart, 200 wide.
+			t.expect(x[3] - x[1] >= 200 + UnitTest.SIDE_ROOM).toBe(true)
+			t.expect(x[1]).toBe(x[2])
+			t.expect(x[3]).toBe(x[4])
+		end)
+	end)
+
 	t.describe("UnitTest AI switch", function()
 		t.it("without the switch the AI does give orders (the check below means something)", function()
 			local state = battle(UnitTest.DEFAULT, false)
 			t.expect(run(state, 300)).toBeGreaterThan(0)
 		end)
 
-		for _, kinds in { { "Line", "Line" }, { "Cavalry", "Light" }, { "Line", "Cavalry" } } do
+		for _, kinds in { { "Line", "Line" }, { "Cavalry", "Light" }, { "Line", "Cavalry" }, { "Light", "Light" } } do
 			t.it(`with it no AI order comes in 600 ticks, and nobody moves ({kinds[1]} v {kinds[2]})`, function()
 				local state = battle({ mine = kinds[1], mineCount = 2, enemy = kinds[2], enemyCount = 2 }, true)
 				t.expect(state.ai).toBe(nil)
@@ -150,6 +164,29 @@ return function(t: TestKit.Kit)
 		end
 	end)
 
+	t.describe("UnitTest standing fire", function()
+		t.it("left alone within range, both stand where they are and fire", function()
+			local state = battle(UnitTest.DEFAULT, true)
+			for _, r in state.regiments do
+				r.z = if r.side == 1 then -60 else 60 -- 120 studs apart: in musket range
+			end
+			local volleys = 0
+			for _ = 1, 300 do
+				for _, e in Battle.step(state) do
+					if e.kind == "Volley" then
+						volleys += 1
+					end
+				end
+				t.expect(#state.orders).toBe(0)
+			end
+			t.expect(volleys).toBeGreaterThan(1)
+			for _, r in state.regiments do
+				t.expect(r.z).toBeNear(if r.side == 1 then -60 else 60, 0.01)
+				t.expect(r.move).toBe(nil)
+			end
+		end)
+	end)
+
 	t.describe("UnitTest enemy orders", function()
 		t.it("turns each button into Sim orders for the enemy only", function()
 			local state = battle({ mine = "Line", mineCount = 1, enemy = "Cavalry", enemyCount = 2 }, true)
@@ -171,6 +208,11 @@ return function(t: TestKit.Kit)
 			-- Horse can't form square; it can form column.
 			t.expect(#(UnitTest.enemyOrders(state, "square", enemy))).toBe(0)
 			t.expect(#(UnitTest.enemyOrders(state, "column", enemy))).toBe(2)
+			-- Light infantry: no square; its "Line" is Loose.
+			local light = battle({ mine = "Line", mineCount = 1, enemy = "Light", enemyCount = 1 }, true)
+			t.expect(#(UnitTest.enemyOrders(light, "square", { 2 }))).toBe(0)
+			local loose = UnitTest.enemyOrders(light, "line", { 2 })
+			t.expect(loose[1].order.formation).toBe("Loose")
 			local hold = UnitTest.enemyOrders(state, "hold", enemy)
 			t.expect(hold[1].order.holdFire).toBe(true)
 		end)
