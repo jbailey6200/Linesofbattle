@@ -26,6 +26,18 @@ local SoldierFactory = {}
 	renderer will limit it to near soldiers once the phone numbers are in; for now every rig wears it.
 ]]
 SoldierFactory.DETAIL = true
+-- The painted, dyeable uniform test (Dec 23, tools/uniforms): foot soldiers wear one Shirt and one
+-- Pants picture over body parts in their colours and keep only the shako's six pieces, about 28
+-- parts a man instead of 73. Off by default; build/lines-uniform.rbxl turns it on (Workspace
+-- attribute FlatUniforms). Uploaded private for the test (Jeremy's yes, Dec 23).
+SoldierFactory.FLAT = false
+SoldierFactory.FLAT_SHIRT = "rbxassetid://119807124804028" -- tools/uniforms/out/shirt-line-infantry.png
+SoldierFactory.FLAT_PANTS = "rbxassetid://95123242625281" -- tools/uniforms/out/pants-line-infantry.png
+-- coat, facings, trousers, hat felt, hat trim and cords, plume (render_sample.py LOOKS[1] and [2]).
+SoldierFactory.FLAT_LOOKS = {
+	{ { 176, 34, 38 }, { 38, 88, 60 }, { 206, 206, 204 }, { 34, 34, 37 }, { 236, 234, 226 }, { 38, 88, 56 } },
+	{ { 44, 60, 122 }, { 190, 38, 42 }, { 232, 230, 222 }, { 34, 34, 37 }, { 200, 40, 44 }, { 200, 40, 44 } },
+}
 SoldierFactory.BEARER_ARM = 0.6 -- radians a bearer's right arm is raised forward to hold the pole
 -- Drawn soldiers are a little smaller than a Roblox character, so files 2.5 studs apart (the Sim's
 -- spacing) show clear gaps between the men instead of a wall of bodies (Jeremy Dec 21).
@@ -1495,8 +1507,88 @@ local function settleCloth(rig: Rig)
 	end
 end
 
-function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?)
+local HAT_FELT = Vector3.new(1.4531, 1.4903, 2.0077) -- the shako body and its trim, by size
+local HAT_TRIM = Vector3.new(1.4531, 1.4429, 1.6731)
+local HAT_KEEP: { [string]: boolean } = { Plume = true, Chords = true, Plate = true, Moustache = true }
+
+local function rgb(t: { number }): Color3
+	return Color3.fromRGB(t[1], t[2], t[3])
+end
+
+-- The flat test uniform: strip the pack uniform's pieces but the shako's six, dye the body and hat,
+-- and put the two pictures on (tools/uniforms/README.md).
+local function flatten(rig: Rig, side: number?)
+	local scheme = SoldierFactory.FLAT_LOOKS[side or 1] or SoldierFactory.FLAT_LOOKS[1]
+	local coat, facings, trousers = rgb(scheme[1]), rgb(scheme[2]), rgb(scheme[3])
+	local felt, trim, plume = rgb(scheme[4]), rgb(scheme[5]), rgb(scheme[6])
+	local detail = rig.model:FindFirstChild("Detail")
+	for _, p in if detail then detail:GetDescendants() else {} do
+		if p:IsA("BasePart") then
+			local w = p:FindFirstChildWhichIsA("JointInstance")
+			local onHead = w ~= nil
+				and (
+					((w :: any).Part0 and (w :: any).Part0.Name == "Head")
+					or ((w :: any).Part1 and (w :: any).Part1.Name == "Head")
+				)
+			local keep = false
+			if onHead and HAT_KEEP[p.Name] then
+				keep = true
+				if p.Name == "Plume" then
+					p.Color = plume
+				elseif p.Name == "Chords" then
+					p.Color = trim
+				end
+			elseif onHead and (p.Size - HAT_FELT).Magnitude < 0.02 then
+				keep, p.Color = true, felt
+			elseif onHead and (p.Size - HAT_TRIM).Magnitude < 0.02 then
+				keep, p.Color = true, trim
+			elseif p.Name == "Moustache" then
+				keep = true
+			end
+			if not keep then
+				p:Destroy()
+			end
+		end
+	end
+	for _, p in rig.parts do
+		local n = p.Name
+		if string.find(n, "Torso") or string.find(n, "UpperArm") or string.find(n, "LowerArm") then
+			p.Color = coat
+		elseif string.find(n, "Leg") or string.find(n, "Foot") then
+			p.Color = trousers
+		end
+		local body = string.find(n, "Torso")
+			or string.find(n, "Arm")
+			or string.find(n, "Leg")
+			or string.find(n, "Foot")
+			or string.find(n, "Hand")
+			or n == "Head"
+		if body then
+			p.Transparency = 0 -- (the pack uniform hid some of the real body behind its pieces)
+		end
+	end
+	local shirt = rig.model:FindFirstChildOfClass("Shirt")
+	local pants = rig.model:FindFirstChildOfClass("Pants")
+	if shirt then
+		shirt.ShirtTemplate, shirt.Color3 = SoldierFactory.FLAT_SHIRT, facings
+	end
+	if pants then
+		pants.PantsTemplate, pants.Color3 = SoldierFactory.FLAT_PANTS, Color3.new(1, 1, 1)
+	end
+end
+
+-- flat: wear the flat test uniform (foot only; SoldierFactory.FLAT must be on too).
+function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolean, side: number?, flat: boolean?)
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
+	-- A pooled rig may have worn the flat uniform before: no pictures unless it is worn again.
+	local oldShirt = rig.model:FindFirstChildOfClass("Shirt")
+	local oldPants = rig.model:FindFirstChildOfClass("Pants")
+	if oldShirt then
+		oldShirt.ShirtTemplate, oldShirt.Color3 = "", Color3.new(1, 1, 1)
+	end
+	if oldPants then
+		oldPants.PantsTemplate, oldPants.Color3 = "", Color3.new(1, 1, 1)
+	end
 	local skin = SKINS[(slot - 1) % #SKINS + 1]
 	for _, p in rig.parts do
 		local name = p.Name
@@ -1552,6 +1644,9 @@ function SoldierFactory.dress(rig: Rig, look: Look, slot: number, bearer: boolea
 	attachHandsAndShoes(rig, skin, look)
 	if rig.r15 then
 		settleCloth(rig)
+		if flat and SoldierFactory.FLAT and not bearer then
+			flatten(rig, side)
+		end
 	end
 	rig.model:ScaleTo(SoldierFactory.SCALE)
 	SoldierFactory.noCollide(rig.model)
@@ -1730,6 +1825,7 @@ end
 function SoldierFactory.init(_controllers: { [string]: any }) end
 
 function SoldierFactory.start()
+	SoldierFactory.FLAT = workspace:GetAttribute("FlatUniforms") == true
 	game:GetService("RunService").PreSimulation:Connect(applyArms)
 end
 

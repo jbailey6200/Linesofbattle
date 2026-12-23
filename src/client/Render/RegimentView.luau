@@ -97,7 +97,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 	local rigs: { SoldierFactory.Rig } = {}
 	for slot = 1, slots do
 		local rig = SoldierFactory.acquire()
-		SoldierFactory.dress(rig, look, slot, slot > strength, side)
+		SoldierFactory.dress(rig, look, slot, slot > strength, side, role ~= "Cavalry")
 		rigs[slot] = rig
 	end
 	local view: View = {
