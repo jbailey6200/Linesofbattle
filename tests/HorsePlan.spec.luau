@@ -164,16 +164,16 @@ return function(t: TestKit.Kit)
 				regiment(1, 1, 0, 0, 0),
 				horse(3, 1, 60, -40, 0),
 				regiment(2, 2, 0, 900, math.pi),
-				regiment(4, 2, 250, 120, math.pi),
+				regiment(4, 2, 180, 120, math.pi),
 			}, {})
 			local f, h, enemy = get(s, 1), get(s, 3), get(s, 2)
 			local function node(id: number, x: number, z: number): any
 				return { id = id, x = x, z = z, held = false, banner = 0, up = 0 }
 			end
-			local near, far = node(1, 250, 0), node(2, 0, 500)
+			local near, far = node(1, 180, 0), node(2, 0, 500)
 			s.hold = { nodes = { near, far }, points = { 0, 0 } }
 			local x = HorsePlan.nodeFor(s, h, nil, { enemy }, f)
-			t.expect(x).toBe(250)
+			t.expect(x).toBe(180)
 			-- Ours already: no.
 			near.held, near.banner, near.up = true, 1, 1
 			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(nil)
@@ -185,9 +185,9 @@ return function(t: TestKit.Kit)
 			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(near.x)
 			-- Enemy foot at it: no.
 			s.hold.points = { 0, 0 }
-			near.x = 250
+			near.x = 180
 			local guard = get(s, 4)
-			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(250)
+			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy }, f)).toBe(180)
 			t.expect(HorsePlan.nodeFor(s, h, nil, { enemy, guard }, f)).toBe(nil)
 		end)
 
