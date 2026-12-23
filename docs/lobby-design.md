@@ -1,123 +1,66 @@
-# The lobby: a field camp (design, Dec 23)
+# The lobby: a field camp (approved by Jeremy, Dec 23, 10:51 AM)
 
-Jeremy's brief (Dec 23, from his phone): the lobby is a field camp with a few tents. It has a shop,
-a unit designer, a login reward, a kills leaderboard, a store button and a physical store, and a map
-and game mode vote (majority rules). One battlefield per server, about 8 players. After a match,
-everyone goes back to the lobby and a 1-minute countdown runs to the next match. A player who
-joins halfway through can press Play. The lobby shows the timer and what is going on in the match.
+Replaces the earlier draft of this file. Pictures: `docs/pics/lobby/` (layout targets, not final art).
 
-This replaces nothing that works today: the battle, the unit testing ground and the Take and Hold
-rules stay as they are. Most of it is new code on services that are still empty stubs
-(ShopService, LeaderboardService, EconomyService, ProgressionService, DataService,
-OrdersBoardService, PurchaseService, CampController: 15 lines each).
+## Rulings
 
-## 1. One place, no real teleport
+- The lobby is a field camp in the same server as the battlefield. No TeleportService.
+- 8 players at most. A battle is ALWAYS 5 regiments against 5: up to 4 players a side, bots fill
+  the rest, so each side has at least one bot.
+- In camp you are your own Roblox avatar, unchanged.
+- New players have line infantry. Light infantry and cavalry unlock later with gold or Robux
+  (until saving and the shop exist, everything stays selectable for testing).
+- Phone first: nothing under Roblox's top-left menu, the move stick or the jump button; no clipped text.
 
-"Teleport back to the lobby" is done **inside the same server**, not with TeleportService:
+## The round
 
-- The camp is built at its own spot on the map, far from the battlefield (the plan already keeps
-  each map at its own origin, 10.5). Going "back to the lobby" moves the player's character there.
-- Why: a real teleport takes 5 to 15 s, splits the 8 players across servers, loses the countdown,
-  and can fail. In one server, the vote, the countdown and joining mid-match all just work.
-- Server size: **8 players** (`Players.MaxPlayers = 8`), so up to 4 a side. AI fills the rest of
-  each side's regiments as now.
+1. **Camp, 60 s.** Starts when the last battle ends. For the first 10 s the result shows: winner, your
+   kills. An empty server waits.
+2. **Vote.** Three map and mode choices, one vote each, changeable. Closes at 10 s left. Most votes wins,
+   ties random. (Step 2; step 1 picks at random from what exists.)
+3. **March out.** At 0 everyone in camp moves to their side, balanced by player count. No 45 s Deploy.
+   Someone with the shop or designer open stays in camp and can press Play.
+4. **Battle.** Up to 25 minutes.
+5. **Back to camp**, all together, next countdown starts.
 
-## 2. The server loop
+- **Joining halfway:** arrive in camp; the strip and battle board show map, mode, score, time. Play puts
+  you on the side with fewer players, with a fresh regiment at that side's camp, replacing a bot. In
+  the last 2 minutes there is no Play, only the time to the next battle.
+- **Leaving early:** a button in the battle menu returns you to camp; a bot takes over your regiment.
+- Dying or being wiped out keeps today's battle rules; it does not send you to camp.
 
-`Camp` (60 s) → `Battle` (up to 25:00, Take and Hold) → `Results` (10 s) → `Camp` ...
+## The camp (`camp-above.jpg`)
 
-| State | Where players are | What the lobby shows |
-|---|---|---|
-| Camp | walking in the camp | "Next battle in 0:42", the vote, who's ready |
-| Battle | on the field, commanding a regiment | (players in camp) live score, clock, Play button |
-| Results | on the field, results card | winner, your kills, rewards earned |
+Players arrive at the fire. 1 map table under the big tent (vote), 2 your tent (unit designer) with one
+of your soldiers and your flag outside, 3 quartermaster (shop), 4 pay chest (login reward), 5 battle
+board, 6 most kills board, 7 gate (same as Play). Far enough from the field that neither is visible
+from the other. Low part count: it must not cost battle frames.
 
-- **Camp, 60 s:** the countdown starts when the previous match ends. If every player presses
-  Ready, it cuts to 15 s. With nobody in the server, the loop waits.
-- **The vote:** during Camp, each player votes for one map and mode pair. When the countdown
-  ends, the most votes wins. A tie, or nobody voting, picks at random among the tied ones. You can
-  change your vote until the end. With only one map today (Millfield, Take and Hold), the vote
-  shows that one option and is ready for more.
-- **Battle:** everyone in the camp when the countdown ends is put into the battle (side with fewer
-  humans, parties together). The 45 s Deploy phase from the plan is kept as the first part of
-  Battle, or dropped if you'd rather start straight away (question 3).
-- **Joining halfway:** a new player arrives in the camp. The board shows the live match (score,
-  clock, how many players a side). Pressing **Play** puts them into the side with fewer humans,
-  taking over an AI regiment where it stands (same men and morale, so joining never heals).
-  Play is offered until 5 minutes before the end (question 4).
-- **After the match:** Results 10 s on the field, then everyone is moved back to the camp and the
-  60 s countdown starts.
+## The screen (`countdown-phone.jpg`, `match-phone.jpg`, PC versions)
 
-## 3. The camp itself
+- Top centre: time plate; during a battle a bar and score for each side beside it, map and mode under it.
+- Under that: the vote cards, or one big red Play button while a battle is on.
+- Top right: gold, then four labelled icon buttons: Regiment, Shop, Reward, Top kills.
+- One panel open at a time; it dims and blocks what is behind it. Skins: the ForgeGUI sheet in the game.
 
-A clearing about 200 x 200 studs with:
+## Build order (each step playable)
 
-- **4 to 6 tents** around a fire. One is the **quartermaster's tent** (the physical store): walk
-  up, a ProximityPrompt opens the shop. One is the **barracks tent**: opens the unit designer.
-- **The orders board** (a notice board on posts): the daily login reward and the kills leaderboard,
-  shown on a SurfaceGui so it's readable in the world, and the same in the lobby UI.
-- **The war table** (a map table under an awning): the vote. Walking up shows the map choices; the
-  same vote is in the lobby UI, so phone players don't have to walk.
-- **The match board** next to it: live score and clock while a match runs.
-- Props: stacked muskets, a supply wagon, drums, a flagpole with each side's colour.
-- Players walk as their normal Roblox avatar in the camp (or in a plain soldier's coat, question 5).
+1. Camp, countdown, march out, 5 v 5 with simple bots, back to camp, Play for late joiners, battle board.
+2. The vote.
+3. Saving (gold, kills, login days), login reward, leaderboard (this week, all time).
+4. Unit designer with the uniforms already in the game.
+5. Shop, gold first, Robux last.
 
-## 4. The lobby UI (phone first)
+Every request (play, leave, vote, claim, buy) is checked and rate limited on the server.
 
-Brass style, like the battle HUD. Nothing covers the thumbstick or jump button on phone.
+## Step 1 details
 
-- **Top bar:** "Next battle in 0:42" (or, during a match, "Battle: South 120 v North 96, 14:20
-  left"), a **Play** button when a match can be joined, and **Ready** during Camp.
-- **Side buttons:** Store, Designer, Rewards, Leaderboard, Vote. Each opens one panel; only one at a
-  time.
-- **Store:** sections for regiment unlocks, looks (coats, hats, flags), and gold packs for Robux.
-  Live prices from MarketplaceService. The store button and the quartermaster's tent open the same
-  panel.
-- **Unit designer:** pick a regiment type (Line, Light, Cavalry), then its coat, facings, hat,
-  plume and flag; a turning preview of one soldier and a row of 12. Saved per regiment type. Only
-  owned items can be worn; unowned ones show their price and a Buy button.
-- **Login reward:** a 7-day calendar. Day 1 to 7 gives growing gold, day 7 a look item. Missing a
-  day restarts the week (question 6). Claimed once per day (UTC), checked on the server.
-- **Leaderboard:** top 50 by total kills (all time), plus a weekly board that resets on Monday.
-  Your own rank shown even if you're not in the top 50.
-
-## 5. What it needs underneath
-
-- **Saving (DataService):** ProfileStore-style session locking. Per player: gold, owned items,
-  each regiment type's look, login streak and last claim day, total and weekly kills.
-- **Kills:** counted on the server from the battle (men killed by the player's regiment), added at
-  match end. An OrderedDataStore holds the all-time and weekly boards; refreshed every 2 minutes.
-- **Shop and Robux (PurchaseService):** ProcessReceipt for gold packs, with the receipt id saved so a
-  purchase is never granted twice. Items bought with gold are checked on the server.
-- **Security:** every request (vote, buy, wear, claim, play) is checked on the server and rate
-  limited; the client never decides what it owns.
-- **Testing:** specs for the loop, the vote count, the login streak, buying with gold, and joining
-  halfway; Studio checks with 2 test players (Studio's local server).
-
-## 6. Build order
-
-1. Server loop (Camp, Battle, Results), the camp clearing with tents, moving players between
-   camp and field, the countdown and the match board. Play for late joiners.
-2. The vote (UI and war table).
-3. DataService and gold; login reward; leaderboard (kills).
-4. Store (gold first, then Robux packs) and the quartermaster's tent.
-5. Unit designer, using the uniforms we have now (the new textures slot in later).
-
-Each step ends with a test build, `build\lines-lobby.rbxl`.
-
-## 7. Questions for Jeremy
-
-1. **Camp at its own spot in the same server, instead of a real teleport:** OK?
-2. **8 players**, AI filling the rest of each side: OK?
-3. **Deploy:** keep the 45 s placing your regiment before the battle, or start straight away?
-4. **Late join:** allowed until 5 minutes before the end?
-5. **In the camp:** your own Roblox avatar, or everyone in a plain soldier's coat?
-6. **Login reward:** a 7-day calendar that restarts if you miss a day, or one that just waits?
-7. **Store at launch:** gold packs for Robux only, or also game passes (for example 2x gold)?
-8. **What's bought:** regiment types (Light and Cavalry locked at first?), looks, or both?
-
-## ForgeGUI
-
-Not needed. The game already has a ForgeGUI sheet (the navy panels and button skins
-the battle HUD uses), and the lobby UI will use the same sheet and the brass style, built in code.
-Buy another kit only if you want a different look for the store.
+- **Simple bots, not the shelved AI tree.** Line infantry only: walk in line to the nearest point their
+  side doesn't hold, spread over the points, halt at musket range of an enemy, face it, fire until it is
+  gone, move on. Fall back on today's morale rules. No charges, pairs or roles.
+- **Buttons whose panels don't exist yet are left out**, not shown dead. Gold too.
+- **The unit test panel** stays available for testing but off by default.
+- **Specs:** loop states and times, empty server waiting, side balance, always 5 v 5, late join replaces a
+  bot, leave gives a bot, no Play in the last 2 minutes.
+- **Check once in Studio with 2 local players:** both march out, one leaves and rejoins, both return to
+  camp, no script errors; frame rate in the 5 v 5 (baseline 4 v 4: 46 fps marching, 38 in melee).
