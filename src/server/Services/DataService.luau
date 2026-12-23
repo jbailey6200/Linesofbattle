@@ -34,6 +34,7 @@ local manager: SessionStore.Manager? = nil
 local memory = false
 local sessions: { [Player]: SessionStore.Session } = {}
 local loadedHooks: { (Player, any) -> () } = {}
+local releasing: { [string]: number } = {} -- saves on leave still being written, by profile key
 local dayOffset: { [Player]: number } = {} -- test tools only ("next login day"); never saved
 
 local function jobId(): string
@@ -128,7 +129,10 @@ function DataService.view(player: Player): { [string]: any }?
 			canClaim = Calendar.canClaim(data.calendar, today),
 			next = Calendar.nextDay(data.calendar),
 		},
-		kills = { total = data.kills.total, week = data.kills.week },
+		kills = {
+			total = data.kills.total,
+			week = if data.kills.weekId == Calendar.weekId(os.time()) then data.kills.week else 0,
+		},
 		readOnly = s.readOnly,
 		memory = memory,
 		allOpen = Lobby.ALL_UNITS_OPEN,
@@ -183,6 +187,14 @@ local function load(player: Player)
 		return
 	end
 	local key = `Player_{player.UserId}`
+	-- Back within a second or two: his last visit's save must land first, or it would write over this one.
+	local giveUp = os.clock() + 25
+	while releasing[key] and os.clock() < giveUp do
+		task.wait(0.1)
+	end
+	if player.Parent == nil then
+		return
+	end
 	local session, why = SessionStore.load(m, key)
 	if player.Parent == nil then
 		-- He left while it loaded: let go of the lock straight away.
@@ -222,7 +234,10 @@ local function release(player: Player)
 	local m = manager
 	if s and m then
 		s.data.lastSeen = os.time()
+		releasing[s.key] = (releasing[s.key] or 0) + 1
 		SessionStore.save(m, s, true)
+		local left = releasing[s.key] - 1
+		releasing[s.key] = if left > 0 then left else nil
 	end
 end
 
@@ -270,16 +285,16 @@ function DataService.start()
 		end
 	end)
 	game:BindToClose(function()
-		local left = 0
+		local players = {}
 		for player in sessions do
-			left += 1
-			task.spawn(function()
-				release(player)
-				left -= 1
-			end)
+			table.insert(players, player)
 		end
+		for _, player in players do
+			task.spawn(release, player)
+		end
+		-- Also waits for the saves of players who left just before (the last one out closes the server).
 		local deadline = os.clock() + 25
-		while left > 0 and os.clock() < deadline do
+		while next(releasing) ~= nil and os.clock() < deadline do
 			task.wait(0.1)
 		end
 	end)
