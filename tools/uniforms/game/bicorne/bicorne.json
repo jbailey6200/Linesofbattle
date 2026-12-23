@@ -1,0 +1,11 @@
+{
+ "triangles": 1159,
+ "pieces": {
+  "plume": 91,
+  "felt": 718,
+  "cord": 204,
+  "fixed": 114,
+  "facing": 32
+ },
+ "full_triangles": 6854
+}

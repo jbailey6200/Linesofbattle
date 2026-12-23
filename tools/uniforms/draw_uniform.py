@@ -51,7 +51,7 @@ CUTS = {
     "closed-single": {"rows": 1, "wings": False, "flap": False},
     "closed-double": {"rows": 2, "wings": False, "flap": False},
 }
-BELTS = {"": WHITE, "-black-belts": (44, 42, 44)}
+BELTS = {"": WHITE, "-black-belts": (44, 42, 44), "-no-belts": None}  # none: under a sash or cuirass
 
 
 def facing(v=0.9):
@@ -261,6 +261,22 @@ def closed_front(s, f, rows):
             s.button(x, y, 2.4)
 
 
+def crossbelts(s, f, b, belts):
+    # over each shoulder, across the chest, round the opposite hip, up the back
+    s.belt([(113, 0), (0, 100), (-32, 107), (-64, 100), (-177, 0)], colour=belts)
+    s.belt([(15, 0), (128, 100), (160, 107), (192, 100), (305, 0)], colour=belts)
+    # brass plate where they cross
+    plate = s.mask(lambda d, p: d.rounded_rectangle(p([(f - 7, 35), (f + 7, 52)]), radius=2 * K, fill=255))
+    s.lay(plate, BRASS, up=1.0, bevel=0.7, shadow=0.6, keep=0)
+    s.hgt -= 0.5 * K * (s.disc(f, 43.5, 4.6) - s.disc(f, 43.5, 3.4))
+    s.hgt += 0.4 * K * s.disc(f, 43.5, 1.8)
+    # cartridge box on the right hip at the back (strip x runs left to right as seen from behind)
+    x0 = b + 22
+    s.lay(s.poly((x0, 92), (x0 + 36, 92), (x0 + 36, 117), (x0, 117)), BLACK, up=1.6, bevel=0.8, shadow=0.7, drop=2.5, keep=0)
+    s.lay(s.poly((x0 - 1, 91), (x0 + 37, 91), (x0 + 36, 109), (x0 + 18, 113), (x0, 109)), (50, 48, 50), up=1.0, bevel=0.6, shadow=0.6, keep=0.3)
+    s.lay(s.disc(x0 + 18, 102, 4.6), BRASS, up=0.8, bevel=0.8, shadow=0.5, keep=0)
+
+
 # ---- the coat. Strip x: front 0-128, left side 128-192, back 192-320, right side 320-384
 def torso(cut, belts):
     s = Strip(384, 128, 11)
@@ -300,20 +316,8 @@ def torso(cut, belts):
         for x in (-12, 0, 12):
             s.button(cx + x, 119, 1.8)
 
-    # crossbelts: over each shoulder, across the chest, round the opposite hip, up the back
-    s.belt([(113, 0), (0, 100), (-32, 107), (-64, 100), (-177, 0)], colour=belts)
-    s.belt([(15, 0), (128, 100), (160, 107), (192, 100), (305, 0)], colour=belts)
-    # brass plate where they cross
-    plate = s.mask(lambda d, p: d.rounded_rectangle(p([(f - 7, 35), (f + 7, 52)]), radius=2 * K, fill=255))
-    s.lay(plate, BRASS, up=1.0, bevel=0.7, shadow=0.6, keep=0)
-    s.hgt -= 0.5 * K * (s.disc(f, 43.5, 4.6) - s.disc(f, 43.5, 3.4))
-    s.hgt += 0.4 * K * s.disc(f, 43.5, 1.8)
-    # cartridge box on the right hip at the back (strip x runs left to right as seen from behind)
-    x0 = b + 22
-    s.lay(s.poly((x0, 92), (x0 + 36, 92), (x0 + 36, 117), (x0, 117)), BLACK, up=1.6, bevel=0.8, shadow=0.7, drop=2.5, keep=0)
-    s.lay(s.poly((x0 - 1, 91), (x0 + 37, 91), (x0 + 36, 109), (x0 + 18, 113), (x0, 109)), (50, 48, 50), up=1.0, bevel=0.6, shadow=0.6, keep=0.3)
-    s.lay(s.disc(x0 + 18, 102, 4.6), BRASS, up=0.8, bevel=0.8, shadow=0.5, keep=0)
-
+    if belts:
+        crossbelts(s, f, b, belts)
     # standing collar, piped, open at the throat over a black stock
     s.lay(s.poly((-1, -1), (385, -1), (385, 9), (-1, 9)), WHITE, up=0.6, bevel=0.5, shadow=0.5, keep=0)
     s.lay(s.poly((-1, -1), (385, -1), (385, 7.8), (-1, 7.8)), facing(), up=0.6, bevel=0.5, shadow=0, keep=0)
@@ -413,7 +417,7 @@ def paint(cut_name="lapels", belts=WHITE):
         paste(sheet, TORSO, cuts)
 
     def shoulders(s):  # from above: the coat, with the belts going over
-        for x in (15, 113):
+        for x in (15, 113) if belts else ():
             s.belt([(x, -2), (x, 66)], colour=belts)
     plain((shirt, pants), (231, 8, 128, 64), shoulders)
 
@@ -438,8 +442,8 @@ def main():
         name = "line-infantry" if cut == "lapels" else cut
         for suffix, belts in BELTS.items():
             shirt, pants = paint(cut, belts)
-            if not suffix:
-                shirt.save(out / f"shirt-{name}.png")
+            if suffix != "-black-belts":  # same Shirt as with white belts
+                shirt.save(out / f"shirt-{name}{suffix}.png")
             pants.save(out / f"pants-{name}{suffix}.png")
 
 

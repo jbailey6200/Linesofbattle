@@ -181,9 +181,10 @@ def face_image(seed):
     hair = rnd.choice([(28, 20, 14), (52, 34, 22), (74, 48, 28), (90, 40, 22)])
     d.ellipse([82, 92, 98, 116], fill=(20, 20, 20, 255))
     d.ellipse([158, 92, 174, 116], fill=(20, 20, 20, 255))
-    d.line([(76, 80), (104, 76)], fill=hair + (255,), width=6)
-    d.line([(152, 76), (180, 80)], fill=hair + (255,), width=6)
-    kind = rnd.randint(0, 3)
+    if seed is not None:
+        d.line([(76, 80), (104, 76)], fill=hair + (255,), width=6)
+        d.line([(152, 76), (180, 80)], fill=hair + (255,), width=6)
+    kind = rnd.randint(0, 3) if seed is not None else None  # None: a plain face
     # moustaches as curved shapes (stand-ins: the game keeps its own face and moustache meshes)
     if kind == 0:  # handlebar, curled up at the ends
         d.polygon([(128, 142), (100, 146), (80, 140), (70, 128), (78, 134), (96, 150), (128, 156),
