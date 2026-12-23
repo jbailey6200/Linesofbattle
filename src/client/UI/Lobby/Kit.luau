@@ -186,13 +186,14 @@ function Kit.coin(parent: Instance, px: number, pos: UDim2?): Frame
 	return c
 end
 
--- A padlock mark in a corner (locked items).
-function Kit.lock(parent: GuiObject, px: number)
+-- A padlock mark in a corner (locked items). onEdge: on the top right corner's edge, off a button's
+-- words (Dec 23 look check: it hid the price on worded buttons).
+function Kit.lock(parent: GuiObject, px: number, onEdge: boolean?)
 	local l = Instance.new("Frame")
 	l.Name = "Lock"
 	l.Size = UDim2.fromOffset(px, px)
-	l.AnchorPoint = Vector2.new(1, 1)
-	l.Position = UDim2.new(1, -2, 1, -2)
+	l.AnchorPoint = if onEdge then Vector2.new(0.5, 0.5) else Vector2.new(1, 1)
+	l.Position = if onEdge then UDim2.new(1, -3, 0, 3) else UDim2.new(1, -2, 1, -2)
 	l.BackgroundColor3 = Color3.fromRGB(30, 26, 22)
 	l.BorderSizePixel = 0
 	l.ZIndex = 5

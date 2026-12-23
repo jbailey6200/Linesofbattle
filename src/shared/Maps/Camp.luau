@@ -70,7 +70,7 @@ local function tent(
 	name: string?
 )
 	local m = at(parts, x, z, yaw)
-	roof(m, w, d, 0, rise, 0, CANVAS, "Fabric", CANVAS_DARK, "Fabric")
+	roof(m, w, d, 0, rise, 0, CANVAS, "SmoothPlastic", CANVAS_DARK, "SmoothPlastic") -- (Fabric read as grey slate)
 	for _, side in { -1, 1 } do
 		add(
 			m,
@@ -98,7 +98,17 @@ local function tent(
 		)
 	end
 	-- A solid block inside, so nobody walks through the canvas.
-	add(m, "TentBody", "Block", { w - 1, rise * 0.6, d * 0.36 }, { 0, rise * 0.3, 0 }, CANVAS_DARK, "Fabric", nil, true)
+	add(
+		m,
+		"TentBody",
+		"Block",
+		{ w - 1, rise * 0.6, d * 0.36 },
+		{ 0, rise * 0.3, 0 },
+		CANVAS_DARK,
+		"SmoothPlastic",
+		nil,
+		true
+	)
 end
 
 local function fire(parts: { Part })
@@ -172,7 +182,7 @@ local function wagon(parts: { Part }, x: number, z: number, yaw: number)
 			add(m, "Wheel", "Cylinder", { 0.5, 4.6, 4.6 }, { side * 3.4, 2.3, end_ }, DARK_WOOD, "Wood")
 		end
 	end
-	add(m, "Cover", "Cylinder", { 10, 6, 6 }, { 0, 4.4, 0.5 }, CANVAS, "Fabric", turnY(math.pi / 2))
+	add(m, "Cover", "Cylinder", { 10, 6, 6 }, { 0, 4.4, 0.5 }, CANVAS, "SmoothPlastic", turnY(math.pi / 2))
 	add(m, "Shaft", "Block", { 0.4, 0.4, 7 }, { 0, 2.4, -9 }, DARK_WOOD, "Wood")
 end
 

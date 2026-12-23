@@ -77,6 +77,9 @@ local tableCards: { { button: TextButton, id: number } } = {}
 local gatePrompt: ProximityPrompt? = nil
 local shape = ""
 
+local Lighting = game:GetService("Lighting")
+local warmth: ColorCorrectionEffect? = nil
+
 local function attr(name: string): any
 	return Workspace:GetAttribute(name)
 end
@@ -280,7 +283,8 @@ local function build(root: Frame, w: number, h: number)
 		local title = label(b, 15 * k)
 		box(title, 10 * k, 6 * k, cw - 44 * k, 20 * k)
 		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextScaled = true
+		title.TextScaled = false -- one size for every card (Dec 23 look check: scaled titles differed)
+		title.TextTruncate = Enum.TextTruncate.AtEnd
 		title.Text = L.Modes[c.mode] or c.mode
 		local sub = label(b, 13 * k, Color3.fromHex("B9B2A2"))
 		box(sub, 10 * k, 26 * k, cw - 44 * k, 18 * k)
@@ -355,7 +359,7 @@ local function build(root: Frame, w: number, h: number)
 		pic.Parent = b
 		icon(pic, name)
 		local words = label(b, 13 * k)
-		box(words, 2, 34 * k, bw - 4, 20 * k)
+		box(words, 6 * k, 34 * k, bw - 12 * k, 20 * k) -- clear of the frame's gold edge
 		words.TextScaled = true
 		words.Text = L.Panels[name]
 		b.Activated:Connect(function()
@@ -473,6 +477,19 @@ local function update()
 	local onField = me:GetAttribute("RegimentId") ~= nil
 	local battle = state == "Battle"
 	g.Enabled = not onField
+	-- A warmer, softer light in camp (the field keeps the battle's grey day; Dec 23 look check).
+	local w = warmth
+	if w == nil then
+		local made = Instance.new("ColorCorrectionEffect")
+		made.Name = "CampWarmth"
+		made.TintColor = Color3.fromRGB(255, 236, 214)
+		made.Brightness = 0.04
+		made.Contrast = 0.06
+		made.Saturation = 0.12
+		made.Parent = Lighting
+		warmth, w = made, made
+	end
+	(w :: ColorCorrectionEffect).Enabled = not onField
 	if fieldGui then
 		fieldGui.Enabled = onField and battle
 	end
@@ -579,11 +596,12 @@ local function surface(part: BasePart, face: Enum.NormalId): (SurfaceGui, Frame)
 	s.PixelsPerStud = 40
 	s.LightInfluence = 0.6
 	s.ResetOnSpawn = false
+	s.ClipsDescendants = true
 	local root = Instance.new("Frame")
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
 	root.Parent = s
-	s.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
+	s.Parent = part -- on the board itself (a PlayerGui one didn't draw on it in the Dec 23 look check)
 	return s, root
 end
 

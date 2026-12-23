@@ -94,6 +94,14 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local unitButtons: { [string]: TextButton } = {}
 	for i, u in Catalog.UNIT_TYPES do
 		local b = Kit.button(units, u, "navy", UDim2.fromOffset(80, 44), UDim2.fromOffset((i - 1) * 85, 0))
+		local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
+		if fit then
+			fit.MinTextSize = 6 -- "Cavalry 20,000" in two lines on a phone
+		end
+		local pad = b:FindFirstChildOfClass("UIPadding")
+		if pad then
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 4), UDim.new(0, 8)
+		end
 		unitButtons[u] = b
 	end
 	local preview = Instance.new("ViewportFrame")
@@ -306,7 +314,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local b =
 			Kit.button(parent, text, if chosen then "red" else "navy", UDim2.fromOffset(w, h), UDim2.fromOffset(x, 0))
 		if locked then
-			Kit.lock(b, 16)
+			Kit.lock(b, 16, true)
 		end
 		b.Activated:Connect(function()
 			onTap()
@@ -350,7 +358,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			Kit.skin(b, if u == unit then "red" else "navy")
 			local lock = b:FindFirstChild("Lock")
 			if not isOpen and lock == nil then
-				Kit.lock(b, 16)
+				Kit.lock(b, 16, true)
 			elseif isOpen and lock then
 				lock:Destroy()
 			end
@@ -400,9 +408,20 @@ function DesignerPanel.build(root: Frame, panels: any): any
 					end
 				)
 				b.Size = UDim2.fromOffset(sw, 40)
+				local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
+				if fit then
+					fit.MinTextSize = 6 -- "Trousers" fits the narrow chip on a phone
+				end
+				local pad = b:FindFirstChildOfClass("UIPadding")
+				if pad then
+					pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 3), UDim.new(0, 3)
+				end
 				local dot = Instance.new("Frame")
-				dot.Size = UDim2.fromOffset(10, 28)
-				dot.Position = UDim2.fromOffset(-4, 2)
+				-- The slot's colour as a bar under its name (Dec 23 look check: a side strip hid the
+				-- first letters on a phone).
+				dot.AnchorPoint = Vector2.new(0.5, 1)
+				dot.Size = UDim2.new(0.7, 0, 0, 4)
+				dot.Position = UDim2.new(0.5, 0, 1, 2)
 				dot.BackgroundColor3 = rgb(working.dyes[s] or 1)
 				dot.BorderSizePixel = 0
 				dot.Parent = b
