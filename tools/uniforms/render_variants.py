@@ -3,7 +3,7 @@ Every coat cut and hat side by side in one colour scheme, from the files the gam
 texture build_game.py wrote, loaded back in, and the Shirt and Pants pictures. Nothing here is modelled
 for the picture except the stands. The musket and the face are left out: the game's own are on Roblox.
 
-    /path/to/venv/bin/python tools/uniforms/render_variants.py <pictures_dir> <game_dir> <out_dir> <coats|backs|hats|hatbacks|hat:NAME>
+    /path/to/venv/bin/python tools/uniforms/render_variants.py <pictures_dir> <game_dir> <out_dir> <coats|backs|hats|hatbacks|greatcoat|hat:NAME>
 
 pictures_dir holds what draw_uniform.py wrote. Roblox's own lighting will differ a little.
 """
@@ -26,9 +26,11 @@ PICS, GAME, OUT, SHOT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]),
 # coat pictures, hat, and what is worn over the coat
 COATS = [("line-infantry", "shako-flared", "knapsack"), ("closed-single", "bearskin", "knapsack"),
          ("closed-double", "shako-scooped", "knapsack"), ("closed-double-no-belts", "bicorne", "sash"),
-         ("closed-single-no-belts", "crested-helmet", "cuirass")]
+         ("closed-double-no-belts", "tricorne", "double-sash"), ("closed-single-no-belts", "dragoon-helmet", "cuirass"),
+         ("greatcoat", "shako-straight", "greatcoat")]
+STRIDE = {"Left": 27, "Right": -27}  # degrees each thigh swings, for the walking pose
 COAT, FACING, _, FELT, CORD, PLUME = rs.LOOKS[0]
-DYES = {"felt": FELT, "cord": CORD, "plume": PLUME, "facing": FACING, "coat": COAT, "sash": (222, 176, 58), "blanket": (104, 96, 100)}
+DYES = {"felt": FELT, "cord": CORD, "plume": PLUME, "facing": FACING, "coat": COAT, "coat_left": COAT, "coat_right": COAT, "sash_under": FACING, "sash": (222, 176, 58), "blanket": (104, 96, 100)}
 
 
 def item(name):
@@ -77,33 +79,72 @@ def camera(s, frm, to, lens):
     cam.rotation_euler = (Vector(to) - Vector(frm)).to_track_quat("-Z", "Y").to_euler()
 
 
+def soldier(s, spot, x, coat, hat, extra, skin, look=rs.LOOKS[0], turn=0.0, stride=0.0):
+    """One dressed man at x, turned by turn degrees; stride 0..1 swings his legs as the game's walk does."""
+    shirt = bpy.data.images.load(str(PICS / f"shirt-{coat}.png"))
+    pants = bpy.data.images.load(str(PICS / f"pants-{coat}.png"))
+    root = rs.build_soldier(coat, (0, 0, 0), skin, shirt, pants, None, s, [], look)
+    root.name = spot
+    old, DYES["coat"], DYES["coat_left"], DYES["coat_right"], DYES["facing"] = dict(DYES), look[0], look[0], look[0], look[1]
+    legs = {"Left": [], "Right": []}
+    for ob in root.children:
+        for side in legs:
+            if side in ob.name and ("Leg" in ob.name or "Foot" in ob.name):
+                legs[side].append((ob, "LowerLeg" in ob.name or "Foot" in ob.name))
+    for name, at in ((hat, rs.to_bl((0, 2.187, 0))), (extra, Vector())):
+        for ob in item(name) if name else ():
+            ob.matrix_world = Matrix.Translation(at) @ ob.matrix_world
+            ob.parent = root
+            for side in legs:
+                if ob.name.startswith("coat_" + side.lower()):  # welded to that thigh
+                    legs[side].append((ob, False))
+    DYES.update(old)
+
+    def about(z, degrees):
+        p = Matrix.Translation((0, 0, z))
+        return p @ Matrix.Rotation(math.radians(degrees), 4, "X") @ p.inverted()
+    bpy.context.view_layer.update()
+    for side, obs in legs.items():
+        hip = about(-1.0, -STRIDE[side] * stride)
+        knee = about(-2.0, (34 if STRIDE[side] < 0 else 6) * stride)
+        for ob, below in obs:
+            ob.matrix_basis = hip @ (knee if below else Matrix.Identity(4)) @ ob.matrix_basis
+    root.matrix_world = Matrix.Translation((x, 0, 0)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+
+
 def coats(back):
-    s = stage(1800, 760, back)
+    s = stage(2100, 760, back)
     for i, (coat, hat, extra) in enumerate(COATS):
-        shirt = bpy.data.images.load(str(PICS / f"shirt-{coat}.png"))
-        pants = bpy.data.images.load(str(PICS / f"pants-{coat}.png"))
-        x = (i - 2) * 4.9 * (-1 if back else 1)
-        root = rs.build_soldier(coat, (x, 0, 0), SKINS[i], shirt, pants, None, s, [], rs.LOOKS[0])
-        root.name = f"spot{i}"
-        for name, at in ((hat, rs.to_bl((0, 2.187, 0))), (extra, Vector())):
-            for ob in item(name):
-                ob.location = Vector((x, 0, 0)) + at
+        soldier(s, f"spot{i}", (i - 3) * 4.6 * (-1 if back else 1), coat, hat, extra, SKINS[i % 5])
     d = 1 if back else -1
-    camera(s, (0, d * 25, 2.0), (0, 0, 0.45), 37)
+    camera(s, (0, d * 32, 2.2), (0, 0, 0.45), 33.5)
+    return s
+
+
+def greatcoats():
+    """Standing, walking, from behind, and in a campaign grey."""
+    s = stage(1800, 900)
+    grey = ((112, 112, 118), *rs.LOOKS[0][1:])
+    for i, (turn, stride, look) in enumerate(((-22, 0, rs.LOOKS[0]), (-55, 1, rs.LOOKS[0]), (158, 0, rs.LOOKS[0]), (125, 1, grey), (-22, 1, grey))):
+        soldier(s, f"spot{i}", (i - 2) * 4.6, "greatcoat", "shako-straight", "greatcoat", SKINS[i], look, turn, stride)
+    camera(s, (0, -25, 2.0), (0, 0, 0.2), 38)
     return s
 
 
 def heads(names, per_row, back=False):
     rows = math.ceil(len(names) / per_row)
-    s = stage(1800, 900, back) if len(names) > 1 else stage(700, 700)
+    s = stage(1800, 900, back) if len(names) > 1 else stage(1800, 700)
     wood = rs.flat_material("wood", rs.srgb((112, 74, 44)), 0.7)
+    one = len(names) == 1  # a single hat is shown from four sides
+    if one:
+        names, per_row, rows = names * 4, 4, 1
     for i, name in enumerate(names):
         row, col = divmod(i, per_row)
-        x, z = (col - (per_row - 1) / 2) * 3.15 * (-1 if back else 1), (rows - 1 - row) * 3.75
-        turn = Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radians(-24), 4, "Z")
+        x, z = (col - (per_row - 1) / 2) * 3.15 * (-1 if back else 1), (rows - 1 - row) * 4.5
+        turn = Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radians((-3, -35, -88, 145)[i] if one else -24), 4, "Z")
         for ob in item(name):
             ob.matrix_world = turn @ ob.matrix_world
-        fimg_path = OUT / f"_face{i}.png"
+        fimg_path = OUT / f"_{SHOT.replace(':', '-')}{i}.png"
         rs.face_image(None).save(fimg_path)
         hm = rs.body_material(name + "_h", SKINS[i % 5], [(bpy.data.images.load(str(fimg_path)), (1, 1, 1))])
         uv = {f: (0.0, 0.0, 0.001, 0.001) for f in "BLRUD"}
@@ -114,17 +155,19 @@ def heads(names, per_row, back=False):
         head.matrix_world = turn
         bpy.ops.mesh.primitive_cylinder_add(radius=0.62, depth=0.18, location=(x, 0, z - 1.29))
         bpy.context.active_object.data.materials.append(wood)
-    if len(names) == 1:
-        camera(s, (-2.6, -7.2, 0.5), (0, 0, 0.2), 60)
+    if one:
+        camera(s, (0, -26, 1.6), (0, 0, 0.75), 72)
     else:
         bpy.data.objects["Plane"].hide_render = True
-        camera(s, (0, 44 if back else -44, 7.5), (0, 0, 2.2), 78)
+        camera(s, (0, 44 if back else -44, 7.5), (0, 0, 2.55), 74)
     return s
 
 
 OUT.mkdir(parents=True, exist_ok=True)
 if SHOT in ("coats", "backs"):
     scene = coats(SHOT == "backs")
+elif SHOT == "greatcoat":
+    scene = greatcoats()
 elif SHOT in ("hats", "hatbacks"):
     scene = heads(list(hats.HATS), 6, SHOT == "hatbacks")
 else:
@@ -132,8 +175,8 @@ else:
 # where each man or stand is in the picture (0..1, from the top left), for labels
 bpy.context.view_layer.update()
 spots = []
-for ob in scene.objects:
-    if ob.name.startswith(("Cylinder", "spot")) or (ob.type == "EMPTY" and SHOT in ("coats", "backs")):
+for ob in sorted(scene.objects, key=lambda o: o.name):
+    if ob.name.startswith(("Cylinder", "spot")):
         p = world_to_camera_view(scene, scene.camera, ob.matrix_world.translation + Vector((0, 0, -3.1 if ob.type == "EMPTY" else -0.15)))
         spots.append((round(p.x, 4), round(1 - p.y, 4)))
 (OUT / f"{SHOT.replace(':', '-')}.json").write_text(json.dumps(spots))

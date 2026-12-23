@@ -37,6 +37,9 @@ COLOURS = {  # colour, roughness, metal, bump strength, bump scale
     "blanket": ((92, 84, 88), 0.95, 0, 0.5, 35),
     "dice_red": ((168, 34, 36), 0.9, 0, 0.1, 60),
     "dice_green": ((36, 84, 56), 0.9, 0, 0.1, 60),
+    "sash_under": ((38, 88, 60), 0.8, 0, 0.1, 60),
+    "coat_left": ((176, 34, 38), 0.9, 0, 0.12, 60),
+    "coat_right": ((176, 34, 38), 0.9, 0, 0.12, 60),
     "sash": ((222, 176, 58), 0.8, 0, 0.1, 60),
 }
 
@@ -209,11 +212,23 @@ def cockade(b, at, m=Matrix.Identity(4), r=0.15):
     b.add("brass", sphere, base @ T(0, 0, 0.045) @ S(1, 1, 0.5), r=r * 0.26, u=10, v=6)
 
 
+TUFTS = []  # (corner, outward) of every tuft on the light model: build_game.py turns them to face out
+
+
+def tuft(bm, corners, outward):
+    """One small flat face of fur, feather or hair."""
+    bm.faces.new([bm.verts.new(c) for c in corners])
+    if LOW:
+        TUFTS.extend((Vector(c), Vector(outward).normalized()) for c in corners)
+
+
 def feather(b, base, height, width, lean=(0, 0, 0), seed=1, key="plume", barbs=170):
     """An upright plume: a soft core and many barbs combed upwards."""
     rnd = random.Random(seed)
     if LOW:
-        barbs = barbs // 4
+        barbs = barbs // 3
+    else:
+        barbs *= 5
     x, y, z = base
     lx, ly, _ = lean
 
@@ -225,10 +240,11 @@ def feather(b, base, height, width, lean=(0, 0, 0), seed=1, key="plume", barbs=1
 
     def core(bm):
         def fn(u, v):
-            a, w = 2 * math.pi * u, wide(v) * 0.72
+            a = 2 * math.pi * u
+            w = wide(v) * ((0.98 + 0.07 * math.sin(3 * a + 11 * v)) if LOW else 0.78)
             p = spine(v)
             return (p.x + w * math.cos(a), p.y + w * math.sin(a), p.z)
-        surface(bm, fn, 10, 9, closed=True)
+        surface(bm, fn, 12 if LOW else 16, 10 if LOW else 14, closed=True)
         bmesh.ops.holes_fill(bm, edges=bm.edges)
     b.add(key, core)
 
@@ -237,13 +253,16 @@ def feather(b, base, height, width, lean=(0, 0, 0), seed=1, key="plume", barbs=1
             t, a = rnd.random() ** 0.9 * 0.97, rnd.random() * 2 * math.pi
             p, w = spine(t), wide(t)
             o = Vector((math.cos(a), math.sin(a), 0))
-            root = p + o * w * 0.45
-            tip = p + o * w * rnd.uniform(1.0, 1.35) + Vector((0, 0, height * rnd.uniform(0.09, 0.17)))
-            s = o.cross(Vector((0, 0, 1))) * width * (0.34 if LOW else 0.16)
-            mid = (root + tip) / 2 + o * width * 0.12
-            if LOW:
-                bm.faces.new([bm.verts.new(v) for v in (root - s, root + s, tip)])
+            if LOW:  # small and lying close, so the outline is feathery, not spiked
+                root = p + o * w * 0.88
+                tip = p + o * w * rnd.uniform(1.12, 1.30) + Vector((lx, ly, height)) * rnd.uniform(0.07, 0.11)
+                s = o.cross(Vector((0, 0, 1))) * width * 0.26
+                tuft(bm, (root - s, root + s, tip), o)
                 continue
+            root = p + o * w * 0.70
+            tip = p + o * w * rnd.uniform(0.92, 1.15) + Vector((lx, ly, height)) * rnd.uniform(0.05, 0.11)
+            s = o.cross(Vector((0, 0, 1))) * width * 0.07
+            mid = (root + tip) / 2 + o * width * 0.08
             r1, r2, m1, m2, e = (bm.verts.new(v) for v in (root - s * 0.6, root + s * 0.6, mid - s, mid + s, tip))
             bm.faces.new((r1, r2, m2, m1))
             bm.faces.new((m1, m2, e))
@@ -269,7 +288,7 @@ def hairs(b, key, points, seed, length, width, down=0.8, spread=0.35):
             m = p + d * L * 0.5 + o * L * 0.16
             e = p + d * L
             if LOW:
-                bm.faces.new([bm.verts.new(q) for q in (a + o * 0.03, c + o * 0.03, e + o * 0.05)])
+                tuft(bm, (a + o * 0.03, c + o * 0.03, e + o * 0.05), o)
                 continue
             v = [bm.verts.new(q) for q in (a, c, m, e)]
             bm.faces.new((v[0], v[1], v[2]))
@@ -617,76 +636,158 @@ def dome(top=0.52, r=0.69, dy=0.02):
     return out
 
 
-def crested_helmet(b):
-    shell = dome(0.56)
-    b.add("felt", body, rings=shell)
-    b.add("brass", band, z0=-0.3, z1=-0.02, rx=0.66, n=5, out=0.05)
-    b.add("brass", tube, pts=[(*on_ring(2 * math.pi * i / 48, 0.715, 0.715, 5), -0.02) for i in range(49)], r=0.026)
-    for deg in (0, 180):  # ribs over the skull
-        pts = []
-        for z, rx, ry, dy, n in shell[1:]:
-            x, y = on_ring(math.radians(deg), rx + 0.02, ry + 0.02, n, dy)
-            pts.append((x, y, z + 0.01))
-        b.add("brass", tube, pts=pts, r=0.035)
-    b.add("leather", peak, length=0.36, z=-0.24)
-    b.add("brass", tube, pts=[(0.695 * math.sin(math.radians(-86 + 172 * i / 20)) * 1.0,
-                              -0.52 - 0.50 * math.cos(math.radians(-86 + 172 * i / 20)) ** 0.75,
-                              -0.36 - 0.05 * (1 - math.cos(math.radians(-86 + 172 * i / 20)) ** 0.75)) for i in range(21)], r=0.024)
+def along(points, t):
+    """A smooth curve through points at t in 0..1."""
+    k = min(len(points) - 2, int(t * (len(points) - 1)))
+    w = t * (len(points) - 1) - k
+    p0, p1, p2, p3 = (Vector(points[max(0, min(len(points) - 1, k + j))]) for j in (-1, 0, 1, 2))
+    return 0.5 * (2 * p1 + (p2 - p0) * w + (2 * p0 - 5 * p1 + 4 * p2 - p3) * w * w + (3 * p1 - p0 - 3 * p2 + p3) * w ** 3)
 
-    # a tall comb that sweeps from the brow over the crown and down behind
-    def arc(t, r):
-        a = math.radians(172 - 162 * t)  # from above the peak, over the top, to low behind
-        return Vector((0, 0.02 + r * math.cos(a), 0.02 + r * 0.86 * math.sin(a)))
 
-    def comb(u, v):
-        inner, outer = 0.58, 0.62 + 0.42 * math.sin(math.pi * min(1, u * 0.86 + 0.14)) ** 0.8
-        return arc(u, inner + (outer - inner) * v)
+def dragoon_helmet(b):
+    """Brass skull and tall forward comb, black fur turban running into the peak, brush, plume and mane."""
+    rnd = random.Random(12)
+    b.add("brass", body, rings=[(z, rx - 0.01, ry - 0.01, dy, n) for z, rx, ry, dy, n in dome(0.66, 0.69)], seg=44 if LOW else 40)
 
-    def side(d):
+    # turban and peak in one sweep
+    def turban(u, v):
+        a = 2 * math.pi * u
+        f = max(0, -math.sin(a)) ** 0.9  # 1 in front
+        x0, y0 = on_ring(a, 0.70, 0.70, 4.4)
+        x1, y1 = on_ring(a, 0.745, 0.745, 4.6)
+        z0, z1 = 0.05 + 0.10 * f, -0.30 - 0.02 * f
+        reach = 0.46 * f ** 1.9
+        w = v ** (1 + 0.9 * f)
+        bulge = 0.035 * math.sin(math.pi * v)
+        return (x0 + (x1 - x0) * v) * (1 + bulge), (y0 + (y1 - y0) * v) * (1 + bulge) - reach * w, z0 + (z1 - z0) * (v ** (1 - 0.35 * f))
+    b.add("fur", solid, fn=turban, nu=58 if LOW else 64, nv=10 if LOW else 14, thick=0.035, closed=True)
+    b.add("brass", tube, pts=[Vector(turban(0.5 + 0.5 * i / 40, 1)) for i in range(41)], r=0.032)  # the peak's rim
+    b.add("brass", tube, pts=[Vector(turban(i / 60, 0)) + Vector((0, 0, 0.012)) for i in range(61)], r=0.026)
+
+    # the comb, seen from the side: outer and inner edge from front to nape (y, z)
+    outer = [(0, -0.66, 1.33), (0, -0.40, 1.36), (0, -0.08, 1.26), (0, 0.24, 1.06), (0, 0.50, 0.76), (0, 0.68, 0.38), (0, 0.735, 0.06)]
+    inner = [(0, -0.50, 0.44), (0, -0.30, 0.58), (0, -0.04, 0.64), (0, 0.22, 0.60), (0, 0.44, 0.46), (0, 0.60, 0.26), (0, 0.69, 0.04)]
+
+    def comb(d):
         def fn(u, v):
-            p = comb(u, v)
-            return d * (0.115 - 0.05 * v), p.y, p.z
+            p = along(inner, u) * (1 - v) + along(outer, u) * v
+            front = max(0, 1 - u / 0.16)
+            p.y += 0.15 * front * math.sin(math.pi * v) ** 1.2  # the hollow front edge
+            wide = 0.15 - 0.07 * u
+            return Vector((d * wide * (1 - 0.18 * v + 0.10 * max(0, v - 0.85) / 0.15), p.y, p.z))
         return fn
     for d in (-1, 1):
-        b.add("brass", surface, fn=side(d), nu=30, nv=4)
-        for i in () if LOW else range(3, 27, 2):  # fluting
-            u = i / 30
-            p, q = side(d)(u, 0.35), side(d)(u + 0.012, 0.9)
-            b.add("brass", tube, pts=[p, q], r=0.018, seg=5)
-        b.add("brass", tube, pts=[Vector(side(d)(i / 40, 1)) for i in range(41)], r=0.026)
-    b.add("brass", surface, fn=lambda u, v: (-0.065 + 0.13 * v, *comb(u, 1)[1:]), nu=30, nv=1)
-    # the mane along the top, falling behind
-    rnd = random.Random(12)
+        f = comb(d)
+        b.add("brass", surface, fn=f, nu=30, nv=8 if LOW else 12)
+        b.add("brass", tube, pts=[f(i / 40, 1) for i in range(41)], r=0.03)
+        if LOW:
+            continue
+        for e in (0.86, 0.13):  # beaded borders
+            for i in range(44):
+                b.add("brass", sphere, T(*(f(0.05 + 0.93 * i / 43, e) + Vector((d * 0.004, 0, 0)))), r=0.017, u=6, v=4)
+        for i in range(9):  # raised drops, each over a spray of leaves
+            u = 0.13 + 0.80 * i / 8
+            lo, hi = f(u - 0.015, 0.28), f(u + 0.01, 0.78)
+            axis = (hi - lo).normalized()
+            q = axis.to_track_quat("Z", "X").to_matrix().to_4x4()
+            L = (hi - lo).length
+            b.add("brass", sphere, Matrix.Translation(lo + axis * L * 0.70) @ q @ S(0.030, 0.030, L * 0.26), r=1, u=12, v=8)
+            for k in range(4):
+                for side in (-1, 1):
+                    c = lo + axis * L * (0.02 + 0.13 * k)
+                    b.add("brass", sphere, Matrix.Translation(c) @ q @ R("X", side * 38) @ T(0, 0, 0.032) @ S(0.012, 0.016, 0.042), r=1, u=6, v=4)
 
-    def roach(bm):
-        for i in range(130 if LOW else 620):
-            u = rnd.random()
-            p = comb(u, 1)
-            o = Vector((rnd.uniform(-0.3, 0.3), p.y - 0.02, max(0.05, p.z))).normalized()
-            back = Vector((0, 1, -0.25 if u > 0.6 else 0.05))
-            L = rnd.uniform(0.2, 0.3) * (1 + 0.5 * u)
-            base = p + Vector((rnd.uniform(-0.06, 0.06), 0, 0))
-            tip = base + (o + back * 0.45).normalized() * L
-            s = Vector((0.05 if LOW else 0.022, 0.03 * rnd.uniform(-1, 1), 0))
-            v = [bm.verts.new(q) for q in (base - s, base + s, tip)]
-            bm.faces.new(v)
-    b.add("plume", roach)
-    b.add("plume", surface, fn=lambda u, v: tuple(comb(u, 1) + Vector((0.075 * math.cos(math.pi * v), 0, 0)) + (comb(u, 1) - Vector((0, 0.02, 0.02))).normalized() * 0.15 * math.sin(math.pi * v)), nu=30, nv=6)
+    def ridge(v0, v1):
+        def fn(u, v):
+            lo, hi = comb(-1)(u, 1), comb(1)(u, 1)
+            return lo + (hi - lo) * v
+        return fn
+    b.add("brass", surface, fn=ridge(0, 1), nu=30, nv=2)
 
-    def tail(bm):  # horsehair down the neck
-        for i in range(26 if LOW else 260):
-            x = rnd.uniform(-0.13, 0.13)
-            top = Vector((x * 0.6, 1.02 + rnd.uniform(-0.05, 0.03), -0.02 + rnd.uniform(-0.05, 0.15)))
-            end = Vector((x * 1.7, 0.92 + rnd.uniform(-0.08, 0.1), -0.95 + rnd.uniform(-0.25, 0.2)))
-            s = Vector((0.055 if LOW else 0.02, 0, 0))
-            m = (top + end) / 2 + Vector((0, 0.12, 0))
-            v = [bm.verts.new(q) for q in (top - s, top + s, m + s, m - s, end)]
-            bm.faces.new(v[:4])
-            bm.faces.new((v[3], v[2], v[4]))
-    b.add("plume", tail)
-    grenade(b, T(0, -0.70, 0.12) @ R("X", -12), 1.1)
-    scales(b)
-    feather(b, (0.76, -0.12, 0.0), 0.8, 0.1, lean=(0.06, 0.05, 0), seed=3, barbs=130)
+    def brow(u, v):  # closes the front, scooped like a prow
+        q, p = comb(-1)(0, v), comb(1)(0, v)
+        return p + (q - p) * u + Vector((0, -0.05 * math.sin(math.pi * u), 0))
+    b.add("brass", solid, fn=brow, nu=6, nv=12 if LOW else 14, thick=0.03)
+    if not LOW:  # overlapping leaves up the prow
+        for k in range(7):
+            v = 0.08 + 0.12 * k
+            c = Vector(brow(0.5, v))
+            for side in (-1, 0, 1):
+                b.add("brass", sphere, T(c.x + side * 0.055, c.y - 0.01 + 0.012 * abs(side), c.z) @ R("Y", side * 24) @ S(0.030, 0.022, 0.075), r=1, u=8, v=6)
+
+    # socket and upright brush
+    x, y, z = 0, -0.45, 1.34
+    for r1, r2, h, at in ((0.085, 0.075, 0.20, 0.10), (0.17, 0.17, 0.045, 0.225), (0.10, 0.14, 0.04, 0.185), (0.14, 0.09, 0.04, 0.265), (0.075, 0.09, 0.24, 0.39)):
+        b.add("brass", cyl, T(x, y, z + at), r1=r1, r2=r2, h=h, seg=16)
+
+    def brush(u, v):
+        a = 2 * math.pi * u
+        w = 0.07 + 0.15 * v ** 1.2
+        jag = 0.05 * math.sin(9 * a) * v ** 6
+        return x + w * math.cos(a), y + w * math.sin(a), z + 0.50 + 0.80 * v + jag
+    b.add("plume", surface, fn=brush, nu=26, nv=6, closed=True)
+    b.add("plume", surface, fn=lambda u, v: Vector(brush(u, 1)) * (1 - v) + Vector((x, y, z + 1.33)) * v, nu=26, nv=2, closed=True)
+
+    def bristles(bm):
+        for _ in range(60 if LOW else 900):
+            a, w = rnd.random() * 2 * math.pi, rnd.uniform(0.2 if not LOW else 0.7, 1.04)
+            o = Vector((math.cos(a), math.sin(a), 0))
+            lo, hi = Vector((x, y, z + 0.50)) + o * 0.07 * w, Vector((x, y, z + 1.30 + rnd.uniform(-0.06, 0.08))) + o * 0.225 * w
+            if LOW:
+                lo = lo + (hi - lo) * 0.86
+            s = o.cross(Vector((0, 0, 1))) * (0.045 if LOW else 0.010)
+            tuft(bm, (lo - s, lo + s, hi), o)
+    b.add("plume", bristles)
+
+    # rosette on his left with the big plume raked back, plain boss on his right
+    for d in (-1, 1):
+        m = T(d * 0.775, -0.06, -0.10) @ R("Y", d * 90)
+        b.add("brass", cyl, m, r1=0.19, r2=0.17, h=0.06, seg=22)
+        if not LOW:
+            for i in range(12):
+                b.add("brass", sphere, m @ R("Z", i * 30) @ T(0.10, 0, 0.035) @ S(0.055, 0.018, 0.018), r=1, u=8, v=5)
+            b.add("brass", sphere, m @ T(0, 0, 0.035), r=0.045, u=10, v=6)
+    b.add("brass", cyl, T(0.86, -0.01, -0.09) @ R("X", -24) @ R("Y", 14), r1=0.045, r2=0.085, h=0.26, seg=12)
+    feather(b, (0.89, 0.02, -0.04), 1.20, 0.24, lean=(0.18, 0.66, 0), seed=3, barbs=360)
+
+    # corded chin straps on black leather
+    for d in (-1, 1):
+        def strap(u, v, d=d, grow=0.0):
+            return (d * (0.70 + grow - 0.05 * v), -0.10 - 0.42 * v + (u - 0.5) * (0.17 - 0.03 * v), -0.24 - 0.86 * v - (u - 0.5) * 0.09)
+        b.add("leather", solid, fn=strap, nu=2, nv=2 if LOW else 8, thick=0.03)
+        if LOW:
+            b.add("brass", solid, fn=lambda u, v, f=strap: f(0.12 + 0.76 * u, v * 0.92, grow=0.035), nu=2, nv=2, thick=0.03)
+        else:
+            for i in range(17):  # loops of cord
+                v = 0.92 * i / 16
+                p, q = Vector(strap(0.12, v, grow=0.03)), Vector(strap(0.88, v + 0.03, grow=0.03))
+                b.add("brass", tube, pts=[p, (p + q) / 2 + Vector((d * 0.03, 0, 0)), q], r=0.022)
+            for e in (0.1, 0.9):
+                b.add("brass", tube, pts=[Vector(strap(e, 0.92 * i / 12, grow=0.045)) for i in range(13)], r=0.018)
+    b.add("leather", tube, pts=[(-0.65, -0.52, -1.10), (-0.45, -0.64, -1.23), (0.45, -0.64, -1.23), (0.65, -0.52, -1.10)], r=0.035)
+
+    # the mane: long black horsehair from the end of the comb down the back
+    def mane(u, v):
+        a = 2 * math.pi * u
+        w = 0.10 + 0.20 * math.sin(math.pi * min(1, 0.15 + 0.62 * v)) - 0.10 * max(0, v - 0.75) * 2
+        deep = 0.07 + 0.07 * math.sin(math.pi * min(1, 0.2 + 0.6 * v))
+        lock = 1 + 0.10 * math.sin(7 * a) * v
+        return w * lock * math.cos(a) + 0.03 * v * v, 0.80 + 0.13 * math.sin(math.pi * 0.5 * min(1, v * 2.2)) - 0.04 * v + deep * lock * math.sin(a), 0.16 - 1.72 * v
+    b.add("felt", surface, fn=mane, nu=28, nv=16, closed=True)
+
+    def strands(bm):
+        for _ in range(70 if LOW else 1100):
+            a, v0 = rnd.random() * 2 * math.pi, rnd.uniform(0.55, 0.92) if LOW else rnd.uniform(0, 0.8)
+            u = a / (2 * math.pi)
+            p, q = Vector(mane(u, v0)), Vector(mane(u, min(1.0, v0 + 0.3)))
+            c = Vector((0, 0.86, 0))
+            o = Vector((p.x - c.x, p.y - c.y, 0)).normalized()
+            q = q + o * rnd.uniform(0.0, 0.05) + Vector((rnd.uniform(-0.03, 0.03), 0, -rnd.uniform(0.0, 0.18)))
+            s = o.cross(Vector((0, 0, 1))) * (0.045 if LOW else 0.012)
+            p = p + o * 0.008
+            m = (p + q) / 2 + o * 0.015
+            tuft(bm, (p, m - s, q, m + s), o)
+    b.add("felt", strands)
 
 
 def fur_crested_helmet(b):
@@ -828,7 +929,7 @@ HATS = {
     "grenadier": ("Grenadier cap", grenadier),
     "bicorne": ("Bicorne", bicorne),
     "tricorne": ("Tricorne", tricorne),
-    "crested-helmet": ("Crested helmet", crested_helmet),
+    "dragoon-helmet": ("Dragoon helmet", dragoon_helmet),
     "fur-crested-helmet": ("Fur-crested helmet", fur_crested_helmet),
     "highland-bonnet": ("Highland bonnet", highland_bonnet),
     "round-hat": ("Round hat", round_hat),
@@ -842,6 +943,7 @@ def build_hat(name, mats):
 
 def build(make, mats):
     b = Builder(make.__name__)
+    TUFTS.clear()
     make(b)
     bmesh.ops.recalc_face_normals(b.bm, faces=b.bm.faces)
     return b.finish(mats)
@@ -968,7 +1070,7 @@ def cuirass(b):
     b.add("brass", box, T(0, f(0.5, 0.1)[1] - 0.06, -0.465), sx=0.2, sy=0.05, sz=0.17)
 
 
-def sash(b):
+def sash(b, key="sash", m=Matrix.Identity(4)):
     """A silk sash from the right shoulder to the left hip, knotted in front of it, with two fringed ends."""
     def fn(u, v):
         # u runs from the left hip across the chest, over the shoulder and down the back
@@ -988,22 +1090,78 @@ def sash(b):
         pleat = 0.022 * abs(math.sin(math.pi * 4 * v)) + 0.03 * math.sin(math.pi * v)
         out = Vector((0, 0, 1)) if top > 0.4 else (Vector((1, 0, 0)) if side > 0.6 else Vector((0, -1 if q.y < 0 else 1, 0)))
         return q + out * pleat
-    b.add("sash", solid, fn=fn, nu=70, nv=17 if not LOW else 6, thick=0.03)
+    b.add(key, solid, m, fn=fn, nu=70, nv=17 if not LOW else 6, thick=0.03)
     kx, ky, kz = 0.74, -0.70, -0.60  # the knot sits on the front of the left hip, clear of the arm
     for d, dz, tilt in ((-1, 0.03, 18), (1, -0.02, 14)):  # the bow
-        b.add("sash", sphere, T(kx + d * 0.13, ky, kz + dz) @ R("Y", d * tilt) @ S(0.17, 0.075, 0.12), r=1, u=16, v=10)
-    b.add("sash", sphere, T(kx, ky - 0.04, kz) @ S(0.075, 0.08, 0.10), r=1, u=14, v=8)
+        b.add(key, sphere, m @ T(kx + d * 0.13, ky, kz + dz) @ R("Y", d * tilt) @ S(0.17, 0.075, 0.12), r=1, u=16, v=10)
+    b.add(key, sphere, m @ T(kx, ky - 0.04, kz) @ S(0.075, 0.08, 0.10), r=1, u=14, v=8)
     for d, length in ((-0.09, 0.62), (0.08, 0.80)):  # the ends, then their fringe
         def end(u, v, d=d, L=length):
             return (kx + d * (1 + 0.8 * v) + (u - 0.5) * (0.13 + 0.11 * v), ky + 0.02 - 0.03 * math.sin(3 * math.pi * u) - 0.02 * v, kz - 0.04 - L * v)
-        b.add("sash", solid, fn=end, nu=9, nv=8, thick=0.025)
+        b.add(key, solid, m, fn=end, nu=9, nv=8, thick=0.025)
 
         def fringe(u, v, d=d, L=length):
             return (kx + d * 1.8 + (u - 0.5) * (0.26 + 0.03 * v), ky - 0.005 - 0.025 * math.sin(3 * math.pi * u), kz - 0.04 - L - 0.17 * v)
-        b.add("brass", solid, fn=fringe, nu=9, nv=2, thick=0.035)
+        b.add("brass", solid, m, fn=fringe, nu=9, nv=2, thick=0.035)
         for i in range(0 if LOW else 13):
             x = kx + d * 1.8 + (i / 12 - 0.5) * 0.26
-            b.add("brass", tube, pts=[(x, ky - 0.03, kz - 0.04 - length), (x, ky - 0.035, kz - 0.21 - length)], r=0.013)
+            b.add("brass", tube, m, pts=[(x, ky - 0.03, kz - 0.04 - length), (x, ky - 0.035, kz - 0.21 - length)], r=0.013)
 
 
-WORN = {"knapsack": knapsack, "cuirass": cuirass, "sash": sash}
+def double_sash(b):
+    """Two sashes crossing on the chest, each with its own dye; the second goes under the first."""
+    sash(b)
+    sash(b, "sash_under", S(-1, 0.955, 0.985))
+
+
+def greatcoat(b):
+    """What the greatcoat adds to its painted body: a fold-over collar, a fixed hip and two long skirts.
+
+    Each skirt is its own piece, welded to that side's UpperLeg, so the coat parts and swings as he
+    walks. Their tops sit at the hip joint, where a turning leg hardly moves them.
+    """
+    def skirt(d):
+        def fn(u, v):
+            # u from the front edge round the outside to the back edge; the left one laps over in front
+            a = FRONT + d * math.radians(-7 + 194 * u) if d > 0 else FRONT + d * math.radians(-1 + 188 * u)
+            z = -0.93 - 1.48 * v
+            grow = 0.012 * d
+            x, y = on_ring(a, 1.045 + 0.20 * v + grow, 0.545 + 0.26 * v + grow, 5 - 1.6 * v)
+            folds = 0.060 * v ** 0.8 * math.sin(6.5 * a + 0.6 * math.sin(3 * a)) + 0.014 * v * math.sin(15 * a + 1)
+            k = 1 + folds / math.hypot(x, y)
+            return x * k, y * k, z - 0.05 * v * abs(math.cos(a))
+        return fn
+    for d, key in ((1, "coat_left"), (-1, "coat_right")):
+        f = skirt(d)
+        b.add(key, solid, fn=f, nu=40, nv=13 if LOW else 26, thick=0.035)
+        if not LOW:  # turned hem, front edge, pocket flap: painted on the light one
+            for w in (0.94, 0.96):
+                b.add(key, tube, pts=[Vector(f(i / 60, w)) * 1.006 for i in range(61)], r=0.008)
+            b.add(key, tube, pts=[Vector(f(0.05, i / 30)) * 1.004 for i in range(31)], r=0.010)
+
+            def flap(u, v, f=f):
+                p = Vector(f(0.40 + 0.20 * u, 0.16 + 0.15 * v + 0.03 * math.sin(math.pi * u) * v))
+                return p + Vector((p.x, p.y, 0)).normalized() * 0.03
+            b.add(key, solid, fn=flap, nu=12, nv=4, thick=0.03)
+
+    def hip(u, v):  # a short fixed skirt below the waist, over the tops of the two that swing
+        a = 2 * math.pi * u
+        x, y = on_ring(a, 1.03 + 0.14 * v, 0.53 + 0.195 * v, 5 - 0.6 * v)
+        k = 1 + 0.018 * v * math.sin(6.5 * a + 0.6 * math.sin(3 * a))
+        return x * k, y * k, -0.80 - 0.42 * v
+    b.add("coat", solid, fn=hip, nu=54 if LOW else 64, nv=2 if LOW else 6, thick=0.03, closed=True)
+
+    def collar(u, v):  # stands up round the neck, then folds over and down
+        a = FRONT + math.radians(14 + 332 * u)
+        t = v * 2
+        if t < 1:
+            r, z = 0.665 + 0.03 * t, 0.98 + 0.20 * t
+        else:
+            r, z = 0.695 + 0.10 * (t - 1) + 0.03 * math.sin(math.pi * (t - 1)), 1.18 + 0.03 * math.sin(math.pi * (t - 1)) - 0.17 * (t - 1)
+        point = 0.09 * max(0, 1 - min(u, 1 - u) / 0.07) * max(0, t - 1)  # the two points in front
+        x, y = on_ring(a, r, r * 0.94, 4)
+        return x, y - point * 0.5, z - point
+    b.add("facing", solid, fn=collar, nu=40, nv=8 if LOW else 12, thick=0.03)
+
+
+WORN = {"knapsack": knapsack, "cuirass": cuirass, "sash": sash, "double-sash": double_sash, "greatcoat": greatcoat}

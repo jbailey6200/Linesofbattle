@@ -50,6 +50,7 @@ CUTS = {
     "lapels": {"rows": 0, "wings": True, "flap": True},
     "closed-single": {"rows": 1, "wings": False, "flap": False},
     "closed-double": {"rows": 2, "wings": False, "flap": False},
+    "greatcoat": {"rows": 2, "wings": False, "flap": False, "long": True},  # its skirts are models (hats.py)
 }
 BELTS = {"": WHITE, "-black-belts": (44, 42, 44), "-no-belts": None}  # none: under a sash or cuirass
 
@@ -240,12 +241,13 @@ def lapels(s, f):
     s.dark *= 1 - 0.35 * s.path([(f + 0.6, 10), (f + 0.6, 95)], 1.2)
 
 
-def closed_front(s, f, rows):
+def closed_front(s, f, rows, long=False):
     """Buttoned to the waist: the left side laps over the right, piped, and the skirts hang closed."""
     edge = f - (6 if rows == 1 else 17)  # where the overlapping side ends
     s.lay(s.poly((edge, 8), (edge + 60, 8), (edge + 60, 129), (edge, 129)), BASE, up=0.8, bevel=0.5, shadow=0.55, keep=1)
     s.lay(s.path([(edge, 8), (edge, 129)], 1.7), facing(1.0), up=0.5, bevel=0.4, shadow=0.35, keep=0)
-    s.lay(s.path([(-1, 126.8), (385, 126.8)], 3.2), facing(1.0), up=0.5, bevel=0.4, shadow=0.3, keep=0)
+    if not long:
+        s.lay(s.path([(-1, 126.8), (385, 126.8)], 3.2), facing(1.0), up=0.5, bevel=0.4, shadow=0.3, keep=0)
     s.seam([(-1, 98), (385, 98)])  # the waist
     # the chest pads out over the ribs; cloth strains a little at each button
     for d in (-1, 1):
@@ -259,6 +261,23 @@ def closed_front(s, f, rows):
                 s.fold([(x - 3, y), (x - 9, y + 1.2), (x - 15, y + 3.4)], 0.25, 1.5)
             s.hgt -= 0.45 * K * s.path([(x - 4.5, y), (x + 4.5, y)], 0.7)
             s.button(x, y, 2.4)
+
+
+def tails(s, b):
+    """The short tails behind, and the pocket flaps."""
+    # back: turnbacks in the facings, waist buttons, the pleats of the tails
+    for d in (-1, 1):
+        s.lay(s.poly((b + d * 1, 104), (b + d * 20, 129), (b + d * 1, 129)), facing(), up=0.5, bevel=0.5, shadow=0.35, keep=0.5)
+    for d in (-1, 1):
+        for i, x in enumerate((13, 24)):
+            s.fold([(b + d * x, 97), (b + d * (x + 1), 114), (b + d * (x + 3), 132)], 1.1, 2.0)
+        s.button(b + d * 13, 99, 2.7)
+    s.dark *= 1 - 0.5 * s.path([(b, 98), (b, 128)], 1.4)
+    # pocket flaps low on the hips
+    for cx in (160, 352):
+        s.lay(s.poly((cx - 17, 111), (cx + 17, 111), (cx + 18, 121), (cx, 124), (cx - 18, 121)), BASE, up=0.7, bevel=0.5)
+        for x in (-12, 0, 12):
+            s.button(cx + x, 119, 1.8)
 
 
 def crossbelts(s, f, b, belts):
@@ -298,23 +317,18 @@ def torso(cut, belts):
         s.seam([(b + d * 58, 18), (b + d * 44, 40), (b + d * 24, 72), (b + d * 13, 98)])
 
     if cut["rows"]:
-        closed_front(s, f, cut["rows"])
+        closed_front(s, f, cut["rows"], cut.get("long"))
     else:
         lapels(s, f)
 
-    # back: turnbacks in the facings, waist buttons, the pleats of the tails
-    for d in (-1, 1):
-        s.lay(s.poly((b + d * 1, 104), (b + d * 20, 129), (b + d * 1, 129)), facing(), up=0.5, bevel=0.5, shadow=0.35, keep=0.5)
-    for d in (-1, 1):
-        for i, x in enumerate((13, 24)):
-            s.fold([(b + d * x, 97), (b + d * (x + 1), 114), (b + d * (x + 3), 132)], 1.1, 2.0)
-        s.button(b + d * 13, 99, 2.7)
-    s.dark *= 1 - 0.5 * s.path([(b, 98), (b, 128)], 1.4)
-    # pocket flaps low on the hips
-    for cx in (160, 352):
-        s.lay(s.poly((cx - 17, 111), (cx + 17, 111), (cx + 18, 121), (cx, 124), (cx - 18, 121)), BASE, up=0.7, bevel=0.5)
-        for x in (-12, 0, 12):
-            s.button(cx + x, 119, 1.8)
+    if cut.get("long"):  # a greatcoat: a half belt buttoned across the back, no turnbacks
+        s.lay(s.poly((b - 40, 95), (b + 40, 95), (b + 40, 108), (b - 40, 108)), BASE, up=1.0, bevel=0.6, shadow=0.6)
+        for x in (-33, 33):
+            s.button(b + x, 101.5, 2.7)
+        for x in (-24, -9, 9, 24):
+            s.fold([(b + x, 109), (b + x * 1.1, 118), (b + x * 1.2, 132)], 1.1, 2.2)
+    else:
+        tails(s, b)
 
     if belts:
         crossbelts(s, f, b, belts)

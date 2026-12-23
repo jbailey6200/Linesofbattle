@@ -1,0 +1,10 @@
+{
+ "triangles": 1492,
+ "pieces": {
+  "facing": 300,
+  "coat_left": 452,
+  "coat_right": 452,
+  "coat": 288
+ },
+ "full_triangles": 16880
+}

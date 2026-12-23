@@ -9,24 +9,27 @@ what dyes them: felt, cord, plume, facing, coat, sash, blanket, and "fixed" for 
 
 In Roblox every piece takes the item's one texture as a SurfaceAppearance ColorMap with AlphaMode
 Overlay. On a dyed piece the texture is only see-through black shading, so MeshPart.Color shows
-through and is the dye. "fixed" is opaque. Set DoubleSided on every piece.
+through and is the dye. The greatcoat's coat_left and coat_right weld to the LeftUpperLeg and
+RightUpperLeg; other worn kit welds to the UpperTorso, hats to the Head. "fixed" is opaque. Set DoubleSided on every piece.
 """
 
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hats  # noqa: E402
 
 SIZE = 1024
-DYED = ("felt", "cord", "plume", "facing", "coat", "sash", "blanket")
+DYED = ("felt", "cord", "plume", "facing", "coat", "coat_left", "coat_right", "sash", "sash_under", "blanket")
 OUT = Path(sys.argv[1])
 CAGE = {"grenadier": 0.16, "highland-bonnet": 0.2}  # how far out to look for relief, where it stands higher than usual
 NOW = ""
@@ -58,6 +61,26 @@ def split(ob):
     return out
 
 
+def face_out(mesh):
+    """Turn every tuft of fur or feather outwards and light it like the surface it lies on."""
+    if not hats.TUFTS:
+        return
+    tree = KDTree(len(hats.TUFTS))
+    for i, (co, _) in enumerate(hats.TUFTS):
+        tree.insert(co, i)
+    tree.balance()
+    soft = [(0, 0, 0)] * len(mesh.vertices)  # zero keeps a corner's own shading
+    for v in mesh.vertices:
+        _, i, dist = tree.find(v.co)
+        if dist < 1e-5:
+            soft[v.index] = hats.TUFTS[i][1]
+    for p in mesh.polygons:
+        if all(Vector(soft[i]).length for i in p.vertices) and p.normal.dot(soft[p.vertices[0]]) < 0:
+            p.flip()
+    mesh.update()
+    mesh.normals_split_custom_set_from_vertices(soft)
+
+
 def unwrap(parts):
     """All pieces of the item share one sheet."""
     bpy.ops.object.select_all(action="DESELECT")
@@ -72,7 +95,7 @@ def unwrap(parts):
 
 
 def materials_for(pass_, full):
-    """Swap every material on the full model: glowing colours, or one white clay that keeps its bumps."""
+    """Swap every material on the full model: glowing colours, metal's reflection, or one white clay."""
     for m in full:
         b = m.node_tree.nodes["Principled BSDF"]
         colour = hats.COLOURS[m.name.removeprefix("hat_").split(".")[0]][0]
@@ -81,8 +104,22 @@ def materials_for(pass_, full):
         b.inputs["Specular IOR Level"].default_value = 0
         black, white = (0, 0, 0, 1), (0.8, 0.8, 0.8, 1)
         b.inputs["Base Color"].default_value = black if pass_ == "colour" else white
+        nt = m.node_tree
+        for link in list(b.inputs["Emission Color"].links):
+            nt.links.remove(link)
         b.inputs["Emission Color"].default_value = (*hats.srgb(colour), 1)
-        b.inputs["Emission Strength"].default_value = 1 if pass_ == "colour" else 0
+        b.inputs["Emission Strength"].default_value = 0 if pass_ == "clay" else 1
+        if pass_ == "polish":
+            geo, sep, scale, tone = (nt.nodes.new(n) for n in ("ShaderNodeNewGeometry", "ShaderNodeSeparateXYZ", "ShaderNodeMapRange", "ShaderNodeValToRGB"))
+            nt.links.new(geo.outputs["Normal"], sep.inputs[0])
+            nt.links.new(sep.outputs["Z"], scale.inputs["Value"])
+            scale.inputs["From Min"].default_value = -1
+            nt.links.new(scale.outputs[0], tone.inputs["Fac"])
+            stops = tone.color_ramp.elements
+            for (at, v), k in zip(POLISH, range(len(POLISH))):
+                e = stops[k] if k < 2 else stops.new((at + 1) / 2)
+                e.position, e.color = (at + 1) / 2, (v, v, v, 1)
+            nt.links.new(tone.outputs[0], b.inputs["Emission Color"])
 
 
 def bake(source, target, kind, samples):
@@ -139,6 +176,9 @@ def ramp(t, stops):
     return np.dstack([np.interp(t, xs, [s[1][c] for s in stops]) for c in range(3)])
 
 
+# What polished metal reflects, by how far a surface faces up (-1..1): dark ground, a dark line at the
+# horizon, bright sky. Painted in, so it reads as polish without costing the game anything.
+POLISH = [(-1, 0.42), (-0.4, 0.55), (-0.12, 0.74), (-0.03, 0.58), (0.08, 0.80), (0.24, 1.0), (0.40, 0.98), (0.50, 0.64), (0.60, 0.72), (0.72, 1.0), (0.84, 0.90), (1, 0.70)]
 METAL = {  # painted metal and polished leather: how a shade between hollow (0) and lit (1) reads
     "brass": [(0.0, (58, 32, 10)), (0.35, (118, 76, 24)), (0.6, (180, 130, 46)), (0.85, (224, 174, 72)), (1.0, (255, 224, 140))],
     "leather": [(0.0, (6, 6, 7)), (0.5, (17, 17, 18)), (0.8, (30, 30, 32)), (1.0, (62, 62, 66))],
@@ -179,7 +219,7 @@ def make(name):
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.use_denoising = "CYCLES", "CPU", False
     sc.cycles.max_bounces = 2
-    sc.render.threads_mode, sc.render.threads = "FIXED", 1  # run several items side by side instead
+    sc.render.threads_mode, sc.render.threads = "FIXED", int(os.environ.get("BAKE_THREADS", 1))  # 1: run several items side by side instead
     lights()
     fn = hats.WORN.get(name) or hats.HATS[name][1]
     hats.LOW = False
@@ -193,14 +233,17 @@ def make(name):
     light = split(light)
     for ob in light.values():
         ob.data.set_sharp_from_angle(angle=math.radians(50))
+        face_out(ob.data)
     unwrap(list(light.values()))
     cover = {k: coverage(ob) for k, ob in light.items()}
-    colour, clay = {}, {}
+    colour, clay, polish = {}, {}, {}
     for ob in light.values():
         ob.hide_render = True
-    for pass_, store, kind, samples in (("colour", colour, "EMIT", 4), ("clay", clay, "COMBINED", 36)):
+    for pass_, store, kind, samples in (("colour", colour, "EMIT", 4), ("polish", polish, "EMIT", 16), ("clay", clay, "COMBINED", 36)):
         materials_for(pass_, mats.values())
         for k, ob in light.items():
+            if pass_ == "polish" and k != "fixed":
+                continue
             ob.hide_render = False
             store[k] = bake(full[k], ob, kind, samples)
             ob.hide_render = True
@@ -215,7 +258,8 @@ def make(name):
             rgb = to_srgb(colour[k][..., :3] * np.clip(t, 0, 1)[..., None] ** 0.9)
             for metal, stops in METAL.items():
                 near = np.abs(c - np.array(hats.COLOURS[metal][0])).sum(-1) < 24
-                rgb = np.where(near[..., None], ramp(t ** 1.25, stops), rgb)
+                shine = t ** 1.2 if metal == "leather" else 0.42 * t ** 1.2 + 0.58 * polish[k][..., :3].mean(-1) * (0.35 + 0.65 * t)
+                rgb = np.where(near[..., None], ramp(shine, stops), rgb)
             rgb = grow(rgb, done, cover[k])
             done = done | cover[k]
             px = np.dstack([rgb, np.full(t.shape, 255.0)])

@@ -36,8 +36,9 @@ Upload only `out/shirt-line-infantry.png` and `out/pants-line-infantry.png`, as 
 
 ## Coat cuts, hats and worn kit
 
-`draw_uniform.py out_dir` paints three cuts (lapels, closed with one button row, closed with two), with
-white, black or no belts (none goes under the sash or cuirass). `hats.py` holds the 12 hats, knapsack,
-cuirass and sash. `build_game.py` turns each into the files the game uses, in `game/<name>/`: a light FBX
+`draw_uniform.py out_dir` paints four cuts (lapels, closed with one button row, closed with two, greatcoat),
+with white, black or no belts (none goes under a sash or cuirass). `hats.py` holds the 12 hats, knapsack,
+cuirass, sash, double sash, and the greatcoat's collar, hip and two skirts, which weld to the upper legs
+so they part and swing as he walks. `build_game.py` turns each into the files the game uses, in `game/<name>/`: a light FBX
 with one mesh per dye, and one texture. How to set them up in Roblox is in its docstring.
 `render_variants.py` and `sheet.py` render those same files, so the pictures show the final models.
