@@ -28,7 +28,7 @@ local StatTiers = require("../src/shared/Config/StatTiers")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 
-local JOBS = 4
+local JOBS = tonumber(process.env.HOLD_JOBS) or 4
 local B = Balance :: any
 -- HOLD_TUNE="ai.foot.chargeEvenShare=0.3,charge.cooldown=40": try Balance numbers without editing it.
 local tune = process.env.HOLD_TUNE
@@ -58,6 +58,10 @@ local FIRST = tonumber(process.args[5]) or 1
 local WORKER = process.args[6] == "worker"
 
 local EARLY = 15 -- seconds after coming back
+local JUMP = 20 -- studs: a move order this far from the last one's target is a new move
+local REVERSE, REVERSE_WITHIN = math.rad(90), 10 -- a reversal: marching this far round from a heading this recent
+local TURN = math.rad(45) -- a settled turn of the front this big counts
+local QUICK = 5 -- s: a pair's step changing again this soon after the last change
 local TURNED_BACK, WITHIN = math.rad(120), 20 -- a reversal: this far round from a march begun this many s ago
 local ALONE = 120 -- studs from every friendly foot regiment, centre to centre
 local APART = 140 -- ... and farther than a neighbour in the line ever stands (110 to 125, and some play)
@@ -155,7 +159,24 @@ local function play(seed: number): any
 		retreats = 0,
 		calls = 0,
 		answered = 0,
+		-- Steadiness (Jeremy Dec 23: "they moved so erratically couldn't even tell kinda what they were
+		-- doing"), foot regiment-seconds and events: move orders whose target jumps over JUMP studs,
+		-- reversals (marching heading over 90 degrees round from one within REVERSE_WITHIN s), settled
+		-- turns of the front over 45 degrees, formation changes, target switches; seconds marching.
+		-- And per pair: band flips, step changes, step changes within QUICK s of the last one.
+		steadyMoves = 0,
+		jumps = 0,
+		reverses = 0,
+		turns = 0,
+		forms = 0,
+		switches = 0,
+		marching = 0,
+		bandFlips = 0,
+		stepFlips = 0,
+		quickFlips = 0,
 	}
+	local steady: { [number]: any } = {}
+	local pairWas: { [string]: any } = {}
 	local wasRetreating: { [string]: boolean } = {}
 	local callOpen: { [string]: boolean } = {} -- a call under way, not yet answered
 	local wasCalling: { [string]: boolean } = {}
@@ -186,6 +207,7 @@ local function play(seed: number): any
 	end
 	local sent: { [number]: { at: number, heading: number } } = {}
 	local goal: { [number]: number } = {}
+	local lastTo: { [number]: { number } } = {}
 	s.ai = function(state: any)
 		local before = #state.orders
 		general(state)
@@ -196,6 +218,14 @@ local function play(seed: number): any
 				local h = RegimentSim.headingTo(r.x, r.z, q.order.x, q.order.z)
 				local last = sent[r.id]
 				m.moves += 1
+				if r.role ~= "Cavalry" then
+					m.steadyMoves += 1
+					local was = lastTo[r.id]
+					if was == nil or RegimentSim.distance(was[1], was[2], q.order.x, q.order.z) > JUMP then
+						m.jumps += 1
+					end
+					lastTo[r.id] = { q.order.x, q.order.z }
+				end
 				if last and s.time - last.at <= WITHIN then
 					m.reversals += if math.abs(RegimentSim.angleDiff(h, last.heading)) > TURNED_BACK then 1 else 0
 				end
@@ -294,6 +324,70 @@ local function play(seed: number): any
 			end
 		end
 		if s.tick % 10 == 0 then
+			for _, r in s.regiments do
+				if not foot(r) then
+					steady[r.id] = nil
+					continue
+				end
+				local st = steady[r.id]
+				if st == nil then
+					st = { x = r.x, z = r.z, heads = {}, face = r.facing, ref = r.facing, form = r.formation }
+					steady[r.id] = st
+				end
+				m.marching += if r.move ~= nil and r.charge == nil then 1 else 0
+				local d = RegimentSim.distance(st.x, st.z, r.x, r.z)
+				if r.charge == nil and r.brawl == nil and d > 1 then
+					local h = RegimentSim.headingTo(st.x, st.z, r.x, r.z)
+					local back = false
+					for _, e in st.heads do
+						back = back
+							or (s.time - e[1] <= REVERSE_WITHIN and math.abs(RegimentSim.angleDiff(h, e[2])) > REVERSE)
+					end
+					if back then
+						m.reverses += 1
+						st.heads = {}
+					end
+					table.insert(st.heads, { s.time, h })
+					while #st.heads > 0 and s.time - st.heads[1][1] > REVERSE_WITHIN do
+						table.remove(st.heads, 1)
+					end
+				end
+				if math.abs(RegimentSim.angleDiff(r.facing, st.face)) < math.rad(5) then
+					if math.abs(RegimentSim.angleDiff(r.facing, st.ref)) > TURN then
+						m.turns += 1
+					end
+					st.ref = r.facing
+				end
+				if r.formation ~= st.form then
+					m.forms += 1
+				end
+				if r.targetId and st.target and r.targetId ~= st.target then
+					m.switches += 1
+				end
+				st.x, st.z, st.face, st.form = r.x, r.z, r.facing, r.formation
+				st.target = r.targetId or st.target
+			end
+			for side = 1, 2 do
+				for _, b in (planners[side] :: any).brigades or {} do
+					local key = side .. ":" .. b.id
+					if b.kind == "foot" and #b.members > 0 then
+						local w = pairWas[key]
+						if w then
+							m.bandFlips += if b.band ~= nil and w.band ~= b.band then 1 else 0
+							if b.step ~= w.step then
+								m.stepFlips += 1
+								m.quickFlips += if s.time - w.at < QUICK then 1 else 0
+								w.at = s.time
+							end
+							w.band, w.step = b.band, b.step
+						else
+							pairWas[key] = { band = b.band, step = b.step, at = s.time }
+						end
+					else
+						pairWas[key] = nil
+					end
+				end
+			end
 			local a, b = Objectives.worth(hold)
 			if a ~= b then
 				m.scoring += 1
@@ -541,6 +635,17 @@ for _, m in matches do
 			"pairVolleys",
 			"sameTarget",
 			"footCharges",
+			"steadyMoves",
+			"jumps",
+			"reverses",
+			"turns",
+			"forms",
+			"switches",
+			"marching",
+			"bandFlips",
+			"stepFlips",
+			"quickFlips",
+			"pairSeconds",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -711,6 +816,32 @@ do
 			retreats / n,
 			calls / n,
 			answered / n
+		)
+	)
+end
+do
+	local fm = sum.footAlive / 60
+	local pm = math.max(sum.pairSeconds, 1) / 60
+	print(
+		string.format(
+			"steadiness, a foot regiment a minute: %.2f move orders, %.2f to a new place (over %d studs), %.2f reversals, %.2f turns of the front, %.2f formation changes, %.2f target switches; marching %.0f%% of the time",
+			sum.steadyMoves / fm,
+			sum.jumps / fm,
+			JUMP,
+			sum.reverses / fm,
+			sum.turns / fm,
+			sum.forms / fm,
+			sum.switches / fm,
+			100 * sum.marching / math.max(sum.footAlive, 1)
+		)
+	)
+	print(
+		string.format(
+			"steadiness, a pair a minute: %.2f band flips, %.2f step changes (%.2f within %d s of the last)",
+			sum.bandFlips / pm,
+			sum.stepFlips / pm,
+			sum.quickFlips / pm,
+			QUICK
 		)
 	)
 end
