@@ -8,8 +8,7 @@ Replaces the earlier draft of this file. Pictures: `docs/pics/lobby/` (layout ta
 - 8 players at most. A battle is ALWAYS 5 regiments against 5: up to 4 players a side, bots fill
   the rest, so each side has at least one bot.
 - In camp you are your own Roblox avatar, unchanged.
-- New players have line infantry. Light infantry and cavalry unlock later with gold or Robux
-  (until saving and the shop exist, everything stays selectable for testing).
+- New players have line infantry. Light infantry and cavalry unlock with gold or Robux.
 - Phone first: nothing under Roblox's top-left menu, the move stick or the jump button; no clipped text.
 
 ## The round
@@ -17,7 +16,7 @@ Replaces the earlier draft of this file. Pictures: `docs/pics/lobby/` (layout ta
 1. **Camp, 60 s.** Starts when the last battle ends. For the first 10 s the result shows: winner, your
    kills. An empty server waits.
 2. **Vote.** Three map and mode choices, one vote each, changeable. Closes at 10 s left. Most votes wins,
-   ties random. (Step 2; step 1 picks at random from what exists.)
+   ties random.
 3. **March out.** At 0 everyone in camp moves to their side, balanced by player count. No 45 s Deploy.
    Someone with the shop or designer open stays in camp and can press Play.
 4. **Battle.** Up to 25 minutes.
@@ -43,22 +42,21 @@ from the other. Low part count: it must not cost battle frames.
 - Top right: gold, then four labelled icon buttons: Regiment, Shop, Reward, Top kills.
 - One panel open at a time; it dims and blocks what is behind it. Skins: the ForgeGUI sheet in the game.
 
-## Build order (each step playable)
+## Build it all together
 
-1. Camp, countdown, march out, 5 v 5 with simple bots, back to camp, Play for late joiners, battle board.
-2. The vote.
-3. Saving (gold, kills, login days), login reward, leaderboard (this week, all time).
-4. Unit designer with the uniforms already in the game.
-5. Shop, gold first, Robux last.
+Jeremy, Dec 23, 10:57 AM: "just do it all together". One build with everything: camp, loop, 5 v 5 with bots,
+late join, vote, saving, login reward, leaderboard, unit designer, shop. Details of the panels are in
+`docs/lobby-panels.md`. Work in this order so there is always something that runs: loop and camp, vote,
+saving, reward and leaderboard, designer, shop.
 
 Every request (play, leave, vote, claim, buy) is checked and rate limited on the server.
 
-## Step 1 details
+## Loop and bot details
 
 - **Simple bots, not the shelved AI tree.** Line infantry only: walk in line to the nearest point their
   side doesn't hold, spread over the points, halt at musket range of an enemy, face it, fire until it is
   gone, move on. Fall back on today's morale rules. No charges, pairs or roles.
-- **Buttons whose panels don't exist yet are left out**, not shown dead. Gold too.
+- **No dead buttons:** anything that can't work yet is left out, not shown greyed or with a placeholder.
 - **The unit test panel** stays available for testing but off by default.
 - **Specs:** loop states and times, empty server waiting, side balance, always 5 v 5, late join replaces a
   bot, leave gives a bot, no Play in the last 2 minutes.

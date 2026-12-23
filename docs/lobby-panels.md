@@ -1,0 +1,54 @@
+# Lobby panels: vote, saving, reward, leaderboard, designer, shop
+
+Part of the approved lobby (`lobby-design.md`). Pictures in `docs/pics/lobby/`. Prices, gold and reward
+amounts are first guesses and live in one config file.
+
+## Vote
+Three cards on screen and at the map table. Real choices only: each mode with each map that is in the
+build. Fewer than three possible choices means fewer cards.
+
+## Saving
+Per player: gold, owned items, look per unit type, chosen unit type, login day and last claim (UTC day),
+kills this week and all time. Session locked, saved on leave, on shutdown and every few minutes.
+A local file has no data store: fall back to memory, say so in the log, never throw. If a load fails in a
+live server, the player can play but nothing is overwritten. No uploads or publishing to test this.
+
+## Gold
+About 200 a battle: finishing, kills, points held, winning. Paid on the server at the end, shown in camp
+with the result. Test builds only: a "+10,000 gold" and "next login day" button in the test panel.
+
+## Login reward (`reward-phone.jpg`)
+Day 1 to 7: 100, 150, 200 gold, a flag emblem, 300, 400 gold, a coat dye. Then again from day 1. One claim per
+UTC day. A missed day waits; it does not reset. An item already owned becomes 500 gold. Opens by itself
+once when a reward is waiting, only in camp.
+
+## Leaderboard
+Enemy soldiers killed by your regiment while you command it. Two lists: this week (starts Monday UTC) and all
+time. Top 10 plus your own place, or your own count if you're outside the stored list. Panel and camp board.
+
+## Unit designer (`regiment-*.jpg`, `flag-*.jpg`)
+- Unit picker: line, light, cavalry (locked ones show their price).
+- **Uniform tab:** hat, and dyes for coat, facings, trousers, belts, plume, only where that uniform really
+  has the piece. 24 period dyes, 12 free. Belts: white, buff, black.
+- **Flag tab:** field pattern, emblem, colours. Build patterns and emblems from what is already in the game
+  or can be drawn in the UI; no new uploads. Emblems that need pictures wait, and are left out.
+- Your own soldier turns on the left, dressed exactly as he will be in battle. Tapping a locked item puts it
+  on with its price; nothing is bought without a second tap. Save, Undo, Randomise (owned only).
+- The look shows in battle on every man, for every player, and on the soldier and flag outside your tent.
+  Sides stay readable through today's side markers.
+- No Stats or Gear tab now. No typed text anywhere: names come from lists.
+- Uniforms already in the game only. The new uniform set stays pinned; keep slots by name so it can drop in.
+- Server checks every save: known ids, owned or free, allowed for that unit, in camp, rate limited.
+- Block flag combinations that look like hate symbols or real extremist flags.
+
+## Shop (`shop-*.jpg`)
+- Tabs: Regiments, Dyes, Hats, Flag pieces. The quartermaster and the Shop button open the same panel.
+- Gold: light infantry 8,000, cavalry 20,000, dye 1,500, hat 4,000, emblem 1,000.
+- Robux: write the purchase code (receipt handled on the server, receipt id saved, never granted twice,
+  prices read live), with every product id empty. An item with no product id shows only its gold price.
+  Do NOT create products or passes on Roblox: Jeremy does that or says yes first.
+- No random boxes, nothing sold during a battle, no pop-up offers.
+
+## Specs
+Vote count and ties, save and load, claim once a day and missed days, weekly reset, gold can't go negative, buying
+twice, wearing something not owned, bad ids from the client, receipt replay.
