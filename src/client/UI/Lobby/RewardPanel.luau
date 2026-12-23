@@ -69,8 +69,9 @@ function RewardPanel.build(root: Frame, panels: any): any
 		local mark = cards[day].mark
 		Kit.clear(mark)
 		local spec = Lobby.CALENDAR[day]
-		if done and LobbyIcons.put(mark, "claimed") then
-			-- the green seal from the icon sheet
+		local sealed = done and LobbyIcons.put(mark, "claimed") ~= nil -- the icon sheet's green seal
+		if sealed then
+			return
 		elseif done then
 			-- A tick from two bars.
 			for _, b in { { 0.18, 0.55, 0.36, 0.12, 45 }, { 0.42, 0.42, 0.62, 0.12, -50 } } do
