@@ -2643,7 +2643,8 @@ function HoldPlanner.lightPlace(
 	r: Regiment,
 	friends: { Regiment },
 	enemies: { Regiment },
-	ownHorse: Regiment?
+	ownHorse: Regiment?,
+	reach: number? -- enemy foot this near counts (default L.sees)
 ): (Slot?, string)
 	local L = (state.balance.ai :: any).light
 	if L == nil then
@@ -2659,7 +2660,7 @@ function HoldPlanner.lightPlace(
 		for _, f in friends do
 			if f ~= r and fights(f) and f.brawl == nil and (f.role == "Line" or f == ownHorse) then
 				local d = distanceTo(f, cx, cz)
-				if d < bestD then
+				if d < bestD and d <= L.fallFar then
 					best, bestD = f, d
 				end
 			end
@@ -2693,12 +2694,13 @@ function HoldPlanner.lightPlace(
 			local ax, az = RegimentSim.forward(h)
 			local back = L.behind + (if f.role == "Line" then Visibility.footprint(f).halfDepth else 10)
 			local x, z = passable(state, fx + ax * back, fz + az * back, fx, fz)
-			return { x = x, z = z, facing = (h + math.pi) % (2 * math.pi) }, "horse"
+			-- (facing the way it goes: walked backwards it would go at under half pace; it turns there)
+			return { x = x, z = z, facing = RegimentSim.headingTo(r.x, r.z, x, z) % (2 * math.pi) }, "horse"
 		end
 		local away = RegimentSim.headingTo(hx, hz, cx, cz)
 		local ax, az = RegimentSim.forward(away)
 		local x, z = passable(state, r.x + ax * L.keep / 2, r.z + az * L.keep / 2, r.x, r.z)
-		return { x = x, z = z, facing = (away + math.pi) % (2 * math.pi) }, "horse"
+		return { x = x, z = z, facing = away % (2 * math.pi) }, "horse"
 	end
 	-- 2. Formed enemy foot close, or a charge at it.
 	local near: Regiment?, nearD = nil, math.huge
@@ -2716,7 +2718,7 @@ function HoldPlanner.lightPlace(
 			end
 		end
 	end
-	if near == nil or nearD > L.sees then
+	if near == nil or nearD > (reach or L.sees) then
 		return nil, "none"
 	end
 	local e = close or near :: Regiment
@@ -2745,7 +2747,8 @@ function HoldPlanner.lightPlace(
 		local step = if q > 0 then -b + math.sqrt(q) else L.keep - closeD
 		step = math.max(step, 20)
 		local x, z = passable(state, r.x + ux * step, r.z + uz * step, r.x, r.z)
-		return { x = x, z = z, facing = RegimentSim.headingTo(x, z, ex, ez) }, "back"
+		-- (facing the way it goes, at its full pace: it turns to them once there)
+		return { x = x, z = z, facing = RegimentSim.headingTo(r.x, r.z, x, z) % (2 * math.pi) }, "back"
 	end
 	if nearD > L.keepFar + 20 then
 		local share = L.keep / math.max(nearD, 1)
@@ -2765,9 +2768,11 @@ local function skirmish(
 	list: { Regiment },
 	friends: { Regiment },
 	enemies: { Regiment },
-	ownHorse: Regiment?
+	ownHorse: Regiment?,
+	reach: number?
 )
 	local ai = rulesOf(state)
+	local L = (state.balance.ai :: any).light
 	local memo = p.light or {}
 	p.light = memo
 	local run = p.run or {}
@@ -2777,10 +2782,19 @@ local function skirmish(
 		end
 		local m = memo[r.id]
 		if m == nil then
-			m = { why = "none", at = nil, urgentUntil = -math.huge, since = -math.huge }
+			m = { why = "none", at = nil, urgentUntil = -math.huge, since = -math.huge, backAt = -math.huge }
 			memo[r.id] = m
 		end
-		local slot, why = HoldPlanner.lightPlace(state, r, friends, enemies, ownHorse)
+		-- (once skirmishing it keeps on until the enemy foot is seesLeave farther off: no edge flicker)
+		local near = if state.time - (m.seenAt or -math.huge) < L.seesKeep then L.sees + L.seesLeave else nil
+		local slot, why = HoldPlanner.lightPlace(state, r, friends, enemies, ownHorse, reach or near)
+		if slot then
+			m.seenAt = state.time
+		end
+		-- (after a move back it stands a while where it got to before it closes in again: no dance)
+		if slot and why == "close" and state.time - m.backAt < L.settle then
+			slot, why = { x = r.x, z = r.z, facing = (slot :: Slot).facing }, "keep"
+		end
 		-- (a move back under way is carried through while it is still needed, not laid afresh each second)
 		local was = m.why
 		if
@@ -2806,12 +2820,18 @@ local function skirmish(
 			if was ~= why then
 				m.urgentUntil = state.time + 2
 			end
+			m.backAt = state.time
 			run[r.id] = r.stamina >= state.balance.stamina.minRun
-			send(p, state, b, r, s)
+			local pm = p.memory[r.id]
+			local sent = pm and pm.issuedSlot
+			if not (r.move ~= nil and sent and RegimentSim.distance(sent.x, sent.z, s.x, s.z) < 2) then
+				send(p, state, b, r, s)
+			end
 		elseif why == "keep" then
 			run[r.id] = false
-			if r.move ~= nil and was ~= "close" then
-				halt(p, state, r)
+			local mv = r.move
+			if mv and was ~= "close" and RegimentSim.distance(r.x, r.z, mv.x, mv.z) > state.balance.ai.atSlot then
+				halt(p, state, r) -- (not a turn where it stands)
 			end
 			if r.move == nil and math.abs(RegimentSim.angleDiff(s.facing, r.facing)) > math.rad(ai.faceDeg) then
 				send(p, state, b, r, s) -- (a move to where it stands only turns it)
@@ -2951,8 +2971,47 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 			withPlayer(p, state, field, b, mine, byId[b.player :: number])
 			skirmish(p, state, b, mine, friendsAll, enemies, nil)
 		elseif b.kind == "foot" then
-			foot(p, state, field, b, mine, guests[b.id] or {})
-			skirmish(p, state, b, mine, friendsAll, enemies, if horseWith[b.id] then byId[horseWith[b.id]] else nil)
+			local mount = if horseWith[b.id] then byId[horseWith[b.id]] else nil
+			-- A pair of light alone (with its horse) skirmishes on its own once enemy foot is near: it
+			-- holds no line and anchors no node (Jeremy Dec 23); the pair list leads it otherwise.
+			-- (on the pair list's fighting lines, 2 to 5, it never takes up a line: it skirmishes with
+			-- the nearest enemy foot wherever that is)
+			local fightLine = b.step >= 2 and b.step <= 5
+			local reach = if fightLine then math.huge else nil
+			local skirmishing = #(guests[b.id] or {}) == 0
+			for _, r in mine do
+				local lm = (p.light or {})[r.id]
+				local L = (state.balance.ai :: any).light
+				local keep = L and lm and state.time - (lm.seenAt or -math.huge) < L.seesKeep
+				skirmishing = skirmishing
+					and r.role == "Light"
+					and HoldPlanner.lightPlace(
+							state,
+							r,
+							friendsAll,
+							enemies,
+							mount,
+							reach or (if keep then L.sees + L.seesLeave else nil)
+						)
+						~= nil
+			end
+			if skirmishing then
+				local foe = nearest(field.enemyFoot, b.mid.x, b.mid.z)
+				say(b, math.max(b.step, 2), "Fight", if foe then HoldPlanner.ordinal(foe.id) else "")
+				setPhase(b, state, "fight")
+				b.members = {}
+				for _, r in mine do
+					table.insert(b.members, r.id)
+				end
+				b.stepWas = b.step
+			else
+				foot(p, state, field, b, mine, guests[b.id] or {})
+			end
+			skirmish(p, state, b, mine, friendsAll, enemies, mount, if skirmishing then reach else nil)
+			if skirmishing then
+				local first = b.slots[mine[1].id]
+				b.line = if first then { x = first.x, z = first.z, facing = first.facing } else b.line
+			end
 			local shared = sharedTarget(state, mine, enemies)
 			local pairTarget = p.pairTarget :: { [number]: number }
 			for _, r in mine do

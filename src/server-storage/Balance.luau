@@ -470,10 +470,14 @@ local Balance = {
 			keepFar = 240, -- ... to this far (beyond keepFar + 20 it closes to keep)
 			keep = 220, -- where it goes to when it moves
 			stepBack = 120, -- formed enemy foot this near (or a charge at it): one clear move back toward friends, to keep
-			sees = 320, -- it skirmishes with enemy foot this near; farther off it goes with its pair
+			sees = 320, -- it skirmishes with enemy foot this near; farther off it goes with its pair ...
+			seesLeave = 100, -- ... and once skirmishing, until the enemy foot is this much farther off
+			seesKeep = 10, -- ... (s: skirmishing that recently)
 			horseSees = 220, -- enemy horse riding at it this near (or within horseAt from anywhere) ...
 			horseAt = 120, -- ...: it falls back on the nearest friendly line foot or its own horse
 			behind = 35, -- ... to this far behind that friend, away from the enemy horse
+			fallFar = 250, -- a friend farther than this is no help: it steps straight away instead (keep / 2)
+			settle = 20, -- s after a move back it stands where it got to before it closes in again
 			formation = "Line", -- the open order it deploys in (feature/light-unit: "Loose")
 		},
 		-- Take and Hold, the pair list (docs/ai-decision-tree.md, Step 2; HoldPlanner.choose). (*) are

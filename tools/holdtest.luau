@@ -353,8 +353,18 @@ local function play(seed: number): any
 					lastTo[r.id] = { q.order.x, q.order.z }
 				else
 					m.steadyMoves += 1
+					local was0 = lastTo[r.id]
+					local fresh = was0 == nil or RegimentSim.distance(was0[1], was0[2], q.order.x, q.order.z) > JUMP
 					local lm = ((planners[r.side] :: any).light or {})[r.id]
-					if r.role == "Light" and lm and (lm.why == "back" or lm.why == "horse") and lm.at and lm.at.x == q.order.x and lm.at.z == q.order.z then
+					if
+						fresh
+						and r.role == "Light"
+						and lm
+						and (lm.why == "back" or lm.why == "horse")
+						and lm.at
+						and lm.at.x == q.order.x
+						and lm.at.z == q.order.z
+					then
 						m.lightBack += 1
 					end
 					local was = lastTo[r.id]
@@ -528,11 +538,12 @@ local function play(seed: number): any
 						local sl = pl.slots[tr.id]
 						print(
 							string.format(
-								"         step %s phase %s band %s slot %s",
+								"         step %s phase %s band %s slot %s light %s",
 								tostring(b.step),
 								tostring(b.phase),
 								tostring(b.band),
-								if sl then string.format("(%.0f, %.0f)", sl.x, sl.z) else "-"
+								if sl then string.format("(%.0f, %.0f)", sl.x, sl.z) else "-",
+								tostring(((pl.light or {})[tr.id] or {}).why)
 							)
 						)
 					end
