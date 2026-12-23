@@ -9,6 +9,15 @@ local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
 local B = Fixtures.balance
+-- (Balance ships chargeEvenShare 0 since Dec 23: an Even pair charges only guns and close flanks.
+-- These specs test the share rule itself, so they run it at the old 0.2.)
+local function withEvenShare(b: any): any
+	local copy = table.clone(b)
+	copy.ai = table.clone(b.ai)
+	copy.ai.foot = table.clone(b.ai.foot)
+	copy.ai.foot.chargeEvenShare = 0.2
+	return copy
+end
 
 -- A battle where the listed sides are AI generals. Returns the state and the planners by side.
 local function battle(
@@ -118,7 +127,7 @@ return function(t: TestKit.Kit)
 		t.it(
 			"Even, charges a regiment of chargeEvenShare of its men or fewer, once it is within reach (item 19)",
 			function()
-				local tuned = B
+				local tuned = withEvenShare(B)
 				local state, ai = battle({
 					line(1, 1, 0, 0, 0, { holdFire = true, strength = 15 }),
 					line(2, 2, 0, 50, math.pi, { holdFire = true }),

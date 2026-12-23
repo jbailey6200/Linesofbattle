@@ -44,6 +44,9 @@ type Memory = {
 	meleeSince: number?, -- in hand to hand since (Dec 22)
 	meleeHold: number?, -- its own 6-10 s before giving up a losing fight
 	band: AIPolicy.Band?, -- its pair's Odds band at its last think
+	retargetAt: number?, -- when it last took another target (steadiness)
+	issuedFor: string?, -- what its last move was sent for (HoldPlanner.issued)
+	issuedNear: number?, -- ... and how near the enemy foot was then
 }
 
 export type Planner = {
@@ -267,6 +270,7 @@ local function act(
 		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 	elseif action == "EngageTarget" and targetId ~= m.issuedTargetId then
 		m.issuedTargetId = targetId
+		m.retargetAt = state.time
 		Battle.order(state, r.id, { kind = "Target", targetId = targetId })
 	end
 end
@@ -304,6 +308,15 @@ local function partnerOf(p: Planner, state: BattleState, r: Regiment): (Regiment
 	end
 	local skip = p.skip
 	return best, best ~= nil and skip ~= nil and skip(best.id)
+end
+
+-- Can it fire at this one from where it stands (by distance)? Guns: always, they reach far.
+local function inReach(state: BattleState, r: Regiment, target: Regiment): boolean
+	if r.role == "Artillery" then
+		return true
+	end
+	local x, z = RegimentSim.center(target)
+	return RegimentSim.distance(r.x, r.z, x, z) <= state.balance.weapons[r.weapon].effectiveRange
 end
 
 local function think(
@@ -405,7 +418,17 @@ local function think(
 					issueCharge(state, r, target.id)
 				end
 			end
-			if target and m.targetId and target.id ~= m.targetId and action == "EngageTarget" then
+			-- (Take and Hold, steadiness: it keeps on at one regiment a while, unless that one is
+			-- gone or out of reach)
+			local steady = if state.hold then HoldPlanner.steadyOf(state) else nil
+			local current = if m.targetId then Battle.regiment(state, m.targetId) else nil
+			local holds = steady ~= nil
+				and current ~= nil
+				and current.strength > 0
+				and inReach(state, r, current)
+				and state.time - (m.retargetAt or -math.huge) < steady.retargetSeconds
+			if target and m.targetId and target.id ~= m.targetId and action == "EngageTarget" and not holds then
+				m.retargetAt = state.time
 				-- Same action, a better target: retarget without counting a switch.
 				m.targetId = target.id
 				m.issuedTargetId = target.id
@@ -436,17 +459,15 @@ local function think(
 	}
 end
 
--- Can it fire at this one from where it stands (by distance)? Guns: always, they reach far.
-local function inReach(state: BattleState, r: Regiment, target: Regiment): boolean
-	if r.role == "Artillery" then
-		return true
-	end
-	local x, z = RegimentSim.center(target)
-	return RegimentSim.distance(r.x, r.z, x, z) <= state.balance.weapons[r.weapon].effectiveRange
-end
-
 -- Keep walking to the slot (unless charging, withdrawing or in square).
-local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPolicy.Slot?, band: AIPolicy.Band?)
+local function position(
+	p: Planner,
+	state: BattleState,
+	r: Regiment,
+	m: Memory,
+	slot: AIPolicy.Slot?,
+	band: AIPolicy.Band?
+)
 	if slot == nil or r.charge ~= nil or r.formation == "Square" or state.inMelee[r.id] then
 		return -- (in hand to hand it stays in the fight: only Withdraw takes it out)
 	end
@@ -506,8 +527,20 @@ local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPoli
 	-- A fight took it off its march, or shoved it out of its place: sent again, but not every second.
 	local astray = r.move == nil and off > ai.astray and state.time - (m.issuedAt or -math.huge) >= ai.resendSeconds
 	if (moved and off > ai.atSlot) or astray then
+		-- Take and Hold, steadiness: once it set off it keeps on to its place unless something real
+		-- happens, and a place that moved a little is the same place.
+		local steady = if state.hold then HoldPlanner.steadyOf(state) else nil
+		if
+			steady
+			and not HoldPlanner.keepsOn(m, r, slot, state.time, steady, HoldPlanner.urgent(p :: any, state, r))
+		then
+			return
+		end
 		m.issuedSlot = slot
 		m.issuedAt = state.time
+		if steady then
+			HoldPlanner.issued(p :: any, state, r, m, slot)
+		end
 		Battle.order(state, r.id, { kind = "Move", x = slot.x, z = slot.z, facing = slot.facing })
 	end
 end
@@ -580,7 +613,7 @@ function AIPlanner.step(p: Planner, state: BattleState)
 			if #enemies > 0 and state.time >= mem.nextThinkAt then
 				mem.nextThinkAt = state.time + ai.thinkSeconds
 				think(p, state, r, mem, enemies, friends)
-				position(state, r, mem, p.slots[r.id], mem.band)
+				position(p, state, r, mem, p.slots[r.id], mem.band)
 				local run = p.run
 				pace(p, state, r, p.slots[r.id], if run then run[r.id] == true else nil)
 			end

@@ -452,9 +452,27 @@ local Balance = {
 			holdNodeEnemy = 200, -- (*) ... unless it holds a node with an enemy this near it
 			meetRadius = 260, -- an enemy this near: drop any march, face them and fight
 			tieDistance = 100, -- (*) two enemy pairs within this of the same distance: the best Odds for us
+			takeLevel = 1, -- 1: line 6 also when level on points and banners, not only behind (0: behind only; 48 matches Dec 23: 20:07 -> 17:13)
 			wayWidth = 150, -- (*) a node this near the way to the enemy is "on the way"
 			partnerGap = 15, -- with a player: his AI partner stands this far off his open side (ai.lineGap)
 			standOff = { Ahead = 80, Even = 120, Behind = 150, Swamped = 150 }, -- (*) a line goes in to this from the enemy
+		},
+		-- Steadiness (Jeremy Dec 23: "they moved so erratically couldn't even tell kinda what they were
+		-- doing"): anyone watching should tell what a regiment is doing from how it moves. Real threats
+		-- still get a quick reaction. on = false goes back to the churn (HOLD_TUNE="ai.steady.on=false").
+		steady = {
+			on = true,
+			bandMargin = 0.1, -- a pair's band changes only once its Odds are this share past the edge ...
+			bandSeconds = 4, -- ... for this long
+			bandAtOnce = 0.3, -- ... or at once this share past it (a real turn of the fight)
+			stepSeconds = 6, -- a pair keeps its line of the list this long, unless danger calls
+			closeUpEnd = 0.75, -- closing up goes on until the gap is under this share of tree.closeUp
+			meetLeave = 40, -- a fight goes on until the enemy foot is tree.meetRadius + this off
+			commitSeconds = 7, -- a regiment that set off keeps on to its place this long, unless something real happens
+			deadZone = 18, -- studs: a place that moved less than this is the same place
+			faceDeadDeg = 20, -- ... and a front less than this round the same front
+			retargetSeconds = 6, -- it keeps shooting at one regiment this long while it can
+			helpKeep = 1.25, -- a pair going to help keeps on while its caller calls, within helpRadius × this
 		},
 		weights = {
 			HoldPosition = 1,

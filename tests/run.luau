@@ -13,7 +13,8 @@ local TESTS_DIR = "tests"
 
 local specFiles: { string } = {}
 for _, name in fs.readDir(TESTS_DIR) do
-	if string.sub(name, -10) == ".spec.luau" then
+	local only = process.args[1] -- lune run tests/run Steady: only the specs with this in their name
+	if string.sub(name, -10) == ".spec.luau" and (only == nil or string.find(name, only, 1, true)) then
 		table.insert(specFiles, name)
 	end
 end
