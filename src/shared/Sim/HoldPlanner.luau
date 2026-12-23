@@ -2513,8 +2513,10 @@ pairList = function(
 	local answers = HoldPlanner.answer(calls, t.helpRadius, p.answers, if steady then steady.helpKeep else nil)
 	p.answers = answers
 	-- Line 6: losing on points, the pair nearest a free node (not ours, no enemy near) takes it.
-	-- (takeLevel 1: also when level, not only behind: a quiet pair goes for a free node)
-	local losing = HoldPlanner.behind(state, p.side) or (t.takeLevel == 1 and HoldPlanner.notAhead(state, p.side))
+	-- (takeLevel 1: also when level, not only behind: a quiet pair goes for a free node; 2: always)
+	local losing = HoldPlanner.behind(state, p.side)
+		or (t.takeLevel == 1 and HoldPlanner.notAhead(state, p.side))
+		or (t.takeLevel or 0) >= 2
 	local freeFor: { [number]: HoldNode } = {}
 	if losing then
 		local open: { HoldNode } = {}
@@ -2632,6 +2634,13 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 			if m then
 				m.issuedSlot, m.stoodAt = nil, nil
 			end
+		end
+	end
+	-- A standing column opens into line (Dec 23 Studio watch: foot stood in column with no orders
+	-- 70 studs from enemy foot for a minute; a column hardly fires and reads as lost).
+	for _, r in all do
+		if r.strength > 0 and r.role ~= "Cavalry" and r.role ~= "Artillery" and r.move == nil then
+			deploy(state, r)
 		end
 	end
 	local guests = guestsOf(p, state, players, own)

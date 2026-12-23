@@ -290,13 +290,19 @@ local function autoColumn(
 		local depth = if arrived
 			then lineRanks * Formations.RANK_SPACING * r.spacing
 			else (r.startingStrength / r.files) * Formations.RANK_SPACING * r.spacing
-		if narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
+		if arrived then
+			-- Arrived, it opens into line even beside a building (Dec 23 Studio watch: a regiment that
+			-- halted in a gap stood in column for over a minute 70 studs from enemy foot, because a
+			-- standing regiment never looks again). A line brushing a wall reads better than that.
+			r.autoClear = 0
+			return setFormation(r, "Line", false)
+		elseif narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
 			r.autoClear = 0
 		else
 			-- Hysteresis (Dec 23: a regiment flicking into column and back reads as erratic): on the
 			-- march it stays in column until the way has been clear for autoColumnHold seconds.
 			r.autoClear = (r.autoClear or 0) + (dt or 0)
-			if arrived or (r.autoClear :: number) >= balance.paths.autoColumnHold then
+			if (r.autoClear :: number) >= balance.paths.autoColumnHold then
 				r.autoClear = 0
 				return setFormation(r, "Line", false)
 			end
