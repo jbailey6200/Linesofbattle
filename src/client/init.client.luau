@@ -21,6 +21,7 @@ local BOOT_ORDER: { string } = {
 	"HudController",
 	"UnitTestController",
 	"CampController",
+	"CampPeople",
 	"ShopController",
 	"TutorialController",
 }

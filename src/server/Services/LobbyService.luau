@@ -67,8 +67,8 @@ local function buildCamp()
 		light.Shadows = true
 		light.Parent = embers
 		local flames = Instance.new("Fire")
-		flames.Heat = 7
-		flames.Size = 4.5
+		flames.Heat = 10
+		flames.Size = 7
 		flames.Color = Color3.fromRGB(255, 140, 50)
 		flames.SecondaryColor = Color3.fromRGB(255, 220, 120)
 		flames.Parent = embers

@@ -5,7 +5,7 @@
 	uploaded); LobbyService makes them in Workspace.Camp, and lights the fire.
 
 	A clearing at its own origin (Config/Lobby), far off the battlefield, ringed by trees. North (+z)
-	is the big tent. Players arrive at the fire and face it.
+	is the big tent. Players arrive at the fire and face it, so what they see on their left is at +x.
 	1 map table under the big tent (the vote), 2 your tent (unit designer) with a stand for your
 	soldier and your flag, 3 the quartermaster (shop), 4 the pay chest (login reward), 5 the battle
 	board, 6 the most kills board, 7 the gate to the battle (Play). Rows of tents on both flanks, a
@@ -83,20 +83,22 @@ local function tent(
 			UPRIGHT
 		)
 	end
-	-- The door: the dark opening in the +x end.
-	add(
-		m,
-		name or "TentDoor",
-		"Block",
-		{ 0.3, rise * 0.55, d * 0.22 },
-		{ w / 2 + 0.1, rise * 0.275, 0 },
-		{ 92, 80, 64 },
-		"Fabric",
-		nil,
-		true
-	)
+	-- The way in: a dark triangle in the +x end, from two wedges back to back.
+	local up, half = rise * 0.74, d * 0.2
+	for _, side in { -1, 1 } do
+		add(
+			m,
+			if side == -1 and name then name else "TentDoor",
+			"Wedge",
+			{ 0.3, up, half },
+			{ w / 2 + 0.1, up / 2, side * half / 2 },
+			{ 62, 52, 42 },
+			"Fabric",
+			if side == -1 then nil else turnY(math.pi)
+		)
+	end
 	-- A solid block inside, so nobody walks through the canvas.
-	add(m, "TentBody", "Block", { w - 1, rise * 0.6, d * 0.55 }, { 0, rise * 0.3, 0 }, CANVAS_DARK, "Fabric", nil, true)
+	add(m, "TentBody", "Block", { w - 1, rise * 0.6, d * 0.36 }, { 0, rise * 0.3, 0 }, CANVAS_DARK, "Fabric", nil, true)
 end
 
 local function fire(parts: { Part })
@@ -183,7 +185,7 @@ local function muskets(parts: { Part }, x: number, z: number)
 	local m = at(parts, x, z, x * 0.3)
 	for k = 0, 2 do
 		local a = k * math.pi * 2 / 3
-		local lean = times3(turnY(a), turnX(0.32))
+		local lean = times3(turnY(a), turnX(-0.32))
 		add(
 			m,
 			"Musket",
@@ -234,37 +236,41 @@ function Camp.groups(): { [string]: { Part } }
 	table_(big, 0, 38, 0, 10, 6, "MapTable", { 90, 70, 50 })
 	local mt = at(big, 0, 38, 0)
 	add(mt, "Map", "Block", { 8.4, 0.1, 4.6 }, { 0, 3.5, 0 }, PARCHMENT, "SmoothPlastic")
-	flag(big, -21, 50, RED, 22)
-	flag(big, 21, 50, BLUE, 22)
+	flag(big, 21, 50, RED, 22)
+	flag(big, -21, 50, BLUE, 22)
 
 	-- 5 and 6 The boards either side of it.
-	board(group("BattleBoard"), -30, 36, "BattleBoard")
-	board(group("KillsBoard"), 30, 36, "KillsBoard")
+	board(group("BattleBoard"), 30, 36, "BattleBoard")
+	board(group("KillsBoard"), -30, 36, "KillsBoard")
 
-	-- 2 Your tent, west of the fire, with the stand for your soldier and your flag.
+	-- 2 Your tent, on the left as you arrive. Your soldier stands on the stand, your bearer beside
+	-- the door (Camp.people).
 	local yours = group("YourTent")
-	tent(yours, -50, -6, doorTo(-50, -6, 0, 0), 16, 20, 11, "YourTent")
-	local stand = at(yours, -38, -16, 0)
+	tent(yours, 50, -6, doorTo(50, -6, 0, 0), 16, 20, 11, "YourTent")
+	local stand = at(yours, 38, -16, 0)
 	add(stand, "SoldierStand", "Cylinder", { 0.6, 4, 4 }, { 0, 0.3, 0 }, WOOD, "WoodPlanks", UPRIGHT, true)
-	flag(yours, -37, -2, BLUE, 14)
 
-	-- 3 The quartermaster, east of it: his tent, his counter and his stores.
+	-- 3 The quartermaster, on the right: his tent, his counter and his stores.
 	local qm = group("Quartermaster")
-	tent(qm, 54, -6, doorTo(54, -6, 0, 0), 16, 20, 11)
-	table_(qm, 40, -8, math.pi / 2, 12, 4, "Quartermaster", WOOD)
-	for _, c in { { 44, -22, 3 }, { 47, -19, 2.4 }, { 58, 10, 3 }, { 54, 13, 2.2 } } do
+	tent(qm, -54, -6, doorTo(-54, -6, 0, 0), 16, 20, 11)
+	local counter = table_(qm, -40, -8, math.pi / 2, 12, 4, "Quartermaster", WOOD)
+	for k, cloth in { RED, BLUE, { 62, 84, 58 }, { 212, 170, 62 } } :: { Color } do
+		add(counter, "Cloth", "Block", { 2, 0.8, 2.4 }, { -6.6 + k * 2.6, 3.85, 0 }, cloth, "Fabric", turnY(k * 0.13))
+	end
+	for _, c in { { -44, -22, 3 }, { -47, -19, 2.4 }, { -58, 10, 3 }, { -54, 13, 2.2 } } do
 		crate(qm, c[1], c[2], c[3])
 	end
-	for _, b in { { 61, -22 }, { 64, -19 }, { 61, -16 } } do
+	for _, b in { { -61, -22 }, { -64, -19 }, { -61, -16 } } do
 		barrel(qm, b[1], b[2])
 	end
 
-	-- 4 The pay chest, south-west of the fire.
+	-- 4 The pay chest on the paymaster's table, left of the fire.
 	local pay = group("PayChest")
-	local chest = at(pay, -20, -18, facing(-20, -18, 0, 0))
-	add(chest, "PayChest", "Block", { 4.4, 2.6, 2.8 }, { 0, 1.3, 0 }, { 104, 66, 36 }, "Wood", nil, true)
-	add(chest, "Lid", "Cylinder", { 4.4, 2.8, 2.8 }, { 0, 2.6, 0 }, { 92, 58, 32 }, "Wood")
-	add(chest, "Lock", "Block", { 0.8, 1, 0.2 }, { 0, 2.2, -1.5 }, BRASS, "Metal")
+	local chest = table_(pay, 20, -18, facing(20, -18, 0, 0), 8, 4, "PayTable", WOOD)
+	add(chest, "PayChest", "Block", { 3.6, 1.6, 2.2 }, { 0.6, 4.25, 0 }, { 104, 66, 36 }, "Wood", nil, true)
+	add(chest, "Lid", "Cylinder", { 3.6, 2.2, 2.2 }, { 0.6, 5.05, 0 }, { 92, 58, 32 }, "Wood")
+	add(chest, "Lock", "Block", { 0.7, 0.9, 0.2 }, { 0.6, 4.9, -1.15 }, BRASS, "Metal")
+	add(chest, "Ledger", "Block", { 1.4, 0.2, 1.8 }, { -2.6, 3.55, 0 }, PARCHMENT, "SmoothPlastic", turnY(0.2))
 
 	-- The rows of tents on both flanks, doors toward the middle.
 	local rows = group("Tents")
@@ -276,12 +282,12 @@ function Camp.groups(): { [string]: { Part } }
 
 	-- Props.
 	local props = group("Props")
-	wagon(props, 34, -36, 0.4)
-	muskets(props, -28, -30)
-	muskets(props, -33, -26)
-	muskets(props, 26, 22)
-	drum(props, -14, -26, RED)
-	drum(props, -11, -28, BLUE)
+	wagon(props, -34, -36, -0.4)
+	muskets(props, 28, -30)
+	muskets(props, 33, -26)
+	muskets(props, -26, 22)
+	drum(props, 14, -28, RED)
+	drum(props, 11, -30, BLUE)
 
 	-- 7 The gate, and a rail fence either side of it.
 	local gate = group("Gate")
@@ -322,6 +328,40 @@ function Camp.groups(): { [string]: { Part } }
 		end
 	end
 	return g
+end
+
+export type Person = {
+	role: "soldier" | "bearer" | "sentry" | "clerk",
+	mine: boolean, -- wears this player's own look
+	side: number,
+	x: number,
+	y: number, -- what he stands on
+	z: number,
+	facing: number,
+}
+
+-- The men who stand in the camp (Controllers/CampPeople draws them): your own soldier and flag bearer
+-- by your tent, two sentries at the big tent, the quartermaster and the paymaster at their tables.
+function Camp.people(): { Person }
+	local out: { Person } = {}
+	local function man(role: any, mine: boolean, side: number, x: number, y: number, z: number)
+		table.insert(out, {
+			role = role,
+			mine = mine,
+			side = side,
+			x = Camp.X + x,
+			y = y,
+			z = Camp.Z + z,
+			facing = math.atan2(-x, -z),
+		})
+	end
+	man("soldier", true, 1, 38, 0.6, -16)
+	man("bearer", true, 1, 39, 0, 3)
+	man("sentry", false, 1, 15, 0, 39)
+	man("sentry", false, 2, -15, 0, 39)
+	man("clerk", false, 1, -43.6, 0, -8.7)
+	man("clerk", false, 2, 22.6, 0, -20.3)
+	return out
 end
 
 -- Where players arrive: round the fire's south side, looking at it (and the big tent behind it).

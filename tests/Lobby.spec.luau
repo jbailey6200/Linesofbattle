@@ -389,6 +389,27 @@ return function(t: TestKit.Kit)
 			t.expect(n).toBeLessThan(600)
 		end)
 
+		t.it("shows your tent on the left and the shop on the right as players arrive, facing the big tent", function()
+			local x: { [string]: number } = {}
+			for _, list in Camp.groups() do
+				for _, p in list do
+					x[p.name] = p.at[1] - Camp.X
+				end
+			end
+			-- Looking along +z, left is +x.
+			t.expect(x.YourTent > 0 and x.BattleBoard > 0 and x.PayChest > 0).toBe(true)
+			t.expect(x.Quartermaster < 0 and x.KillsBoard < 0).toBe(true)
+		end)
+
+		t.it("has its people on their feet inside the clearing, two of them in the player's own look", function()
+			local mine = 0
+			for _, p in Camp.people() do
+				t.expect(RegimentSim.distance(p.x, p.z, Camp.X, Camp.Z) < 60).toBe(true)
+				mine += if p.mine then 1 else 0
+			end
+			t.expect(mine).toBe(2)
+		end)
+
 		t.it("stands far off the battlefield, and players arrive round the fire", function()
 			t.expect(Camp.X - Camp.HALF > Millfield.HALF * 4).toBe(true)
 			for _, sp in Camp.spawns() do
