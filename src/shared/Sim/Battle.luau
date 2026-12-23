@@ -17,6 +17,7 @@ local Collisions = require("./Collisions")
 local Fire = require("./Fire")
 local Morale = require("./Morale")
 local Objectives = require("./Objectives")
+local Odds = require("./Odds")
 local Melee = require("./Melee")
 local Men = require("./Men")
 local Movement = require("./Movement")
@@ -47,6 +48,7 @@ export type Config = {
 	weather: Smoke.Weather?,
 	spawns: { [number]: { x: number, z: number } }?,
 	ai: ((state: BattleState) -> ())?,
+	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds)
 	tickets: number?, -- each side's tickets (default: Balance.tickets)
 	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
 	hold: SimTypes.Hold?, -- Take and Hold: Objectives.new(map.NODES, Config/TakeAndHold)
@@ -86,6 +88,7 @@ function Battle.new(config: Config): BattleState
 		deploying = false,
 		spawns = config.spawns,
 		ai = config.ai,
+		isHuman = config.isHuman,
 		steer = Steer.world(config.obstacles, config.grid),
 	}
 	return state
@@ -131,6 +134,7 @@ local function applyHits(
 		state.tickets[target.side] = math.max(0, state.tickets[target.side] - cost)
 	end
 	state.lost[target.side] += before - target.strength
+	Odds.record(state, attacker, target, kills)
 	loss.kills = kills
 	local amount = Morale.fireLoss(target, attacker.id, loss, state.time, state.balance)
 	Morale.apply(target, amount, state.time)

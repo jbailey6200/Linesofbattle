@@ -107,7 +107,11 @@ export type Regiment = {
 	clearSince: number?,
 	cadence: { [string]: number }, -- "<kind>:<attackerId>" -> time of the last morale event
 	recentFire: { { from: number, dirX: number, dirZ: number, at: number } }, -- for crossfire
+	tally: Tally, -- kills made and men lost in the last 2 minutes (Odds: the streak)
 }
+
+-- Kills and losses in time buckets (Odds.recent): bucket i holds the counts of the window stamp[i].
+export type Tally = { kills: { number }, losses: { number }, stamp: { number } }
 
 -- Where a wiped-out regiment comes back (Respawn): one spot and the way it faces.
 export type Camp = { x: number, z: number, facing: number }
@@ -193,6 +197,7 @@ export type BattleState = {
 	deploying: boolean, -- Deploy (10.4): orders and marching only; no AI, fire, melee or morale
 	losCache: { [string]: { result: string, at: number, reason: string?, crest: number? } },
 	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
+	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds); nil: none do
 }
 
 export type Balance = {
@@ -486,6 +491,23 @@ export type Balance = {
 			pairFire: number,
 		},
 		weights: { [string]: number },
+		odds: {
+			radius: number,
+			tierStep: number,
+			person: number,
+			streak: number,
+			streakRatio: number,
+			streakMin: number,
+			streakSeconds: number,
+			blown: number,
+			blownBelow: number,
+			column: number,
+			square: number,
+			horse: number,
+			ahead: number,
+			even: number,
+			behind: number,
+		},
 	},
 	morale: {
 		enabled: boolean, -- off: no morale at all (Jeremy Dec 22)

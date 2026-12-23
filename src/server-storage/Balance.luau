@@ -414,6 +414,24 @@ local Balance = {
 			Charge = 1.0,
 			Withdraw = 1.4,
 		},
+		-- The Odds (docs/ai-decision-tree.md, Step 1): our power / theirs near a pair. * = a guess to tune.
+		odds = {
+			radius = 260, -- counts every regiment within this of the pair (the AI's reach to meet enemy foot)
+			tierStep = 0.1, -- * skill: each average stat tier above 1 adds this
+			person = 1.2, -- * a regiment a person commands
+			streak = 1.4, -- * ... on a streak
+			streakRatio = 2, -- * a streak: kills over this many times losses ...
+			streakMin = 5, -- * ... and at least this many kills ...
+			streakSeconds = 120, -- * ... in the last this many seconds
+			blown = 0.6, -- out of wind ...
+			blownBelow = 25, -- ... stamina under this
+			column = 0.7, -- in column or on the march
+			square = 0.5, -- in square, against foot
+			horse = 1.5, -- * horse, while the enemy foot is not in square
+			ahead = 1.5, -- bands: Ahead at this or more ...
+			even = 0.75, -- ... Even from this ...
+			behind = 0.5, -- ... Behind from this; Swamped under it
+		},
 	},
 
 	morale = {
