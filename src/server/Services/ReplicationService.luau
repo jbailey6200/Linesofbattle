@@ -31,9 +31,31 @@ local currentId = 0
 local startInfo: { [string]: any }? = nil
 local lastFullState: { [Player]: number } = {}
 local owners: { { regiment: number, userId: number } } = {}
+-- ShopService: a player's saved look for a unit type (nil: the side's default dress).
+local lookProvider: ((userId: number, unit: string) -> any?)? = nil
 
 local function options(full: boolean?): SnapshotBuilder.Options
 	return { battleId = currentId, originX = ORIGIN_X, originZ = ORIGIN_Z, full = full }
+end
+
+-- Each player-commanded regiment's look (docs/lobby-panels.md: "the look shows in battle on every man,
+-- for every player"): roster entry .look, from the owner's saved look for that unit type.
+local function addLooks(roster: { any })
+	for _, entry in roster do
+		entry.look = nil
+		local provide = lookProvider
+		if provide then
+			for _, o in owners do
+				if o.regiment == entry.id then
+					entry.look = provide(o.userId, entry.role or "Line")
+				end
+			end
+		end
+	end
+end
+
+function ReplicationService.setLookProvider(fn: (userId: number, unit: string) -> any?)
+	lookProvider = fn
 end
 
 local function sendFullState(player: Player)
@@ -53,6 +75,7 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 	for _, r in state.regiments do
 		table.insert(roster, { id = r.id, side = r.side, role = r.role, slots = #r.alive, x = r.x, z = r.z })
 	end
+	addLooks(roster)
 	startInfo = {
 		battleId = battleId,
 		startedAt = Workspace:GetServerTimeNow(),
@@ -82,6 +105,7 @@ function ReplicationService.setOwners(list: { { regiment: number, userId: number
 	owners = list
 	if startInfo then
 		startInfo.owners = owners
+		addLooks(startInfo.regiments) -- for players who join later (views already built keep theirs)
 	end
 end
 

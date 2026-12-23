@@ -40,7 +40,7 @@ local function tick(self: Store)
 	end
 end
 
-local Methods = {}
+local Methods: { [string]: any } = {}
 
 function Methods.UpdateAsync(self: Store, key: string, fn: (any) -> any): any
 	tick(self)
@@ -70,13 +70,13 @@ end
 -- OrderedDataStore: one page of { key, value }, highest first unless ascending.
 function Methods.GetSortedAsync(self: Store, ascending: boolean, pageSize: number): any
 	tick(self)
-	local list = {}
+	local list: { { key: string, value: number } } = {}
 	for k, v in self.values do
 		if type(v) == "number" then
 			table.insert(list, { key = k, value = v })
 		end
 	end
-	table.sort(list, function(a, b)
+	table.sort(list, function(a: { key: string, value: number }, b: { key: string, value: number }): boolean
 		if a.value == b.value then
 			return a.key < b.key
 		end

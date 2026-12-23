@@ -365,31 +365,25 @@ return function(t: TestKit.Kit)
 			look.flag = { pattern = "pat_plain", colours = { 1, 1, 1 }, emblem = "emb_roundel", emblemColour = 19 }
 			local _, why = LookRules.validate(look, "Line", { emb_roundel = true }, true)
 			t.expect(why).toBe("flagBlocked")
-			t.expect(
-				FlagRules.blocked({
-					pattern = "pat_saltire",
-					colours = { 2, 15, 1 },
-					emblem = "emb_none",
-					emblemColour = 1,
-				}) ~= nil
-			).toBe(true)
-			t.expect(
-				FlagRules.blocked({
-					pattern = "pat_bands",
-					colours = { 23, 19, 1 },
-					emblem = "emb_none",
-					emblemColour = 1,
-				}) ~= nil
-			).toBe(true)
+			t.expect(FlagRules.blocked({
+				pattern = "pat_saltire",
+				colours = { 2, 15, 1 },
+				emblem = "emb_none",
+				emblemColour = 1,
+			}) ~= nil).toBe(true)
+			t.expect(FlagRules.blocked({
+				pattern = "pat_bands",
+				colours = { 23, 19, 1 },
+				emblem = "emb_none",
+				emblemColour = 1,
+			}) ~= nil).toBe(true)
 			-- The same pieces in other colours are fine.
-			t.expect(
-				FlagRules.blocked({
-					pattern = "pat_bands",
-					colours = { 15, 19, 1 },
-					emblem = "emb_none",
-					emblemColour = 1,
-				})
-			).toBe(nil)
+			t.expect(FlagRules.blocked({
+				pattern = "pat_bands",
+				colours = { 15, 19, 1 },
+				emblem = "emb_none",
+				emblemColour = 1,
+			})).toBe(nil)
 		end)
 		t.it("randomise uses owned pieces only and never makes a blocked flag", function()
 			local seed = 1

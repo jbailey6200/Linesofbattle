@@ -25,6 +25,16 @@ export type Name =
 	| "RespawnAt"
 	| "MyPlace"
 	| "UnitTest"
+	| "ProfileView"
+	| "LobbyReply"
+	| "ClaimReward"
+	| "ShopBuy"
+	| "SetLook"
+	| "SetUnit"
+	| "FetchBoard"
+	| "BoardView"
+	| "BattlePay"
+	| "LobbyTest"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -40,6 +50,18 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "RespawnAt", class = "RemoteEvent" }, -- C→S, a node id or 0 for a camp (Take and Hold); 5 per s
 	{ name = "MyPlace", class = "UnreliableRemoteEvent" }, -- S→one, ~3 Hz: my place in the AI's line (Take and Hold)
 	{ name = "UnitTest", class = "RemoteEvent" }, -- C→S, (action, ...): the unit testing ground's panel (UnitTestMode)
+	-- The camp's panels (docs/lobby-panels.md; docs/remotes.md "Lobby"). Every C→S request is checked
+	-- and rate limited on the server (Config/Lobby LIMITS); each gets a LobbyReply.
+	{ name = "ProfileView", class = "RemoteEvent" }, -- S→one: my gold, owned items, unit, looks, calendar, kills
+	{ name = "LobbyReply", class = "RemoteEvent" }, -- S→one: (action, ok, reason, extra) for a request below
+	{ name = "ClaimReward", class = "RemoteEvent" }, -- C→S, none: today's login reward
+	{ name = "ShopBuy", class = "RemoteEvent" }, -- C→S, item id: buy with gold (camp only)
+	{ name = "SetLook", class = "RemoteEvent" }, -- C→S, (unit type, look table): save a look (camp only)
+	{ name = "SetUnit", class = "RemoteEvent" }, -- C→S, unit type: the unit I take to battle
+	{ name = "FetchBoard", class = "RemoteEvent" }, -- C→S, none: send me the kills boards
+	{ name = "BoardView", class = "RemoteEvent" }, -- S→one: top 10 of this week and all time, my place
+	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle
+	{ name = "LobbyTest", class = "RemoteEvent" }, -- C→S, "gold" | "day": test tools (Studio or TEST_TOOLS only)
 }
 
 local FOLDER = "Remotes"

@@ -186,14 +186,14 @@ end
 
 -- Keeps the newest `keep` entries of an id -> time map (receipts, paid battles).
 function Profile.trim(map: { [string]: number }, keep: number)
-	local list = {}
+	local list: { { id: string, t: number } } = {}
 	for id, t in map do
 		table.insert(list, { id = id, t = t })
 	end
 	if #list <= keep then
 		return
 	end
-	table.sort(list, function(a, b)
+	table.sort(list, function(a: { id: string, t: number }, b: { id: string, t: number }): boolean
 		return a.t > b.t
 	end)
 	for i = keep + 1, #list do

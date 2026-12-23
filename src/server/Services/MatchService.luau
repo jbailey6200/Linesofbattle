@@ -114,6 +114,8 @@ local function enterResults(o: MatchRules.Outcome, state: any)
 	Workspace:SetAttribute("MatchLosses2", losses[2])
 	Workspace:SetAttribute("MatchSeconds", math.round(state.time - watch.startTime))
 	publish()
+	-- Battle pay, kills and the kills boards (docs/lobby-panels.md "Gold"): once per battle.
+	services.ProgressionService.matchEnded({ winner = o.winner })
 end
 
 -- Every player ready: start in 3 s (clients are told the new start time).
