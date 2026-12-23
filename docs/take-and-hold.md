@@ -21,6 +21,27 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 
 Every number is in `src/shared/Config/TakeAndHold.luau`. The rules are `Sim/Objectives.luau`, the computer sides `Sim/HoldPlanner.luau`, the map `Maps/Millfield.luau`, its buildings `Maps/BuildingKit.luau` and `server/Util/MapBuilder.luau`, the server's side `server/Util/HoldMode.luau`.
 
+## How the computer sides play
+
+`Sim/HoldPlanner`, since Dec 22 (Jeremy: "you and the AI didn't work together, didn't make lines you could follow", "they just move erratically around doing whatever"). Each general thinks in brigades:
+
+- The foot is one brigade (three regiments; a bigger side has more, on different nodes). Each horse regiment is a group of its own.
+- A group has one objective, a node to take or to defend, and keeps it until that is done or clearly lost. For 40 s nothing else changes its mind; after that only a much better one does.
+- The brigade is a line of battle: side by side, facing one way, in the order they stand. It forms up out of musket range, goes in together, and halts and fires together. One that gets ahead waits; one that is behind may run.
+- A player's regiment within 150 studs of a brigade has a place in its line. When he halts, the others form on him. If he goes off alone (200 studs) the brigade carries on. A node he is at or heading for counts for a little more.
+- Horse takes nodes with no enemy foot at them; otherwise it covers the end of its own line and rides at a thinned enemy regiment.
+
+`planner.brigades` (`AIService.planners()` on the server) is the plan as a plain table, for a client that wants to show it. Not sent to clients yet.
+
+| Field | Value |
+|---|---|
+| `id`, `kind` | `"foot"` or `"horse"` |
+| `members` | regiment ids, left to right |
+| `objective` | `{ kind = "take" / "defend" / "cover", node = id or nil, x, z }`, nil when all are down |
+| `phase` | `"march"`, `"form"`, `"attack"`, `"fight"`, `"hold"` |
+| `line` | the line's middle and facing: `{ x, z, facing }` |
+| `slots` | regiment id to its place, `{ x, z, facing }`; a player's regiment in the line has one too |
+
 ## What the client gets
 
 Workspace attributes, twice a second, only in this mode:
@@ -68,6 +89,7 @@ Free packs chosen for those models, both published by Roblox in the Creator Stor
 
 - `lune run tests/run`: `Objectives.spec`, `Millfield.spec`.
 - `lune run tools/holdtest [seeds] [foot] [horse] [points]`: whole computer matches. The last 96, on the rolling ground with its new trees, to 260 points: average 15:08 (middle 14:50, from 6:50 to 25:00), south won 45 and north 51, 2 went to the clock; the loser ended on 105 on average; 19.1 banners raised a match. To 240 points the same matches averaged 14:09. Jeremy then set 250 points, which lies between the two (not run on its own). With another roster the points to win need tuning again.
+- The brigades, Dec 22, 32 matches to 250 points before and after: average 17:33 and 17:40, south won 15 and 19, 48% of the men killed by musket fire both times. A regiment got 2.46 and then 1.35 move orders a minute, was turned back 0.57 and 0.15 times, changed its objective 0.65 and 0.33 times. Foot over 140 studs from any other of its side: 69% and 23% of the time; volleys fired side by side in line: 6% and 44%. 3 and 6 matches went to the clock. Holdtest prints these.
 - Studio check, Dec 22, on the flat ground before the hills (local build, PC and the iPhone 14 emulator; pictures in `docs/pics/take-and-hold/`): the village stands on the ground, banners glide (3 s sampled: no jumps back, largest step 0.08 studs a frame) in the right colour, badges, arrows, crosses, the words under the ribbons, the line about my node, far-pole badges and the map marks all show. 0 men inside a footprint over 20 s of sampling. Coming back: the panel replaces the plates, dimmed cards don't react, a picked open node (the windmill) brought the regiment back at it, the camp too, and the plates came back. On the phone the panel covered the thumbstick and jump button: fixed, it keeps to the plates' lane. Frame time with the camera over the village: PC 17.1 ms average (vsync-capped at 60), p99 23 ms; iPhone 14 emulator 18.8 ms, p99 32 ms (the emulator runs on the PC's GPU, so this is not a phone's number). No script errors in either mode.
 - Second Studio check, Dec 22, with the hills (6f80f59; pictures `hills-*.jpg`): buildings, walls, posts, hedges, poles, 286 trees and 846 plants all stand on the slopes (0 floating, 0 sunk by script). Men's feet within -0.1 to +0.4 studs of the ground on slopes, horses within -0.4 to +0.7; fallen men lie on it; shot trails stay above it. The officer walked 265 studs over the hills with no snap-back. Coming back more than 60 studs away puts him behind his regiment, on the ground, camera with him (node, camp and Standard mode checked). Render time over the village, PC: CPU 12.6 ms, GPU 7.0 ms, 2,228 draw calls; iPhone 14 emulator: about 12.5 ms CPU, 6.6 ms GPU. The plants cost nothing that can be told from the noise (alternating with and without, emulator: 12.49 against 12.64 ms CPU). Parts: village 1,667, trees 1,224, plants 1,728. No script errors in either mode.
 - When a regiment comes back more than 60 studs from its officer, he is moved behind it (both modes).

@@ -5,6 +5,9 @@
 	Prints a line for every match, then the average length, how the points ran, wins a side, how
 	often the banners changed, how much of the time regiments stood in a node with nothing to do
 	there, and spawn killing: men lost within 15 s of coming back.
+	"Erratic" (Jeremy Dec 22: "they just move erratically around doing whatever"): how often the
+	generals send a regiment somewhere, turn it back, or change its mind, and how much of the time the
+	foot stands and fires side by side.
 	The seeds are shared out over JOBS copies of itself, each printing its matches as JSON.
 ]]
 local process = require("@lune/process")
@@ -14,10 +17,12 @@ local task = require("@lune/task")
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
+local Charge = require("../src/shared/Sim/Charge")
 local MatchRules = require("../src/shared/Sim/MatchRules")
 local Millfield = require("../src/shared/Maps/Millfield")
 local Objectives = require("../src/shared/Sim/Objectives")
 local StatTiers = require("../src/shared/Config/StatTiers")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 
 local JOBS = 4
@@ -30,6 +35,10 @@ local FIRST = tonumber(process.args[5]) or 1
 local WORKER = process.args[6] == "worker"
 
 local EARLY = 15 -- seconds after coming back
+local TURNED_BACK, WITHIN = math.rad(120), 20 -- a reversal: this far round from a march begun this many s ago
+local ALONE = 120 -- studs from every friendly foot regiment, centre to centre
+local APART = 140 -- ... and farther than a neighbour in the line ever stands (110 to 125, and some play)
+local BESIDE = 100 -- ... from a friend's nearest man, or centre to centre (two 40-man lines side by side are 110)
 local TARGETS = { 160, 180, 200, 220, 240, 260, 280, 300 } -- points to win to compare in one go
 
 local function specs(): { any }
@@ -84,12 +93,68 @@ local function play(seed: number): any
 		reached = {} :: { any }, -- per TARGETS: { when a side first had that many, which }
 		charges = {} :: { [string]: number }, -- Charge events by what (start, locked, missed, impact)
 		deaths = {} :: { [string]: number }, -- by cause
+		footDead = 0,
+		footShot = 0, -- ... of them by musket fire
 		volleys = 0,
+		moves = 0, -- Move orders the generals gave
+		reversals = 0, -- ... that turned a regiment back on a march begun within WITHIN s
+		objectives = 0, -- how often a regiment was given another node
+		footTime = 0, -- foot regiment-seconds with a friend alive
+		alone = 0, -- ... of them farther than ALONE from every one
+		apart = 0, -- ... farther than APART
+		footVolleys = 0,
+		beside = 0, -- volleys with a friend's nearest man within BESIDE
+		near = 0, -- ... a friend's centre within BESIDE
+		inLine = 0, -- ... a friend within 140 studs, facing the same way, level with it
 		stuck = 0, -- regiment-seconds spent far from where it was sent, not marching nor fighting
 	}
 	local lead = 0
 	local planners = { AIPlanner.new(1, seed), AIPlanner.new(2, seed) }
-	s.ai = AIPlanner.hook(planners)
+	local general = AIPlanner.hook(planners)
+	local sent: { [number]: { at: number, heading: number } } = {}
+	local goal: { [number]: number } = {}
+	s.ai = function(state: any)
+		local before = #state.orders
+		general(state)
+		for i = before + 1, #state.orders do
+			local q = state.orders[i]
+			if q.kind == "Move" then
+				local r = Battle.regiment(s, q.regimentId) :: any
+				local h = RegimentSim.headingTo(r.x, r.z, q.order.x, q.order.z)
+				local last = sent[r.id]
+				m.moves += 1
+				if last and s.time - last.at <= WITHIN then
+					m.reversals += if math.abs(RegimentSim.angleDiff(h, last.heading)) > TURNED_BACK then 1 else 0
+				end
+				sent[r.id] = { at = s.time, heading = h }
+			end
+		end
+	end
+	local function foot(r: any): boolean
+		return r.role ~= "Cavalry" and r.role ~= "Artillery" and r.strength > 0
+	end
+	local function volley(r: any)
+		if not foot(r) then
+			return
+		end
+		local beside, near, inLine = false, false, false
+		local fx, fz = RegimentSim.forward(r.facing)
+		for _, o in s.regiments do
+			if o ~= r and o.side == r.side and foot(o) then
+				local d = RegimentSim.distance(r.x, r.z, o.x, o.z)
+				beside = beside or Charge.gap(r, o) <= BESIDE
+				near = near or d <= BESIDE
+				inLine = inLine
+					or d <= 140
+						and math.abs(RegimentSim.angleDiff(r.facing, o.facing)) <= math.rad(35)
+						and math.abs((o.x - r.x) * fx + (o.z - r.z) * fz) <= 45
+			end
+		end
+		m.footVolleys += 1
+		m.beside += if beside then 1 else 0
+		m.near += if near then 1 else 0
+		m.inLine += if inLine then 1 else 0
+	end
 	local waiting: { [number]: number } = {}
 	local o = nil
 	while o == nil do
@@ -110,10 +175,15 @@ local function play(seed: number): any
 					m.early += 1
 				end
 				m.deaths[ev.cause or "volley"] = (m.deaths[ev.cause or "volley"] or 0) + 1
+				if (Battle.regiment(s, ev.regiment) :: any).role ~= "Cavalry" then
+					m.footDead += 1
+					m.footShot += if (ev.cause or "volley") == "volley" then 1 else 0
+				end
 			elseif ev.kind == "Charge" then
 				m.charges[ev.what] = (m.charges[ev.what] or 0) + 1
 			elseif ev.kind == "Volley" then
 				m.volleys += 1
+				volley(Battle.regiment(s, ev.from) :: any)
 			elseif ev.kind == "Banner" and ev.what == "up" then
 				m.raised += 1
 			end
@@ -135,6 +205,24 @@ local function play(seed: number): any
 				end
 			end
 			for _, r in s.regiments do
+				local to = ((planners[r.side] :: any).nodes or {})[r.id] or 0
+				if r.strength > 0 then
+					m.objectives += if goal[r.id] and goal[r.id] ~= to then 1 else 0
+					goal[r.id] = to
+				else
+					goal[r.id], sent[r.id] = nil :: any, nil :: any -- it comes back to new orders
+				end
+				if foot(r) then
+					local closest = math.huge
+					for _, o in s.regiments do
+						if o ~= r and o.side == r.side and foot(o) then
+							closest = math.min(closest, RegimentSim.distance(r.x, r.z, o.x, o.z))
+						end
+					end
+					m.footTime += if closest < math.huge then 1 else 0
+					m.alone += if closest < math.huge and closest > ALONE then 1 else 0
+					m.apart += if closest < math.huge and closest > APART then 1 else 0
+				end
 				m.alive += if r.strength > 0 then 1 else 0
 				local slot = planners[r.side].slots[r.id]
 				local off = if slot then math.sqrt((slot.x - r.x) ^ 2 + (slot.z - r.z) ^ 2) else 0
@@ -245,6 +333,18 @@ for _, m in matches do
 			"stuck",
 			"scoring",
 			"leads",
+			"footDead",
+			"footShot",
+			"moves",
+			"reversals",
+			"objectives",
+			"footTime",
+			"alone",
+			"apart",
+			"footVolleys",
+			"beside",
+			"near",
+			"inLine",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -292,10 +392,11 @@ print(
 )
 print(
 	string.format(
-		"men killed by: musket fire %d%%, charge impact %d%%, hand to hand %d%%",
+		"men killed by: musket fire %d%%, charge impact %d%%, hand to hand %d%%; of the foot alone, musket fire %d%%",
 		math.round(100 * (de.volley or 0) / math.max(dead, 1)),
 		math.round(100 * (de.charge or 0) / math.max(dead, 1)),
-		math.round(100 * (de.melee or 0) / math.max(dead, 1))
+		math.round(100 * (de.melee or 0) / math.max(dead, 1)),
+		math.round(100 * sum.footShot / math.max(sum.footDead, 1))
 	)
 )
 print(string.format("wins: south %d, north %d, draws %d", wins[1], wins[2], wins[0]))
@@ -325,6 +426,27 @@ print(
 		EARLY,
 		sum.early / n,
 		100 * sum.early / math.max(sum.lost, 1)
+	)
+)
+local minutes = sum.alive / 60
+print(
+	string.format(
+		"erratic: a regiment a minute: %.2f moves ordered, %.2f turned back, %.2f changes of objective",
+		sum.moves / minutes,
+		sum.reversals / minutes,
+		sum.objectives / minutes
+	)
+)
+print(
+	string.format(
+		"as an army: foot alone %.0f%% of the time (over %d studs from any other: %.0f%%); volleys with a friend's men within %d studs %.0f%% (centre to centre %.0f%%), side by side in line %.0f%%",
+		100 * sum.alone / sum.footTime,
+		APART,
+		100 * sum.apart / sum.footTime,
+		BESIDE,
+		100 * sum.beside / sum.footVolleys,
+		100 * sum.near / sum.footVolleys,
+		100 * sum.inLine / sum.footVolleys
 	)
 )
 -- How the points ran: the average of the winner's and the loser's, each three minutes.
