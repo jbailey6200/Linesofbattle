@@ -75,14 +75,15 @@ return function(t: TestKit.Kit)
 			end
 		)
 
-		t.it("doesn't charge a square, nor one that will be formed before it gets there", function()
+		t.it("doesn't charge a square, nor foot already forming one (Jeremy Dec 23: never a target)", function()
 			local s = battle({ horse(1, 1, 0, 0, 0), regiment(2, 2, 0, 75, math.pi) }, {})
 			local h, foot = get(s, 1), get(s, 2)
 			foot.formation = "Column"
+			t.expect(HorsePlan.opening(h, foot, { h }, nil, 100, B) > 0).toBe(true)
 			foot.formingTo, foot.formingUntil = "Square", 101
 			t.expect(HorsePlan.opening(h, foot, { h }, nil, 100, B)).toBe(0)
-			foot.formingUntil = 106
-			t.expect(HorsePlan.opening(h, foot, { h }, nil, 100, B) > 0).toBe(true)
+			foot.formingUntil = 106 -- (even with the horse there first: Dec 22 it went in; no more)
+			t.expect(HorsePlan.opening(h, foot, { h }, nil, 100, B)).toBe(0)
 		end)
 
 		t.it("meets enemy horse that is after its foot, and leaves other horse alone", function()

@@ -73,7 +73,9 @@ Line 5 is above the points lines on purpose: a pair marching to a node stops and
    3. Even: a flank or rear of foot worn to 60%\*, foot down to half our men head-on, and (Jeremy, Dec 22 10:17 PM: "Also when even") the flank of a fresh line our partner’s fire is holding in place within 120 studs.\*
    4. Behind or Swamped: only the “always” ones.
 5. **Never** charge a square or a fresh line facing us. If the prey forms square in time, leave it alone for 40 s.
-6. **Otherwise,** wait 60 studs off the partner’s open flank and at least 190 studs from enemy foot.
+6. **Foot that can square in time is no target** (Jeremy Dec 23). Whatever the band, horse rides at foot only if it is engaged with ours (hand to hand, a firefight, pinned), in column or on the march, shaken or disordered, or too near to square before the horse is on it (its square time, 6 s from line ×Discipline, against the horse's time to reach it: at the run to charge range 120, then at the charge). Foot already forming square never is. Guns and enemy horse as before.
+7. **After a ride out** (a charge over, a fight left, a ride given up) it rests at its waiting place by its partner for 25 s\*: only enemy horse after its partner, or an opening (by line 6) within 120 studs\*, takes it out before that.
+8. **Otherwise,** wait 60 studs off the partner’s open flank and at least 190 studs from enemy foot.
 
 Today the horse charges flanks once foot is worn to 70%. The 60% in Even comes from your idea of waiting until a regiment is down to 50 to 60%; when Ahead it goes a little sooner.
 

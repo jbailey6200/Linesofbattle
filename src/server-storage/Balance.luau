@@ -399,6 +399,9 @@ local Balance = {
 			lead = 150, -- partner marching to a place farther than this: it waits this far along its partner's way
 			wardSwap = 200, -- a partner back from the camp takes its horse back once within this of the one it guards
 			watchSquare = 20, -- seconds prey that formed square is kept in sight from where the horse reined in
+			-- Rest after a ride out (Jeremy Dec 23: horse rode at foot about once a minute, mostly to see it square):
+			restAfter = 25, -- seconds it rests at its waiting place by its partner after a charge, a fight or a ride given up ...
+			restStrike = 120, -- ... unless enemy horse is after its partner, or an opening is this near (gap)
 		},
 		reserveBack = 60,
 		gunsBack = 20,

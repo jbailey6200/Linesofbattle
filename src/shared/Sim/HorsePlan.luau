@@ -13,7 +13,13 @@
 	   of foot worn to wornAhead, foot down to headOnShare of our men head-on, the flank of a fresh
 	   line our foot's fire holds in place within pinnedWithin. Even: the same with wornEven.
 	   Behind or Swamped: only the "always" ones.
+	   Whatever the band (Jeremy Dec 23), foot only if it can't simply square against it: engaged with
+	   our foot (hand to hand, a firefight, pinned), in column or on the march, shaken or disordered, or
+	   too near to form square before the horse is on it (HorsePlan.fairPrey). Guns and horse as above.
 	5. Never a square or a fresh line facing it; prey that forms square in time is left squareLeave s.
+	   After a ride out (a charge over, a fight left, a ride given up) it rests restAfter s at its waiting
+	   place by its partner: only enemy horse after its partner, or an opening within restStrike, takes
+	   it out again before that.
 	6. Otherwise it waits waitOff off its partner's open flank, at least waitClear from enemy foot
 	   (as far back as BACK[2] for that).
 	It goes to nodes only with its pair (HoldPlanner decides node trips for the pair): never on its own.
@@ -34,8 +40,10 @@
 
 local Arcs = require("./Arcs")
 local Charge = require("./Charge")
+local Disorder = require("./Disorder")
 local Grid = require("./Grid")
 local Melee = require("./Melee")
+local Orders = require("./Orders")
 local Path = require("./Path")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -66,6 +74,8 @@ export type Memory = {
 	urgentUntil: number?, -- till then its next order goes at once (a real change: HoldPlanner.urgent)
 	newWhy: string?, -- why it took a new waiting place (for tools)
 	why: string?, -- what its slot is for now: "prey", "rest", "wait" (a new place), "keep" (for tools)
+	restTill: number?, -- after a ride out it rests by its partner till then (rule 5, restAfter)
+	inAction: boolean?, -- charging or in hand to hand when last planned
 }
 
 -- The part of AIPlanner.Planner this uses.
@@ -105,6 +115,8 @@ HorsePlan.DEFAULTS = {
 	lead = 150,
 	wardSwap = 200,
 	watchSquare = 20,
+	restAfter = 25,
+	restStrike = 120,
 }
 
 -- How close it keeps to its partner (studs, from the partner's nearest end; out is ai.horse.waitOff).
@@ -181,6 +193,68 @@ local function pinned(e: Regiment, friends: { Regiment }, balance: Balance): boo
 	return false
 end
 
+-- Is this enemy foot engaged with ours: in hand to hand, in a firefight with our foot (shooting at it
+-- or shot at by it, in musket range), or held where it faces by our fire?
+function HorsePlan.engaged(e: Regiment, friends: { Regiment }, balance: Balance): boolean
+	if e.brawl ~= nil then
+		return true
+	end
+	local range = balance.weapons[e.weapon].maxRange
+	for _, f in friends do
+		if isFoot(f) and active(f) and f.brawl == nil then
+			local firing = (f.targetId == e.id and not f.holdFire) or e.targetId == f.id
+			if firing and apart(f, e) <= range then
+				return true
+			end
+		end
+	end
+	return pinned(e, friends, balance)
+end
+
+-- The seconds enemy foot needs to stand in square, from what it is doing now (0: in square already).
+function HorsePlan.squareSeconds(e: Regiment, now: number): number
+	if e.formation == "Square" then
+		return 0
+	elseif e.formingTo == "Square" then
+		return math.max(0, (e.formingUntil or now) - now)
+	end
+	local discipline = if e.stats then e.stats.discipline else 1
+	return Orders.formationSeconds(e.formation, "Square") * (discipline or 1)
+end
+
+-- Could this enemy foot be in square before horse r, charging from where it is, reached it?
+function HorsePlan.squaresInTime(r: Regiment, e: Regiment, now: number, balance: Balance): boolean
+	return HorsePlan.squareSeconds(e, now) <= HorsePlan.reachSeconds(r, e, balance)
+end
+
+-- The seconds horse r needs to be on enemy e from where it stands: at the charge (cavalrySpeed) from
+-- charge range (cavalryRange), and at the run (movement.speeds.Cavalry) to get within it.
+function HorsePlan.reachSeconds(r: Regiment, e: Regiment, balance: Balance): number
+	local c = balance.charge
+	local gap = Charge.gap(r, e)
+	local run = balance.movement.speeds.Cavalry
+	return math.max(0, gap - c.cavalryRange) / run + math.min(gap, c.cavalryRange) / c.cavalrySpeed
+end
+
+--[[
+	The cavalry list's first test for foot (Jeremy Dec 23: the horse rode at a line about once a minute
+	and it formed square, again and again): ride at it only if it can't just form square. It is engaged
+	with our foot, in column or on the march, shaken or disordered, or too near to square before the
+	horse is on it. Foot in square or forming it never is.
+]]
+function HorsePlan.fairPrey(r: Regiment, e: Regiment, friends: { Regiment }, now: number, balance: Balance): boolean
+	if e.formation == "Square" or e.formingTo == "Square" then
+		return false
+	end
+	return e.formation == "Column"
+		or e.marching
+		or e.moraleState == "Shaken"
+		or e.moraleState == "Broken"
+		or Disorder.active(e, now)
+		or HorsePlan.engaged(e, friends, balance)
+		or not HorsePlan.squaresInTime(r, e, now, balance)
+end
+
 -- The wind it wants before it goes looking for a fight. The last handful of a regiment don't save
 -- themselves: they go in at any opening (and the regiment comes back whole).
 local function windToCharge(r: Regiment, balance: Balance): number
@@ -238,6 +312,9 @@ function HorsePlan.opening(
 	local gap = Charge.gap(r, e)
 	if e.formingTo == "Square" and (e.formingUntil or 0) - now < gap / c.cavalrySpeed + 0.5 then
 		return 0 -- the square would be ready first
+	end
+	if not HorsePlan.fairPrey(r, e, friends, now, balance) then
+		return 0 -- it would only make them form square (Jeremy Dec 23)
 	end
 	if e.brawl ~= nil then
 		-- Pinned by our own foot: the best moment there is, unless our foot has all but won.
@@ -586,7 +663,8 @@ local function hunt(
 	marching: boolean,
 	band: string,
 	shared: number?, -- the pair's shared target
-	guardOnly: boolean -- resting: only enemy horse coming at its partner
+	guardOnly: boolean, -- resting: only enemy horse coming at its partner
+	near: number? -- resting after a ride out: foot and guns only this near (gap)
 ): (Regiment?, Slot?, boolean)
 	local balance, c = state.balance, state.balance.charge
 	local bold = band == "Ahead" or band == "Even"
@@ -607,12 +685,20 @@ local function hunt(
 		if guardOnly and e.role ~= "Cavalry" then
 			continue
 		end
+		if near and e.role ~= "Cavalry" and gap > near then
+			continue
+		end
 		local s = HorsePlan.opening(r, e, friends, nil, state.time, balance, band)
 		local round = false
 		if s == 0 and bold and isFoot(e) and e.formation == "Line" and e.formingTo == nil then
 			local ready = state.time - (r.chargeStartedAt or -math.huge) >= c.horseBetween
 			-- Facing us now, but held by our foot's fire: its flank is there to be ridden round to.
-			if ready and r.stamina >= windToCharge(r, balance) and pinned(e, friends, balance) then
+			if
+				ready
+				and r.stamina >= windToCharge(r, balance)
+				and pinned(e, friends, balance)
+				and Stakes.between(e, r.x, r.z) == nil
+			then
 				s, round = 1, true
 			end
 		end
@@ -703,6 +789,12 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		if r.brawl ~= nil then
 			m.foughtAt = state.time
 		end
+		-- 5. A charge over or a fight left: it rests by its partner a while before it goes again.
+		local inAction = r.brawl ~= nil or r.charge ~= nil
+		if m.inAction and not inAction then
+			m.restTill = state.time + t.restAfter
+		end
+		m.inAction = inAction
 		-- 1-2. Out of a fight, or short of wind: it rests behind its partner until it has it back.
 		if r.brawl ~= nil or r.stamina < windToCharge(r, state.balance) then
 			m.resting = true -- whatever comes of this fight, it re-forms behind the foot after it
@@ -728,6 +820,7 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 			if e.id == m.prey then
 				if gone then
 					m.left[e.id] = state.time + t.squareLeave -- 5. it formed square in time
+					m.restTill = state.time + t.restAfter
 					-- Square trap: it reins in where it is and stays in sight, keeping them in square for
 					-- our muskets, rather than turning straight round (if no other enemy foot is near).
 					if musketsFrom(enemies, r.x, r.z, e) >= c.horseSafe and Charge.gap(r, e) >= 60 then
@@ -746,7 +839,20 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		end
 		local shared = if ward and p.pairTarget then p.pairTarget[ward.id] or p.pairTarget[r.id] else nil
 		local round
-		prey, slot, round = hunt(state, m, r, friends, enemies, ward, wardRole == "move", band, shared, m.resting)
+		local calm = (m.restTill or -math.huge) > state.time
+		prey, slot, round = hunt(
+			state,
+			m,
+			r,
+			friends,
+			enemies,
+			ward,
+			wardRole == "move",
+			band,
+			shared,
+			m.resting,
+			if calm then t.restStrike else nil
+		)
 		-- A ride begun is carried on (unless enemy horse is after its partner: that is met at once).
 		local guarding = prey ~= nil
 			and prey.role == "Cavalry"
@@ -767,8 +873,12 @@ function HorsePlan.plan(p: Planner, state: BattleState)
 		local id = if prey then prey.id else nil
 		if id ~= m.prey then
 			if m.prey and id == nil then
-				-- The opening closed before it got there: it doesn't turn round for that one again at once.
+				-- The opening closed before it got there: it doesn't turn round for that one again at once,
+				-- and it rests by its partner a while (5).
 				m.left[m.prey] = math.max(m.left[m.prey] or 0, state.time + c.horseLeaves / 2)
+				if r.charge == nil then
+					m.restTill = math.max(m.restTill or -math.huge, state.time + t.restAfter)
+				end
 			end
 			m.prey, m.preySince = id, state.time
 		end

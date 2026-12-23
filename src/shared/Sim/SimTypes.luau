@@ -495,6 +495,8 @@ export type Balance = {
 			lead: number,
 			wardSwap: number,
 			watchSquare: number,
+			restAfter: number,
+			restStrike: number,
 		}?,
 		reserveBack: number,
 		gunsBack: number,
