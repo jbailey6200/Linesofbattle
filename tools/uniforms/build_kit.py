@@ -1,15 +1,8 @@
 """
-The 3D kit for the flat-uniform soldier, each piece built as ONE mesh (Blender, our own models).
+Hat and musket for the preview renders (Blender, Z up, the man faces -Y, in studs).
 
-- shako: felt body, top band, peak, brass plate, chinscales, cords with tassels, pompom, plume
-- shoulder tufts (wings): one mesh per shoulder
-- musket (render stand-in only: the game keeps its own 2-piece musket)
-
-Coordinates are Blender's (Z up, the man faces -Y), in studs. Each piece's origin is where it is
-welded: the shako at the top of the head, a tuft at the top of the upper arm.
-
-Colours are material slots here. For Roblox the mesh is exported with a small palette texture
-(each slot's faces UV'd onto one colour swatch), so one MeshPart carries every colour.
+STAND-INS ONLY: in the game the men wear the shako and carry the musket that are already in
+Assets/Hats and Assets/Weapons, whose meshes live on Roblox and cannot be loaded here.
 """
 
 import math
@@ -135,70 +128,66 @@ def tube(bm, pts, r, seg=6):
         bpy.data.meshes.remove(me)
 
 
+def loft(bm, rings, seg=28, n=6):
+    """A hat shell that hugs the square head: rings of (z, half width, y shift), rounded-square."""
+    prev = None
+    for z, r, dy in rings:
+        ring = []
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            c, s = math.cos(a), math.sin(a)
+            k = r / (abs(c) ** n + abs(s) ** n) ** (1 / n)
+            ring.append(bm.verts.new((k * c, k * s + dy, z)))
+        if prev:
+            for i in range(seg):
+                bm.faces.new((prev[i], prev[(i + 1) % seg], ring[(i + 1) % seg], ring[i]))
+        prev = ring
+    bm.faces.new(prev)
+
+
 def shako(m):
+    """Render stand-in for the shako the game already has (Assets/Hats/hat_shako_stovepipe)."""
     b = Builder("Shako")
-    H = 1.1
-    base = -0.2  # sits down over the crown of the head
-    # felt body, wider at the top (a stovepipe)
-    b.add("felt", cyl, T(0, 0, base + H / 2), r1=0.88, r2=0.92, h=H, seg=24)
-    # leather top band and bottom band
-    b.add("leather", cyl, T(0, 0, base + H - 0.06), r1=0.935, r2=0.935, h=0.12, seg=24)
-    b.add("leather", cyl, T(0, 0, base + 0.05), r1=0.895, r2=0.895, h=0.1, seg=24)
-    # peak: a flattened half disc at the front, tipped down
-    def peak(bm):
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.9, radius2=0.9, depth=0.04)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y > 0.05], context="VERTS")
-        bmesh.ops.scale(bm, vec=(1.0, 0.75, 1), verts=bm.verts)
-    b.add("leather", peak, T(0, -0.16, base - 0.01) @ R("X", 16))
-    # brass plate: a sunburst star on the front, slightly proud of the felt
-    def star(bm):
-        pts = []
-        for i in range(16):
-            r = 0.2 if i % 2 == 0 else 0.11
-            a = math.pi * 2 * i / 16
-            pts.append(bm.verts.new((r * math.cos(a), 0, r * math.sin(a))))
-        f = bm.faces.new(pts)
-        ext = bmesh.ops.extrude_face_region(bm, geom=[f])
-        bmesh.ops.translate(bm, vec=(0, 0.025, 0), verts=[e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)])
-    b.add("brass", star, T(0, -0.9, base + 0.5) @ R("X", -3))
-    # cockade disc under the pompom
-    b.add("facing", cyl, T(0, -0.93, base + H - 0.16) @ R("X", 90), r1=0.1, r2=0.1, h=0.03, seg=12)
-    # pompom and plume (a tall tapering stack, slight lean back)
-    b.add("pom", sphere, T(0, -0.7, base + H + 0.08), r=0.13)
-    # plume: a fan of thin feather blades leaning back a little, fuller at the middle
-    for i in range(9):
-        a = math.radians(i * 40)
-        lean = 6 + (i % 3) * 3
-        b.add("plume", sphere, T(0.05 * math.cos(a), -0.7 + 0.05 * math.sin(a), base + H + 0.75)
-              @ R("X", lean) @ R("Z", i * 40) @ S(0.07, 0.03, 0.62), r=1.0, u=8, v=6)
-    b.add("plume", sphere, T(0, -0.68, base + H + 0.55) @ S(0.11, 0.11, 0.4), r=1.0, u=8, v=6)
-    # chinscales down the sides of the face (tied under the chin, out of sight)
-    side = [(0.66, -0.1, base + 0.02), (0.63, -0.25, base - 0.4), (0.62, -0.34, base - 0.8)]
-    b.add("brass", tube, pts=side, r=0.04)
-    b.add("brass", tube, pts=[(-x, y, z) for x, y, z in side], r=0.04)
-    # cords: a swag across the front and two tassels on the man's right
+    b.add("felt", loft, rings=[(-0.3, 0.65, 0), (0.3, 0.68, 0.01), (0.82, 0.78, 0.02), (0.84, 0.74, 0.02)])
+    b.add("leather", loft, rings=[(-0.3, 0.67, 0), (-0.16, 0.675, 0), (-0.159, 0.6, 0)])
+    b.add("leather", loft, rings=[(0.72, 0.785, 0.02), (0.86, 0.80, 0.02), (0.861, 0.72, 0.02)])
+
+    def peak(bm):  # a solid curved peak, sloping down in front of the brow
+        rows = []
+        for t in (0, 0.5, 1):
+            for dz in (0, -0.05):
+                rows.append([bm.verts.new((0.66 * math.sin(a) * (1 + 0.04 * t),
+                                           -0.60 - 0.34 * t * math.cos(a) ** 0.8, -0.27 - 0.13 * t + dz))
+                             for a in [math.radians(-88 + 176 * i / 14) for i in range(15)]])
+        for lo, hi in ((0, 2), (2, 4), (4, 5), (5, 3), (3, 1)):
+            for i in range(14):
+                bm.faces.new((rows[lo][i], rows[lo][i + 1], rows[hi][i + 1], rows[hi][i]))
+    b.add("leather", peak)
+    diamond = [(0, 0.27), (0.21, 0), (0, -0.27), (-0.21, 0)]
+
+    def plate(bm):
+        f = bm.faces.new([bm.verts.new((x, 0, z)) for x, z in diamond])
+        e = bmesh.ops.extrude_face_region(bm, geom=[f])
+        bmesh.ops.translate(bm, vec=(0, -0.05, 0), verts=[v for v in e["geom"] if isinstance(v, bmesh.types.BMVert)])
+    b.add("brass", plate, T(0, -0.67, 0.13) @ R("X", 5))
+    b.add("pom", cyl, T(0, -0.77, 0.62) @ R("X", 90), r1=0.13, r2=0.13, h=0.05, seg=14)
+    b.add("facing", cyl, T(0, -0.79, 0.62) @ R("X", 90), r1=0.075, r2=0.075, h=0.05, seg=12)
+    b.add("plume", sphere, T(0, -0.70, 1.0) @ S(0.15, 0.15, 0.2), r=1.0)
+
+    def ring_at(a, r, n=6):
+        c, s = math.cos(a), math.sin(a)
+        k = r / (abs(c) ** n + abs(s) ** n) ** (1 / n)
+        return k * c, k * s
     swag = []
-    for i in range(13):
-        t = i / 12
-        a = math.radians(-150 + 120 * t)  # from the right side across the front to the left
-        swag.append((0.92 * math.cos(a), 0.92 * math.sin(a), base + 0.72 - 0.25 * math.sin(math.pi * t)))
-    b.add("cord", tube, pts=[(-x, y, z) for x, y, z in swag], r=0.025)
-    for dx in (0.0, 0.1):
-        b.add("cord", tube, pts=[(0.92, 0.1 + dx, base + 0.75), (0.95, 0.12 + dx, base + 0.35)], r=0.022)
-        b.add("cord", cyl, T(0.96, 0.12 + dx, base + 0.27), r1=0.06, r2=0.03, h=0.16, seg=8)
-    return b.finish(m)
-
-
-def tuft(m, sign):
-    """A shoulder wing: a rounded facings pad over the top of the arm with a fringe hanging off."""
-    b = Builder("TuftL" if sign < 0 else "TuftR")
-    b.add("facing", sphere, T(0, 0, 0.04) @ S(0.52, 0.5, 0.16), r=1.0)
-    b.add("cord", tube, pts=[(0.52 * math.cos(math.radians(a)) * sign, 0.48 * math.sin(math.radians(a)), 0.0)
-                             for a in range(-90, 91, 20)], r=0.025)
-    for i in range(22):
-        a = math.radians(-88 + 176 * i / 21)
-        x, y = 0.5 * math.cos(a), 0.47 * math.sin(a)
-        b.add("fringe", cyl, T(x * sign, y, -0.14), r1=0.022, r2=0.032, h=0.28, seg=4)
+    for i in range(17):  # hung from both sides, dipping under the plate
+        t = i / 16
+        z = 0.62 - 0.72 * math.sin(math.pi * t)
+        x, y = ring_at(math.radians(-180 + 180 * t), 0.72 + 0.08 * (z + 0.1))
+        swag.append((x, y, z))
+    b.add("cord", tube, pts=swag, r=0.04)
+    for dy in (0.0, 0.13):
+        b.add("cord", tube, pts=[(0.80, dy, 0.62), (0.82, dy, 0.1 - dy)], r=0.03)
+        b.add("cord", cyl, T(0.82, dy, 0.0 - dy), r1=0.075, r2=0.035, h=0.2, seg=8)
     return b.finish(m)
 
 
@@ -220,8 +209,6 @@ def musket(m):
 
 def build_all():
     m = mats()
-    s, ts = shako(m)
-    tl, tl_n = tuft(m, -1)
-    tr, tr_n = tuft(m, 1)
-    mu, mu_n = musket(m)
-    return s, tl, tr, mu, {"shako": ts, "tuft": tl_n, "musket_standin": mu_n}
+    hat, _ = shako(m)
+    gun, _ = musket(m)
+    return hat, gun

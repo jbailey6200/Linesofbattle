@@ -3,11 +3,10 @@ Preview render of the flat-uniform sample soldier (Blender, headless, Cycles on 
 
 The body is the R15 block body at its real part sizes (docs/rig/soldier-rig.json), each face
 UV-mapped to the classic Shirt/Pants template the way Roblox lays it out, shirt over pants over
-skin. The shako and shoulder tufts are built here as ONE mesh each (tools/uniforms/build_kit.py
-exports the same geometry). This is a preview, not a Roblox screenshot: Roblox's own lighting and
-texture filtering will differ a little.
+skin. The hat, musket and face are stand-ins (build_kit.py). This is a preview, not a Roblox
+screenshot: how Roblox itself wraps and filters the pictures must be checked in Studio.
 
-    /path/to/venv/bin/python tools/uniforms/render_sample.py <shirt.png> <pants.png> <out_dir>
+    /path/to/venv/bin/python tools/uniforms/render_sample.py <shirt.png> <pants.png> <out_dir> <front|back|chest|line|colours>
 """
 
 import json
@@ -25,7 +24,8 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import build_kit  # noqa: E402
 
-SHIRT, PANTS, OUT = Path(sys.argv[-3]), Path(sys.argv[-2]), Path(sys.argv[-1])
+SHIRT, PANTS, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+SHOT = sys.argv[4]
 OUT.mkdir(parents=True, exist_ok=True)
 
 rig = json.loads((REPO / "docs/rig/soldier-rig.json").read_text())
@@ -54,7 +54,20 @@ for side, sx in (("Left", -1), ("Right", 1)):
         p = PARTS["Left" + n]
         REST[side + n] = ((0.5 * sx, p["cframe"][1], 0), tuple(p["size"]))
 
-SPAN = {"Torso": (1.0, -1.0), "Arm": (1.0, -1.0), "Leg": (-1.0, -3.0)}
+# The rows of the template each R15 part shows, out of 128 (devforum 2566314).
+ROWS = {"UpperTorso": (0, 96), "LowerTorso": (96, 128), "Arm": (0, 64), "LowerArm": (64, 112), "Hand": (112, 128),
+        "Leg": (0, 64), "LowerLeg": (64, 112), "Foot": (112, 128)}
+
+
+# Colour schemes: coat, facings, trousers, hat, cords, plume. The same two pictures for all.
+LOOKS = [
+    ((176, 34, 38), (38, 88, 60), (206, 206, 204), (34, 34, 37), (236, 234, 226), (38, 88, 56)),
+    ((44, 60, 122), (190, 38, 42), (232, 230, 222), (34, 34, 37), (200, 40, 44), (200, 40, 44)),
+    ((228, 226, 216), (60, 110, 170), (228, 226, 216), (34, 34, 37), (226, 180, 60), (240, 200, 60)),
+    ((58, 92, 62), (30, 30, 32), (96, 98, 104), (62, 78, 58), (30, 30, 32), (30, 30, 32)),
+    ((124, 88, 58), (226, 206, 160), (120, 98, 76), (120, 90, 62), (226, 206, 160), (236, 234, 226)),
+    ((50, 48, 58), (222, 170, 60), (64, 74, 120), (150, 34, 40), (222, 170, 60), (236, 234, 226)),
+]
 
 
 def region_of(name):
@@ -104,6 +117,7 @@ def make_box(name, centre, size, faces_uv, mat):
     quad([(-sx, sy, sz), (sx, sy, sz), (sx, -sy, sz), (-sx, -sy, sz)], faces_uv["U"])
     # Bottom: image top = front.
     quad([(-sx, -sy, -sz), (sx, -sy, -sz), (sx, sy, -sz), (-sx, sy, -sz)], faces_uv["D"])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)  # joined, so the edges can be rounded
     bm.to_mesh(me)
     bm.free()
     ob = bpy.data.objects.new(name, me)
@@ -113,26 +127,28 @@ def make_box(name, centre, size, faces_uv, mat):
     return ob
 
 
-def body_material(name, skin, layers):
-    """layers: images drawn bottom to top over the skin colour, each by its alpha."""
+def body_material(name, colour, layers):
+    """layers, bottom to top over the part's colour: (image, dye), each by its transparency."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = 0.85
-    col = nt.nodes.new("ShaderNodeRGB")
-    col.outputs[0].default_value = (*skin, 1)
-    current = col.outputs[0]
-    for img in layers:
+
+    def mix(kind, factor, a, b):
+        n = nt.nodes.new("ShaderNodeMix")
+        n.data_type, n.blend_type = "RGBA", kind
+        for socket, v in ((n.inputs["Factor"], factor), (n.inputs[6], a), (n.inputs[7], b)):
+            if isinstance(v, bpy.types.NodeSocket):
+                nt.links.new(v, socket)
+            else:
+                socket.default_value = v
+        return n.outputs[2]
+    current = (*colour, 1)
+    for img, dye in layers:
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = img
-        t.interpolation = "Linear"
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        nt.links.new(t.outputs["Alpha"], mix.inputs["Factor"])
-        nt.links.new(current, mix.inputs[6])
-        nt.links.new(t.outputs["Color"], mix.inputs[7])
-        current = mix.outputs[2]
+        current = mix("MIX", t.outputs["Alpha"], current, mix("MULTIPLY", 1.0, t.outputs["Color"], (*dye, 1)))
     nt.links.new(current, bsdf.inputs["Base Color"])
     return m
 
@@ -180,23 +196,25 @@ def face_image(seed):
     return im
 
 
-def build_soldier(name, origin, skin, shirt_img, pants_img, seed, scene, kit):
+def build_soldier(name, origin, skin, shirt_img, pants_img, seed, scene, kit, look):
     root = bpy.data.objects.new(name, None)
     scene.collection.objects.link(root)
     root.location = origin
+    coat, facings, trousers, felt, trim, plume = (srgb(c) for c in look)
+    white = (1, 1, 1)
+    top, under = (shirt_img, facings), (pants_img, white)
     mats = {
-        "shirt": body_material(name + "_shirt", skin, [shirt_img]),
-        "both": body_material(name + "_both", skin, [pants_img, shirt_img]),
-        "pants": body_material(name + "_pants", skin, [pants_img]),
+        "Torso": body_material(name + "_torso", coat, [under, top]),
+        "Arm": body_material(name + "_arm", coat, [top]),
+        "Hand": body_material(name + "_hand", skin, [top]),
+        "Leg": body_material(name + "_leg", trousers, [under]),
     }
     for part, (centre, size) in REST.items():
         if part == "Head":
             continue
         kind, rects = region_of(part)
-        top, bottom = SPAN[kind]
-        y0, y1 = centre[1] + size[1] / 2, centre[1] - size[1] / 2
-        v0 = max(0.0, min(1.0, (top - y0) / (top - bottom)))
-        v1 = max(0.0, min(1.0, (top - y1) / (top - bottom)))
+        short = part.replace("Left", "").replace("Right", "").replace("UpperArm", "Arm").replace("UpperLeg", "Leg")
+        v0, v1 = (r / 128 for r in ROWS[short])
         uv = {}
         for f in ("F", "B", "L", "R"):
             uv[f] = uv_rect(rects[f], v0, v1)
@@ -207,7 +225,7 @@ def build_soldier(name, origin, skin, shirt_img, pants_img, seed, scene, kit):
         # part is drawn a hair thinner so the renderer doesn't flicker between the two.
         if part.endswith(("LowerArm", "LowerLeg")):
             size = (size[0] * 0.985, size[1], size[2] * 0.985)
-        mat = mats["both"] if kind == "Torso" else mats["shirt" if kind == "Arm" else "pants"]
+        mat = mats["Hand" if "Hand" in part else kind]
         ob = make_box(name + part, to_bl(centre), size, uv, mat)
         scene.collection.objects.link(ob)
         ob.parent = root
@@ -217,7 +235,7 @@ def build_soldier(name, origin, skin, shirt_img, pants_img, seed, scene, kit):
     path = OUT / f"_face{seed}.png"
     face.save(path)
     fimg = bpy.data.images.load(str(path))
-    hm = body_material(name + "_head", skin, [fimg])
+    hm = body_material(name + "_head", skin, [(fimg, white)])
     blank = (0.0, 0.0, 0.001, 0.001)  # a transparent corner of the face image
     uv = {f: blank for f in "BLRUD"}
     uv["F"] = (0, 1, 1, 0)
@@ -226,12 +244,16 @@ def build_soldier(name, origin, skin, shirt_img, pants_img, seed, scene, kit):
     head.modifiers["b"].segments = 4
     scene.collection.objects.link(head)
     head.parent = root
-    # the merged kit pieces: one shako, two tufts, the musket (stand-in for the game's 2 pieces)
     for key, ob_src, at in kit:
         ob = ob_src.copy()
         scene.collection.objects.link(ob)
         ob.parent = root
         ob.location = at
+        for slot in ob.material_slots:  # the hat's dye slots
+            dye = {"kit_felt": felt, "kit_cord": trim, "kit_plume": plume, "kit_brass": None}.get(slot.material.name)
+            if dye:
+                slot.link = "OBJECT"
+                slot.material = flat_material(name + slot.name, dye, 0.85)
     return root
 
 
@@ -240,7 +262,7 @@ def main():
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 48
+    scene.cycles.samples = 32
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1280, 720
     scene.view_settings.view_transform = "Standard"
@@ -248,44 +270,27 @@ def main():
     world = bpy.data.worlds.new("w")
     scene.world = world
     world.use_nodes = True
-    sky = world.node_tree.nodes.new("ShaderNodeTexSky")
-    sky.sky_type = "HOSEK_WILKIE" if hasattr(sky, "sky_type") else sky.sky_type
-    try:
-        sky.sky_type = "HOSEK_WILKIE"
-    except TypeError:
-        pass
-    sky.sun_direction = Vector((0.4, -0.6, 0.6)).normalized()
     bg = world.node_tree.nodes["Background"]
-    world.node_tree.links.new(sky.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = 1.0
-
+    bg.inputs[0].default_value = (0.42, 0.62, 0.9, 1)
+    bg.inputs[1].default_value = 0.75
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 3.2
-    sun.data.angle = math.radians(8)
-    sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(-35))
+    sun.data.energy = 2.6
+    sun.data.angle = math.radians(3)
+    toward = Vector((-0.5, 0.9 if SHOT == "back" else -0.9, 1.0))  # light from the viewer's side
+    sun.rotation_euler = toward.to_track_quat("Z", "Y").to_euler()
     scene.collection.objects.link(sun)
 
     bpy.ops.mesh.primitive_plane_add(size=400)
     ground = bpy.context.active_object
-    gm = flat_material("grass", srgb((70, 112, 52)), 0.95)
-    ground.data.materials.append(gm)
+    ground.data.materials.append(flat_material("grass", srgb((92, 128, 62)), 0.95))
     ground.location.z = -3.0
 
     shirt = bpy.data.images.load(str(SHIRT))
     pants = bpy.data.images.load(str(PANTS))
-    shako, tuft_l, tuft_r, musket, tris = build_kit.build_all()
-    for ob in (shako, tuft_l, tuft_r, musket):
-        bpy.context.scene.collection.objects.unlink(ob) if ob.name in scene.collection.objects else None
-    print("TRIANGLES", tris)
-    (OUT / "kit-triangles.json").write_text(json.dumps(tris, indent=1))
-
-    head_top = to_bl((0, 1.586 + 0.6, 0))
-    kit = [
-        ("shako", shako, head_top),
-        ("tuftL", tuft_l, to_bl((-1.5, 0.95, 0))),
-        ("tuftR", tuft_r, to_bl((1.5, 0.95, 0))),
-        ("musket", musket, to_bl((1.5, -0.9, -0.75))),
-    ]
+    shako, musket = build_kit.build_all()
+    for ob in (shako, musket):
+        scene.collection.objects.unlink(ob)
+    kit = [("shako", shako, to_bl((0, 2.187, 0))), ("musket", musket, to_bl((1.5, -0.9, -0.68)))]
     skins = [srgb(c) for c in ((234, 184, 146), (214, 160, 120), (196, 140, 100), (160, 110, 76), (240, 200, 168))]
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
@@ -298,31 +303,25 @@ def main():
         cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         cam.data.lens = lens
 
-    # 1) one man close up, front three-quarter
-    a = build_soldier("A", (0, 0, 0), skins[0], shirt, pants, 3, scene, kit)
-    look((4.6, -14.5, 1.6), (0, 0, 0.9), 42)
-    scene.render.filepath = str(OUT / "sample-close-front.png")
-    bpy.ops.render.render(write_still=True)
-    look((1.9, -6.4, 2.0), (0, 0, 1.3), 42)
-    scene.render.filepath = str(OUT / "sample-chest.png")
-    bpy.ops.render.render(write_still=True)
-    # 2) from behind (the default camera is behind the officer)
-    look((-4.6, 14.5, 2.0), (0, 0, 0.9), 42)
-    scene.render.filepath = str(OUT / "sample-close-back.png")
-    bpy.ops.render.render(write_still=True)
-
-    # 3) a line of men: two ranks, offset half a file
-    for ob in [a] + list(a.children):
-        bpy.data.objects.remove(ob, do_unlink=True)
-    n = 0
-    for rank in range(2):
-        for f in range(10):
-            x = (f - 4.5) * 3.0 + (1.5 if rank else 0)
-            build_soldier(f"S{n}", (x, rank * 3.2, 0), skins[(f * 3 + rank) % len(skins)], shirt, pants,
-                          n + 10, scene, kit)
-            n += 1
-    look((9, -24, 4.5), (0, 1.5, 0), 40)
-    scene.render.filepath = str(OUT / "sample-line.png")
+    if SHOT == "colours":
+        for n, look_ in enumerate(LOOKS):
+            build_soldier(f"C{n}", ((n - 2.5) * 4.6, 0, 0), skins[n % len(skins)], shirt, pants, n + 40, scene, kit, look_)
+        look((-2.5, -27, 2.6), (0.2, 0, 0.1), 33)
+    elif SHOT == "line":
+        for n in range(20):
+            rank, f = divmod(n, 10)
+            x = (f - 4.5) * 3.6 + (1.8 if rank else 0)
+            build_soldier(f"S{n}", (x, rank * 4.0, 0), skins[(f * 3 + rank) % len(skins)], shirt, pants, n + 10, scene, kit, LOOKS[0])
+        look((-17, -17, 3.2), (-3, 1.5, 0.0), 42)
+    else:
+        build_soldier("A", (0, 0, 0), skins[0], shirt, pants, 3, scene, kit, LOOKS[0])
+        if SHOT == "front":
+            look((-5.5, -14.5, 2.2), (0, 0, 0.05), 46)
+        elif SHOT == "back":
+            look((-5.5, 14.5, 2.2), (0, 0, 0.05), 46)
+        else:
+            look((2.6, -6.2, 1.6), (0, 0, 0.75), 45)
+    scene.render.filepath = str(OUT / f"sample-{SHOT}.png")
     bpy.ops.render.render(write_still=True)
 
 
