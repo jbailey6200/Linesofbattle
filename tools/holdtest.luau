@@ -45,6 +45,7 @@ local BESIDE = 100 -- ... from a friend's nearest man, or centre to centre (two 
 local TARGETS = { 160, 180, 200, 220, 240, 260, 280, 300 } -- points to win to compare in one go
 local PAIRED = 150 -- studs, centre to centre, from a partner
 local ZONES = 250 -- a side's two pairs this far apart (their middles) are in different places
+local NEAR_ZONES = 150 -- ... and this far: at least not in one fight
 
 local function specs(): { any }
 	local out: { any } = {}
@@ -117,6 +118,8 @@ local function play(seed: number): any
 		pairCharges = 0, -- charges begun with a partner within PAIRED standing and firing
 		zoneTime = 0, -- side-seconds with two pairs in the field
 		zoned = 0, -- ... of them ZONES apart
+		zonedNear = 0, -- ... NEAR_ZONES apart
+		zoneNodes = 0, -- ... on different nodes
 	}
 	local lead = 0
 	local planners = { AIPlanner.new(1, seed), AIPlanner.new(2, seed) }
@@ -304,14 +307,17 @@ local function play(seed: number): any
 							end
 						end
 						if k > 0 then
-							table.insert(middles, { sx / k, sz / k })
+							table.insert(middles, { sx / k, sz / k, if b.objective then b.objective.node or 0 else 0 })
 						end
 					end
 				end
 				if #middles >= 2 then
 					m.zoneTime += 1
 					local a, c = middles[1], middles[2]
-					m.zoned += if RegimentSim.distance(a[1], a[2], c[1], c[2]) > ZONES then 1 else 0
+					local d = RegimentSim.distance(a[1], a[2], c[1], c[2])
+					m.zoned += if d > ZONES then 1 else 0
+					m.zonedNear += if d > NEAR_ZONES then 1 else 0
+					m.zoneNodes += if a[3] ~= c[3] then 1 else 0
 				end
 			end
 			local now = math.sign(hold.points[1] - hold.points[2])
@@ -434,6 +440,8 @@ for _, m in matches do
 			"pairCharges",
 			"zoneTime",
 			"zoned",
+			"zonedNear",
+			"zoneNodes",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -540,13 +548,16 @@ print(
 )
 print(
 	string.format(
-		"pairs: a regiment within %d studs of a partner %.0f%% of the time; charges begun beside a partner standing and firing %.1f a match (of %.1f); a side's pairs %d studs apart %.0f%% of the time",
+		"pairs: a regiment within %d studs of a partner %.0f%% of the time; charges begun beside a partner standing and firing %.1f a match (of %.1f); a side's pairs over %d studs apart %.0f%% of the time (over %d: %.0f%%), on different nodes %.0f%%",
 		PAIRED,
 		100 * sum.paired / math.max(sum.pairTime, 1),
 		sum.pairCharges / n,
 		(ch.start or 0) / n,
+		NEAR_ZONES,
+		100 * sum.zonedNear / math.max(sum.zoneTime, 1),
 		ZONES,
-		100 * sum.zoned / math.max(sum.zoneTime, 1)
+		100 * sum.zoned / math.max(sum.zoneTime, 1),
+		100 * sum.zoneNodes / math.max(sum.zoneTime, 1)
 	)
 )
 -- How the points ran: the average of the winner's and the loser's, each three minutes.

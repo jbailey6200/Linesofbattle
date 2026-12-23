@@ -94,6 +94,9 @@ export type Brigade = {
 	follow: boolean, -- its player went off: it goes with him
 	pivotId: number?, -- a player the line was last formed on
 	gapAt: { [number]: Slot }, -- a player's last place in the gap
+	zone: number, -- its area: -1 the left of the field, 1 the right, 0 anywhere
+	breakUntil: number, -- breaking off a fight until then
+	avoid: { [number]: number }, -- node id -> left alone until then
 }
 
 -- The part of AIPlanner.Planner this uses (AIPlanner requires this module).
@@ -111,7 +114,10 @@ type Planner = {
 	pairOf: { [number]: number }?, -- a player's regiment -> his pair (brigade id)
 	startAt: { [number]: Slot }?, -- where a player's regiment was first seen
 	partners: { [number]: number }?, -- horse regiment id -> the foot regiment it rides with (HorsePlan)
+	brokeAt: number?, -- the last time a pair broke off a fight
 }
+
+local lateral: (state: BattleState, side: number, x: number, z: number) -> number
 
 local HORSE_IDS = 100 -- a horse regiment's group is this + the regiment's id
 
@@ -494,6 +500,35 @@ local function jobs(state: BattleState, side: number, enemies: { Regiment }): { 
 	return out
 end
 
+-- How far (x, z) is to the right of the main node, as this side faces the enemy.
+lateral = function(state: BattleState, side: number, x: number, z: number): number
+	local centre: HoldNode? = nil
+	for _, n in (state.hold :: SimTypes.Hold).nodes do
+		if centre == nil or n.worth > centre.worth then
+			centre = n
+		end
+	end
+	local c = centre :: HoldNode
+	local rx, rz = RegimentSim.right(if side == 1 then 0 else math.pi)
+	return (x - c.x) * rx + (z - c.z) * rz
+end
+
+-- Behind on points, and not gaining on them: the banners bring in no more than theirs.
+function HoldPlanner.behind(state: BattleState, side: number): boolean
+	local hold = state.hold :: SimTypes.Hold
+	local a, b = Objectives.worth(hold)
+	local mine, theirs = if side == 1 then a else b, if side == 1 then b else a
+	return hold.points[side] < hold.points[3 - side] and mine <= theirs
+end
+
+-- Neither ahead on points nor bringing in more with its banners.
+function HoldPlanner.notAhead(state: BattleState, side: number): boolean
+	local hold = state.hold :: SimTypes.Hold
+	local a, b = Objectives.worth(hold)
+	local mine, theirs = if side == 1 then a else b, if side == 1 then b else a
+	return hold.points[side] <= hold.points[3 - side] and mine <= theirs
+end
+
 local function jobOf(list: { Job }, nodeId: number?): Job?
 	for _, job in list do
 		if job.node.id == nodeId then
@@ -504,6 +539,7 @@ local function jobOf(list: { Job }, nodeId: number?): Job?
 end
 
 type Field = { -- what every group looks at this plan
+	side: number,
 	jobs: { Job },
 	enemies: { Regiment },
 	enemyFoot: { Regiment }, -- and guns: what a line halts for
@@ -516,7 +552,7 @@ type Field = { -- what every group looks at this plan
 	when a player is there or going there (working with him), less when another group is on it.
 ]]
 local function score(state: BattleState, f: Field, b: Brigade, job: Job, own: number, x: number, z: number): number
-	if job.value <= 0 or own < b.least then
+	if job.value <= 0 or own < b.least or (b.avoid[job.node.id] or 0) > state.time then
 		return 0
 	end
 	local ai = rulesOf(state)
@@ -538,11 +574,33 @@ local function score(state: BattleState, f: Field, b: Brigade, job: Job, own: nu
 	if other and other ~= b.id then
 		s -= ai.sameNode
 	end
+	if b.kind == "foot" then
+		-- A march past enemy foot that isn't at the node would end in a fight on the way, side on.
+		local others: { Regiment } = {}
+		for _, e in f.enemyFoot do
+			if distanceTo(e, n.x, n.z) > ai.threatRange then
+				table.insert(others, e)
+			end
+		end
+		if passes(others, x, z, n.x, n.z, ai.standRange) then
+			s -= ai.pathCost
+		end
+	end
 	if b.kind == "horse" and (job.enemyFoot > 0 or passes(f.enemyFoot, x, z, n.x, n.z, ai.standRange)) then
 		s -= ai.horseAvoids
 	end
 	if b.kind == "horse" and job.enemy >= own then
 		s -= ai.horseMeets
+	end
+	-- Its area (Jeremy: "it almost splits the map into zones"): loose, a node on the other pair's
+	-- side of the field costs a little, one on its own side is worth a little more.
+	if b.kind == "foot" and b.zone ~= 0 then
+		local lat = lateral(state, f.side, n.x, n.z) * b.zone
+		if lat < -ai.zoneWidth then
+			s -= ai.zone
+		elseif lat > ai.zoneWidth then
+			s += ai.zone / 2
+		end
 	end
 	return s + (b.taste[n.id] or 0)
 end
@@ -583,8 +641,11 @@ local function review(state: BattleState, p: Planner, f: Field, b: Brigade, own:
 		end
 	end
 	local change = done or lost
-	if not change and current and best and state.time - b.since >= ai.commitSeconds then
-		change = bestScore > score(state, f, b, current, own, x, z) + ai.sticky
+	-- Behind on points and on what the banners bring in: the general acts sooner, and for less.
+	local behind = HoldPlanner.behind(state, p.side)
+	local commit = if behind then ai.commitSeconds * ai.behindCommit else ai.commitSeconds
+	if not change and current and best and state.time - b.since >= commit then
+		change = bestScore > score(state, f, b, current, own, x, z) + (if behind then ai.behindSticky else ai.sticky)
 	end
 	if change and best then
 		local n = best.node
@@ -705,10 +766,21 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 	local member: { [number]: Slot } = {}
 
 	-- 1. In range: the whole line halts and fires.
+	local foes: { Regiment } = f.enemyFoot
+	if state.time < b.breakUntil then
+		-- Breaking off: it turns only on one that comes right up to it.
+		foes = {}
+		for _, e in f.enemyFoot do
+			local _, d = nearest(together, e.x, e.z)
+			if d <= ai.closest * 0.8 then
+				table.insert(foes, e)
+			end
+		end
+	end
 	local contact: Regiment?, contactD, lead = nil, math.huge, nil :: Regiment?
 	for _, r in together do
 		local range = if b.phase == "fight" then ai.leaveRange else ai.standRange
-		local e, d = inRange(state, r, f.enemyFoot, range)
+		local e, d = inRange(state, r, foes, range)
 		if e and d < contactD then
 			contact, contactD, lead = e, d, r
 		end
@@ -724,9 +796,28 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		fighting = true
 		local turned = b.line and math.abs(RegimentSim.angleDiff(facing, b.line.facing)) > math.rad(ai.faceDeg)
 		local moved = RegimentSim.distance(gx, gz, b.enemyX, b.enemyZ) > ai.enemyMoved
-		if fresh or (state.time - b.laidAt >= ai.dressSeconds and (turned or moved or present ~= b.laidFor)) then
+		-- Halted in sight but out of musket range (both lines stood off): it steps in, or nobody fires.
+		local short = pivotGuest == nil and contactD > ai.wingRange
+		if
+			fresh
+			or (state.time - b.laidAt >= ai.dressSeconds and (turned or moved or short or present ~= b.laidFor))
+		then
+			local pivot: Regiment = pivotGuest or lead
+			local list = line
+			if short then
+				local ex, ez = RegimentSim.center(contact)
+				local share = (contactD - ai.attackRange) / contactD
+				local closer = table.clone(lead)
+				closer.x, closer.z =
+					passable(state, lead.x + (ex - lead.x) * share, lead.z + (ez - lead.z) * share, lead.x, lead.z)
+				list = {}
+				for _, r in line do
+					table.insert(list, if r == lead then closer else r)
+				end
+				pivot = closer
+			end
 			-- (keeping its front if that is near enough: a small turn moves the wings a long way)
-			dress(state, b, line, pivotGuest or lead, if turned or b.line == nil then facing else b.line.facing, group)
+			dress(state, b, list, pivot, if turned or b.line == nil then facing else b.line.facing, group)
 			b.laidAt, b.laidFor, b.enemyX, b.enemyZ = state.time, present, gx, gz
 			b.pivotId = if pivotGuest then pivotGuest.id else nil
 			if fresh then
@@ -743,6 +834,45 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		else
 			setPhase(b, state, "march")
 			b.laidAt = -math.huge
+		end
+	end
+
+	-- Not ahead (behind, or level) with a fire fight going nowhere: the general acts. One pair at a time breaks
+	-- off and goes for a node it can take; the fight and its node are left alone a while. (A pair
+	-- with a player in it goes where he goes.)
+	if
+		fighting
+		and b.phase == "fight"
+		and #guests == 0
+		and HoldPlanner.notAhead(state, p.side)
+		and state.time - b.phaseAt >= ai.fightLimit
+		and state.time - (p.brokeAt or -math.huge) >= ai.fightLimit
+	then
+		local was = b.objective
+		local near, nearD = nil :: HoldNode?, math.huge
+		for _, n in (state.hold :: SimTypes.Hold).nodes do
+			local d = RegimentSim.distance(px, pz, n.x, n.z)
+			if d < nearD then
+				near, nearD = n, d
+			end
+		end
+		local avoid = table.clone(b.avoid)
+		if was and was.node then
+			b.avoid[was.node] = state.time + ai.avoidSeconds
+		end
+		if near then
+			b.avoid[(near :: HoldNode).id] = state.time + ai.avoidSeconds
+		end
+		b.objective = nil
+		review(state, p, f, b, strength, px, pz)
+		if b.objective then
+			b.breakUntil = state.time + ai.breakSeconds
+			p.brokeAt = state.time
+			fighting = false
+			setPhase(b, state, "march")
+			b.laidAt = -math.huge
+		else
+			b.objective, b.avoid = was, avoid
 		end
 	end
 
@@ -1093,8 +1223,40 @@ local function horse(
 	if state.time < b.restUntil then
 		return
 	end
-	if paired and b.objective and b.objective.kind ~= "cover" then
-		b.objective = nil
+	if paired then
+		-- Paired, it stays near its foot: it raises a banner nobody is near only close by its line.
+		local line = if escort then escort.line else nil
+		local best: HoldNode?, bestD = nil, math.huge
+		for _, job in f.jobs do
+			local n = job.node
+			local other = f.taken[n.id]
+			if
+				line
+				and job.value > 0
+				and job.enemy == 0
+				and (Objectives.holder(n) ~= p.side or n.up < 1)
+				and (other == nil or other == b.id)
+			then
+				local d = RegimentSim.distance(n.x, n.z, line.x, line.z)
+				if d <= ai.horseReach and d < bestD then
+					best, bestD = n, d
+				end
+			end
+		end
+		if best then
+			local n = best :: HoldNode
+			give(b, state, { kind = "take", node = n.id, x = n.x, z = n.z })
+			if b.laidAt == -math.huge or b.line == nil then
+				b.laidAt = state.time
+				b.line = { x = n.x, z = n.z, facing = RegimentSim.headingTo(cx, cz, n.x, n.z) }
+				b.slots = { [r.id] = b.line :: Slot }
+			end
+			p.slots[r.id] = b.line :: Slot
+			setPhase(b, state, if distanceTo(r, n.x, n.z) <= ai.circle then "hold" else "march")
+			return
+		elseif b.objective and b.objective.kind ~= "cover" then
+			b.objective = nil
+		end
 	end
 	local objective = b.objective
 	local job = if objective then jobOf(f.jobs, objective.node) else nil
@@ -1225,6 +1387,9 @@ local function newBrigade(p: Planner, state: BattleState, id: number, kind: "foo
 		follow = false,
 		pivotId = nil,
 		gapAt = {},
+		zone = 0,
+		breakUntil = -math.huge,
+		avoid = {},
 	}
 end
 
@@ -1280,29 +1445,53 @@ local function enlist(p: Planner, state: BattleState, all: { Regiment }, players
 			end
 		end
 		local size = ai.brigadeFoot
-		for i = 1, #order, size do
-			table.insert(groups, table.move(order, i, math.min(i + size - 1, #order), 1, {}))
-		end
-		local last = groups[#groups]
 		local spare: Brigade? = nil
 		for _, b in list do
 			if b.kind == "horse" and b.partnerOf == nil then
 				spare = spare or b
 			end
 		end
-		if #last == 1 and #groups ~= mine then
-			if spare then
-				spare.partnerOf = #groups
-			elseif #groups > 1 then
-				table.insert(groups[#groups - 1], last[1])
-				table.remove(groups)
+		-- An odd one out rides with the horse: the foot nearest it, so they needn't cross the field.
+		local single: Regiment? = nil
+		local mount: Regiment? = nil
+		for _, r in all do
+			if spare and r.id == spare.id - HORSE_IDS then
+				mount = r
 			end
 		end
+		if #order % size == 1 and mount then
+			single = nearest(order, mount.x, mount.z)
+			table.remove(order, table.find(order, single) :: number)
+		end
+		for i = 1, #order, size do
+			table.insert(groups, table.move(order, i, math.min(i + size - 1, #order), 1, {}))
+		end
+		if single and spare then
+			table.insert(groups, { single })
+			spare.partnerOf = #groups
+		end
+		local last = groups[#groups]
+		if #last == 1 and #groups ~= mine and not single and #groups > 1 then
+			table.insert(groups[#groups - 1], last[1])
+			table.remove(groups)
+		end
+		-- Each pair's area: the side of the field it starts on, as the side faces.
+		local lats: { number } = {}
 		for id, g in groups do
 			for _, r in g do
 				homes[r.id] = id
 			end
 			table.insert(list, id, newBrigade(p, state, id, "foot"))
+			local mx, mz = middle(g)
+			lats[id] = lateral(state, p.side, mx, mz)
+		end
+		if #groups >= 2 then
+			local lo, hi = 1, 1
+			for id in groups do
+				lo = if lats[id] < lats[lo] then id else lo
+				hi = if lats[id] > lats[hi] then id else hi
+			end
+			list[lo].zone, list[hi].zone = -1, 1
 		end
 	end
 	for _, r in walkers do
@@ -1472,6 +1661,7 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 		end
 	end
 	local field: Field = {
+		side = p.side,
 		jobs = jobs(state, p.side, enemies),
 		enemies = enemies,
 		enemyFoot = enemyFoot,

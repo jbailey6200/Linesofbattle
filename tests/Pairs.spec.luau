@@ -102,6 +102,22 @@ return function(t: TestKit.Kit)
 			t.expect(HoldPlanner.catchUp(AI.catchFar - 10, 0, AI)).toBe(false)
 		end)
 
+		t.it("knows when its side is behind, and when it is not ahead", function()
+			local s = battle({ foot(1, 1, 0, -420), foot(2, 2, 0, 1500) })
+			s.hold.points = { 10, 20 }
+			t.expect(HoldPlanner.behind(s, 1)).toBe(true)
+			t.expect(HoldPlanner.behind(s, 2)).toBe(false)
+			t.expect(HoldPlanner.notAhead(s, 2)).toBe(false)
+			s.hold.points = { 20, 20 }
+			t.expect(HoldPlanner.behind(s, 1)).toBe(false)
+			t.expect(HoldPlanner.notAhead(s, 1)).toBe(true) -- level: a fight going nowhere is broken off
+			-- Behind on points but bringing in more: catching up, not behind.
+			s.hold.points = { 10, 20 }
+			local n = Objectives.node(s.hold, 2) :: any
+			n.banner, n.up, n.held = 1, 1, true
+			t.expect(HoldPlanner.behind(s, 1)).toBe(false)
+		end)
+
 		t.it("pairs an all-computer side: two foot together, the third with the horse", function()
 			local s, p = battle({
 				foot(1, 1, -120, -420),
