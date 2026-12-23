@@ -123,6 +123,8 @@ export type Brigade = {
 	openSide: number, -- with a player: 1 his right, -1 his left (0: not chosen yet)
 	joined: number?, -- with a player: the regiment he charges that it charged with him
 	closedUntil: number, -- closed up (each in its place) until then, even with a gap
+	stepAt: number, -- when it went on to its line of the list (steadiness)
+	bandPending: { band: Band, since: number }?, -- the band it is about to take, and since when
 }
 
 type Retreat = { done: number, stepping: boolean, stepAt: number, arrivedAt: number }
@@ -145,6 +147,7 @@ type Planner = {
 	roles: { [number]: Role }?, -- regiment id -> what it does now in its pair (HorsePlan)
 	bands: { [number]: Band }?, -- regiment id -> its pair's Odds band (AIPolicy, HorsePlan)
 	pairTarget: { [number]: number }?, -- regiment id -> its pair's shared target (AIPolicy, HorsePlan)
+	answers: { [number]: number }?, -- the last plan's help answers, helper pair -> caller (steadiness)
 }
 
 local pairList: (...any) -> ()
@@ -832,12 +835,52 @@ export type View = {
 	enemyD: number,
 	losing: boolean,
 	freeNode: boolean,
+	-- Steadiness (Balance.ai.steady, optional): the line it was on and for how many seconds.
+	was: number?,
+	age: number?,
 }
 
-function HoldPlanner.choose(v: View, t: any): number
-	if v.gap > t.closeUp then
+-- Which lines a pair may stay on a while longer, when nothing has called it elsewhere: those that
+-- need nothing the pair may have lost since (a friend to retreat to, a caller, a free node).
+local function stays(v: View, step: number): boolean
+	if step == 3 or step == 7 then
+		return true
+	elseif step == 5 then
+		return v.enemyD < math.huge
+	elseif step == 4 then
+		return v.helping
+	elseif step == 6 then
+		return v.losing and v.freeNode
+	end
+	return false
+end
+
+--[[
+	Steadiness: a pair stays on its line at least `s.stepSeconds`, unless danger calls (its band went
+	Behind or Swamped: lines 2 and 3, the band itself is steadied), or an enemy came near a pair on
+	the march (line 5 from 6 or 7). Closing up goes on until the gap is well closed, and a fight until
+	the enemy foot is well off, so neither flickers at its edge.
+]]
+function HoldPlanner.choose(v: View, t: any, s: any?): number
+	local was, age = v.was, v.age or math.huge
+	local raw = HoldPlanner.chooseNow(v, t, s)
+	if s == nil or was == nil or raw == was or age >= s.stepSeconds then
+		return raw
+	end
+	local urgent = raw == 2 or raw == 3 or (raw == 5 and (was == 6 or was == 7))
+	if urgent or not stays(v, was) then
+		return raw
+	end
+	return was
+end
+
+function HoldPlanner.chooseNow(v: View, t: any, s: any?): number
+	local was = if s then v.was else nil
+	local closeAt = if was == 1 then t.closeUp * (s :: any).closeUpEnd else t.closeUp
+	if v.gap > closeAt then
 		return 1
 	end
+	local meet = if was == 5 or was == 4 then t.meetRadius + (s :: any).meetLeave else t.meetRadius
 	local low = v.band == "Swamped" or v.band == "Behind"
 	if v.band == "Swamped" or (v.retreating and low) then
 		-- (stops once Even, at its friends, or 100 studs back; with no friends near it stands as Behind)
@@ -852,13 +895,148 @@ function HoldPlanner.choose(v: View, t: any): number
 	if v.helping then
 		return 4
 	end
-	if v.enemyD <= t.meetRadius then
+	if v.enemyD <= meet then
 		return 5
 	end
 	if v.losing and v.freeNode then
 		return 6
 	end
 	return 7
+end
+
+--[[
+	Steadiness: a pair's band with hysteresis. It leaves band `prev` only once its Odds are past the
+	edge by `s.bandMargin` (a share of the edge) for `s.bandSeconds`, or at once when they are past
+	it by `s.bandAtOnce` (a real turn of the fight: a regiment came up, or one broke). `pending` is
+	the band it is about to take and since when ({ band, since }); returns the band and the new
+	pending. `o` holds the limits (Balance.ai.odds' ahead, even, behind).
+]]
+local RANK = { Swamped = 1, Behind = 2, Even = 3, Ahead = 4 }
+local LOWER = { "behind", "even", "ahead" } -- the lower edge of ranks 2, 3, 4 in `o`
+function HoldPlanner.steadyBand(
+	prev: Band?,
+	pending: { band: Band, since: number }?,
+	ratio: number,
+	now: number,
+	o: any,
+	s: any?
+): (Band, { band: Band, since: number }?)
+	local raw = Odds.band(ratio)
+	if o then
+		raw = if ratio >= o.ahead
+			then "Ahead"
+			elseif ratio >= o.even then "Even"
+			elseif ratio >= o.behind then "Behind"
+			else "Swamped"
+	end
+	if s == nil or prev == nil or raw == prev then
+		return raw, nil
+	end
+	local from, to = RANK[prev :: Band], RANK[raw]
+	-- the edge crossed next to the band it is in
+	local edge = if to > from then o[LOWER[from]] else o[LOWER[from - 1]]
+	local past = if to > from then ratio / edge - 1 else 1 - ratio / edge
+	if past >= s.bandAtOnce then
+		return raw, nil
+	end
+	if past < s.bandMargin then
+		return prev :: Band, nil
+	end
+	if pending and pending.band == raw then
+		if now - pending.since >= s.bandSeconds then
+			return raw, nil
+		end
+		return prev :: Band, pending
+	end
+	return prev :: Band, { band = raw, since = now }
+end
+
+--[[
+	Steadiness: should a regiment be sent to `slot` now? Once it has set off it keeps on to its place
+	for `s.commitSeconds` unless something real happens (`urgent`), and a place within `s.deadZone`
+	studs and `s.faceDeadDeg` of the one it was sent to is the same place. A regiment standing still
+	is sent to a new place, or back to its own once it is a dead zone off it and the commitment is out.
+	`m` is its AIPlanner memory (issuedSlot, issuedAt); with no `s` it is always sent.
+]]
+function HoldPlanner.keepsOn(m: any, r: any, slot: Slot, now: number, s: any?, urgent: boolean?): boolean
+	if s == nil or urgent or m == nil or m.issuedSlot == nil then
+		return true
+	end
+	local i = m.issuedSlot :: Slot
+	local far = RegimentSim.distance(i.x, i.z, slot.x, slot.z) > s.deadZone
+		or math.abs(RegimentSim.angleDiff(i.facing, slot.facing)) > math.rad(s.faceDeadDeg)
+	local since = now - (m.issuedAt or -math.huge)
+	if r.move ~= nil then
+		return far and since >= s.commitSeconds
+	end
+	if far then
+		return true
+	end
+	return since >= s.commitSeconds and RegimentSim.distance(r.x, r.z, slot.x, slot.z) > s.deadZone
+end
+
+-- The steadiness numbers (Balance.ai.steady), nil when off.
+function HoldPlanner.steadyOf(state: BattleState): any?
+	local s = (state.balance.ai :: any).steady
+	return if s and s.on then s else nil
+end
+
+-- What a regiment's move was sent for: its pair's line of the list and who the line was laid for.
+local function sentFor(p: Planner, r: Regiment): string
+	local home = (p.homes or {})[r.id]
+	for _, b in p.brigades or {} do
+		if b.id == home then
+			return `{b.step}|{b.laidFor}|{b.player or 0}`
+		end
+	end
+	return ""
+end
+
+-- Studs from a regiment to the nearest enemy foot.
+local function enemyFootD(state: BattleState, r: Regiment): number
+	local best = math.huge
+	for _, e in state.regiments do
+		if e.side ~= r.side and e.strength > 0 and isFoot(e) then
+			best = math.min(best, distanceTo(e, r.x, r.z))
+		end
+	end
+	return best
+end
+
+-- Note a move order sent (for keepsOn and urgent).
+function HoldPlanner.issued(p: Planner, state: BattleState, r: Regiment, m: any, slot: Slot)
+	m.issuedSlot, m.issuedAt = slot, state.time
+	m.issuedFor = sentFor(p, r)
+	m.issuedNear = enemyFootD(state, r)
+end
+
+--[[
+	Something real happened since the regiment was last sent (it may change its march at once): it is
+	charged; enemy foot came into musket range; its pair is on another line of the list, or its line
+	was laid for other regiments (a partner fell or came back, a player joined); or a player leads
+	its pair (his partner keeps to him; only the dead zone holds it).
+]]
+function HoldPlanner.urgent(p: Planner, state: BattleState, r: Regiment): boolean
+	local m = p.memory[r.id]
+	if m == nil or m.issuedSlot == nil then
+		return true
+	end
+	for _, o in state.regiments do
+		if o.side ~= r.side and o.charge and o.charge.targetId == r.id then
+			return true
+		end
+	end
+	local home = (p.homes or {})[r.id]
+	for _, b in p.brigades or {} do
+		if b.id == home and b.player then
+			return true
+		end
+	end
+	if m.issuedFor ~= sentFor(p, r) then
+		return true
+	end
+	local range = state.balance.weapons[r.weapon].effectiveRange
+	return (m.issuedNear or 0) > range and enemyFootD(state, r) <= range
 end
 
 export type Call = {
@@ -870,10 +1048,32 @@ export type Call = {
 }
 
 -- Who answers whom: each call (in id order) gets the nearest free pair within `radius`, one call a
--- pair. Returns helper id -> caller id.
-function HoldPlanner.answer(list: { Call }, radius: number): { [number]: number }
+-- pair. Returns helper id -> caller id. With `prev` (last time's answers) and `keep`, a pair already
+-- going to help keeps on while its caller still calls and it is still free, within radius × keep.
+function HoldPlanner.answer(
+	list: { Call },
+	radius: number,
+	prev: { [number]: number }?,
+	keep: number?
+): { [number]: number }
 	local out: { [number]: number } = {}
+	local byId: { [number]: Call } = {}
 	for _, c in list do
+		byId[c.id] = c
+	end
+	local served: { [number]: boolean } = {}
+	if prev and keep then
+		for helper, caller in prev do
+			local h, c = byId[helper], byId[caller]
+			if h and c and h.free and c.calling and RegimentSim.distance(c.x, c.z, h.x, h.z) <= radius * keep then
+				out[helper], served[caller] = caller, true
+			end
+		end
+	end
+	for _, c in list do
+		if served[c.id] then
+			continue
+		end
 		if c.calling then
 			local best: Call?, bestD = nil, radius
 			for _, h in list do
@@ -912,10 +1112,15 @@ end
 -- A move order of the general's own (not through AIPlanner.position): it walks there, facing `facing`.
 local function send(p: Planner, state: BattleState, b: Brigade, r: Regiment, slot: Slot)
 	local m = p.memory[r.id]
-	if m then
-		m.issuedSlot, m.issuedAt = slot, state.time
-	end
 	p.slots[r.id], b.slots[r.id] = slot, slot
+	if
+		not HoldPlanner.keepsOn(m, r, slot, state.time, HoldPlanner.steadyOf(state), HoldPlanner.urgent(p, state, r))
+	then
+		return -- (still on its way to a place that will do)
+	end
+	if m then
+		HoldPlanner.issued(p, state, r, m, slot)
+	end
 	table.insert(
 		state.orders,
 		{ regimentId = r.id, kind = "Move", order = { kind = "Move", x = slot.x, z = slot.z, facing = slot.facing } }
@@ -1983,6 +2188,8 @@ local function newBrigade(p: Planner, state: BattleState, id: number, kind: "foo
 		openSide = 0,
 		joined = nil,
 		closedUntil = -math.huge,
+		stepAt = -math.huge,
+		bandPending = nil,
 	}
 end
 
@@ -2206,6 +2413,7 @@ pairList = function(
 )
 	local t = treeOf(state)
 	local ai = rulesOf(state)
+	local steady = HoldPlanner.steadyOf(state)
 	local hold = state.hold :: SimTypes.Hold
 	local bands: { [number]: Band } = {}
 	p.bands, p.pairTarget = bands, {}
@@ -2230,6 +2438,16 @@ pairList = function(
 				end
 			end
 			local ratio, band = Odds.compute(state, members, p.side)
+			if steady then
+				band, b.bandPending = HoldPlanner.steadyBand(
+					b.band,
+					b.bandPending,
+					ratio,
+					state.time,
+					(state.balance.ai :: any).odds,
+					steady
+				)
+			end
 			b.odds, b.band = ratio, band
 			local mx, mz = middle(body)
 			b.mid = { x = mx, z = mz }
@@ -2255,7 +2473,8 @@ pairList = function(
 			end
 		end
 	end
-	local answers = HoldPlanner.answer(calls, t.helpRadius)
+	local answers = HoldPlanner.answer(calls, t.helpRadius, p.answers, if steady then steady.helpKeep else nil)
+	p.answers = answers
 	-- Line 6: losing on points, the pair nearest a free node (not ours, no enemy near) takes it.
 	local losing = HoldPlanner.behind(state, p.side)
 	local freeFor: { [number]: HoldNode } = {}
@@ -2308,8 +2527,14 @@ pairList = function(
 				enemyD = b.enemyD,
 				losing = losing,
 				freeNode = freeFor[b.id] ~= nil,
+				was = b.step,
+				age = state.time - b.stepAt,
 			}
-			b.step = HoldPlanner.choose(v, t)
+			local step = HoldPlanner.choose(v, t, steady)
+			if step ~= b.step then
+				b.stepAt = state.time
+			end
+			b.step = step
 			b.friendId = if friend then friend.id else nil
 			b.helping = answers[b.id]
 			b.freeNode = freeFor[b.id]
