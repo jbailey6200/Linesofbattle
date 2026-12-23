@@ -8,7 +8,8 @@
 	  inside of the turn stays put), then steps off. Smaller turns are made while marching. A Column
 	  turns freely (90°/s).
 	- Auto-column: a Line turns to Column on its own when the next 25 studs hold a gap narrower than
-	  its front (a bridge, a lane between woods), and back to Line once the whole column is through.
+	  its front (a bridge, a lane between woods), and back to Line once the whole column is through
+	  and the way has stayed clear for paths.autoColumnHold seconds (no flicking in and out).
 	  Instant for now; the 6 s change of 7B.19 comes with formation timings.
 	Collisions are Collisions.luau.
 	Weight (Jeremy Dec 23: "Super fast, turn on a dime. Like the terminator"): a regiment has a pace
@@ -267,7 +268,8 @@ local function autoColumn(
 	remaining: number,
 	grid: Grid.Grid?,
 	balance: Balance,
-	arrived: boolean?
+	arrived: boolean?,
+	dt: number?
 ): Event?
 	if grid == nil or r.role == "Artillery" then
 		return nil
@@ -288,8 +290,16 @@ local function autoColumn(
 		local depth = if arrived
 			then lineRanks * Formations.RANK_SPACING * r.spacing
 			else (r.startingStrength / r.files) * Formations.RANK_SPACING * r.spacing
-		if not narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
-			return setFormation(r, "Line", false)
+		if narrowAround(grid, r, heading, need, depth + 5, ahead, balance) then
+			r.autoClear = 0
+		else
+			-- Hysteresis (Dec 23: a regiment flicking into column and back reads as erratic): on the
+			-- march it stays in column until the way has been clear for autoColumnHold seconds.
+			r.autoClear = (r.autoClear or 0) + (dt or 0)
+			if arrived or (r.autoClear :: number) >= balance.paths.autoColumnHold then
+				r.autoClear = 0
+				return setFormation(r, "Line", false)
+			end
 		end
 	end
 	return nil
@@ -335,7 +345,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
 		if not move.slide then
 			local remaining = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
-			local event = autoColumn(regiment, heading, remaining, grid, balance)
+			local event = autoColumn(regiment, heading, remaining, grid, balance, nil, dt)
 			if event then
 				return event
 			end
@@ -365,7 +375,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	if dist > balance.movement.arriveDistance or not finalLeg then
 		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
 		local remaining = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
-		local event = autoColumn(regiment, heading, remaining, grid, balance)
+		local event = autoColumn(regiment, heading, remaining, grid, balance, nil, dt)
 		local offDeg = math.abs(RegimentSim.angleDiff(heading, regiment.facing)) * 180 / math.pi
 		if regiment.formation ~= "Column" and offDeg > balance.movement.wheelThresholdDeg then
 			-- A point nearer than the frontage can't be reached by wheeling (the front center would

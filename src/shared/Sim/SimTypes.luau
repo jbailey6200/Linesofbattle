@@ -109,6 +109,7 @@ export type Regiment = {
 	autoColumn: boolean, -- in Column only for a narrow gap; returns to Line after (7.3)
 	marching: boolean,
 	pace: number?, -- studs/s it is moving at now: picks up and slows down over about a second (weight)
+	autoClear: number?, -- auto-column: seconds the way has been clear (back to line after autoColumnHold)
 	layoutCache: any?, -- RegimentSim.layout's last answer and what it was for
 	settleUntil: number?, -- turned about on the spot: no volley until the men have faced round
 	running: boolean, -- ordered to run (Stamina): full speed, and it tires
@@ -260,6 +261,7 @@ export type Balance = {
 		clearance: number,
 		lookAhead: number,
 		widthMargin: number,
+		autoColumnHold: number,
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
 	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number } },

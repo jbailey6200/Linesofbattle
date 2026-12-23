@@ -83,6 +83,7 @@ local Balance = {
 		clearance = 3, -- smoothed legs keep this far from dearer or impassable cells
 		lookAhead = 25, -- studs ahead checked for a gap narrower than the front (auto-column)
 		widthMargin = 2.5,
+		autoColumnHold = 4, -- seconds clear of the gap before an auto-column re-forms line on the march (Dec 23)
 	},
 
 	collision = {

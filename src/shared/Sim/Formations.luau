@@ -95,7 +95,7 @@ end
 ]]
 type Homes = { list: { { rank: number, file: number } }, colourFile: number, byRank: { [number]: { number } } }
 local homeCache: { [number]: Homes } = {}
-function Formations.homes(formation: string, files: number, strength: number, ranks: number?): Homes
+function Formations.homes(_formation: string, files: number, strength: number, ranks: number?): Homes
 	-- (formation doesn't change the homes: Line and Column deal the cells out alike)
 	local key = (files * 4096 + strength) * 256 + (ranks or 0)
 	local cached = homeCache[key]
