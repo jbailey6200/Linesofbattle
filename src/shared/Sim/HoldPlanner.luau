@@ -16,6 +16,9 @@
 	- A player's regiment near a brigade is in its line: when he halts the others form on him.
 	- Horse takes nodes with no enemy foot at them. With none it stands off the brigade's flank, and
 	  rides for the enemy's once the brigade's fire has thinned a regiment there.
+	Since Dec 23 the foot pairs go by the pair list of docs/ai-decision-tree.md (HoldPlanner.choose,
+	Balance.ai.tree): close up, fighting retreat, hold ground, help, fight, take a free node, walk
+	toward the enemy. A player's pair follows him ("With you as the partner": withPlayer).
 	A place in the line is worked out once and then stands until something real changes (the enemy
 	moved, a regiment fell or came up), never every plan: that was the wandering.
 	Deterministic: brigades, regiments and nodes in order; the only draws are from the planner's Rng.
