@@ -30,18 +30,64 @@ local TakeAndHold = {
 	respawnSeconds = 20,
 	respawnClear = 200, -- studs round a held node with no enemy, for a regiment to come back there
 
-	-- How the computer sides play it (Sim/HoldPlanner).
+	-- How the computer sides play it (Sim/HoldPlanner). Studs and seconds.
 	ai = {
-		planSeconds = 2,
+		planSeconds = 1, -- how often it looks (it seldom changes anything)
+		brigadeFoot = 3, -- most foot regiments in one brigade
+		together = 200, -- regiments this near each other are one body
 		threatRange = 200, -- an enemy this near a node threatens it
-		standRange = 120, -- foot with an enemy in sight this near stands and fires
-		leastGain = 0.05, -- a regiment that adds less than this to a node's worth isn't sent there
-		sticky = 0.4, -- how much a regiment prefers the node it is already on its way to
-		travelSeconds = 60, -- a march this long costs as much as one point of worth
-		horseAvoids = 1.5, -- worth taken off a node with enemy foot at it, for horse
+
+		-- Choosing an objective.
+		commitSeconds = 40, -- a group keeps its objective at least this long, unless done or lost
+		sticky = 0.8, -- ... and then only leaves it for one worth this much more
+		lostShare = 0.35, -- lost: under this share of the enemy's men at it
+		quietSeconds = 6, -- no enemy near (or in range) for this long: that is over
+		leastGain = 0.05, -- a node worth less than this isn't worth a march
+		horseLeast = 0.2,
+		travelSeconds = 90, -- a march this long costs as much as one point of worth
+		sameNode = 1.5, -- worth taken off a node another group is on
+		horseAvoids = 3, -- ... with enemy foot at it, for horse
+		horseMeets = 0.3, -- ... with as many of the enemy's horse at it, for horse
+		taste = 0.25, -- each group likes some nodes a little more than others, up to this much worth
+		horseTaste = 0.5,
+		withPlayer = 0.6, -- worth added to a node a player's regiment is at or going to
+		withRange = 120, -- ... this near it
+
+		-- The line.
+		circle = 45, -- one regiment's middle this near the pole
+		meetRange = 260, -- enemy foot this near is met in line
+		formUp = 190, -- the line forms this far from the enemy, out of musket range
+		formSeconds = 25, -- ... and goes in after this at the latest
+		waitShare = 0.7, -- weaker than this against them, it waits for the rest to come up ...
+		waitSeconds = 60, -- ... this long at most
+		readyWithin = 25, -- a regiment this near its place is in it
+		attackRange = 115, -- it goes in to this from the enemy's middle
+		closest = 95, -- ... or to this, when it is longer than theirs
+		wingRange = 138, -- a regiment farther than this from every enemy steps on
+		standRange = 135, -- foot in sight this near: the whole line halts and fires
+		leaveRange = 170, -- ... until none is this near
+		dressSeconds = 10, -- the line is worked out afresh at most this often
+		enemyMoved = 45, -- ... when the enemy has moved this far
+		faceDeg = 35, -- ... or is this far round from its front
+		faceRange = 450, -- at a node it faces the enemy foot within this
+		closeUp = 35, -- in a fight they close a gap this much wider than it should be
+		waitAhead = 40, -- a regiment this far ahead of the last one stands and waits
+		behind = 25, -- one this far behind the first may run
+
+		-- Players' regiments.
+		guestJoins = 150, -- this near a brigade's regiment, he has a place in its line
+		guestLeaves = 200, -- ... until he is this far away
+		guestSeconds = 3, -- they dress their line on him this soon after he halts, comes or goes
+		guestCircle = 60, -- he stands this near the pole: the line forms on him there
+
 		touchSeconds = 4, -- lines that only brush each other draw apart after this
 		drawApart = 50, -- ... this far
-		flankOut = 90, -- horse with nothing to take waits this far off an enemy's flank
+		horseStrikes = 0.6, -- horse goes for foot with this share of its men left or fewer
+		restSeconds = 12, -- horse drawn apart from the enemy waits this long before it rides on
+		coverSeconds = 25, -- horse that joined the foot stays with it at least this long
+		flankOut = 90, -- horse waits this far off an enemy's flank
+		coverOut = 90, -- ... or off the end of its own line's last regiment
+		coverBack = 120, -- ... this far behind: nearer, it keeps the enemy's foot in square and quiet
 	},
 }
 

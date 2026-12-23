@@ -38,7 +38,9 @@ type Memory = {
 	pending: { action: AIPolicy.Action, targetId: number?, at: number }?,
 	cavalryClearSince: number,
 	issuedSlot: AIPolicy.Slot?,
+	issuedAt: number?,
 	issuedTargetId: number?,
+	stoodAt: number?, -- Take and Hold: last saw an enemy in range on its way to its brigade
 	meleeSince: number?, -- in hand to hand since (Dec 22)
 	meleeHold: number?, -- its own 6-10 s before giving up a losing fight
 }
@@ -51,6 +53,14 @@ export type Planner = {
 	memory: { [number]: Memory },
 	log: { string }?, -- set to a table to record decisions (specs, battlesim)
 	skip: ((regimentId: number) -> boolean)?, -- regiments a player commands (left alone)
+	-- Take and Hold (HoldPlanner): the general's groups, their objectives and lines, for whoever
+	-- wants to show the plan; which node each regiment is for (0: none); who should run.
+	brigades: { HoldPlanner.Brigade }?,
+	homes: { [number]: number }?,
+	nodes: { [number]: number }?,
+	run: { [number]: boolean }?,
+	-- Standard: where the line of battle was last put, and for whom.
+	battleLine: { x: number, z: number, facing: number, who: string }?,
 }
 
 function AIPlanner.new(side: number, seed: number): Planner
@@ -144,12 +154,26 @@ function AIPlanner.plan(p: Planner, state: BattleState)
 		total += lineWidth(r) + (if i > 1 then ai.lineGap else 0)
 	end
 	local px, pz = ex - fx * standoff, ez - fz * standoff
-	local lat = -total / 2
+	-- A line that would only shift a little stays where it is (Jeremy Dec 22: no moving about for
+	-- nothing), unless somebody fell or came up.
+	local who = ""
 	for _, r in foot do
-		local w = lineWidth(r)
-		local l = lat + w / 2
-		p.slots[r.id] = { x = px + rx * l, z = pz + rz * l, facing = f }
-		lat += w + ai.lineGap
+		who ..= r.id .. ","
+	end
+	local was = p.battleLine
+	local same = was ~= nil
+		and was.who == who
+		and RegimentSim.distance(was.x, was.z, px, pz) <= ai.lineShift
+		and math.abs(RegimentSim.angleDiff(was.facing, f)) <= math.rad(ai.lineTurnDeg)
+	if not same then
+		p.battleLine = { x = px, z = pz, facing = f, who = who }
+		local lat = -total / 2
+		for _, r in foot do
+			local w = lineWidth(r)
+			local l = lat + w / 2
+			p.slots[r.id] = { x = px + rx * l, z = pz + rz * l, facing = f }
+			lat += w + ai.lineGap
+		end
 	end
 	-- The horse rides for a flank: an enemy battery's if there is one (guns can't turn fast, and a
 	-- charge into a battery hits ×1.5), else that of an enemy foot regiment our own foot has come up
@@ -362,6 +386,15 @@ local function think(p: Planner, state: BattleState, r: Regiment, m: Memory, ene
 	}
 end
 
+-- Can it fire at this one from where it stands (by distance)? Guns: always, they reach far.
+local function inReach(state: BattleState, r: Regiment, target: Regiment): boolean
+	if r.role == "Artillery" then
+		return true
+	end
+	local x, z = RegimentSim.center(target)
+	return RegimentSim.distance(r.x, r.z, x, z) <= state.balance.weapons[r.weapon].effectiveRange
+end
+
 -- Keep walking to the slot (unless charging, withdrawing or in square).
 local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPolicy.Slot?)
 	if slot == nil or r.charge ~= nil or r.formation == "Square" or state.inMelee[r.id] then
@@ -383,26 +416,36 @@ local function position(state: BattleState, r: Regiment, m: Memory, slot: AIPoli
 	end
 	local ai = state.balance.ai
 	-- Engaged and close to the slot: stand and fire rather than shuffle (marching men don't fire).
-	local engaged = m.action == "EngageTarget" and (r.targetId ~= nil or m.targetId ~= nil)
+	-- (Only if it can fire: out of its musket's effective range it comes on.)
+	local target = Battle.regiment(state, r.targetId or m.targetId or 0)
+	local engaged = m.action == "EngageTarget" and target ~= nil and inReach(state, r, target)
 	if engaged and RegimentSim.distance(r.x, r.z, slot.x, slot.z) <= ai.holdWhenEngaged then
 		return
 	end
 	local issued = m.issuedSlot
 	local moved = issued == nil or RegimentSim.distance(issued.x, issued.z, slot.x, slot.z) > ai.atSlot
-	if moved and RegimentSim.distance(r.x, r.z, slot.x, slot.z) > ai.atSlot then
+	local off = RegimentSim.distance(r.x, r.z, slot.x, slot.z)
+	-- A fight took it off its march, or shoved it out of its place: sent again, but not every second.
+	local astray = r.move == nil and off > ai.astray and state.time - (m.issuedAt or -math.huge) >= ai.resendSeconds
+	if (moved and off > ai.atSlot) or astray then
 		m.issuedSlot = slot
+		m.issuedAt = state.time
 		Battle.order(state, r.id, { kind = "Move", x = slot.x, z = slot.z, facing = slot.facing })
 	end
 end
 
 -- Walk or run (Stamina, Dec 22): the general's men walk, like a player's. It runs them only on a
 -- long march with wind to spare, and drops to the walk near its place so they arrive able to fight.
-local function pace(state: BattleState, r: Regiment, slot: AIPolicy.Slot?)
+-- In Take and Hold the brigade decides (run): a line runs together or not at all.
+local function pace(state: BattleState, r: Regiment, slot: AIPolicy.Slot?, run: boolean?)
 	local s = state.balance.stamina
 	local far = slot ~= nil
 		and r.move ~= nil
 		and r.charge == nil
 		and RegimentSim.distance(r.x, r.z, slot.x, slot.z) > s.aiRunBeyond
+	if run ~= nil then
+		far = run and r.move ~= nil and r.charge == nil
+	end
 	local want = far and (if r.running then r.stamina > s.minRun else r.stamina >= s.aiRunAbove)
 	if want ~= r.running then
 		Battle.order(state, r.id, { kind = "Pace", run = want })
@@ -457,7 +500,8 @@ function AIPlanner.step(p: Planner, state: BattleState)
 				mem.nextThinkAt = state.time + ai.thinkSeconds
 				think(p, state, r, mem, enemies)
 				position(state, r, mem, p.slots[r.id])
-				pace(state, r, p.slots[r.id])
+				local run = p.run
+				pace(state, r, p.slots[r.id], if run then run[r.id] == true else nil)
 			end
 		end
 	end
