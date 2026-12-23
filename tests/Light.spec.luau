@@ -157,8 +157,8 @@ return function(t: TestKit.Kit)
 					end
 				end
 			end
-			-- 30 s at 190+ studs (beyond the musket's 150): a group about every 2.5 s, 4 men at most.
-			t.expect(groups).toBeGreaterThan(8)
+			-- 30 s at 190+ studs (beyond the musket's 150): a group about every 4 s, 4 men at most.
+			t.expect(groups).toBeGreaterThan(5)
 			t.expect(maxGroup <= B.volley.skirmishGroup).toBe(true)
 			t.expect(shots).toBeGreaterThan(20)
 			t.expect(losses(Battle.regiment(s, 2))).toBeGreaterThan(0)
@@ -353,6 +353,46 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(lightPair ~= nil).toBe(true)
 			t.expect(rode).toBe(lightPair)
+		end)
+	end)
+	t.describe("Cavalry by a player's orders alone (no AI)", function()
+		local function scene(): any
+			return battle({
+				{ id = 1, side = 1, role = "Cavalry", strength = 30, x = 0, z = 0, facing = 0 },
+				{ id = 2, side = 2, strength = 40, x = 0, z = 100, facing = math.pi, holdFire = true },
+			})
+		end
+		local function steps(s: any, seconds: number)
+			for _ = 1, math.round(seconds / B.tickSeconds) do
+				Battle.step(s)
+			end
+		end
+
+		t.it("walks, and runs when told to", function()
+			local s = scene()
+			local horse = Battle.regiment(s, 1) :: any
+			Battle.order(s, 1, { kind = "Move", x = -300, z = 0, facing = -math.pi / 2 } :: any)
+			steps(s, 6)
+			local walked = horse.pace
+			Battle.order(s, 1, { kind = "Pace", run = true } :: any)
+			steps(s, 3)
+			t.expect(walked).toBeNear(B.movement.speeds.Cavalry * B.stamina.walk, 1)
+			t.expect(horse.pace).toBeGreaterThan(B.movement.speeds.Cavalry * 0.9)
+		end)
+
+		t.it("charges, fights it out, and rides out only when ordered", function()
+			local s = scene()
+			local horse = Battle.regiment(s, 1) :: any
+			Battle.order(s, 1, { kind = "Charge", targetId = 2 } :: any)
+			steps(s, 8)
+			t.expect(horse.brawl ~= nil).toBe(true)
+			steps(s, 4)
+			t.expect(horse.brawl ~= nil or (Battle.regiment(s, 2) :: any).strength == 0).toBe(true) -- still in it
+			if horse.brawl ~= nil then
+				Battle.order(s, 1, { kind = "Move", x = horse.x, z = horse.z - 150, facing = math.pi } :: any)
+				steps(s, 3)
+				t.expect(horse.brawl).toBe(nil)
+			end
 		end)
 	end)
 end

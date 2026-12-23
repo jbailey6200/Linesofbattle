@@ -97,21 +97,24 @@ local Balance = {
 		musket = { maxRange = 200, effectiveRange = 150, reload = 20 },
 		-- Light infantry (Jeremy Dec 23: "a further range"): outranges the musket, slower to load, and
 		-- aimed: its balls spread 0.6 as wide (Ballistics).
-		rifle = { maxRange = 260, effectiveRange = 220, reload = 25, spread = 0.6 },
+		-- reload 40 (was 25; tools/duel Dec 23): at 25 the screen out-shot a line even at 100 studs.
+		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6 },
 	},
 
 	volley = {
 		nearRange = 25,
 		nearHit = 0.13,
 		farHit = 0.04,
-		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.5, Cavalry = 0.7 },
+		-- Loose 1 (was 0.5, Dec 23): its 10-stud spacing already lets about half the balls through
+		-- (tools/duel, Light.spec); 0.5 on top made a screen near unhittable.
+		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 1.0, Cavalry = 0.7 },
 		shakenAim = 0.8,
 		shakenReload = 1.25,
 		rainReload = 1.15,
 		firingRanks = { Line = 2, Column = 1, Loose = 2 },
 		reloadJitter = 0.15, -- each reload is up to 15% shorter or longer
 		-- Loose order fires aimed shots man by man, not volleys: this many at a time, round the
-		-- regiment, each man still once a reload (40 men, 25 s: 4 shots every 2.5 s).
+		-- regiment, each man still once a reload (40 men, 40 s: 4 shots every 4 s).
 		skirmishGroup = 4,
 		-- A ball per shooter (stage 2 item 7): angle error, body radius, and the chance a ball
 		-- that passes within the radius strikes (going high or low), times base(range).
