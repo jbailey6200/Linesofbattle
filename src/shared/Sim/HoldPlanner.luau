@@ -115,6 +115,7 @@ type Planner = {
 	startAt: { [number]: Slot }?, -- where a player's regiment was first seen
 	partners: { [number]: number }?, -- horse regiment id -> the foot regiment it rides with (HorsePlan)
 	brokeAt: number?, -- the last time a pair broke off a fight
+	roles: { [number]: Role }?, -- regiment id -> what it does now in its pair (HorsePlan)
 }
 
 local lateral: (state: BattleState, side: number, x: number, z: number) -> number
@@ -1737,6 +1738,8 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 	for _, r in state.regiments do
 		byId[r.id] = r
 	end
+	local roles: { [number]: Role } = {}
+	p.roles = roles
 	for _, b in list do
 		local ids = table.clone(b.members)
 		for _, id in escortOf[b.id] or {} do
@@ -1762,6 +1765,7 @@ function HoldPlanner.plan(p: Planner, state: BattleState)
 				role = "cover"
 			end
 			b.roles[id] = role
+			roles[id] = role
 		end
 	end
 end
