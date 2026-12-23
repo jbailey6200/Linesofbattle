@@ -196,8 +196,19 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local home: Instance? = nil -- where the pooled rig lived (it goes back there)
 	local spin: RBXScriptConnection? = nil
 	local angle = 0
+	-- In camp the designer stands at the right and your own two men by your tent wear the look
+	-- being tried, large at the left (regiment-pc.jpg); the camera goes back on close.
+	local camp = false
+	local savedCam: { cf: CFrame, kind: Enum.CameraType }? = nil
+	local okPeople, CampPeople = pcall(require, script.Parent.Parent.Parent.Controllers.CampPeople)
+	local function tryOn()
+		if camp and okPeople then
+			(CampPeople :: any).preview(working, unit)
+		end
+	end
 	local function dressPreview()
-		if not open or tab ~= "uniform" then
+		tryOn()
+		if camp or not open or tab ~= "uniform" then
 			return
 		end
 		if rig == nil then
@@ -667,12 +678,36 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				elseif view and Catalog.isUnit(view.unit) then view.unit
 				else unit
 			load(start)
-			startSpin()
+			local frameAt = if okPeople and LobbyState.inCamp() then (CampPeople :: any).frame() else nil
+			camp = frameAt ~= nil
+			preview.Visible = not camp
+			if camp then
+				panels.aside(true)
+				local cam = workspace.CurrentCamera
+				savedCam = { cf = cam.CFrame, kind = cam.CameraType }
+				cam.CameraType = Enum.CameraType.Scriptable
+				cam.CFrame = frameAt :: CFrame
+			else
+				startSpin()
+			end
 			dressPreview()
 		end,
 		hide = function()
 			open = false
 			releasePreview()
+			if camp then
+				camp = false
+				if okPeople then
+					(CampPeople :: any).preview(nil) -- the saved look back on your men
+				end
+				local s = savedCam
+				local cam = workspace.CurrentCamera
+				if s then
+					cam.CFrame = s.cf
+					cam.CameraType = if s.kind == Enum.CameraType.Scriptable then Enum.CameraType.Custom else s.kind
+				end
+				savedCam = nil
+			end
 		end,
 	}
 end

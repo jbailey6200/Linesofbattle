@@ -81,7 +81,7 @@ function Kit.label(parent: Instance, text: string, size: number?, colour: Color3
 	l.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MaxTextSize = size or Kit.TEXT_SIZE
-	limit.MinTextSize = 9
+	limit.MinTextSize = 13 -- 12 px or more on a phone, 14 or more at 1080p (panels scale)
 	limit.Parent = l
 	l.Parent = parent
 	return l
@@ -100,7 +100,7 @@ function Kit.button(parent: Instance, text: string, kind: "red" | "navy", size: 
 	b.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MaxTextSize = Kit.TEXT_SIZE + 2
-	limit.MinTextSize = 9
+	limit.MinTextSize = 12
 	limit.Parent = b
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)

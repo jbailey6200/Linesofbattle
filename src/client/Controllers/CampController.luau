@@ -80,6 +80,8 @@ local shape = ""
 
 local Lighting = game:GetService("Lighting")
 local warmth: ColorCorrectionEffect? = nil
+local campSky: boolean? = nil
+local fieldLight: { [string]: any }? = nil
 
 local function attr(name: string): any
 	return Workspace:GetAttribute(name)
@@ -502,6 +504,43 @@ local function update()
 		warmth, w = made, made
 	end
 	(w :: ColorCorrectionEffect).Enabled = not onField
+	-- Late afternoon in camp (countdown-pc.jpg): the sun low and warm, a golden haze; the field keeps
+	-- the battle's own day (each client changes only its own Lighting).
+	if campSky ~= not onField then
+		campSky = not onField
+		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		if fieldLight == nil then
+			fieldLight = {
+				ClockTime = Lighting.ClockTime,
+				Ambient = Lighting.Ambient,
+				OutdoorAmbient = Lighting.OutdoorAmbient,
+				ColorShift_Top = Lighting.ColorShift_Top,
+				atmoColor = atmo and atmo.Color,
+				atmoDecay = atmo and atmo.Decay,
+				atmoHaze = atmo and atmo.Haze,
+			}
+		end
+		local f = fieldLight :: any
+		if campSky then
+			Lighting.ClockTime = 16.8
+			Lighting.Ambient = Color3.fromRGB(120, 96, 78)
+			Lighting.OutdoorAmbient = Color3.fromRGB(176, 140, 108)
+			Lighting.ColorShift_Top = Color3.fromRGB(255, 200, 140)
+			if atmo then
+				atmo.Color = Color3.fromRGB(236, 196, 150)
+				atmo.Decay = Color3.fromRGB(214, 150, 96)
+				atmo.Haze = 1.6
+			end
+		else
+			Lighting.ClockTime = f.ClockTime
+			Lighting.Ambient = f.Ambient
+			Lighting.OutdoorAmbient = f.OutdoorAmbient
+			Lighting.ColorShift_Top = f.ColorShift_Top
+			if atmo and f.atmoColor then
+				atmo.Color, atmo.Decay, atmo.Haze = f.atmoColor, f.atmoDecay, f.atmoHaze
+			end
+		end
+	end
 	if fieldGui then
 		fieldGui.Enabled = onField and battle
 	end
@@ -651,6 +690,50 @@ local function dressCamp(camp: Instance)
 		body.TextYAlignment = Enum.TextYAlignment.Top
 		body.TextWrapped = true
 		board = body
+	end
+	-- The most-kills board: this week and all time, from the same rolls as the Top kills panel.
+	local killsBoard = findPart(camp, "KillsBoard")
+	local okState, LobbyState = pcall(require, script.Parent.Parent.UI.Lobby.LobbyState)
+	if killsBoard and killsBoard:IsA("BasePart") and okState then
+		local _, root = surface(killsBoard, Enum.NormalId.Front)
+		local title = label(root, 54, INK)
+		title.Size = UDim2.fromScale(1, 0.2)
+		title.Text = "MOST KILLS"
+		local cols: { TextLabel } = {}
+		for i, head in { "This week", "All time" } do
+			local h = label(root, 30, INK)
+			h.Position = UDim2.fromScale(0.05 + (i - 1) * 0.47, 0.2)
+			h.Size = UDim2.fromScale(0.43, 0.12)
+			h.TextXAlignment = Enum.TextXAlignment.Left
+			h.Text = head
+			local body = label(root, 26, INK)
+			body.Position = UDim2.fromScale(0.05 + (i - 1) * 0.47, 0.33)
+			body.Size = UDim2.fromScale(0.43, 0.64)
+			body.TextXAlignment = Enum.TextXAlignment.Left
+			body.TextYAlignment = Enum.TextYAlignment.Top
+			body.Text = "No battles fought yet"
+			cols[i] = body
+		end
+		local function lines(list: any): string
+			local out = {}
+			for i, row in (list and list.top) or {} do
+				if i > 5 then
+					break
+				end
+				table.insert(out, `{i}  {row.name}  {row.kills}`)
+			end
+			return if #out == 0 then "No battles fought yet" else table.concat(out, "\n")
+		end
+		LobbyState.board(function(v: any)
+			cols[1].Text = lines(v and v.week)
+			cols[2].Text = lines(v and v.allTime)
+		end)
+		task.spawn(function()
+			while killsBoard.Parent do
+				pcall(LobbyState.fetchBoard)
+				task.wait(120)
+			end
+		end)
 	end
 	-- The vote at the map table: its cards on the map, tap one to vote.
 	local mapPart = findPart(camp, "Map")

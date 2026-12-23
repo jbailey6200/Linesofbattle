@@ -21,6 +21,7 @@ local LobbyState = require(script.Parent.LobbyState)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local Shop = require(ReplicatedStorage.Shared.Lobby.Shop)
+local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
 
 local ShopPanel = {}
 
@@ -78,7 +79,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 	status.Position = UDim2.fromOffset(22, 388)
 	local body = Kit.scroller(frame, UDim2.fromOffset(676, 268), UDim2.fromOffset(22, 116))
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(160, 128)
+	grid.CellSize = UDim2.fromOffset(160, 196) -- bigger cards with a picture (shop-pc.jpg)
 	grid.CellPadding = UDim2.fromOffset(12, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = body
@@ -91,13 +92,13 @@ function ShopPanel.build(root: Frame, panels: any): any
 		c.LayoutOrder = order
 		local t = Kit.label(c, title, Kit.SMALL, Kit.INK, true)
 		t.Size = UDim2.new(1, -12, 0, 24)
-		t.Position = UDim2.fromOffset(6, 52)
+		t.Position = UDim2.fromOffset(6, 120)
 		return c
 	end
 
 	local function picture(c: Frame): Frame
 		local p = Instance.new("Frame")
-		p.Size = UDim2.new(1, -16, 0, 44)
+		p.Size = UDim2.new(1, -16, 0, 110)
 		p.Position = UDim2.fromOffset(8, 6)
 		p.BackgroundColor3 = Kit.NAVY_DARK
 		p.BorderSizePixel = 0
@@ -113,7 +114,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 			"",
 			if armed == item.id then "red" else "navy",
 			UDim2.new(1, -16, 0, 40),
-			UDim2.fromOffset(8, 80)
+			UDim2.fromOffset(8, 148)
 		)
 		local productId = Lobby.ITEM_PRODUCTS[item.id] or 0
 		if why == "owned" then
@@ -160,14 +161,72 @@ function ShopPanel.build(root: Frame, panels: any): any
 		if robux and why ~= "owned" and why ~= "open" then
 			-- An item with a product id: a Robux button beside the gold one.
 			b.Size = UDim2.new(0.5, -10, 0, 40)
-			local r = Kit.button(c, `R$ {robux}`, "red", UDim2.new(0.5, -10, 0, 40), UDim2.new(0.5, 2, 0, 80))
+			local r = Kit.button(c, `R$ {robux}`, "red", UDim2.new(0.5, -10, 0, 40), UDim2.new(0.5, 2, 0, 148))
 			r.Activated:Connect(function()
 				prompt(productId)
 			end)
 		end
 	end
 
+	-- A man in a card's picture, dressed in a look (a unit's default, or with this hat): a pooled
+	-- soldier rig in a ViewportFrame, turning slowly; all go back to the pool on the next fill.
+	local rigs: { SoldierFactory.Rig } = {}
+	local spinning: { { cam: Camera, centre: Vector3, dist: number, lift: number } } = {}
+	local spinner: RBXScriptConnection? = nil
+	local function putBack()
+		if spinner then
+			spinner:Disconnect()
+			spinner = nil
+		end
+		for _, r in rigs do
+			SoldierFactory.release(r)
+		end
+		table.clear(rigs)
+		table.clear(spinning)
+	end
+	local function man(p: Frame, unit: string, look: any, head: boolean?)
+		local vp = Instance.new("ViewportFrame")
+		vp.Size = UDim2.fromScale(1, 1)
+		vp.BackgroundColor3 = Color3.fromRGB(128, 160, 186)
+		vp.BorderSizePixel = 0
+		vp.Ambient = Color3.fromRGB(170, 170, 170)
+		vp.LightColor = Color3.fromRGB(255, 244, 228)
+		vp.Parent = p
+		local world = Instance.new("WorldModel")
+		world.Parent = vp
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 30
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+		local ok = pcall(function()
+			local r = SoldierFactory.acquire()
+			table.insert(rigs, r)
+			local custom = SoldierFactory.custom(look, unit)
+			SoldierFactory.dress(r, SoldierFactory.sideLook(1), 1, false, 1, unit ~= "Cavalry", unit == "Light", custom)
+			r.model.Parent = world
+			r.model:PivotTo(CFrame.new())
+			local cf, size = r.model:GetBoundingBox()
+			local centre = if head then cf.Position + Vector3.new(0, size.Y * 0.36, 0) else cf.Position
+			local dist = if head then 4.2 else math.max(size.Y, 4) * 2.3
+			table.insert(spinning, { cam = cam, centre = centre, dist = dist, lift = size.Y * 0.06 })
+		end)
+		if not ok then
+			vp:Destroy()
+		end
+		if spinner == nil then
+			local a = 0
+			spinner = game:GetService("RunService").RenderStepped:Connect(function(dt: number)
+				a += dt * 0.5
+				for _, sp in spinning do
+					local eye = sp.centre + Vector3.new(math.sin(a) * sp.dist, sp.lift, -math.cos(a) * sp.dist)
+					sp.cam.CFrame = CFrame.lookAt(eye, sp.centre)
+				end
+			end)
+		end
+	end
+
 	local function fill()
+		putBack()
 		for _, c in body:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
@@ -188,9 +247,13 @@ function ShopPanel.build(root: Frame, panels: any): any
 				order += 1
 				local c = card(order, item.name)
 				local p = picture(c)
-				local def = Catalog.UNITS[item.unit or "Line"]
+				local u = item.unit or "Line"
+				local def = Catalog.UNITS[u]
+				man(p, u, LookRules.default(u))
 				local words = Kit.label(p, `{def.men} men`, Kit.SMALL, Kit.TEXT)
-				words.Size = UDim2.fromScale(1, 1)
+				words.Size = UDim2.new(1, 0, 0, 22)
+				words.Position = UDim2.new(0, 0, 1, -22)
+				words.ZIndex = 3
 				priceButton(c, item)
 			end
 		elseif tab == "dyes" then
@@ -207,9 +270,16 @@ function ShopPanel.build(root: Frame, panels: any): any
 				order += 1
 				local c = card(order, item.name)
 				local p = picture(c)
-				local who = if item.units and item.units[1] == "Cavalry" then "Cavalry" else "Line and light"
+				local cav = item.units and item.units[1] == "Cavalry"
+				local who = if cav then "Cavalry" else "Line and light"
+				local u = if cav then "Cavalry" else "Line"
+				local look = LookRules.default(u)
+				look.hat = item.id
+				man(p, u, look, true)
 				local words = Kit.label(p, who, Kit.SMALL, Kit.TEXT)
-				words.Size = UDim2.fromScale(1, 1)
+				words.Size = UDim2.new(1, 0, 0, 22)
+				words.Position = UDim2.new(0, 0, 1, -22)
+				words.ZIndex = 3
 				priceButton(c, item)
 			end
 		elseif tab == "flag" then
@@ -308,6 +378,9 @@ function ShopPanel.build(root: Frame, panels: any): any
 			armed = nil
 			status.Text = if LobbyState.inCamp() then "" else LobbyState.REASONS.battle
 			refresh()
+		end,
+		hide = function()
+			putBack() -- the preview soldiers go back to the pool
 		end,
 	}
 end

@@ -41,12 +41,18 @@ local function myLook(): (any, string)
 	return nil, u
 end
 
+-- The designer's unsaved look while it is open (CampPeople.preview), worn by your two men.
+local trying: { look: any, unit: string }? = nil
+
 local function dress(man: Man)
 	local p, rig = man.person, man.rig
 	local bearer = p.role == "bearer"
 	local side = SoldierFactory.sideLook(p.side)
 	if p.mine then
 		local look, unit = myLook()
+		if trying then
+			look, unit = trying.look, trying.unit
+		end
 		local custom = SoldierFactory.custom(look, unit)
 		SoldierFactory.dress(rig, side, 1, bearer, p.side, unit ~= "Cavalry", unit == "Light", custom)
 	else
@@ -101,6 +107,33 @@ local function begin()
 	player:GetAttributeChangedSignal("Looks"):Connect(dressMine)
 	player:GetAttributeChangedSignal("UnitType"):Connect(dressMine)
 	RunService.RenderStepped:Connect(pose)
+end
+
+-- The designer: dress your two men in the look being tried (nil puts the saved one back).
+function CampPeople.preview(look: any?, unit: string?)
+	trying = if look and unit then { look = look, unit = unit } else nil
+	dressMine()
+end
+
+-- Where to look at your two men from, so they stand large in the left part of the screen with the
+-- designer open on the right (regiment-pc.jpg). Nil before the camp is up.
+function CampPeople.frame(): CFrame?
+	local sum, n = Vector3.zero, 0
+	for _, man in men do
+		if man.person.mine then
+			sum += man.rig.root.Position
+			n += 1
+		end
+	end
+	if n == 0 then
+		return nil
+	end
+	local mid = sum / n
+	local fire = Vector3.new(Camp.X, mid.Y, Camp.Z)
+	local out = (fire - mid).Unit -- the men face the fire: look at them from that side
+	local right = out:Cross(Vector3.yAxis).Unit
+	local eye = mid + out * 24 + Vector3.new(0, 2, 0) - right * 10
+	return CFrame.lookAt(eye, mid + Vector3.new(0, 0.4, 0) - right * 10)
 end
 
 function CampPeople.init(_controllers: { [string]: any }) end

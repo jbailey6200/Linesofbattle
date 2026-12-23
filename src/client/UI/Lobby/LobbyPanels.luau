@@ -43,6 +43,8 @@ local gui: ScreenGui? = nil
 local dimGui: ScreenGui? = nil
 local holder: Frame? = nil
 local scaler: UIScale? = nil
+local aside = false -- the open panel stands at the right, the world shows at the left (the designer)
+local dimButton: TextButton? = nil
 local hooks: { (string?) -> () } = {}
 local touchWas: boolean? = nil
 
@@ -79,7 +81,11 @@ local function fit()
 	local size = g.AbsoluteSize
 	local d = LobbyPanels.DESIGN
 	local k = math.min((size.X - 16) / d.X, (size.Y - 12) / d.Y)
-	s.Scale = math.clamp(k, 0.5, 1.5)
+	if aside then
+		-- leave the left of the screen to your men, and the top right to the lobby's buttons
+		k = math.min(k, size.X * 0.55 / d.X, (size.Y - 250) / d.Y)
+	end
+	s.Scale = math.clamp(k, 0.5, 2.4) -- grows with the window (Dec 23 look check: text too small on PC)
 end
 
 local function setup()
@@ -104,6 +110,7 @@ local function setup()
 	dim.BackgroundTransparency = 0.45
 	dim.BorderSizePixel = 0
 	dim.Parent = dg
+	dimButton = dim
 	dg.Parent = playerGui
 	dimGui = dg
 	-- The panels, inside the safe area (CoreUISafeInsets: clear of the top bar and notches).
@@ -167,12 +174,30 @@ local function closeKey(_name: string, state: Enum.UserInputState): Enum.Context
 	return Enum.ContextActionResult.Pass
 end
 
+-- The open panel at the right of the screen with no dimming (the designer in camp shows your men
+-- at the left, regiment-pc.jpg), or back in the middle. Taps on the world stay blocked either way.
+function LobbyPanels.aside(on: boolean)
+	aside = on
+	local h, dim = holder, dimButton
+	if h then
+		h.AnchorPoint = if on then Vector2.new(1, 1) else Vector2.new(0.5, 0.5)
+		h.Position = if on then UDim2.new(1, -8, 1, -8) else UDim2.fromScale(0.5, 0.5)
+	end
+	if dim then
+		dim.BackgroundTransparency = if on then 1 else 0.45
+	end
+	fit()
+end
+
 function LobbyPanels.close()
 	local name = currentName
 	if name == nil then
 		return
 	end
 	currentName = nil
+	if aside then
+		LobbyPanels.aside(false)
+	end
 	local e = entries[name]
 	if e and e.root then
 		e.root.Visible = false
