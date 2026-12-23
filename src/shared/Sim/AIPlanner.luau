@@ -314,6 +314,13 @@ local function think(
 	local ai = balance.ai
 	if AIPolicy.underThreat(r, enemies, balance) then
 		m.cavalryClearSince = state.time -- (it leaves square once no horse has threatened it a while)
+	elseif r.formation == "Square" and ai.foot.squareStayWithin > 0 then
+		-- (the spec's leave rule: also while any enemy horse is within squareStayWithin)
+		for _, e in enemies do
+			if e.role == "Cavalry" and e.strength > 0 and Charge.gap(e, r) <= ai.foot.squareStayWithin then
+				m.cavalryClearSince = state.time
+			end
+		end
 	end
 	local inMelee = state.inMelee[r.id] == true
 	local contact = 0

@@ -404,6 +404,7 @@ local Balance = {
 			squareFire = 0.5, -- * target value: an enemy square within musket range (above returnFire)
 			chargeFire = 0.4, -- * target value: the one its partner is charging
 			pairFire = 0.2, -- * target value: the pair's shared target (below returnFire)
+			squareStayWithin = 0, -- 0: off. The spec's leave rule: a square also stays while horse is this near
 		},
 		weights = {
 			HoldPosition = 1,
