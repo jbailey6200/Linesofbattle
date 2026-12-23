@@ -395,7 +395,7 @@ return function(t: TestKit.Kit)
 			local q = battle({ cavalry(1, 1, 0, 0, 0), line(2, 2, 0, 65, math.pi) })
 			q.regiments[2].formation = "Square"
 			q.regiments[2].files = 19
-			q.regiments[2].holdFire = true
+			q.regiments[2].holdFire = false -- (a square holding fire gives none since Dec 23: Charge.spec)
 			Battle.order(q, 1, { kind = "Charge", targetId = 2 })
 			local squareVolley = false
 			for _ = 1, 60 do
