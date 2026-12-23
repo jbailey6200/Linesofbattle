@@ -86,6 +86,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		balance = Balance :: any,
 		regiments = regiments :: any,
 		ai = ai,
+		isHuman = services.OrderService.isOwned, -- the Odds count a person's regiment stronger
 		grid = grid,
 		obstacles = Map.obstacles(), -- men walk round the trees (item 11)
 		statTiers = StatTiers, -- stat x tier (Jeremy Dec 22)

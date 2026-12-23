@@ -97,6 +97,7 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		clearSince = nil,
 		cadence = {},
 		recentFire = {},
+		tally = { kills = {}, losses = {}, stamp = {} },
 	}
 end
 
