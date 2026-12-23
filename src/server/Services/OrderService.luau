@@ -18,6 +18,7 @@ local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local HoldMode = require(ServerScriptService.Server.Util.HoldMode)
 local LobbyMode = require(ServerScriptService.Server.Util.LobbyMode)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
@@ -35,16 +36,23 @@ local services: { [string]: any } = {}
 local limiter = RateLimiter.new(RateLimiter.ORDER)
 local owners: { [Player]: number } = {}
 
+-- The field camp's regiments: 5 a side, ids 1 to 10.
+local CAMP_REGIMENTS: { number } = {}
+for id = 1, Lobby.regimentsPerSide * 2 do
+	table.insert(CAMP_REGIMENTS, id)
+end
 local ownerIds: { [number]: boolean } = {} -- the regiments with an Owner<id> attribute now
 
 local function publishOwners()
 	local list = {}
-	for player, id in owners do
-		table.insert(list, { regiment = id, userId = player.UserId })
+	-- (Without the camp, as before: only the regiments players are handed in turn.)
+	for _, id in if LobbyMode.on() then CAMP_REGIMENTS else PLAYER_REGIMENTS do
+		for player, owned in owners do
+			if owned == id then
+				table.insert(list, { regiment = id, userId = player.UserId })
+			end
+		end
 	end
-	table.sort(list, function(a, b)
-		return a.regiment < b.regiment
-	end)
 	services.ReplicationService.setOwners(list)
 	-- The field camp hands regiments over mid-battle: each owner as a Workspace attribute
 	-- Owner<id> = userId, so name plates change (LabelController).

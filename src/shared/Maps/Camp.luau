@@ -34,7 +34,6 @@ local CANVAS_DARK: Color = { 196, 184, 156 }
 local POLE: Color = { 96, 72, 50 }
 local WOOD: Color = { 116, 90, 62 }
 local DARK_WOOD: Color = { 74, 54, 38 }
-local IRON: Color = { 52, 50, 48 }
 local DIRT: Color = { 132, 102, 70 }
 local STONE: Color = { 128, 124, 118 }
 local PARCHMENT: Color = { 232, 220, 186 }
