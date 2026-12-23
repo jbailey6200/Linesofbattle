@@ -1033,6 +1033,12 @@ function HoldPlanner.urgent(p: Planner, state: BattleState, r: Regiment): boolea
 			return true
 		end
 	end
+	-- Horse: HorsePlan marks a real change (enemy horse after its partner, a new partner, prey that
+	-- formed square: it reins in).
+	local hm = ((p :: any).horse or {})[r.id]
+	if hm and (hm.urgentUntil or -math.huge) > state.time then
+		return true
+	end
 	if m.issuedFor ~= sentFor(p, r) then
 		return true
 	end

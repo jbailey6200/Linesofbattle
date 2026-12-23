@@ -387,6 +387,16 @@ local Balance = {
 			squareLeave = 40, -- seconds it leaves alone prey that formed square in time
 			waitOff = 60, -- otherwise it waits this far off its partner's open flank (from the end of its line)
 			waitClear = 190, -- ... and at least this far from enemy foot (they fire at 150)
+			-- Commitment (Dec 23 Studio watch: AI horse faced a new way every few seconds, riding short
+			-- legs here and there). It waits beside where its partner will stand, facing as the line faces:
+			guardDead = 40, -- studs: a waiting place that moved less than this is the same place (it stands)
+			guardTurnDeg = 40, -- ... and a front less than this round the same front
+			faceReach = 200, -- a standing horse turns only to an enemy this near it ...
+			faceOffDeg = 60, -- ... that is more than this off its front
+			rideCommit = 8, -- seconds: a ride at prey is carried on this long unless the prey is gone, squares or out of sight
+			lead = 150, -- partner marching to a place farther than this: it waits this far along its partner's way
+			wardSwap = 200, -- a partner back from the camp takes its horse back once within this of the one it guards
+			watchSquare = 20, -- seconds prey that formed square is kept in sight from where the horse reined in
 		},
 		reserveBack = 60,
 		gunsBack = 20,
