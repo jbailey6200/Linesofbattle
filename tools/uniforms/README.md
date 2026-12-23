@@ -25,14 +25,23 @@ Keep the body (1.45 x 1.49 x 2.01), its trim (1.45 x 1.44 x 1.67), `Chords`, `Pl
 
 ## Studio test (private; never publish, don't save to "lines")
 
-Upload only `out/shirt-line-infantry.png` and `out/pants-line-infantry.png`, as private images.
+The first two pictures (lapelled coat, belts painted on) are already up. This is the full set, all private:
 
-1. One man, close up, front and back. Does the half-transparent shading blend over the part colour?
-   Do the belts (Pants) show through the gaps in the Shirt? Do folds and cuffs line up at the
-   elbow, knee and waist? If any answer is no, stop and report with a picture.
-2. Coat, facings, trousers, plume and hat in three schemes, `LOOKS` in `render_sample.py`.
-3. Only then the regiments: fps marching and in the 3-regiment melee, CPU render ms, part count and
-   memory, against the same build with the old uniform measured in the same sitting.
+- 8 pictures from `out/`: `shirt-` and `pants-` for `line-infantry`, `closed-single`, `closed-double`
+  and `greatcoat`, the `-no-belts` ones only.
+- 18 items from `game/`, each one FBX (its meshes: 72 in all) and one PNG.
+
+1. Set each MeshPart's `Size` and weld offset from `game/placement.json`; the FBX's own scale and facing
+   may come in differently. Each piece gets a SurfaceAppearance with the item's PNG as `ColorMap` and
+   `AlphaMode` Overlay, `DoubleSided` on, no collision, no query, massless. `MeshPart.TextureID` won't do:
+   it ignores `Color`.
+2. Start with one man in the flared shako and `cross-belts`. The plate must face front, the brass must not
+   take the dye, and changing `Color` on `cord`, `plume`, `strap` and `felt` must change only that piece.
+   If that fails, stop there and report with a picture before uploading the rest.
+3. Every item once, front and back, next to `out/variants-front.png` and `out/variants-back.png`. Look for
+   skin through hats, straps sunk in the coat, and skirts clipping while a greatcoat man walks and runs.
+4. Then regiments: fps marching and in the 3-regiment melee, CPU render ms, part count and memory, against
+   the old uniform in the same build and sitting. Baseline from Dec 22: 46 marching, 38 in melee.
 
 ## Coat cuts, hats and worn kit
 
