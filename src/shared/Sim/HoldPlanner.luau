@@ -803,7 +803,7 @@ local function foot(p: Planner, state: BattleState, f: Field, b: Brigade, own: {
 		if r.move and s then
 			most = math.max(most, RegimentSim.distance(r.x, r.z, s.x, s.z))
 		end
-		fresh = fresh and r.running
+		fresh = fresh and (r.running or r.move == nil) -- (one standing still doesn't hold them to the walk)
 	end
 	for _, r in together do
 		fresh = fresh
