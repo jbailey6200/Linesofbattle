@@ -16,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Poses = require(script.Parent.Parent.Render.Poses)
 local Horses = require(script.Parent.Parent.Render.Horses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
@@ -619,6 +620,13 @@ function SoldierRenderer.init(c: { [string]: any })
 end
 
 function SoldierRenderer.start()
+	-- A regiment changed hands mid-battle (the march out, a late joiner, a leaver): its new look.
+	Remotes.event("RegimentLook").OnClientEvent:Connect(function(regimentId: any, look: any)
+		local v = if type(regimentId) == "number" then byId[regimentId] else nil
+		if v then
+			RegimentView.redress(v, look)
+		end
+	end)
 	-- Light infantry's stakes, as the server lists them.
 	local function row(key: string)
 		if string.match(key, "^Stakes%d+$") then

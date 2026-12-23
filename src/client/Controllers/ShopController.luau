@@ -58,7 +58,7 @@ end
 
 function ShopController.init(_controllers: { [string]: any })
 	LobbyPanels.register("Reward", require(script.Parent.Parent.UI.Lobby.RewardPanel))
-	LobbyPanels.register("Board", require(script.Parent.Parent.UI.Lobby.BoardPanel))
+	LobbyPanels.register("TopKills", require(script.Parent.Parent.UI.Lobby.BoardPanel))
 	LobbyPanels.register("Regiment", require(script.Parent.Parent.UI.Lobby.DesignerPanel))
 	LobbyPanels.register("Shop", require(script.Parent.Parent.UI.Lobby.ShopPanel))
 end

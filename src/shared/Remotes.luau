@@ -35,6 +35,7 @@ export type Name =
 	| "BoardView"
 	| "BattlePay"
 	| "LobbyTest"
+	| "RegimentLook"
 	| "Lobby"
 
 local CLASSES: { { name: Name, class: string } } = {
@@ -63,6 +64,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "BoardView", class = "RemoteEvent" }, -- S→one: top 10 of this week and all time, my place
 	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle
 	{ name = "LobbyTest", class = "RemoteEvent" }, -- C→S, "gold" | "day": test tools (Studio or TEST_TOOLS only)
+	{ name = "RegimentLook", class = "RemoteEvent" }, -- S→all, (regimentId, look?): a regiment changed hands mid-battle
 	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote" (LobbyService); 3 per 2 s
 }
 

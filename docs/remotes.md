@@ -28,15 +28,19 @@ Every request is checked and rate limited on the server (`Util/LobbyRequests`, l
   points held, win), adds his kills (all time and week), writes his profile, updates the kills
   boards and sends him `BattlePay`. Idempotent per battle. Kills are counted every tick from
   `regiment.killed` and the Player attribute `RegimentId`, so set `RegimentId` on whoever commands.
-- Player attribute `InCamp` (boolean): set it true in camp and false in a battle. Shop buys and look
-  saves are refused when false, and the client closes the panels when a battle starts unless it is true.
-  Without it, anything but MatchState "Battle" counts as camp.
+- Shop buys, look and unit saves are refused outside camp (rule below); the client closes the panels
+  when the player leaves camp.
 - `ShopService.unitOf(player)`: the unit type he chose (Line, Light, Cavalry) for his regiment.
 - `ShopService.lookFor(userId, unit)`: his saved look; `ReplicationService` puts it on each owned
   regiment in the `BattleStart` roster (`.look`), and `RegimentView` dresses the men with it.
 - Player attributes `Gold`, `UnitType`, `Looks` (JSON of his three looks), `ProfileLoaded`.
 - `LeaderboardService.top()`: the cached top 10 lists, for the camp's most-kills board.
-- Client: `LobbyPanels.open("Regiment" | "Shop" | "Reward" | "Board")`, `close()`, `isOpen(name?)`,
-  `onChanged(fn)`; call `LobbyPanels.buttonsProvided()` once the top-right row is up (the stand-in
-  buttons go away). `SoldierFactory.custom(look, unit)` + `SoldierFactory.dress(..., custom)` dress a
-  rig in a player's look (the soldier and flag outside his tent).
+- Client: `LobbyPanels.open("Regiment" | "Shop" | "Reward" | "TopKills")`, `has(name)`, `close()`,
+  `isOpen(name?)`, `onChanged(fn)` (CampController already uses these). `SoldierFactory.custom(look,
+  unit)` + `SoldierFactory.dress(..., custom)` dress a rig in a player's look (the soldier and flag
+  outside his tent).
+- `RegimentLook` (S→all, regimentId, look?): sent when a regiment changes hands mid-battle (the march
+  out hands the camp's players their regiments after BattleStart); every client re-dresses its men.
+- In camp (server and client, the same rule): the Player attribute `InCamp` if set; else with the
+  field camp on (Workspace `LobbyOn`) not commanding a regiment (no `RegimentId`); else MatchState is
+  not "Battle".

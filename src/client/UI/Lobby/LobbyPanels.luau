@@ -6,7 +6,8 @@
 		LobbyPanels.open("Regiment")   -- the unit designer (Regiment button, your tent)
 		LobbyPanels.open("Shop")       -- the quartermaster (Shop button, the quartermaster)
 		LobbyPanels.open("Reward")     -- the login reward (Reward button, the pay chest)
-		LobbyPanels.open("Board")      -- the most kills board (Top kills button, the kills board)
+		LobbyPanels.open("TopKills")   -- the most kills board (Top kills button, the kills board;
+		                               -- "Board" works too)
 		LobbyPanels.close(), LobbyPanels.isOpen(name?), LobbyPanels.onChanged(fn(name?))
 	Opening one closes the one before. While one is open the screen behind is dimmed and blocked, the
 	character's controls and the touch stick and jump button are off (so nothing sits under them), and
@@ -32,6 +33,11 @@ export type Panel = { show: ((arg: any?) -> ())?, hide: (() -> ())? }
 type Entry = { module: any, panel: Panel?, root: Frame? }
 
 local entries: { [string]: Entry } = {}
+local ALIASES: { [string]: string } = { Board = "TopKills" }
+
+local function real(name: string): string
+	return ALIASES[name] or name
+end
 local currentName: string? = nil
 local gui: ScreenGui? = nil
 local dimGui: ScreenGui? = nil
@@ -47,7 +53,7 @@ end
 
 -- Is there a panel by this name? (CampController shows a button only for panels that exist.)
 function LobbyPanels.has(name: string): boolean
-	return entries[name] ~= nil
+	return entries[real(name)] ~= nil
 end
 
 function LobbyPanels.onChanged(fn: (string?) -> ())
@@ -58,7 +64,7 @@ function LobbyPanels.isOpen(name: string?): boolean
 	if name == nil then
 		return currentName ~= nil
 	end
-	return currentName == name
+	return currentName == real(name)
 end
 
 function LobbyPanels.current(): string?
@@ -188,7 +194,8 @@ function LobbyPanels.close()
 end
 
 -- Opens a panel by name (closing any other). arg goes to its show (e.g. a tab).
-function LobbyPanels.open(name: string, arg: any?)
+function LobbyPanels.open(asked: string, arg: any?)
+	local name = real(asked)
 	local e = entries[name]
 	if e == nil then
 		warn(`[LobbyPanels] no panel named {name}`)

@@ -40,6 +40,12 @@ end
 
 -- Each player-commanded regiment's look (docs/lobby-panels.md: "the look shows in battle on every man,
 -- for every player"): roster entry .look, from the owner's saved look for that unit type.
+-- What each regiment's look was last sent as (JSON), so a change of hands re-dresses it on every client.
+local sentLooks: { [number]: string } = {}
+local function lookKey(look: any): string
+	return if look == nil then "" else game:GetService("HttpService"):JSONEncode(look)
+end
+
 local function addLooks(roster: { any })
 	for _, entry in roster do
 		entry.look = nil
@@ -76,6 +82,10 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 		table.insert(roster, { id = r.id, side = r.side, role = r.role, slots = #r.alive, x = r.x, z = r.z })
 	end
 	addLooks(roster)
+	table.clear(sentLooks)
+	for _, entry in roster do
+		sentLooks[entry.id] = lookKey(entry.look)
+	end
 	startInfo = {
 		battleId = battleId,
 		startedAt = Workspace:GetServerTimeNow(),
@@ -105,7 +115,16 @@ function ReplicationService.setOwners(list: { { regiment: number, userId: number
 	owners = list
 	if startInfo then
 		startInfo.owners = owners
-		addLooks(startInfo.regiments) -- for players who join later (views already built keep theirs)
+		addLooks(startInfo.regiments) -- for players who join later
+		-- The battle began before the camp's players took their regiments (the march out), and a
+		-- player can take a bot's regiment or leave his to a bot: re-dress what changed, for everyone.
+		for _, entry in startInfo.regiments do
+			local key = lookKey(entry.look)
+			if sentLooks[entry.id] ~= key then
+				sentLooks[entry.id] = key
+				Remotes.event("RegimentLook"):FireAllClients(entry.id, entry.look)
+			end
+		end
 	end
 end
 

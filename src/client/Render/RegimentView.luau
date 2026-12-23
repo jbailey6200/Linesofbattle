@@ -38,6 +38,7 @@ local FALL = CFrame.new(0, -2.5 * SoldierFactory.SCALE, 0) * CFrame.Angles(math.
 export type View = {
 	id: number,
 	side: number,
+	role: string?,
 	slots: number,
 	rigs: { SoldierFactory.Rig },
 	mask: { boolean },
@@ -108,6 +109,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 	local view: View = {
 		id = id,
 		side = side,
+		role = role,
 		slots = slots,
 		rigs = rigs,
 		mask = Formations.fullMask(strength),
@@ -155,6 +157,28 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 	RegimentView.relayout(view, "Line", view.mask, 0)
 	view.from = table.clone(view.to)
 	return view
+end
+
+-- Dresses every man again in a look (a regiment changed hands mid-battle: ReplicationService's
+-- RegimentLook); nil puts back the side's own dress.
+function RegimentView.redress(view: View, saved: any?)
+	local role = view.role
+	local custom = if type(saved) == "table" and role ~= "Artillery"
+		then SoldierFactory.custom(saved, role or "Line")
+		else nil
+	local strength = view.slots - Formations.BEARERS
+	for slot, rig in view.rigs do
+		SoldierFactory.dress(
+			rig,
+			SoldierFactory.sideLook(view.side),
+			slot,
+			slot > strength,
+			view.side,
+			role ~= "Cavalry",
+			role == "Light",
+			custom
+		)
+	end
 end
 
 -- New target slots for a formation and alive mask; men ease there from where they stand now.
