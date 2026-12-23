@@ -15,12 +15,14 @@
 ]]
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local stdio = require("@lune/stdio")
 local task = require("@lune/task")
 
 local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
 local Charge = require("../src/shared/Sim/Charge")
+local HorsePlan = require("../src/shared/Sim/HorsePlan")
 local MatchRules = require("../src/shared/Sim/MatchRules")
 local Millfield = require("../src/shared/Maps/Millfield")
 local Objectives = require("../src/shared/Sim/Objectives")
@@ -64,6 +66,7 @@ if process.env.HOLD_TRACE then
 	TRACE =
 		{ id = tonumber(parts[1]) :: number, from = tonumber(parts[2]) :: number, to = tonumber(parts[3]) :: number }
 end
+local HORSE_TRACE = process.env.HOLD_HORSE_TRACE ~= nil -- worker: each horse move order to stderr
 
 local EARLY = 15 -- seconds after coming back
 local JUMP = 20 -- studs: a move order this far from the last one's target is a new move
@@ -85,6 +88,7 @@ local NEAR_ZONES = 150 -- ... and this far: at least not in one fight
 -- within FLICK s (column, line, column).
 local LOOP_TURN, LOOP_SECONDS, LOOP_NET = math.rad(270), 30, 40
 local FLICK = 30
+local HORSE_NEAR = 80 -- studs, nearest men: a horse standing this near its partner foot stands by it
 
 local function specs(): { any }
 	local out: { any } = {}
@@ -197,8 +201,25 @@ local function play(seed: number): any
 		bandFlips = 0,
 		stepFlips = 0,
 		quickFlips = 0,
+		-- The horse (Dec 23 Studio watch: AI cavalry faced a new way every few seconds), per AI horse
+		-- regiment: move orders, moves to a new place, reversals, settled turns of the front over 45
+		-- degrees, seconds alive, riding (marching, charging or moving), standing, standing within
+		-- HORSE_NEAR studs (nearest men) of its partner foot.
+		horseAlive = 0,
+		horseMoves = 0,
+		horseJumps = 0,
+		horseReverses = 0,
+		horseTurns = 0,
+		horseRiding = 0,
+		horseStanding = 0,
+		horseByWard = 0,
+		horseCharges = 0,
+		horseByWard150 = 0,
+		horseNew = {} :: { [string]: number }, -- new waiting places by why
+		horseWhy = {} :: { [string]: number }, -- horse move orders by what the slot was for
 	}
 	local steady: { [number]: any } = {}
+	local horseSt: { [number]: any } = {}
 	local pairWas: { [string]: any } = {}
 	local wasRetreating: { [string]: boolean } = {}
 	local callOpen: { [string]: boolean } = {} -- a call under way, not yet answered
@@ -254,7 +275,41 @@ local function play(seed: number): any
 				local h = RegimentSim.headingTo(r.x, r.z, q.order.x, q.order.z)
 				local last = sent[r.id]
 				m.moves += 1
-				if r.role ~= "Cavalry" then
+				if r.role == "Cavalry" then
+					m.horseMoves += 1
+					local was = lastTo[r.id]
+					if was == nil or RegimentSim.distance(was[1], was[2], q.order.x, q.order.z) > JUMP then
+						m.horseJumps += 1
+					end
+					local pl = planners[r.side] :: any
+					local hm = (pl.horse or {})[r.id]
+					local act = (pl.memory[r.id] or {}).action
+					local why = if act == "Withdraw" or act == "Charge" then act else (hm and hm.why or "?")
+					m.horseWhy[why] = (m.horseWhy[why] or 0) + 1
+					if HORSE_TRACE then
+						local w = if hm and hm.ward then Battle.regiment(s, hm.ward) :: any else nil
+						stdio.ewrite(
+							string.format(
+								"%6.1f h%d %-8s to (%4.0f,%4.0f) f%3.0f from (%4.0f,%4.0f) f%3.0f ward %s (%4.0f,%4.0f) stam %3.0f prey %s\n",
+								s.time,
+								r.id,
+								why,
+								q.order.x,
+								q.order.z,
+								math.deg(q.order.facing or 0) % 360,
+								r.x,
+								r.z,
+								math.deg(r.facing) % 360,
+								tostring(hm and hm.ward),
+								w and w.x or 0,
+								w and w.z or 0,
+								r.stamina,
+								tostring(hm and hm.prey)
+							)
+						)
+					end
+					lastTo[r.id] = { q.order.x, q.order.z }
+				else
 					m.steadyMoves += 1
 					local was = lastTo[r.id]
 					if was == nil or RegimentSim.distance(was[1], was[2], q.order.x, q.order.z) > JUMP then
@@ -332,6 +387,7 @@ local function play(seed: number): any
 				local r = live(ev.regiment)
 				if ev.what == "start" and r then
 					m.footCharges += if foot(r) then 1 else 0
+					m.horseCharges += if r.role == "Cavalry" then 1 else 0
 					for _, id in mates(r.side)[r.id] or {} do
 						local o = live(id)
 						if
@@ -406,6 +462,58 @@ local function play(seed: number): any
 						)
 					end
 				end
+			end
+			for _, r in s.regiments do
+				if r.role ~= "Cavalry" or r.strength <= 0 then
+					horseSt[r.id] = nil
+					continue
+				end
+				local st = horseSt[r.id]
+				if st == nil then
+					st = { x = r.x, z = r.z, heads = {}, face = r.facing, ref = r.facing }
+					horseSt[r.id] = st
+				end
+				m.horseAlive += 1
+				local hm = ((planners[r.side] :: any).horse or {})[r.id]
+				if hm and hm.waiting and hm.waiting ~= st.waiting and hm.waiting.x ~= (st.waiting or {}).x then
+					local k = hm.newWhy or "?"
+					m.horseNew[k] = (m.horseNew[k] or 0) + 1
+				end
+				st.waiting = hm and hm.waiting
+				local d = RegimentSim.distance(st.x, st.z, r.x, r.z)
+				local riding = r.move ~= nil or r.charge ~= nil or d > MOVING
+				if riding then
+					m.horseRiding += 1
+				elseif r.brawl == nil then
+					m.horseStanding += 1
+					local wardId = HorsePlan.wardOf(planners[r.side] :: any, r)
+					local w = if wardId then live(wardId) else nil
+					m.horseByWard += if w and Charge.gap(r, w) <= HORSE_NEAR then 1 else 0
+					m.horseByWard150 += if w and Charge.gap(r, w) <= 150 then 1 else 0
+				end
+				if r.charge == nil and r.brawl == nil and d > MOVING then
+					local h = RegimentSim.headingTo(st.x, st.z, r.x, r.z)
+					local back = false
+					for _, e in st.heads do
+						back = back
+							or (s.time - e[1] <= REVERSE_WITHIN and math.abs(RegimentSim.angleDiff(h, e[2])) > REVERSE)
+					end
+					if back then
+						m.horseReverses += 1
+						st.heads = {}
+					end
+					table.insert(st.heads, { s.time, h })
+					while #st.heads > 0 and s.time - st.heads[1][1] > REVERSE_WITHIN do
+						table.remove(st.heads, 1)
+					end
+				end
+				if math.abs(RegimentSim.angleDiff(r.facing, st.face)) < math.rad(5) then
+					if math.abs(RegimentSim.angleDiff(r.facing, st.ref)) > TURN then
+						m.horseTurns += 1
+					end
+					st.ref = r.facing
+				end
+				st.x, st.z, st.face = r.x, r.z, r.facing
 			end
 			for _, r in s.regiments do
 				if not foot(r) then
@@ -800,6 +908,16 @@ for _, m in matches do
 			"stepFlips",
 			"quickFlips",
 			"pairSeconds",
+			"horseAlive",
+			"horseMoves",
+			"horseJumps",
+			"horseReverses",
+			"horseTurns",
+			"horseRiding",
+			"horseStanding",
+			"horseByWard",
+			"horseCharges",
+			"horseByWard150",
 		}
 	do
 		sum[key] = (sum[key] or 0) + m[key]
@@ -1058,6 +1176,45 @@ do
 			sum.stepFlips / pm,
 			sum.quickFlips / pm,
 			QUICK
+		)
+	)
+end
+do
+	local hm = math.max(sum.horseAlive, 1) / 60
+	print(
+		string.format(
+			"steadiness, a horse regiment a minute: %.2f move orders, %.2f to a new place (over %d studs), %.2f reversals, %.2f turns of the front; riding %.0f%%, standing %.0f%% of the time (by its partner, within %d studs: %.0f%%); horse charges %.1f a match",
+			sum.horseMoves / hm,
+			sum.horseJumps / hm,
+			JUMP,
+			sum.horseReverses / hm,
+			sum.horseTurns / hm,
+			100 * sum.horseRiding / math.max(sum.horseAlive, 1),
+			100 * sum.horseStanding / math.max(sum.horseAlive, 1),
+			HORSE_NEAR,
+			100 * sum.horseByWard / math.max(sum.horseAlive, 1),
+			sum.horseCharges / n
+		)
+	)
+	local why = {}
+	for _, m in matches do
+		for k, v in m.horseWhy or {} do
+			why[k] = (why[k] or 0) + v
+		end
+		for k, v in m.horseNew or {} do
+			why["new:" .. k] = (why["new:" .. k] or 0) + v
+		end
+	end
+	local text = {}
+	for k, v in why do
+		table.insert(text, string.format("%s %.2f", k, v / hm))
+	end
+	table.sort(text)
+	print(
+		string.format(
+			"  horse move orders by what for: %s; standing within 150 studs of its partner %.0f%% of the time",
+			table.concat(text, ", "),
+			100 * sum.horseByWard150 / math.max(sum.horseAlive, 1)
 		)
 	)
 end

@@ -265,7 +265,8 @@ local function act(
 	elseif action == "Withdraw" then
 		local x, z, facing = retreatPoint(state, r, enemies)
 		if r.role == "Cavalry" then
-			x, z, facing = HorsePlan.rideOut(state, r, HorsePlan.wardOf(p :: any, r))
+			local hm = ((p :: any).horse or {})[r.id]
+			x, z, facing = HorsePlan.rideOut(state, r, HorsePlan.wardOf(p :: any, r), hm and hm.waiting)
 		end
 		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 	elseif action == "EngageTarget" and targetId ~= m.issuedTargetId then
