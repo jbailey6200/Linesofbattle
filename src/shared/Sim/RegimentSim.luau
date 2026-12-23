@@ -116,15 +116,55 @@ function RegimentSim.toWorld(regiment: Regiment, lx: number, lz: number): (numbe
 	return regiment.x + rx * lx - fx * lz, regiment.z + rz * lx - fz * lz
 end
 
+--[[
+	The regiment's layout, kept until its shape or its living change (Dec 23: the layout that keeps
+	men in their places costs more, and it is asked for many times a tick). Shared: don't change it.
+]]
 function RegimentSim.layout(regiment: Regiment): { [number]: Vec2 }
-	return Formations.layout(
+	local alive = regiment.alive
+	local count, sum, sq = 0, 0, 0
+	for i = 1, #alive do
+		if alive[i] then
+			count += 1
+			sum += i
+			sq += i * i
+		end
+	end
+	local depth = RegimentSim.depth(regiment)
+	local c = regiment.layoutCache
+	if
+		c
+		and c.count == count
+		and c.sum == sum
+		and c.sq == sq
+		and c.slots == #alive
+		and c.formation == regiment.formation
+		and c.files == regiment.files
+		and c.depth == depth
+		and c.spacing == regiment.spacing
+	then
+		return c.layout
+	end
+	local layout = Formations.layout(
 		regiment.formation,
 		regiment.files,
-		regiment.alive,
-		RegimentSim.depth(regiment),
+		alive,
+		depth,
 		regiment.spacing,
 		if regiment.role == "Cavalry" then Formations.CAVALRY_RANKS else nil
 	)
+	regiment.layoutCache = {
+		count = count,
+		sum = sum,
+		sq = sq,
+		slots = #alive,
+		formation = regiment.formation,
+		files = regiment.files,
+		depth = depth,
+		spacing = regiment.spacing,
+		layout = layout,
+	}
+	return layout
 end
 
 -- World positions of every living slot, keyed by slot (bearers included).

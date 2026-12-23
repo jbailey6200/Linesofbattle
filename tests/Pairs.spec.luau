@@ -230,7 +230,7 @@ return function(t: TestKit.Kit)
 			run(s, AI.catchSeconds + 25)
 			t.expect(b.follow).toBe(true)
 			local now = RegimentSim.distance(partner.x, partner.z, 0, -880)
-			t.expect(now).toBeLessThan(was - 100)
+			t.expect(now).toBeLessThan(was - 60) -- (100 at the old walk; it walks back facing the enemy, 2.4 studs/s at the Dec 23 walk)
 		end)
 	end)
 end

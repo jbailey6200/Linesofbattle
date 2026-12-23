@@ -161,7 +161,7 @@ return function(t: TestKit.Kit)
 				end
 				b = p.brigades[1]
 				wasFight += if b.phase == "fight" then 1 else 0
-				if wasFight == 20 then
+				if wasFight == 70 then -- (7 s: the dressing up to the line is walked, Dec 23 weight)
 					for _, id in { 1, 3, 5 } do
 						t.expect(reg(s, id).move == nil).toBe(true)
 					end

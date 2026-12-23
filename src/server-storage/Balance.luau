@@ -41,7 +41,7 @@ local Balance = {
 		restGain = 4,
 		walkGain = 1.5,
 		minRun = 25,
-		aiRunBeyond = 220,
+		aiRunBeyond = 120, -- Dec 23: was 220 (at the slower walk the AI runs its longer approaches)
 		aiRunAbove = 60,
 		horse = { charge = 10, fight = 3, restGain = 2, walkGain = 1, aiChargeAbove = 65, aiRested = 95 },
 	},

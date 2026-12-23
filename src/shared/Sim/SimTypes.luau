@@ -109,6 +109,7 @@ export type Regiment = {
 	autoColumn: boolean, -- in Column only for a narrow gap; returns to Line after (7.3)
 	marching: boolean,
 	pace: number?, -- studs/s it is moving at now: picks up and slows down over about a second (weight)
+	layoutCache: any?, -- RegimentSim.layout's last answer and what it was for
 	settleUntil: number?, -- turned about on the spot: no volley until the men have faced round
 	running: boolean, -- ordered to run (Stamina): full speed, and it tires
 	stamina: number, -- 0..100

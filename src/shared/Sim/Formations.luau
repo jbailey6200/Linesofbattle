@@ -93,10 +93,11 @@ end
 	Each soldier's home in the full-strength block: its rank and file (0-based), as the cells are
 	dealt out with everyone alive (the colours in the middle of the front rank). Cached by shape.
 ]]
-type Homes = { list: { { rank: number, file: number } }, colourFile: number }
-local homeCache: { [string]: Homes } = {}
+type Homes = { list: { { rank: number, file: number } }, colourFile: number, byRank: { [number]: { number } } }
+local homeCache: { [number]: Homes } = {}
 function Formations.homes(formation: string, files: number, strength: number, ranks: number?): Homes
-	local key = `{formation}:{files}:{strength}:{ranks or 0}`
+	-- (formation doesn't change the homes: Line and Column deal the cells out alike)
+	local key = (files * 4096 + strength) * 256 + (ranks or 0)
 	local cached = homeCache[key]
 	if cached then
 		return cached
@@ -122,7 +123,16 @@ function Formations.homes(formation: string, files: number, strength: number, ra
 			col, rank = 0, rank + 1
 		end
 	end
-	local homes = { list = out, colourFile = first }
+	local byRank: { [number]: { number } } = {}
+	for _, h in out do
+		local list = byRank[h.rank]
+		if list == nil then
+			list = {}
+			byRank[h.rank] = list
+		end
+		table.insert(list, h.file)
+	end
+	local homes = { list = out, colourFile = first, byRank = byRank }
 	homeCache[key] = homes
 	return homes
 end
@@ -207,7 +217,7 @@ function Formations.layout(
 	]]
 	local homes = Formations.homes(formation, files, strength, ranks)
 	local home = homes.list
-	local pool: { number } = table.clone(living) -- in slot order = home rank, then file
+	local pool: { number } = living -- in slot order = home rank, then file (not used after this)
 	for rank = 1, totalRanks do
 		local need = #rankCells[rank] - (if rank == 1 then colours else 0)
 		if need <= 0 and rank > 1 then
@@ -217,6 +227,7 @@ function Formations.layout(
 		-- the nearest to a gap (by home file).
 		local taken: { number } = {}
 		local rest: { number } = {}
+		local promoted = false
 		local level = if #pool > 0 then home[pool[1]].rank else 0
 		for _, slot in pool do
 			if home[slot].rank == level and #taken < need then
@@ -233,11 +244,10 @@ function Formations.layout(
 			for _, slot in taken do
 				used[home[slot].file] = true
 			end
-			for i = 1, strength do
-				local h = home[i]
-				if h.rank == level and not used[h.file] then
-					used[h.file] = true
-					table.insert(gaps, h.file)
+			for _, f in homes.byRank[level] or {} do
+				if not used[f] then
+					used[f] = true
+					table.insert(gaps, f)
 				end
 			end
 		end
@@ -246,6 +256,9 @@ function Formations.layout(
 			local best, bestGap, bestD = 1, 0, math.huge
 			for k, slot in rest do
 				local h = home[slot]
+				if (h.rank - level) * 1000 > bestD then
+					break -- rest is in slot order: nobody further back can be nearer
+				end
 				if #gaps == 0 then
 					local d = (h.rank - level) * 1000
 					if d < bestD then
@@ -263,14 +276,18 @@ function Formations.layout(
 				table.remove(gaps, bestGap)
 			end
 			table.insert(taken, table.remove(rest, best) :: number)
+			promoted = true
 		end
-		table.sort(taken, function(a: number, b: number): boolean
-			local ha, hb = home[a], home[b]
-			if ha.file ~= hb.file then
-				return ha.file < hb.file
-			end
-			return a < b
-		end)
+		-- (Taken from one rank only, they are in slot order, which is file order already.)
+		if promoted then
+			table.sort(taken, function(a: number, b: number): boolean
+				local ha, hb = home[a], home[b]
+				if ha.file ~= hb.file then
+					return ha.file < hb.file
+				end
+				return a < b
+			end)
+		end
 		local xs = rankCells[rank]
 		local z = (rank - 1) * rankSpacing
 		-- The colours stand in the front rank between the men of the left and the right of the

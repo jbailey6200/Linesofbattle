@@ -31,6 +31,10 @@ Men.HORSE_GAP = 3.4 -- studs: horses keep this far apart (0.88 scale: about 2 wi
 -- first, so the step-off ripples back through the block, plus up to MAX_DELAY of his own.
 Men.MAX_DELAY = 0.35
 Men.RANK_DELAY = 0.2
+-- A man left more than LAG studs behind his spot (a long line turning to face, a big re-form) runs
+-- to it, up to RUN_CAP studs/s, so the line bends rather than breaks (Dec 23).
+Men.LAG = 4
+Men.RUN_CAP = 11
 Men.ABOUT_WORD = 0.4 -- seconds: an about-face, from the word to the first man turning
 Men.ABOUT_SPREAD = 0.8 -- seconds: and to the last
 Men.RANKS_DELAYED = 3 -- ranks further back wait no longer than the third
@@ -144,10 +148,12 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 		else
 			local rank = math.min(math.floor(math.max(layout[slot].z, 0) / rankStep + 0.5), Men.RANKS_DELAYED - 1)
 			local delay = rank * Men.RANK_DELAY + Men.hash01(r.id, slot, 0) * Men.MAX_DELAY
+			local behind = math.abs(s.x - p.x) + math.abs(s.z - p.z)
+			local own = if behind > Men.LAG * 1.4 then math.max(cap, Men.RUN_CAP) else cap
 			if world then
-				Steer.step(world, s, p.x, p.z, r.facing, dt, cap, delay)
+				Steer.step(world, s, p.x, p.z, r.facing, dt, own, delay)
 			else
-				Locomotion.step(s, p.x, p.z, r.facing, dt, cap, delay)
+				Locomotion.step(s, p.x, p.z, r.facing, dt, own, delay)
 			end
 		end
 	end

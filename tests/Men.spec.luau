@@ -1,6 +1,7 @@
 --!strict
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("./lib/Fixtures")
+local Locomotion = require("../src/shared/Sim/Locomotion")
 local Men = require("../src/shared/Sim/Men")
 local Grid = require("../src/shared/Sim/Grid")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
@@ -70,6 +71,24 @@ return function(t: TestKit.Kit)
 			run(s, 50)
 			local mean = Men.drift(r)
 			t.expect(mean).toBeLessThan(0.01)
+		end)
+
+		t.it("a man well behind his spot runs to it; near it, he walks (Dec 23)", function()
+			local s = battle({ line(1, 1, 0, 0, 0) })
+			run(s, 2)
+			local r = s.regiments[1]
+			local near, far = (r.men :: any)[1], (r.men :: any)[2]
+			near.x -= 2 -- a little off: walks back at the re-forming pace
+			far.x -= 30 -- left far behind (a long line turning): runs
+			local topNear, topFar = 0, 0
+			for _ = 1, 10 do
+				Battle.step(s)
+				topNear = math.max(topNear, math.sqrt(near.vx ^ 2 + near.vz ^ 2))
+				topFar = math.max(topFar, math.sqrt(far.vx ^ 2 + far.vz ^ 2))
+			end
+			t.expect(topNear <= Locomotion.cap(0) + 1e-6).toBe(true)
+			t.expect(topFar > Locomotion.cap(0) + 1).toBe(true)
+			t.expect(topFar <= Men.RUN_CAP + 1e-6).toBe(true)
 		end)
 
 		t.it("men keep room between them", function()
