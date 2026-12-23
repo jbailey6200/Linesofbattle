@@ -440,7 +440,7 @@ local Balance = {
 			holdNodeEnemy = 200, -- (*) ... unless it holds a node with an enemy this near it
 			meetRadius = 260, -- an enemy this near: drop any march, face them and fight
 			tieDistance = 100, -- (*) two enemy pairs within this of the same distance: the best Odds for us
-			takeLevel = 0, -- 1: line 6 also when level on points and banners (not only behind)
+			takeLevel = 1, -- 1: line 6 also when level on points and banners, not only behind (0: behind only; 48 matches Dec 23: 20:07 -> 17:13)
 			wayWidth = 150, -- (*) a node this near the way to the enemy is "on the way"
 			partnerGap = 15, -- with a player: his AI partner stands this far off his open side (ai.lineGap)
 			standOff = { Ahead = 80, Even = 120, Behind = 150, Swamped = 150 }, -- (*) a line goes in to this from the enemy

@@ -43,6 +43,8 @@ Example: two tier 1 foot regiments of 40 (power 80) meet a tier 3 regiment of 40
 
 Line 5 is above the points lines on purpose: a pair marching to a node stops and reacts when an enemy comes within 260 studs, instead of ignoring enemies on the way.
 
+**Steadiness** (Dec 23): a pair stays on its line at least 6 s unless danger calls (Behind or Swamped, or an enemy comes near on the march), a band changes only once the Odds are 10% past its edge for 4 s (30% past: at once), and a regiment that set off keeps on to its place 7 s unless something real happens; places within 18 studs and 20 degrees count as the same. Line 6 also applies when level on points, not only behind. Numbers in `Balance.ai.steady`; see docs/take-and-hold.md.
+
 ## Infantry, when fighting
 
 1. **Horse about to hit us?** (Charging us, or within 140 studs and round on our flank.) Form square. Leave it 6 s after the horse is beyond 150 studs.
