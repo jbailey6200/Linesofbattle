@@ -68,7 +68,7 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
 Jeremy, Dec 23: yes to the screens, with "a little exclamation point in that specific equipment holder" for new
 ones not seen yet; then "I think equipment will be some of my primary monetization". Items, numbers and prices are
 guesses for Jeremy to rule on; `robux` in the config is only for the pictures (the game reads the product's price).
-- The Arms tab (`UI/Lobby/ArmsView`) shows holders: Musket, Blade, Extra and Finish (cavalry: no Musket). A tap opens that
+- The Arms tab (`UI/Lobby/ArmsView`) shows holders: Musket, Blade, Extra and Finish (cavalry: Pistol in place of Musket). A tap opens that
   holder's list, the regiment's own first. A tap on any item tries it on: what it changes shows in green and red.
 - Earned, never sold: the starting items, one more musket at Trained, the extras (pure bonuses), and a finish each at
   Veteran and Elite. Sold for gold or Robux: a longer musket or rifle, a heavier blade, and the other finishes.
@@ -79,6 +79,11 @@ guesses for Jeremy to rule on; `robux` in the config is only for the pictures (t
   out of range; long 31% / 44% / 46%, and it fires first from 170. Light musket 65% at 100, 56% at 140;
   long rifle 37% at 100, 51% at 180. Sword bayonet 75% hand to hand, 37% in a fire fight at 80. Heavy sword 60%, without its cost
   in stamina. The extras are not tested.
+- Lances and pistols (Dec 24): two lances under Blade, earned, with draft numbers nothing reads yet. Every rider has a
+  pistol, they all shoot the same, and the other three are earned looks. No new prices.
+- When riders fire (first rule, `Sim/Fire`, `Balance.weapons.pistol`): halted 1.5 s with an enemy in front within 40 studs, the
+  front rank fires one volley, then loads for 30 s halted. Only regiments given a pistol, so only on the unit testing
+  ground ("Riders carry") for now. `tools/pistoltest` measures it.
 - Still to do: the server (saving, buying, products, the free try, what has been seen), the battle's numbers and
   the three icons on a tapped regiment. The models are in the men's hands (`Render/ArmsKit`, ids in `Config/ArmsKit`).
 

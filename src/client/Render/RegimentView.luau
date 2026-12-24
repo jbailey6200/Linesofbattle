@@ -17,9 +17,11 @@ local Horses = require(script.Parent.Horses)
 
 local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD blocks)
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle's top (cavalry step 3)
+local PISTOL_MUZZLE = CFrame.new(0.5, 0.9, -3) -- a rider's levelled pistol, from his root
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local SkirmishClips = require(script.Parent.Anim.SkirmishClips)
+local PistolClips = require(script.Parent.Anim.PistolClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
 local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
@@ -76,6 +78,8 @@ export type View = {
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
 	skirmish: { [number]: SkirmishClips.Man }, -- light infantry in loose order: each man's own shots, and his knee
+	pistols: { [number]: PistolClips.Man }, -- riders with pistols: each man's
+	arms: any?, -- what the regiment carries (roster .arms); nil: its unit's first of each
 	turn: number?, -- seconds between two shots of the same skirmisher
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
@@ -105,7 +109,7 @@ local function quirk(slot: number): (number, number, number)
 end
 
 -- saved: the commanding player's own look from the roster (ShopService.lookFor), nil for the side's dress.
-function RegimentView.new(id: number, side: number, slots: number, role: string?, saved: any?): View
+function RegimentView.new(id: number, side: number, slots: number, role: string?, saved: any?, arms: any?): View
 	local look = SoldierFactory.sideLook(side)
 	local strength = slots - Formations.BEARERS
 	local rigs: { SoldierFactory.Rig } = {}
@@ -114,7 +118,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		else nil
 	for slot = 1, slots do
 		local rig = SoldierFactory.acquire()
-		SoldierFactory.dress(rig, look, slot, slot > strength, side, role ~= "Cavalry", role == "Light", custom)
+		SoldierFactory.dress(rig, look, slot, slot > strength, side, role ~= "Cavalry", role == "Light", custom, arms)
 		rigs[slot] = rig
 	end
 	local view: View = {
@@ -149,6 +153,8 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		angles = {},
 		aimSince = {},
 		skirmish = {},
+		pistols = {},
+		arms = arms,
 		smokeFade = 0,
 		dieAt = {},
 		lastNow = 0,
@@ -189,7 +195,8 @@ function RegimentView.redress(view: View, saved: any?)
 			view.side,
 			role ~= "Cavalry",
 			role == "Light",
-			custom
+			custom,
+			view.arms
 		)
 	end
 end
@@ -489,6 +496,7 @@ function RegimentView.update(
 			end
 			view.pending[i] = false
 			local horse = if view.horses then view.horses[i] else nil
+			local saddle = cf
 			if horse then
 				Horses.up(horse)
 				-- Cavalry step 1: the horse under the man's spot, hooves on the slope; parked past
@@ -506,7 +514,8 @@ function RegimentView.update(
 				-- Step 3: the rider in the saddle (his root this far above the seat: the hips sit on it).
 				SoldierFactory.mount(rig, true)
 				table.insert(parts, rig.root)
-				table.insert(cframes, if hc == Horses.HIDDEN then HIDDEN else Horses.seat(horse, hc) * RIDER_UP)
+				saddle = if hc == Horses.HIDDEN then HIDDEN else Horses.seat(horse, hc) * RIDER_UP
+				table.insert(cframes, saddle)
 				moved += 1
 			else
 				table.insert(parts, rig.root)
@@ -521,6 +530,11 @@ function RegimentView.update(
 			-- Loose order fires aimed shots a few men at a time (Sim Fire.skirmishers): each time the
 			-- regiment fires, only every LOOSE_EVERY-th man, a different few each time.
 			local inThisShot = view.formation ~= "Loose" or (i + (view.volleys or 0)) % RegimentView.LOOSE_EVERY == 0
+			if horse then
+				-- Riders' pistols (Sim Fire): the front rank fires, not the rear or the bearers.
+				inThisShot = local2.Y < Formations.RANK_SPACING and i <= view.slots - Formations.BEARERS
+			end
+			local shotAgo: number? = nil -- seconds since his own shot in this volley (before it: under 0)
 			-- Light infantry in loose order (Dec 24): each man loads after his own shot, not all of them
 			-- again at every few shots of the regiment, and some wait and fire from one knee.
 			local man: SkirmishClips.Man? = nil
@@ -542,6 +556,7 @@ function RegimentView.update(
 					nearest = math.min(nearest, math.abs(local2.X / halfWidth - s))
 				end
 				local fireAt = nearest * 0.6 + u * 0.25
+				shotAgo = since - fireAt
 				if since < fireAt then
 					manPose, manTime = "present", now -- levelled, waiting for his moment
 					shooting = true
@@ -557,6 +572,9 @@ function RegimentView.update(
 						elseif aim and LineOfSight.wallBetween(MAP_GRID, cf.X, cf.Z, aim.X, aim.Z) then
 							-- Dec 24: a building between him and the target: he holds (no flash, no ball).
 							view.walledShots += 1
+						elseif onShot and horse then
+							local look = saddle.LookVector
+							onShot((saddle * PISTOL_MUZZLE).Position, math.atan2(look.X, look.Z))
 						elseif onShot then
 							local look = cf.LookVector -- his musket's way (turned toward the target)
 							local high = if man and man.down then 1.3 - SkirmishClips.DROP else 1.3
@@ -630,6 +648,20 @@ function RegimentView.update(
 						end
 					end
 					name = SoldierFactory.riderClip(rig, name)
+					local pistol = view.arms and view.arms.pistol
+					if pistol then
+						local p = view.pistols[i] or PistolClips.new()
+						view.pistols[i] = p
+						local clip, pu = nil, 0
+						if fighter or Locomotion.gait(speed) ~= "idle" or i > view.slots - Formations.BEARERS then
+							PistolClips.away(p)
+						else
+							clip, pu = PistolClips.clip(p, pose == "makeReady" or pose == "present", shotAgo, now)
+						end
+						if SoldierFactory.sidearm(rig, if clip then pistol else nil) and clip then
+							name, cu = clip, pu
+						end
+					end
 					SoldierFactory.playClip(rig, name, math.clamp(cu, 0, 1), now, false)
 				elseif rig.r15 then
 					-- Legs and body from Roblox's own walk / run at his speed; the musket arms over
@@ -713,6 +745,7 @@ function RegimentView.update(
 			elseif rig.r15 and horse then
 				-- A rider past the near budget still sits (never standing on the saddle).
 				SoldierFactory.gait(rig, "", 1)
+				SoldierFactory.sidearm(rig, nil)
 				SoldierFactory.playClip(rig, SoldierFactory.riderClip(rig, "ride_sit"), 0, now, false)
 			elseif rig.r15 then
 				SoldierFactory.gait(rig, "", 1) -- not posed this frame (too many near): no animation cost

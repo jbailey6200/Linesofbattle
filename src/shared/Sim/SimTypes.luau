@@ -10,7 +10,7 @@ export type Role = "Line" | "Light" | "Cavalry" | "Artillery"
 export type SimFormation = "Line" | "Column" | "Square" | "Wedge" | "Loose"
 export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
-export type Weapon = "musket" | "rifle"
+export type Weapon = "musket" | "rifle" | "pistol"
 
 -- slide: keep facing (Follow); marchForward: a long move, walked facing the way of travel
 export type MoveOrder = {
@@ -42,6 +42,8 @@ export type Regiment = {
 	side: number,
 	role: Role,
 	weapon: Weapon,
+	arms: { [string]: string }?, -- what it carries (Config/Arms: slot -> item id); nil: its unit's first of each
+	drawnAt: number?, -- riders with pistols: may fire from this time (Fire)
 	gunType: "gun" | "howitzer",
 	formation: SimFormation,
 	files: number, -- the width ordered (the most files the block shows)
@@ -271,7 +273,7 @@ export type Balance = {
 		autoColumnStand: number,
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
-	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number, spread: number? } },
+	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number, spread: number?, draw: number? } },
 	volley: {
 		nearRange: number,
 		nearHit: number,

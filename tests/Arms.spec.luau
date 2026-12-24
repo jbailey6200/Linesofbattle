@@ -19,25 +19,34 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		t.it("everything sold gives something up, or is only a look; gold bought for it costs more", function()
-			for _, item in Arms.ITEMS do
-				if item.price then
-					t.expect(item.price / 15 > (item.robux or 0)).toBe(true)
-				end
-				if item.slot ~= "finish" and (item.price or (item.slot ~= "extra" and item.stars)) then
-					local good, bad = 0, 0
-					for _, c in item.changes do
-						if c.good then
-							good += 1
-						else
-							bad += 1
-						end
+		t.it(
+			"everything sold or better gives something up, or is only a look; gold bought for it costs more",
+			function()
+				for _, item in Arms.ITEMS do
+					if item.price then
+						t.expect(item.price / 15 > (item.robux or 0)).toBe(true)
 					end
-					t.expect(good > 0 and bad > 0).toBe(true)
+					if
+						item.slot ~= "finish"
+						and item.slot ~= "pistol"
+						and (item.price or (item.slot ~= "extra" and item.stars))
+					then
+						local good, bad = 0, 0
+						for _, c in item.changes do
+							if c.good then
+								good += 1
+							else
+								bad += 1
+							end
+						end
+						t.expect(good > 0 and bad > 0).toBe(true)
+					end
 				end
 			end
-		end)
-		t.it("cavalry has no musket", function()
+		)
+		t.it("cavalry has pistols, no musket, and only cavalry has them", function()
+			t.expect(table.find(Arms.slots("Cavalry"), "pistol") ~= nil).toBe(true)
+			t.expect(table.find(Arms.slots("Line"), "pistol") == nil).toBe(true)
 			t.expect(table.find(Arms.slots("Cavalry"), "musket") == nil).toBe(true)
 		end)
 		t.it("opens by stars, or bought, and an earned one is new until it has been looked at", function()

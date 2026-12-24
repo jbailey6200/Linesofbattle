@@ -1940,7 +1940,8 @@ function SoldierFactory.dress(
 	side: number?,
 	flat: boolean?,
 	light: boolean?,
-	custom: Custom?
+	custom: Custom?,
+	arms: ArmsKit.Carried? -- what his regiment carries in this battle; nil: his look's, or his unit's first
 )
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
 	-- The new uniform set: every foot soldier on the R15 body, a bot regiment in its side's dress.
@@ -2020,7 +2021,7 @@ function SoldierFactory.dress(
 			)
 		end
 	end
-	rig.carried = custom and custom.arms
+	rig.carried = arms or (custom and custom.arms)
 	if rig.r15 then
 		local grip = rig.model:FindFirstChild("Musket Grip", true)
 		if grip and grip:IsA("Motor6D") and flat then

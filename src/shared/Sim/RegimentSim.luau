@@ -23,6 +23,7 @@ export type Spec = {
 	side: number,
 	role: SimTypes.Role?,
 	weapon: SimTypes.Weapon?,
+	arms: { [string]: string }?, -- Config/Arms: slot -> item id
 	formation: SimTypes.SimFormation?,
 	strength: number,
 	x: number,
@@ -33,6 +34,16 @@ export type Spec = {
 	tier: number?, -- every stat's tier 1..5 (Config/StatTiers); default 1
 	tiers: { [string]: number }?, -- per stat, beats `tier`
 }
+
+-- The weapon a regiment fires with unless its spec names one: horse fires only with pistols (Fire).
+local function firearm(spec: Spec): SimTypes.Weapon
+	if spec.role == "Light" then
+		return "rifle"
+	elseif spec.role == "Cavalry" and spec.arms and spec.arms.pistol then
+		return "pistol"
+	end
+	return "musket"
+end
 
 function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 	-- Light infantry skirmishes in Loose with rifles unless told otherwise (Jeremy Dec 23).
@@ -45,7 +56,8 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		id = spec.id,
 		side = spec.side,
 		role = spec.role or "Line",
-		weapon = spec.weapon or (if spec.role == "Light" then "rifle" else "musket"),
+		weapon = spec.weapon or firearm(spec),
+		arms = spec.arms,
 		gunType = spec.gunType or "gun",
 		formation = formation,
 		files = Formations.defaultFiles(formation, spec.strength),

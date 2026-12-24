@@ -17,6 +17,9 @@
 	  men at a time (Balance volley.skirmishGroup) going round the regiment, each man still once a
 	  reload. Each group is a Volley event with its few shooters and a small puff of smoke.
 	  Fire by command still gives a full volley.
+	- Horse with pistols (Dec 24, a first rule: Balance weapons.pistol): once halted for `draw` seconds
+	  with an enemy in front within 40 studs, the front rank fires one volley, then loads for 30 s,
+	  halted like foot. Never on the move, in a charge or hand to hand. Horse without pistols never fires.
 ]]
 
 local Arcs = require("./Arcs")
@@ -107,7 +110,10 @@ function Fire.reachShareNow(state: BattleState, r: Regiment, target: Regiment): 
 end
 
 local function canFire(r: Regiment): boolean
-	return r.role ~= "Cavalry" and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" and r.strength > 0
+	return (r.role ~= "Cavalry" or r.weapon == "pistol")
+		and r.moraleState ~= "Broken"
+		and r.moraleState ~= "Spent"
+		and r.strength > 0
 end
 
 -- Marching, or still turning or wheeling on a move order: nobody loads.
@@ -314,6 +320,9 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	local balance = state.balance
 	local landing: { () -> () } = {}
 	for _, r in state.regiments do
+		if r.weapon == "pistol" and (Fire.onTheMove(r) or state.inMelee[r.id] or r.charge ~= nil) then
+			r.drawnAt = state.time + (balance.weapons.pistol.draw or 0)
+		end
 		if r.role ~= "Artillery" and canFire(r) and not state.inMelee[r.id] and r.charge == nil then
 			-- They only load standing still (Jeremy Dec 22: "run and shoot, run and shoot" was the best
 			-- way to fight). On the move the reload waits where it was and goes on at the halt.
@@ -347,6 +356,7 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 				and not r.holdFire
 				and not r.marching
 				and state.time >= (r.settleUntil or -math.huge) -- still facing round (Dec 23)
+				and state.time >= (r.drawnAt or -math.huge) -- pistols still in the holsters
 			then
 				-- Range by man: enemy men within effective range of its men (Targeting.reach).
 				local reach = Targeting.reach(r, target)

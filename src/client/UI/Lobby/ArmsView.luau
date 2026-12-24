@@ -56,7 +56,7 @@ function ArmsView.badge(parent: GuiObject, px: number)
 end
 
 -- The item itself, from Assets/Arms, side on. Nothing if the asset isn't there. beside: the list it stands
--- in, all drawn to one scale so that a long musket looks long; without it the item fills its frame.
+-- in, drawn so that a long musket looks longer than a short one; without it the item fills its frame.
 local function picture(parent: GuiObject, id: string, finish: string?, beside: { Arms.Item }?)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Arms")
@@ -96,6 +96,8 @@ local function picture(parent: GuiObject, id: string, finish: string?, beside: {
 			end
 		end
 	end
+	-- (Eased: beside a lance at one true scale a sabre is a sliver.)
+	wide = math.sqrt(wide * (if from.X == 1 then size.Z else wide))
 	camera.CFrame = CFrame.lookAt(from.Unit * wide * 6.2, Vector3.zero)
 	camera.Parent = view
 	view.CurrentCamera = camera

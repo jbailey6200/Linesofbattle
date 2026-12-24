@@ -79,7 +79,10 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 	currentId = battleId
 	local roster = {}
 	for _, r in state.regiments do
-		table.insert(roster, { id = r.id, side = r.side, role = r.role, slots = #r.alive, x = r.x, z = r.z })
+		table.insert(
+			roster,
+			{ id = r.id, side = r.side, role = r.role, slots = #r.alive, x = r.x, z = r.z, arms = r.arms }
+		)
 	end
 	addLooks(roster)
 	table.clear(sentLooks)
@@ -136,7 +139,7 @@ function ReplicationService.setRole(id: number, role: string, slots: number)
 	end
 	for _, entry in startInfo.regiments do
 		if entry.id == id and (entry.role ~= role or entry.slots ~= slots) then
-			entry.role, entry.slots = role, slots
+			entry.role, entry.slots, entry.arms = role, slots, nil
 			addLooks(startInfo.regiments)
 			sentLooks[id] = lookKey(entry.look)
 			Remotes.event("RegimentLook"):FireAllClients(id, entry.look, role, slots)

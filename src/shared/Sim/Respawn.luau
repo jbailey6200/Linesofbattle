@@ -84,6 +84,7 @@ local function comeBack(
 		side = r.side,
 		role = (if as then as.role else r.role) :: any,
 		weapon = if changed then nil else r.weapon, -- (a new type takes its own weapon)
+		arms = if changed then nil else r.arms,
 		gunType = r.gunType,
 		guns = #r.gunReload,
 		strength = if as then as.strength else r.startingStrength,

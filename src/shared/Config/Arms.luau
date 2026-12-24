@@ -32,8 +32,14 @@ local Arms = {}
 Arms.ON = false
 
 Arms.SLOTS = table.freeze({ "musket", "blade", "extra", "finish" })
-Arms.SLOT_NAMES =
-	table.freeze({ musket = "Musket", blade = "Blade", extra = "Extra", finish = "Finish" }) :: { [string]: string }
+Arms.HORSE_SLOTS = table.freeze({ "blade", "pistol", "extra", "finish" }) -- horse has pistols, not muskets
+Arms.SLOT_NAMES = table.freeze({
+	musket = "Musket",
+	blade = "Blade",
+	pistol = "Pistol",
+	extra = "Extra",
+	finish = "Finish",
+}) :: { [string]: string }
 
 local function up(text: string): Change
 	return { text = text, good = true }
@@ -147,6 +153,67 @@ Arms.ITEMS = {
 		battle = { bayonet = 1.1, stamina = 1.1 },
 	},
 	{
+		id = "lance_french",
+		slot = "blade",
+		units = HORSE,
+		name = "Lance",
+		does = "All in the first blow.",
+		changes = { up("15% harder charge"), down("10% weaker after") },
+		stars = 9,
+		battle = { charge = 1.15, bayonet = 0.9 },
+	},
+	{
+		id = "lance_british",
+		slot = "blade",
+		units = HORSE,
+		name = "Long lance",
+		does = "Longer still, and clumsier.",
+		changes = { up("25% harder charge"), down("20% weaker after") },
+		stars = 14,
+		battle = { charge = 1.25, bayonet = 0.8 },
+	},
+	-- Pistols: every rider has one, and they all shoot the same (Balance weapons.pistol; when riders fire:
+	-- Sim/Fire). Which one is only a look, and earned.
+	{
+		id = "pist_american",
+		slot = "pistol",
+		units = HORSE,
+		name = "Service pistol",
+		does = "One shot, up close, standing still.",
+		changes = {},
+		battle = {},
+	},
+	{
+		id = "pist_french",
+		slot = "pistol",
+		units = HORSE,
+		name = "Hussar pistol",
+		does = "Same shot, new look.",
+		changes = {},
+		stars = 4,
+		battle = {},
+	},
+	{
+		id = "pist_sea",
+		slot = "pistol",
+		units = HORSE,
+		name = "Sea pistol",
+		does = "Same shot, new look.",
+		changes = {},
+		stars = 9,
+		battle = {},
+	},
+	{
+		id = "pist_duelling",
+		slot = "pistol",
+		units = HORSE,
+		name = "Duelling pistol",
+		does = "Same shot, new look.",
+		changes = {},
+		stars = 14,
+		battle = {},
+	},
+	{
 		id = "eq_boots",
 		slot = "extra",
 		units = ALL,
@@ -243,9 +310,9 @@ Arms.ITEMS = {
 	},
 } :: { Item }
 
--- The slots a unit type has (cavalry doesn't fire, so it has no musket).
+-- The slots a unit type has.
 function Arms.slots(unit: string): { string }
-	return if unit == "Cavalry" then { "blade", "extra", "finish" } else Arms.SLOTS
+	return if unit == "Cavalry" then Arms.HORSE_SLOTS else Arms.SLOTS
 end
 
 function Arms.list(unit: string, slot: string): { Item }
