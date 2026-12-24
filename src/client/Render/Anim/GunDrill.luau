@@ -221,6 +221,14 @@ function GunDrill.loadTime(since: number, reload: number): number
 	return math.min(RECOIL_TIME + (t - RECOIL_TIME) * (whole - RECOIL_TIME) / (real - RECOIL_TIME), whole)
 end
 
+-- The clip `since` seconds after the shot was ordered, and how far into it: firing, then loading.
+function GunDrill.firing(since: number, reload: number): (string, number)
+	if since < GunClips.SHOT then
+		return "fire", since
+	end
+	return "load", GunDrill.loadTime(since, reload)
+end
+
 function GunDrill.plan(state: State, gun: Gun): Plan
 	local since: number? = state.since
 	local clip = "load"
@@ -240,12 +248,7 @@ function GunDrill.plan(state: State, gun: Gun): Plan
 		local u, v = drive(state.t / seconds, seconds)
 		far, speed, backed = last * u, last * v, PAST * smooth((state.t - seconds) / BACKED)
 	elseif since ~= nil then
-		if since < GunClips.SHOT then
-			clip = "fire"
-			t = since :: number
-		else
-			t = GunDrill.loadTime(since, state.reload)
-		end
+		clip, t = GunDrill.firing(since, state.reload)
 	end
 	if state.phase == "Unlimbering" or (state.phase == "Unlimbered" and state.t < TEAM_SECONDS - GunDrill.CHANGE) then
 		local t0 = if state.phase == "Unlimbering" then state.t else state.t + GunDrill.CHANGE
