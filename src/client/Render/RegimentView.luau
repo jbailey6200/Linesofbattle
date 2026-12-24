@@ -724,6 +724,9 @@ function RegimentView.update(
 						end
 					end
 					if clipName == nil then
+						if man then
+							SkirmishClips.stand(man) -- too far for the clips: drawn on his feet
+						end
 						SoldierFactory.clipOff(rig)
 						if bearer then
 							-- A bearer holds the pole up in his right hand; no musket drill.

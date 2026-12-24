@@ -24,6 +24,7 @@ local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
+local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local KillMarkers = require(script.Parent.Parent.Render.KillMarkers)
 local SoldierFactory = require(script.Parent.SoldierFactory)
@@ -637,7 +638,15 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					aimOf(pose.targetId),
 					-- Dec 24: through the spyglass the men it shows play the real clips (beyond 120
 					-- studs they had the old far poses: an arm thrown up while reloading).
-					if controllers.SpyglassController.isUp() then near else nil
+					-- The overhead view on a PC: further out than on the ground (AnimConfig.OVERHEAD).
+					if controllers.SpyglassController.isUp()
+						then near
+						elseif
+							camera0
+							and camera0.isOverhead()
+							and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+						then AnimConfig.OVERHEAD
+						else nil
 				)
 				moved += m
 			end
