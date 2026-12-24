@@ -22,6 +22,7 @@ local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local Shop = require(ReplicatedStorage.Shared.Lobby.Shop)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
+local Horses = require(script.Parent.Parent.Parent.Render.Horses)
 
 local ShopPanel = {}
 
@@ -79,7 +80,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 	status.Position = UDim2.fromOffset(22, 388)
 	local body = Kit.scroller(frame, UDim2.fromOffset(676, 268), UDim2.fromOffset(22, 116))
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(160, 196) -- bigger cards with a picture (shop-pc.jpg)
+	grid.CellSize = UDim2.fromOffset(160, 210) -- bigger cards with a picture (shop-pc.jpg)
 	grid.CellPadding = UDim2.fromOffset(12, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = body
@@ -92,7 +93,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 		c.LayoutOrder = order
 		local t = Kit.label(c, title, Kit.SMALL, Kit.INK, true)
 		t.Size = UDim2.new(1, -12, 0, 24)
-		t.Position = UDim2.fromOffset(6, 120)
+		t.Position = UDim2.fromOffset(6, 118)
 		return c
 	end
 
@@ -114,7 +115,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 			"",
 			if armed == item.id then "red" else "navy",
 			UDim2.new(1, -16, 0, 40),
-			UDim2.fromOffset(8, 148)
+			UDim2.fromOffset(8, 164)
 		)
 		local productId = Lobby.ITEM_PRODUCTS[item.id] or 0
 		if why == "owned" then
@@ -128,7 +129,8 @@ function ShopPanel.build(root: Frame, panels: any): any
 		else
 			b.Text = `{Kit.comma(item.price)} gold`
 			if why == "gold" then
-				b.TextColor3 = Color3.fromRGB(230, 150, 140)
+				b.TextColor3 = Kit.TEXT -- cream, dimmed: not enough gold yet (pink on navy was hard to read)
+				b.TextTransparency = 0.4
 			end
 		end
 		-- A coin beside a gold price (the icon sheet's; Kit.coin draws a plain one without it).
@@ -161,7 +163,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 		if robux and why ~= "owned" and why ~= "open" then
 			-- An item with a product id: a Robux button beside the gold one.
 			b.Size = UDim2.new(0.5, -10, 0, 40)
-			local r = Kit.button(c, `R$ {robux}`, "red", UDim2.new(0.5, -10, 0, 40), UDim2.new(0.5, 2, 0, 148))
+			local r = Kit.button(c, `R$ {robux}`, "red", UDim2.new(0.5, -10, 0, 40), UDim2.new(0.5, 2, 0, 164))
 			r.Activated:Connect(function()
 				prompt(productId)
 			end)
@@ -171,6 +173,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 	-- A man in a card's picture, dressed in a look (a unit's default, or with this hat): a pooled
 	-- soldier rig in a ViewportFrame, turning slowly; all go back to the pool on the next fill.
 	local rigs: { SoldierFactory.Rig } = {}
+	local horses: { { h: any, home: Instance? } } = {}
 	local spinning: { { cam: Camera, centre: Vector3, dist: number, lift: number } } = {}
 	local spinner: RBXScriptConnection? = nil
 	local function putBack()
@@ -182,6 +185,11 @@ function ShopPanel.build(root: Frame, panels: any): any
 			SoldierFactory.release(r)
 		end
 		table.clear(rigs)
+		for _, e in horses do
+			e.h.model.Parent = e.home
+			Horses.release(e.h)
+		end
+		table.clear(horses)
 		table.clear(spinning)
 	end
 	local function man(p: Frame, unit: string, look: any, head: boolean?)
@@ -198,19 +206,42 @@ function ShopPanel.build(root: Frame, panels: any): any
 		cam.FieldOfView = 30
 		cam.Parent = vp
 		vp.CurrentCamera = cam
-		local ok = pcall(function()
+		local ok, why = pcall(function()
 			local r = SoldierFactory.acquire()
 			table.insert(rigs, r)
-			local custom = SoldierFactory.custom(look, unit)
+			local custom = SoldierFactory.custom(LookRules.repair(look, unit), unit) -- (a hat's own slots)
 			SoldierFactory.dress(r, SoldierFactory.sideLook(1), 1, false, 1, unit ~= "Cavalry", unit == "Light", custom)
 			r.model.Parent = world
 			r.model:PivotTo(CFrame.new())
+			-- A horseman: the pooled horse in the picture, the man in its saddle (as RegimentView).
+			if unit == "Cavalry" and not head then
+				local h = Horses.acquire(1, 1, look and nil, nil)
+				if h then
+					table.insert(horses, { h = h, home = h.model.Parent })
+					h.model.Parent = world
+					local rootCf = CFrame.new(0, h.rootUp, 0)
+					h.root.CFrame = rootCf
+					r.root.CFrame = Horses.seat(h, rootCf) * CFrame.new(0, 1.05, 0)
+					local hcf, hsize = h.model:GetBoundingBox()
+					local both = hcf.Position:Lerp(r.root.Position, 0.35)
+					local dist = math.max(hsize.Magnitude, 6) * 1.7
+					table.insert(spinning, { cam = cam, centre = both, dist = dist, lift = hsize.Y * 0.1 })
+					return
+				end
+			end
 			local cf, size = r.model:GetBoundingBox()
-			local centre = if head then cf.Position + Vector3.new(0, size.Y * 0.36, 0) else cf.Position
-			local dist = if head then 4.2 else math.max(size.Y, 4) * 2.3
+			local headPart = r.model:FindFirstChild("Head")
+			local centre = if head
+					and headPart
+					and headPart:IsA("BasePart")
+				then headPart.Position + Vector3.new(0, 0.9, 0)
+				elseif head then cf.Position + Vector3.new(0, size.Y * 0.36, 0)
+				else cf.Position
+			local dist = if head then 6 else math.max(size.Y, 4) * 2.3
 			table.insert(spinning, { cam = cam, centre = centre, dist = dist, lift = size.Y * 0.06 })
 		end)
 		if not ok then
+			warn("[ShopPanel] preview:", why)
 			vp:Destroy()
 		end
 		if spinner == nil then
@@ -250,10 +281,10 @@ function ShopPanel.build(root: Frame, panels: any): any
 				local u = item.unit or "Line"
 				local def = Catalog.UNITS[u]
 				man(p, u, LookRules.default(u))
-				local words = Kit.label(p, `{def.men} men`, Kit.SMALL, Kit.TEXT)
-				words.Size = UDim2.new(1, 0, 0, 22)
-				words.Position = UDim2.new(0, 0, 1, -22)
-				words.ZIndex = 3
+				local words = Kit.label(c, `{def.men} men`, Kit.SMALL, Kit.INK)
+				words.Size = UDim2.new(1, -12, 0, 20)
+				words.Position = UDim2.fromOffset(6, 140) -- on the parchment, under the name
+				words.TextTransparency = 0.25
 				priceButton(c, item)
 			end
 		elseif tab == "dyes" then

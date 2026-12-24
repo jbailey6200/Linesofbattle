@@ -196,6 +196,33 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local home: Instance? = nil -- where the pooled rig lived (it goes back there)
 	local spin: RBXScriptConnection? = nil
 	local angle = 0
+	-- In camp the panel is only as wide as its controls (regiment-pc.jpg): the left column goes (your
+	-- men are the preview), the unit picker sits in a row above the tabs, and the "Trying on" note
+	-- stands low at the left of the screen beside your soldier. layout(true) / layout(false).
+	local CUT, DOWN = 266, 50
+	local placed: { [GuiObject]: UDim2 } = {}
+	local homeSize = frame.Size
+	local function layout(inCamp: boolean)
+		if inCamp then
+			for _, c in frame:GetChildren() do
+				if c:IsA("GuiObject") and c.Position.X.Scale == 0 and c.Position.X.Offset >= 280 then
+					placed[c] = c.Position
+					c.Position = c.Position + UDim2.fromOffset(-CUT, DOWN)
+				end
+			end
+			placed[caption] = caption.Position
+			caption.Position = UDim2.new(0, -270, 1, -96)
+			placed[frame] = frame.Position
+			frame.Size = UDim2.fromOffset(homeSize.X.Offset - CUT, homeSize.Y.Offset + DOWN)
+			frame.Position = UDim2.fromOffset(CUT, -DOWN)
+		else
+			for c, at in placed do
+				c.Position = at
+			end
+			table.clear(placed)
+			frame.Size = homeSize
+		end
+	end
 	-- In camp the designer stands at the right and your own two men by your tent wear the look
 	-- being tried, large at the left (regiment-pc.jpg); the camera goes back on close.
 	local camp = false
@@ -681,6 +708,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			local frameAt = if okPeople and LobbyState.inCamp() then (CampPeople :: any).frame() else nil
 			camp = frameAt ~= nil
 			preview.Visible = not camp
+			layout(camp)
 			if camp then
 				panels.aside(true)
 				local cam = workspace.CurrentCamera
@@ -697,6 +725,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			releasePreview()
 			if camp then
 				camp = false
+				layout(false)
 				if okPeople then
 					(CampPeople :: any).preview(nil) -- the saved look back on your men
 				end
