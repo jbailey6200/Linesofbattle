@@ -506,13 +506,18 @@ def paint(finish):
     return np.clip(img, 0, 1)
 
 
-def material(finish="fin_plain"):
+def save_paint(finish):
     img = bpy.data.images.new(finish, SIZE, SIZE)
     rgba = np.ones((SIZE, SIZE, 4), np.float32)
     rgba[..., :3] = paint(finish)[::-1]
     img.pixels = rgba.ravel()
     img.filepath_raw, img.file_format = str(OUT / f"{finish}.png"), "PNG"
     img.save()
+    return img
+
+
+def material(finish="fin_plain"):
+    img = save_paint(finish)
     mat = bpy.data.materials.new("arms")
     mat.use_nodes = True
     tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
@@ -577,6 +582,8 @@ def picture(ob, finish="fin_plain", side=False):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
+    for finish in FINISHES:
+        save_paint(finish)
     wanted = [a for a in sys.argv[2:] if a in ITEMS] or list(ITEMS)
     for name in wanted:
         bpy.ops.wm.read_factory_settings(use_empty=True)

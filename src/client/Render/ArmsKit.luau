@@ -1,0 +1,231 @@
+--!strict
+--[[
+	ArmsKit (tools/arms, Config/ArmsKit): puts the arms models in a soldier's hands. SoldierFactory calls
+	ArmsKit.musket when it dresses a man on foot and ArmsKit.sabre when he mounts.
+
+	- Each weapon is one mesh, and all share one small picture a finish. A mesh is made once
+	  (AssetService:CreateMeshPartAsync) and cloned. Nothing waits for it: until it is there, or if it
+	  fails, or if it has no id yet, the man keeps the old musket or sabre, and is armed when it arrives.
+	- The new musket takes the old one's place and name on the same joint ("Musket", and "Bayonet" on
+	  it), so the clips, the smoke's fade, the stowing and the tumble all work as before.
+	- The clips were made for the old musket: its barrel runs along -Z, but it lies on its side, its up
+	  along its own -X. TURN lays ours the same way, with the muzzle's line where the old one was.
+]]
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Config = require(ReplicatedStorage.Shared.Config.ArmsKit)
+local KeyClips = require(script.Parent.Anim.KeyClips)
+
+local ArmsKit = {}
+
+-- What a man carries: Config/Arms ids.
+export type Carried = { musket: string?, blade: string?, finish: string? }
+
+-- Ours were made to one true scale; this brings the line musket's muzzle to where the old musket's was,
+-- which is where the clips load it.
+ArmsKit.SIZE = 1.115 * KeyClips.MUSKET_SCALE
+local TURN = CFrame.Angles(0, 0, math.pi / 2)
+local BARREL = Vector3.new(0.023, -0.137, 0) * KeyClips.MUSKET_SCALE -- the old barrel's line, from its grip
+local BARREL_UP = 0.125 -- our barrel's middle above our grip
+-- Where a blade sits on the end of the barrel, from the muzzle: a socket goes round it, a sword
+-- bayonet hangs on its right side.
+local SOCKET = Vector3.new(0, BARREL_UP, 0.18)
+local ON_SIDE: { [string]: Vector3 } = { side_sword_bayonet = Vector3.new(0.11, 0.11, 0.08) }
+
+local templates: { [string]: MeshPart | false } = {} -- false: failed or no id, skipped for good
+local loading: { [string]: boolean } = {}
+local waiting: { [Model]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+
+local function template(id: string): MeshPart?
+	local made = templates[id]
+	if made ~= nil then
+		return if made then made else nil
+	end
+	local item = Config.items[id]
+	if item == nil or item.mesh == "" then
+		templates[id] = false
+		return nil
+	end
+	if not loading[id] then
+		loading[id] = true
+		task.spawn(function()
+			local ok, part = pcall(function()
+				return AssetService:CreateMeshPartAsync(Content.fromUri(item.mesh))
+			end)
+			if ok and part then
+				local mp = part :: MeshPart
+				mp.Anchored, mp.Massless = false, true
+				mp.CanCollide, mp.CanQuery, mp.CanTouch = false, false, false
+				mp.CollisionGroup = "Soldiers"
+				mp.Color = Color3.new(1, 1, 1)
+				mp.Material = Enum.Material.SmoothPlastic
+				templates[id] = mp
+			else
+				warn(`[ArmsKit] {id} did not load, the old one is carried: {part}`)
+				templates[id] = false
+			end
+			loading[id] = nil
+			local list = {}
+			for model, again in waiting do
+				list[model] = again
+			end
+			for model, again in list do
+				waiting[model] = nil
+				if model.Parent then
+					again()
+				end
+			end
+		end)
+	end
+	return nil
+end
+
+-- Not made yet, but on its way.
+local function coming(id: string): boolean
+	return templates[id] == nil and loading[id] == true
+end
+
+local function make(id: string, name: string, finish: string?, scale: number, old: BasePart?): MeshPart?
+	local from = template(id)
+	if from == nil then
+		return nil
+	end
+	local p = from:Clone()
+	p.Name = name
+	p.Size = Config.items[id].size * ArmsKit.SIZE * scale
+	p.TextureID = Config.finishes[finish or "fin_plain"] or Config.finishes.fin_plain
+	p:SetAttribute("Arm", id)
+	if old then
+		p.Transparency = old.Transparency
+		p.LocalTransparencyModifier = old.LocalTransparencyModifier
+	end
+	return p
+end
+
+-- Is this part already the arm asked for? Then only its finish may change.
+local function already(p: Instance?, id: string, finish: string?): boolean
+	if p == nil or not p:IsA("MeshPart") or p:GetAttribute("Arm") ~= id then
+		return false
+	end
+	p.TextureID = Config.finishes[finish or "fin_plain"] or Config.finishes.fin_plain
+	return true
+end
+
+-- Every mesh a battle can need, made now.
+function ArmsKit.preload()
+	for id in Config.items do
+		if string.sub(id, 1, 3) ~= "eq_" then
+			template(id)
+		end
+	end
+end
+
+--[[
+	The musket and its bayonet, on the "Musket Grip" joint. oldGrip is the joint's C1 on the old musket (at
+	scale 1). Returns the frame that turns a place on the old musket into the same place on this one, for the
+	ramrod, or nil while the old one is still carried.
+]]
+function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: Carried, done: (CFrame) -> ())
+	local id = carried.musket or "wpn_musket_line"
+	local blade = carried.blade or "side_bayonet"
+	local item = Config.items[id]
+	if item == nil then
+		return
+	end
+	waiting[model] = nil
+	local scale = model:GetScale()
+	-- Our mesh's middle, seen from the grip in the old musket's own axes.
+	local place = CFrame.new(BARREL)
+		* TURN
+		* CFrame.new(0, -BARREL_UP * ArmsKit.SIZE, 0)
+		* CFrame.new(item.middle * ArmsKit.SIZE)
+	local old = model:FindFirstChild("Musket") :: BasePart?
+	if not already(old, id, carried.finish) then
+		local gun = make(id, "Musket", carried.finish, scale, old)
+		if gun == nil then
+			if coming(id) then
+				waiting[model] = function()
+					ArmsKit.musket(model, grip, oldGrip, carried, done)
+				end
+			end
+			return
+		end
+		local rod = model:FindFirstChild("Ramrod")
+		local rodWeld = rod and rod:FindFirstChild("RamrodWeld")
+		grip.Part1 = gun
+		local inverse = place:Inverse()
+		grip.C1 = CFrame.new(inverse.Position * scale) * inverse.Rotation
+		gun.Parent = model
+		if rodWeld and rodWeld:IsA("Weld") then
+			rodWeld.Part0 = gun
+		end
+		for _, name in { "MusketMetal", "Bayonet" } do
+			local p = model:FindFirstChild(name)
+			if p then
+				p:Destroy()
+			end
+		end
+		if old then
+			old:Destroy()
+		end
+		done(inverse * oldGrip:Inverse())
+	end
+	local gun = model:FindFirstChild("Musket") :: BasePart?
+	local fixed = model:FindFirstChild("Bayonet")
+	if gun and not already(fixed, blade, carried.finish) then
+		local b = make(blade, "Bayonet", carried.finish, scale, gun)
+		if fixed and (b or fixed:GetAttribute("Arm") ~= nil) then
+			fixed:Destroy()
+		end
+		if b then
+			local side = ON_SIDE[blade] or SOCKET
+			local at = Vector3.new(0, 0, -item.tip) + side + Config.items[blade].middle - item.middle
+			local fix = Instance.new("Weld")
+			fix.Part0, fix.Part1 = gun, b
+			fix.C0 = CFrame.new(at * ArmsKit.SIZE * scale)
+			fix.Parent = b
+			b.Parent = model
+		elseif coming(blade) then
+			waiting[model] = function()
+				ArmsKit.musket(model, grip, oldGrip, carried, done)
+			end
+		end
+	end
+end
+
+-- A rider's sword on his "Sabre Grip" joint, blade along -Z, edge down, as the mounted clips expect.
+function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
+	local id = carried.blade or "side_sabre"
+	local item = Config.items[id]
+	if item == nil then
+		return
+	end
+	waiting[model] = nil
+	if already(model:FindFirstChild("Sabre"), id, carried.finish) then
+		return
+	end
+	local sword = make(id, "Sabre", carried.finish, model:GetScale(), nil)
+	if sword == nil then
+		if coming(id) then
+			waiting[model] = function()
+				ArmsKit.sabre(model, grip, carried)
+			end
+		end
+		return
+	end
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Sabre" then
+			sword.Transparency = if p.Name == "SabreGrip" then sword.Transparency else p.Transparency
+			p:Destroy()
+		end
+	end
+	grip.Part1 = sword
+	grip.C0 = CFrame.identity
+	grip.C1 = CFrame.new(-item.middle * ArmsKit.SIZE * model:GetScale())
+	sword.Parent = model
+end
+
+return ArmsKit
