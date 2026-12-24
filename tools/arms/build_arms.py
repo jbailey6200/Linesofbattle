@@ -19,10 +19,14 @@ import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalog
+
 OUT = Path(sys.argv[1])
 K = 5.6 / 55.25  # studs an inch: the line musket (55.25 in) is 5.6 studs long
 PALETTE = {"wood": (88, 53, 35), "dark": (60, 40, 30), "steel": (146, 147, 148), "iron": (88, 87, 86), "brass": (158, 126, 66),
-           "leather": (44, 36, 32), "paper": (214, 202, 174), "red": (122, 34, 34), "white": (214, 210, 198), "black": (24, 24, 26)}
+           "leather": (44, 36, 32), "paper": (214, 202, 174), "red": (122, 34, 34), "white": (214, 210, 198), "black": (24, 24, 26),
+           "maple": (128, 78, 40), "ivory": (220, 206, 170)}  # new colours go last: a row never moves
 KEYS = list(PALETTE)
 SIZE, ROW = 256, 16  # the picture is 256 px square, a 16 px row for each colour
 # A finish is the same mesh with another picture.
@@ -35,6 +39,9 @@ FINISHES = {
     "fin_veteran": {"wood": (74, 46, 30), "dark": (74, 46, 30), "steel": (176, 128, 62), "iron": (112, 84, 50), "brass": (206, 160, 80)},
     "fin_elite": {"wood": (28, 48, 104), "dark": (28, 48, 104), "steel": (200, 208, 220), "iron": (120, 128, 146), "brass": (232, 188, 88)},
 }
+for _colours in FINISHES.values():
+    if "wood" in _colours:
+        _colours["maple"] = _colours["wood"]
 
 
 def lerp(line, x):
@@ -98,6 +105,15 @@ class Mesh:
         if butt:
             self.bm.faces.new(rings[-1]).material_index = KEYS.index(colour)
 
+    def sweep(self, stations, colour):
+        """A rounded bar through stations that each run from its back to its belly: (x, d, x, d, width)."""
+        rings = []
+        for x0, d0, x1, d1, wide in stations:
+            w = wide / 2
+            rings.append([self.vert(x0 + (x1 - x0) * f, s, d0 + (d1 - d0) * f, f)
+                          for s, f in ((w, 0.27), (w, 0.73), (w * 0.52, 1), (-w * 0.52, 1), (-w, 0.73), (-w, 0.27), (-w * 0.5, 0), (w * 0.5, 0))])
+        self.skin(rings, colour)
+
     def slab(self, outline, s, thick, colour, bevel=0.0):
         """A flat piece cut to a side outline [(x, d)...], its middle s inches out to the right, edges cut back by bevel."""
         area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
@@ -146,12 +162,13 @@ class Mesh:
         # The painted light: high on the row where a face looks up or is near the top, low where it looks down.
         uv, height, normals = data.uv_layers[0].data, data.attributes["height"].data, data.corner_normals
         reach = max(v.co.y for v in data.vertices)
+        span = max(66 * K, reach - min(v.co.y for v in data.vertices))
         for f in data.polygons:
             row = f.material_index
             for i in f.loop_indices:
                 v = data.loops[i].vertex_index
                 t = 0.5 * (1 - normals[i].vector.z) / 2 + 0.5 * min(max(height[v].value, 0), 1)
-                along = (reach - data.vertices[v].co.y) / (66 * K)
+                along = (reach - data.vertices[v].co.y) / span
                 uv[i].uv = (min(max(along, 0.005), 0.995), 1 - (row * ROW + 2 + t * (ROW - 4)) / SIZE)
             f.material_index = 0
         data.attributes.remove(data.attributes["height"])
@@ -237,16 +254,93 @@ GUNS = {
 }
 
 
+GUNS |= catalog.GUNS
+for _gun in (*catalog.GUNS.values(), *catalog.PISTOLS.values()):
+    _gun.setdefault("neck", 0.76)
+
+
+def flint_cock(m, g, s, z):
+    """z: its size against a musket's."""
+    # The cock: a goose neck up from its screw, the comb behind, and two jaws that hold the flint.
+    bx, bd, nx, nd, tx, td, jx, jd = g["cock"]  # its screw, the neck, top of the jaw screw, tip of the lower jaw
+    c = s + 0.27 * z if s > 0 else 0
+    m.tube([(bx, c + 0.14 * z, bd, 0.18 * z), (bx, c + 0.24 * z, bd, 0.16 * z)], "steel", 6)
+    lean = Vector((jx - nx, jd - nd)).normalized()
+    up = Vector((lean.y, -lean.x))
+    if up.y > 0:
+        up = -up
+    seat = Vector((jx, jd)) - lean * z  # the back of the lower jaw
+    mid = bd + (seat.y - bd) * g.get("neck", 0.5)  # how high the neck turns forward
+    m.slab([(bx - 0.52 * z, bd + 0.05 * z), (bx - 0.6 * z, bd - 0.45 * z), (min(bx, seat.x) - 0.36 * z, mid - 0.1 * z), (seat.x - 0.2 * z, seat.y - 0.1 * z), (seat.x + 0.22 * z, seat.y - 0.08 * z),
+            (seat.x + 0.2 * z, seat.y + 0.2 * z), (min(bx, seat.x) + 0.1 * z, mid + 0.05 * z), (bx + 0.22 * z, bd - 0.42 * z), (bx + 0.5 * z, bd - 0.1 * z), (bx + 0.42 * z, bd + 0.35 * z), (bx, bd + 0.52 * z), (bx - 0.4 * z, bd + 0.38 * z)],
+           c, 0.34 * z, "iron", 0.08 * z)
+    comb = Vector((tx - 0.22 * z, td + 0.18 * z))
+    m.tube([(seat.x - 0.02 * z, c, seat.y, 0.16 * z), ((seat.x + comb.x) / 2 - 0.08, c, (seat.y + comb.y) / 2, 0.13 * z), (comb.x, c, comb.y, 0.11 * z)], "iron", 5)
+    for lift, long, thick in ((-0.02, 1.0, 0.2), (0.42, 0.9, 0.18)):
+        q = seat + up * lift * z
+        m.slab([tuple(q), tuple(q + lean * long * z), tuple(q + lean * (long - 0.06) * z + up * thick * 0.7 * z), tuple(q + lean * 0.1 * z + up * thick * z)], c, 0.6 * z, "iron", 0.04)
+    q = seat + up * 0.17 * z
+    m.slab([tuple(q + lean * 0.35 * z), tuple(q + lean * 1.3 * z + up * 0.08 * z), tuple(q + lean * 1.25 * z + up * 0.18 * z), tuple(q + lean * 0.35 * z + up * 0.24 * z)], c, 0.46 * z, "black")
+    q = seat + lean * 0.45 * z + up * 0.5 * z
+    top = Vector((tx + 0.05 * z, td))
+    m.tube([(q.x, c, q.y, 0.09 * z), (top.x, c, top.y + 0.3 * z, 0.09 * z), (top.x, c, top.y + 0.28 * z, 0.19 * z), (top.x, c, top.y, 0.17 * z)], "iron", 6)
+
+
+def miquelet(m, g, s):
+    """The square cock of a Spanish or North African lock: two flat jaws, a screw with a bar or a ring on top."""
+    bx, bd, x0, x1, low, high, tx, td = g["jaws"]
+    colour, c = g.get("jaws_colour", "iron"), s + 0.25
+    m.tube([(bx, c - 0.1, bd, 0.24), (bx, c + 0.12, bd, 0.22)], "steel", 6)
+    m.slab([(bx - 0.22, bd), (x0 - 0.02, low + 0.1), (x0 + 0.45, low + 0.1), (bx + 0.25, bd)], c, 0.3, colour, 0.05)
+    m.slab([(x0, low - 0.18), (x1, low + 0.02), (x1 - 0.1, low + 0.2), (x0 + 0.1, low + 0.12)], c, 0.62, colour, 0.04)
+    m.slab([(x0 + 0.05, high - 0.05), (tx, high - 0.22), (x1, high + 0.16), (x1, high + 0.28), (x0 + 0.05, high + 0.12)], c, 0.6, colour, 0.04)
+    m.slab([(x0 + 0.7, high + 0.1), (x1 - 0.05, high + 0.22), (x1 - 0.02, low - 0.02), (x0 + 0.7, low - 0.1)], c, 0.4, "black")
+    m.tube([(tx, c, low, 0.1), (tx, c, td, 0.12)], "iron", 5)
+    if "ring" in g:
+        r = g["ring"]
+        m.tube([(tx + math.sin(t) * r, c, td - r + math.cos(t) * r, 0.08) for t in (2 * math.pi * k / 8 for k in range(9))], "iron", 4)
+    else:
+        m.tube([(tx - 0.85, c, td, 0.09), (tx - 0.3, c, td - 0.12, 0.1), (tx, c, td + 0.1, 0.16), (tx + 0.45, c, td - 0.02, 0.1), (tx + 0.8, c, td + 0.4, 0.08)], colour, 5)
+
+
 def gun(name):
     g = GUNS[name]
     m = Mesh(12.3, 1.65)
-    trim, metal = g["trim"], g["metal"]
-    rear, r0, r1 = g["barrel"]
-    end = g["length"]
+    stock(m, g)
+    fittings(m, g)
+    return m
+
+
+def pistol(name):
+    """The hand goes round the grip's third station."""
+    g = catalog.PISTOLS[name]
+    x0, d0, x1, d1, _ = g["grip"][2]
+    m = Mesh((x0 + x1) / 2, (d0 + d1) / 2)
+    m.sweep(g["grip"], g["wood"])
+    if "cap" in g:
+        x0, d0, x1, d1, wide = g["cap"][0]  # its rim laps over the wood
+        m.sweep([(x0 + 0.03, d0 - 0.14, x1 + 0.03, d1 - 0.14, wide)] + g["cap"], g.get("cap_colour", g["trim"]))
+    if "saw" in g:
+        m.slab(g["saw"], 0, 1.0, g["wood"], 0.2)
+    if "box" in g:  # a lock inside the frame, the cock on top
+        p0, p1, t, b, w = g["box"]
+        m.loft((p0, p1), [(0, t)], [(0, b)], [(0, w)], g["metal"])
+        m.slab(g["tang"], 0, 0.5, "iron")
+    if "spike" in g:  # the spring bayonet, open
+        m.slab([(10.1, 0.75), (11.5, 0.85), (11.5, 1.12), (10.8, 1.15), (10.4, 0.95)], 0, 0.4, "iron")
+        m.slab([(10.75, 1.1), (12.6, 1.1), (12.65, 1.45), (10.85, 1.45)], 0, 0.45, "iron", 0.05)
+        m.tube([(10.95, 0, 1.6, 0.13), (11.3, 0, 1.52, 0.08), (12.2, 0, 1.5, 0.08)], "iron", 5)
+        m.tube([(12.35, 0, 1.35, 0.17), (12.8, 0, 1.64, 0.17), (14.5, 0, 1.66, 0.14), (15.8, 0, 1.68, 0.09), (16.8, 0, 1.75, 0.01)], "steel", 3, 0.25)
+    fittings(m, g)
+    return m
+
+
+def stock(m, g):
+    trim = g["trim"]
     fore = g["xs"][-1]
     # The stock, thickest at the lock, and the plate on its butt.
     lock_x = g["lock"][0][0]
-    width = [(0, 1.95), (6, 1.8), (9.8, 1.5), (lock_x, 1.75), (lock_x + 1.5, 2.0), (lock_x + 6.5, 1.95), (lock_x + 8.5, 1.65), (fore, 1.3)]
+    width = stock_width(g)
     m.loft(g["xs"], g["top"], g["bottom"], width, g["wood"], g["butt"])
     x = g["xs"][0]
     grown = [(d, at - 0.16) for d, at in g["butt"]]
@@ -263,12 +357,37 @@ def gun(name):
     for i, j in ((13, 12), (0, 11), (1, 10), (2, 9), (3, 8), (4, 7)):
         k = 0 if i == 13 else i + 1
         m.bm.faces.new((rings[0][i], rings[0][j], rings[0][j - 1], rings[0][k])).material_index = KEYS.index(trim)
-    # Barrel, bore and ramrod.
+
+
+def stock_width(g):
+    lock_x, fore = g["lock"][0][0], g["xs"][-1]
+    if fore < lock_x + 9:  # the double rifle's stock stops at its breech
+        return [(0, 1.95), (6, 1.8), (9.8, 1.5), (lock_x, 1.75), (lock_x + 1.5, 2.0), (fore, 1.95)]
+    return [(0, 1.95), (6, 1.8), (9.8, 1.5), (lock_x, 1.75), (lock_x + 1.5, 2.0), (lock_x + 6.5, 1.95), (lock_x + 8.5, 1.65), (fore, 1.3)]
+
+
+def fittings(m, g):
+    """Barrel, lock, guard and everything else on the stock."""
+    trim, metal = g["trim"], g["metal"]
+    rear, r0, r1 = g["barrel"]
+    end = g["length"]
+    lock_x = g["lock"][0][0] if "lock" in g else 0
+    width = stock_width(g) if "xs" in g else [(0, 1.3)]
     sides = 8 if g.get("eight") else 10
-    m.tube([(rear, 0, r0, r0), (rear + (end - rear) * 0.3, 0, (r0 * 0.4 + r1 * 0.6), r0 * 0.4 + r1 * 0.6), (end, 0, r1, r1)], metal, sides)
-    m.tube([(end - 0.02, 0, r1, r1 * 0.68), (end + 0.02, 0, r1, r1 * 0.68)], "black", 8)
-    a, da, z, dz = g["rod"]
-    m.tube([(a, 0, da, 0.13), (z - 0.5, 0, dz, 0.13), (z - 0.35, 0, dz, 0.2), (z, 0, dz, 0.22)], "steel", 6)
+    line = g.get("profile") or [(rear, 0, r0), (rear + (end - rear) * 0.3, 0, r0 * 0.4 + r1 * 0.6), (end, 0, r1)]
+    m.tube([(x, 0, t + r, r) for x, t, r in line], metal, sides)
+    mouth = line[-1][1] + line[-1][2]
+    m.tube([(end - 0.02, 0, mouth, r1 * 0.68), (end + 0.02, 0, mouth, r1 * 0.68)], "black", 8)
+    if "under" in g:  # a second barrel below, wood and brass between the two
+        low = g["under"]
+        m.tube([(rear, 0, low, r0), (end, 0, low, r1)], metal, sides)
+        m.tube([(end - 0.02, 0, low, r1 * 0.68), (end + 0.02, 0, low, r1 * 0.68)], "black", 8)
+        for p0, p1, wide, colour in ((rear, 18.4, 1.25, "iron"), (18.4, 24.5, 1.0, "brass"), (24.5, 52.6, 1.0, "wood"), (52.6, end - 0.15, 1.12, "brass")):
+            m.loft((p0, p1), [(0, 0.42)], [(0, 1.25)], [(0, wide)], colour)
+    if "rod" in g:
+        a, da, z, dz = g["rod"]
+        q = g.get("rod_size", 1)
+        m.tube([(a, 0, da, 0.13 * q), (z - 0.5, 0, dz, 0.13 * q), (z - 0.35, 0, dz, 0.2 if q == 1 else 0.13 * q), (z, 0, dz, 0.22 if q == 1 else 0.13 * q)], g.get("rod_colour", "steel"), 6)
     for p0, p1, d in g.get("pipes", ()):
         m.tube([(p0, 0, d, 0.25), (p1, 0, d - 0.02, 0.25)], trim, 6)
     under = lambda x: lerp(g["bottom"], x)
@@ -280,49 +399,43 @@ def gun(name):
 
     for p0, p1, colour in g.get("bands", ()):
         band(p0, p1, colour)
-    if "cap" in g:  # two straps joined by a plate below the barrel
-        p0, p1, colour = g["cap"]
+    strap = g.get("strap") or ("xs" in g and g.get("cap"))
+    if strap:  # two straps joined by a plate below the barrel
+        p0, p1, colour = strap
         band(p0, p0 + 0.75, colour)
         band(p1 - 0.75, p1, colour, 0.06)
         m.loft((p0 + 0.7, p1 - 0.7), [(0, 0.3)], [(p0, under(p0) + 0.08), (p1, under(p1) - 0.02)], [(0, 1.36)], colour)
     if "nose" in g:
         p0, p1, t, b0, b1 = g["nose"]
-        m.loft((p0, p1), [(0, t)], [(p0, b0 + 0.02), (p1, b1)], [(0, 1.34)], trim)
+        m.loft((p0, p1), [(0, t)], [(p0, b0 + 0.02), (p1, b1)], [(0, 1.34 if "xs" in g else 1.2)], trim)
+    if "rib" in g:
+        p0, p1, t, b = g["rib"]
+        m.loft((p0, p1), [(0, t)], [(0, b)], [(0, 0.45)], metal)
     # The lock, on the right side; the plate that holds its screws on the left.
-    s = 1.02
-    m.slab(g["lock"], s, 0.22, "iron", 0.07)
-    m.slab([(px, pd) for px, pd in ((lock_x + 1.4, 1.5), (lock_x + 2.4, 1.05), (lock_x + 5.6, 1.1), (lock_x + 5.2, 1.5))], -s, 0.12, trim, 0.03)
-    p0, p1, d0, d1 = g["pan"]
-    m.slab([(p0, d0), (p1, d0), (p1 - 0.35, d1), (p0 + 0.35, d1)], s + 0.2, 0.42, g.get("pan_colour", "iron"), 0.05)
-    # The cock: a goose neck up from its screw, the comb behind, and two jaws that hold the flint.
-    bx, bd, nx, nd, tx, td, jx, jd = g["cock"]  # its screw, the neck, top of the jaw screw, tip of the lower jaw
-    c = s + 0.27
-    m.tube([(bx, c + 0.14, bd, 0.18), (bx, c + 0.24, bd, 0.16)], "steel", 6)
-    lean = Vector((jx - nx, jd - nd)).normalized()
-    up = Vector((lean.y, -lean.x))
-    if up.y > 0:
-        up = -up
-    seat = Vector((jx, jd)) - lean * 1.0  # the back of the lower jaw
-    mid = (bd + seat.y) / 2
-    m.slab([(bx - 0.52, bd + 0.05), (bx - 0.6, bd - 0.45), (min(bx, seat.x) - 0.36, mid - 0.1), (seat.x - 0.2, seat.y - 0.1), (seat.x + 0.22, seat.y - 0.08),
-            (seat.x + 0.2, seat.y + 0.2), (min(bx, seat.x) + 0.1, mid + 0.05), (bx + 0.22, bd - 0.42), (bx + 0.5, bd - 0.1), (bx + 0.42, bd + 0.35), (bx, bd + 0.52), (bx - 0.4, bd + 0.38)],
-           c, 0.34, "iron", 0.08)
-    comb = Vector((tx - 0.22, td + 0.18))
-    m.tube([(seat.x - 0.02, c, seat.y, 0.16), ((seat.x + comb.x) / 2 - 0.08, c, (seat.y + comb.y) / 2, 0.13), (comb.x, c, comb.y, 0.11)], "iron", 5)
-    for lift, long, thick in ((-0.02, 1.0, 0.2), (0.42, 0.9, 0.18)):
-        q = seat + up * lift
-        m.slab([tuple(q), tuple(q + lean * long), tuple(q + lean * (long - 0.06) + up * thick * 0.7), tuple(q + lean * 0.1 + up * thick)], c, 0.6, "iron", 0.04)
-    q = seat + up * 0.17
-    m.slab([tuple(q + lean * 0.35), tuple(q + lean * 1.3 + up * 0.08), tuple(q + lean * 1.25 + up * 0.18), tuple(q + lean * 0.35 + up * 0.24)], c, 0.46, "black")
-    q = seat + lean * 0.45 + up * 0.5
-    top = Vector((tx + 0.05, td))
-    m.tube([(q.x, c, q.y, 0.09), (top.x, c, top.y + 0.3, 0.09), (top.x, c, top.y + 0.28, 0.19), (top.x, c, top.y, 0.17)], "iron", 6)
-    f = g["frizzen"]
-    m.slab([f[0], f[1], f[2], f[3], (f[3][0] - 0.02, f[3][1] + 0.3), (f[2][0] + 0.3, f[2][1] + 0.12), (f[1][0] + 0.32, f[1][1] + 0.1), (f[0][0] + 0.35, f[0][1])], s + 0.2, 0.5, "iron", 0.05)
-    m.tube([(f[0][0] + 0.1, s + 0.16, f[0][1] + 0.12, 0.1), (f[0][0] + 0.9, s + 0.14, f[0][1] + 0.3, 0.08), (p0 + 0.2, s + 0.14, d1 + 0.2, 0.07)], "steel", 4)
+    s, z = g.get("half", 1.02), g.get("small", 1)
+    if "lock" in g:
+        m.slab(g["lock"], s, 0.22, g.get("lock_colour", "iron"), 0.07)
+    if "xs" in g and "under" not in g:
+        m.slab([(px, pd) for px, pd in ((lock_x + 1.4, 1.5), (lock_x + 2.4, 1.05), (lock_x + 5.6, 1.1), (lock_x + 5.2, 1.5))], -s, 0.12, trim, 0.03)
+    if "pan" in g:
+        p0, p1, d0, d1 = g["pan"]
+        m.slab([(p0, d0), (p1, d0), (p1 - 0.35, d1), (p0 + 0.35, d1)], s + 0.2 * z, 0.42 * z, g.get("pan_colour", "iron"), 0.05)
+    if "jaws" in g:
+        miquelet(m, g, s)
+    else:
+        flint_cock(m, g, s, z)
+    for turned in (False, True) if "under" in g else (False,):  # the lower barrel has its own frizzen
+        f = [(x, 2 * 0.835 - d) if turned else (x, d) for x, d in g["frizzen"]]
+        q = -1 if turned else 1
+        m.slab([f[0], f[1], f[2], f[3], (f[3][0] - 0.02, f[3][1] + 0.3 * z * q), (f[2][0] + 0.3 * z, f[2][1] + 0.12 * z * q), (f[1][0] + 0.32 * z, f[1][1] + 0.1 * z * q), (f[0][0] + 0.35 * z, f[0][1])],
+               s + 0.2 * z if s > 0 else 0, 0.5 * z, "iron", 0.05)
+    if "pan" in g and "jaws" not in g:
+        f = g["frizzen"]
+        m.tube([(f[0][0] + 0.1, s + 0.16, f[0][1] + 0.12, 0.1 * z), (f[0][0] + 0.9 * z, s + 0.14, f[0][1] + 0.3, 0.08 * z), (p0 + 0.2, s + 0.14, d1 + 0.2, 0.07 * z)], "steel", 4)
     # Guard, trigger, and what else the piece carries.
-    last = len(g["guard"]) - 1
-    m.tube([(px, 0, pd - (0.1 if i in (0, 1, last) and "eight" not in g else 0), 0.15) for i, (px, pd) in enumerate(g["guard"])], trim, 5)
+    if "guard" in g:
+        last = len(g["guard"]) - 1
+        m.tube([(px, 0, pd - (0.1 if i in (0, 1, last) and "eight" not in g else 0), 0.15 if "xs" in g else 0.13) for i, (px, pd) in enumerate(g["guard"])], trim, 5)
     tx0, td0, tx1, td1 = g["trigger"]
     m.tube([(tx0, 0, td0, 0.13), (tx1 - 0.08, 0, (td0 + td1) / 2, 0.11), (tx1, 0, td1, 0.08)], "iron", 5)
     for loop in g.get("loops", ()):
@@ -334,9 +447,14 @@ def gun(name):
         p0, p1, d = g["bar"]
         m.slab([(p0, d - 0.16), (p1, d - 0.22), (p1, d + 0.2), (p0, d + 0.16)], 0.72, 0.34, "iron", 0.05)
     if "plate" in g:
-        m.slab(g["plate"], 0.96, 0.1, "brass", 0.03)
-    m.slab([(end - 1.9, 0.05), (end - 1.75, -0.12), (end - 1.5, -0.12), (end - 1.4, 0.05)], 0, 0.14, metal)
-    return m
+        for side in (1, -1) if g.get("plate_colour") else (1,):
+            m.slab(g["plate"], side * g.get("plate_at", 0.96), 0.1, g.get("plate_colour", "brass"), 0.03)
+    for outline in g.get("inlays", ()):  # thin brass on both sides, following the stock's width
+        for side in (1, -1):
+            m.slab(outline, side * lerp(width, sum(p[0] for p in outline) / len(outline)) / 2, 0.12, "brass")
+    bead = g.get("bead", end - 1.6)
+    if "profile" not in g:
+        m.slab([(bead - 0.3, 0.05), (bead - 0.15, -0.12), (bead + 0.1, -0.12), (bead + 0.2, 0.05)], 0, 0.14, metal)
 
 
 def socket_bayonet():
@@ -410,6 +528,147 @@ def heavy_sword():
     return m
 
 
+def plug_bayonet():
+    """A plug bayonet, 18 in: its ivory grip goes into the barrel, up to the swell."""
+    m = Mesh(5.0, 0.5)
+    m.tube([(0.05, 0, 0.55, 0.08), (0.2, 0, 0.55, 0.12), (0.24, 0, 0.55, 0.27), (0.86, 0, 0.55, 0.28)], "steel", 10)
+    m.tube([(0.85, 0, 0.55, 0.27), (2.5, 0, 0.55, 0.27), (3.5, 0, 0.5, 0.33), (4.1, 0, 0.48, 0.48), (4.6, 0, 0.48, 0.6), (4.95, 0, 0.5, 0.56), (5.12, 0, 0.5, 0.45)], "ivory", 12)
+    m.tube([(5.1, 0, 0.5, 0.46), (5.3, 0, 0.5, 0.26), (5.65, 0, 0.5, 0.24), (5.9, 0, 0.45, 0.3), (6.2, 0, 0.45, 0.26)], "steel", 10)
+    m.tube([(5.68, 0, -0.55, 0.12), (5.82, 0, -0.66, 0.21), (6.0, 0, -0.45, 0.15), (5.92, 0, 0.1, 0.17), (5.88, 0, 0.8, 0.18), (5.9, 0, 1.25, 0.14), (6.05, 0, 1.52, 0.2), (6.22, 0, 1.55, 0.13)], "steel", 7)
+    m.loft((6.16, 6.5), [(0, -0.18)], [(0, 1.16)], [(0, 0.75)], "steel")
+    blade(m, [(6.48, 0), (10, 0), (14, 0), (16, 0.02), (17.2, 0.17), (18, 0.4)], [(6.48, 1.06), (10, 0.92), (14.2, 0.76), (16, 0.56), (17.2, 0.48), (18, 0.42)], 0.26)
+    return m
+
+
+def pioneer_bayonet():
+    """The pioneer musket's socket bayonet with a 23 in sword blade."""
+    m = Mesh(-1.9, 0)
+    m.tube([(-4.5, 0, 0, 0.66), (-4.35, 0, 0, 0.7), (-3.75, 0, 0, 0.7), (-3.7, 0, 0, 0.58), (-0.1, 0, 0, 0.6)], "steel", 10)
+    m.tube([(-0.12, 0, 0, 0.44), (-0.08, 0, 0, 0.44)], "black", 8)
+    m.tube([(-0.55, 0, 0.35, 0.36), (-0.6, 0, 0.9, 0.3), (-0.4, 0, 1.35, 0.27), (0.0, 0, 1.6, 0.27), (0.7, 0, 1.62, 0.25)], "steel", 6)
+    blade(m, [(0.62, 1.0), (8, 0.97), (16, 0.95), (21, 0.98), (22.6, 1.05), (23.5, 1.14)], [(0.55, 2.15), (8, 1.85), (16, 1.58), (21, 1.36), (22.6, 1.24), (23.5, 1.16)], 0.3)
+    return m
+
+
+def french_sabre():
+    """The French light cavalry sabre of year XI: three brass branches, 34.6 in blade."""
+    m = Mesh(3, 0.7)
+    blade(m, [(6, 0.05), (10, 0.4), (15, 0.55), (20, 0.35), (25, 0.12), (30, -0.55), (35, -1.65), (38, -2.45), (40, -3.05), (41.2, -3.45), (41.9, -3.65)],
+          [(6, 1.65), (10, 1.9), (15, 1.95), (20, 1.75), (25, 1.4), (30, 0.85), (35, -0.2), (38, -1.12), (40, -1.95), (41.2, -2.75), (41.95, -3.58)], 0.32)
+    m.loft((0.95, 1.8, 3, 4.2, 5.45), [(0.95, 0.35), (2.5, 0.08), (5.45, 0.05)], [(0.95, 1.65), (2.5, 1.42), (4, 1.36), (5.45, 1.32)], [(0.95, 0.95), (3, 1.08), (5.45, 1.0)], "leather")
+    m.loft((0.05, 0.25, 0.6, 1.05), [(0.05, 0.75), (0.25, 0.42), (0.6, 0.3), (1.05, 0.2)], [(0.05, 1.65), (0.25, 1.85), (0.6, 1.85), (1.05, 1.5)], [(0.05, 0.85), (0.3, 1.1), (1.05, 1.08)], "brass")
+    m.tube([(0.9, 0, 0.26, 0.16), (2.5, 0, 0.04, 0.16), (5.5, 0, 0.0, 0.17)], "brass", 5)
+    m.loft((5.4, 6.05), [(0, -0.12)], [(0, 1.55)], [(0, 1.15)], "brass")
+    m.slab([(4.35, 0.55), (4.9, 0.4), (6.7, 0.5), (6.85, 0.72), (6.7, 0.95), (4.9, 0.98)], 0, 1.35, "brass", 0.12)
+    m.tube([(5.75, 0, 0.0, 0.2), (6.0, 0, -0.6, 0.17), (6.4, 0, -1.2, 0.16), (6.85, 0, -1.48, 0.18), (7.25, 0, -1.4, 0.26), (7.42, 0, -1.36, 0.14)], "brass", 6)
+    branches(m, [[(0.55, 0, 1.75), (0.58, 0, 2.6), (1.0, 0, 3.35), (1.9, 0, 3.82), (3.3, 0, 3.5), (4.7, 0, 2.7), (5.45, 0, 1.9), (5.7, 0, 1.3)],
+                 [(1.15, 0.1, 3.4), (2.1, 0.75, 2.3), (3.4, 1.1, 0.75), (4.6, 1.0, -0.4), (5.3, 0.6, -0.45), (5.75, 0.3, 0.0)],
+                 [(1.7, 0.1, 3.7), (2.8, 0.8, 2.85), (3.7, 1.15, 1.7), (4.8, 1.0, 1.05), (5.7, 0.5, 0.95)]])
+    return m
+
+
+def branches(m, lines):
+    for i, line in enumerate(lines):
+        m.tube([(x, s, d, 0.18 if i == 0 else 0.15) for x, s, d in line], "brass", 6)
+
+
+def cuirassier_sword():
+    """The French heavy cavalry sword of year XIII, straight, with its brass shell and four branches."""
+    m = Mesh(3.2, 0.5)
+    blade(m, [(6.3, 0.02), (20, 0.02), (35, 0.0), (42, 0.0), (44, 0.04), (45, 0.1)], [(6.3, 1.16), (20, 1.0), (35, 0.8), (42, 0.66), (44, 0.42), (45, 0.14)], 0.36)
+    m.loft((1.2, 2.2, 3.4, 4.6, 5.5), [(1.2, 0.0), (5.5, 0.0)], [(1.2, 1.1), (3.4, 1.06), (5.5, 1.0)], [(1.2, 0.95), (3.4, 1.1), (5.5, 1.0)], "leather")
+    m.loft((0.0, 0.2, 0.7, 1.4), [(0, 0.2), (0.2, 0.02), (1.4, -0.08)], [(0, 0.85), (0.3, 1.18), (1.4, 1.14)], [(0, 0.8), (0.2, 1.05), (1.4, 1.05)], "brass")
+    m.tube([(1.3, 0, 0.02, 0.13), (5.5, 0, 0.0, 0.13)], "brass", 5)
+    m.loft((5.4, 6.0), [(0, -0.1)], [(0, 1.15)], [(0, 1.1)], "brass")
+    # The shell: a plate across the blade, turned up over the back
+    rings = []
+    for d, x, w in ((-1.5, 7.0, 0.35), (-1.2, 6.75, 0.6), (-0.6, 6.4, 0.9), (0.1, 6.2, 1.2), (0.9, 6.15, 1.4), (1.8, 6.15, 1.25), (2.5, 6.05, 0.8), (2.75, 5.95, 0.4)):
+        rings.append([m.vert(x - 0.06, w, d, 0.4), m.vert(x - 0.06, -w, d, 0.4), m.vert(x + 0.06, -w, d, 0.6), m.vert(x + 0.06, w, d, 0.6)])
+    m.skin(rings, "brass")
+    branches(m, [[(1.1, 0, 1.1), (1.5, 0, 2.0), (2.2, 0, 3.1), (3.0, 0, 3.72), (3.9, 0, 3.45), (5.2, 0.2, 2.85), (6.05, 0.3, 2.45)],
+                 [(2.25, 0.1, 3.2), (2.45, 0.7, 2.3), (3.3, 1.1, 1.45), (4.6, 1.2, 0.98), (5.5, 1.1, 0.88), (6.1, 1.0, 1.0)],
+                 [(2.9, 0.1, 3.65), (3.8, 0.7, 2.9), (4.8, 1.0, 2.15), (5.5, 1.0, 1.85), (6.1, 0.9, 1.9)],
+                 [(2.5, -0.1, 3.4), (3.3, -0.6, 2.5), (4.8, -0.9, 1.5), (6.1, -0.9, 1.2)]])
+    return m
+
+
+def officer_sabre():
+    """An American infantry officer's sabre, 1805 to 1815: eagle head, ivory grip, broad curved blade."""
+    m = Mesh(2.4, 0.8)
+    blade(m, [(4.6, 0.02), (9, 0.2), (13, 0.2), (16, 0.0), (20, -0.45), (25, -1.4), (30, -2.8), (33, -4.0), (35, -4.95), (36, -5.35), (36.6, -5.55)],
+          [(4.6, 1.38), (9, 1.45), (13, 1.36), (16, 1.2), (20, 0.85), (25, -0.1), (30, -1.6), (33, -2.75), (35, -3.9), (36, -4.7), (36.62, -5.5)], 0.28)
+    rings = [0.8, 1.3, 1.75, 2.2, 2.65, 3.1, 3.55, 4.05]
+    m.loft(rings, [(x, 0.7 - 0.6 * min((x - 0.8) / 2, 1) - 0.03 * (x > 2.8) + 0.05 * (i % 2)) for i, x in enumerate(rings)], [(x, 1.42 - 0.02 * i - 0.07 * (i % 2)) for i, x in enumerate(rings)], [(0.8, 0.8), (2.5, 0.95), (4.05, 0.85)], "ivory")
+    m.sweep([(1.0, 0.4, 0.98, 1.5, 0.86), (0.5, 0.7, 0.98, 1.52, 0.92), (0.1, 1.25, 1.0, 1.62, 0.92), (0.0, 1.9, 0.98, 1.85, 0.8), (0.25, 2.4, 0.9, 2.3, 0.6), (0.62, 2.72, 0.88, 2.65, 0.32)], "steel")
+    m.tube([(0.9, 0, 0.42, 0.13), (2.2, 0, 0.12, 0.13), (4.1, 0, 0.03, 0.13)], "steel", 5)
+    m.loft((3.98, 4.45), [(0, -0.05)], [(0, 1.38)], [(0, 1.0)], "steel")
+    m.slab([(4.35, 0.2), (5.2, 0.25), (5.7, 0.7), (5.2, 1.1), (4.35, 1.2)], 0, 0.8, "steel", 0.12)
+    m.tube([(4.52, 0, 0.1, 0.14), (4.7, 0, -0.45, 0.13), (5.1, 0, -1.0, 0.13), (5.6, 0, -1.25, 0.16), (5.95, 0, -1.0, 0.1)], "steel", 6)
+    m.tube([(4.45, 0, 1.3, 0.12), (4.6, 0, 2.0, 0.11), (4.75, 0, 2.7, 0.11), (4.68, 0, 3.2, 0.2), (4.45, 0, 3.35, 0.12)], "steel", 6)
+    m.tube([(0.85, 0, 2.6, 0.1), (1.05, 0, 3.2, 0.1), (1.6, 0, 3.7, 0.12), (2.4, 0, 3.82, 0.22), (3.2, 0, 3.42, 0.27), (3.9, 0, 3.0, 0.22), (4.6, 0, 2.86, 0.12)], "steel", 6)
+    return m
+
+
+def diamond(m, stations, colour="steel"):
+    """A spear point of four faces: (x, half width, half thickness)."""
+    m.skin([[m.vert(x, 0, -w, 0.1), m.vert(x, t, 0, 0.5), m.vert(x, 0, w, 0.9), m.vert(x, -t, 0, 0.5)] for x, w, t in stations], colour)
+
+
+def french_lance():
+    """The French ball lance of 1807: 2.51 m, 25 cm blade, iron straps down the shaft."""
+    m = Mesh(42, 0)
+    m.tube([(0, 0, 0, 0.1), (0.6, 0, 0, 0.26), (3.7, 0, 0, 0.57)], "iron", 8)
+    m.tube([(3.6, 0, 0, 0.6), (30, 0, 0, 0.64), (60, 0, 0, 0.62), (84, 0, 0, 0.56)], "wood", 8)
+    for d in (-1, 1):  # flush with the wood, a screw every few inches
+        m.slab([(45.5, d * 0.58), (84, d * 0.52), (84, d * 0.62), (45.5, d * 0.68)], 0, 0.5, "steel")
+    m.tube([(83.7, 0, 0, 0.62), (87.0, 0, 0, 0.36)], "steel", 8)
+    m.tube([(86.95, 0, 0, 0.36), (87.1, 0, 0, 0.54), (87.3, 0, 0, 0.62), (87.5, 0, 0, 0.54), (87.65, 0, 0, 0.34)], "steel", 10)
+    m.tube([(87.7, 0, 0, 0.34), (88.9, 0, 0, 0.3)], "steel", 8)
+    diamond(m, [(88.5, 0.3, 0.3), (89.4, 0.62, 0.32), (93, 0.52, 0.29), (97.5, 0.32, 0.2), (98.4, 0.22, 0.15), (98.8, 0.05, 0.05)])
+    pennon(m, 70, 83.5)
+    return m
+
+
+def british_lance():
+    """The British lance of 1821: 2.75 m, a big ball, studs for the pennon, the white hand strap."""
+    m = Mesh(47, 0)
+    m.tube([(0, 0, 0, 0.3), (0.3, 0, 0, 0.42), (5.9, 0, 0, 0.56)], "iron", 8)
+    m.tube([(5.8, 0, 0, 0.54), (40, 0, 0, 0.6), (70, 0, 0, 0.56), (96.3, 0, 0, 0.48)], "maple", 8)
+    for d in (-1, 1):
+        m.slab([(75, d * 0.5), (96.3, d * 0.42), (96.3, d * 0.52), (75, d * 0.6)], 0, 0.42, "steel")
+    for x in (82, 88.4, 94.1):
+        m.tube([(x, 0, -0.5, 0.09), (x, 0, -0.72, 0.09), (x, 0, -0.76, 0.17), (x, 0, -0.95, 0.12)], "iron", 5)
+    m.tube([(96.1, 0, 0, 0.5), (96.3, 0, 0, 0.82), (96.7, 0, 0, 0.98), (97.1, 0, 0, 0.82), (97.3, 0, 0, 0.42)], "steel", 10)
+    m.tube([(97.2, 0, 0, 0.32), (99.3, 0, 0, 0.24)], "steel", 8)
+    diamond(m, [(98.6, 0.22, 0.24), (99.4, 0.44, 0.28), (104, 0.36, 0.24), (107, 0.24, 0.16), (108.3, 0.02, 0.02)])
+    m.tube([(56.2, 0, 0, 0.7), (56.5, 0, 0, 0.78), (58.7, 0, 0, 0.78), (59.0, 0, 0, 0.68)], "white", 8)
+    m.tube([(58.0, 0, -0.7, 0.14), (62, 0, -1.7, 0.14), (69, 0, -2.6, 0.14), (72.3, 0, -2.5, 0.16), (72.5, 0, -1.6, 0.14), (66, 0, -1.2, 0.14), (58.6, 0, -0.65, 0.14)], "white", 4)
+    pennon(m, 81.5, 94.5)
+    return m
+
+
+def pennon(m, x0, x1):
+    """The swallow-tailed flag, red over white, blown back along the shaft's foot side."""
+    mid = (x0 + x1) / 2
+    long = 27
+    for colour, a, b in (("red", x1, mid), ("white", mid, x0)):
+        rings = []
+        for k in range(8):
+            t = k / 7
+            d = 0.5 + long * t
+            tail = max(t - 0.55, 0) / 0.45  # the notch between the tails
+            edge, inner = a, b
+            if colour == "red":
+                inner = b + (a - b) * 0.55 * tail
+                edge = a - (a - b) * 0.25 * tail
+            else:
+                edge = a - (a - b) * 0.55 * tail
+                inner = b + (a - b) * 0.25 * tail
+            s = math.sin(t * 5.2) * 1.3 * t ** 0.5
+            rings.append([m.vert(edge, s + 0.06, d, 0.45), m.vert(inner, s + 0.06, d, 0.55), m.vert(inner, s - 0.06, d, 0.55), m.vert(edge, s - 0.06, d, 0.45)])
+        m.skin(rings, colour)
+
+
 def boots():
     """Hessian boots, knee high, the top cut to a V in front with a tassel."""
     m = Mesh(0, 8)
@@ -466,11 +725,18 @@ def drill_book():
     return m
 
 
-ITEMS = {name: (lambda name=name: gun(name)) for name in GUNS} | {
+ITEMS = {name: (lambda name=name: gun(name)) for name in GUNS} | {name: (lambda name=name: pistol(name)) for name in catalog.PISTOLS} | {
     "side_bayonet": socket_bayonet,
     "side_sword_bayonet": sword_bayonet,
     "side_sabre": light_sabre,
     "side_heavy_sword": heavy_sword,
+    "side_plug_bayonet": plug_bayonet,
+    "side_pioneer_bayonet": pioneer_bayonet,
+    "side_sabre_french": french_sabre,
+    "side_sabre_officer": officer_sabre,
+    "side_cuirassier": cuirassier_sword,
+    "lance_french": french_lance,
+    "lance_british": british_lance,
     "eq_boots": boots,
     "eq_cartridge_box": cartridge_box,
     "eq_drill_book": drill_book,

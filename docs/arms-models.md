@@ -19,3 +19,35 @@ All pieces share one scale: 55.25 in is 5.6 studs, before `KeyClips.MUSKET_SCALE
 | eq_cartridge_box | British 60 round pouch, 1804 | | looked at, not traced | 584 |
 | eq_boots | Hessian boots | | from descriptions, not traced | 608 |
 | eq_drill_book | A calf-bound drill manual of the time | | from descriptions, not traced | 284 |
+
+## The second set (Dec 24, not uploaded, not in Config/Arms yet)
+
+Several real models of each type, `tools/arms/catalog.py`. Smithsonian numbers are National Museum of American
+History, all CC0. The pennons on the lances are drawn, not traced. Two rows were added at the end of the finish
+pictures (maple, ivory): the first 13 models look the same with either version.
+
+| Item | Real piece | Length | Photo | Triangles |
+| --- | --- | --- | --- | --- |
+| wpn_line_potsdam | Prussian "Potsdam" musket, model 1809 | 57 in | International Military Antiques | 1,206 |
+| wpn_line_springfield | U.S. musket, model 1795 Springfield | 58 in | Smithsonian AF*43456 | 1,220 |
+| wpn_short_paget | British Paget light cavalry carbine | 31 in | International Military Antiques | 1,066 |
+| wpn_short_pioneer | Pioneer musket made for the Austrian army | 44.3 in (read from its 29 in barrel) | International Military Antiques | 1,102 |
+| wpn_short_blunderbuss | Italian blunderbuss, barrel marked Cominazo | 37.25 in | Smithsonian AF*43447 | 1,158 |
+| wpn_long_jezail | North African long gun, miquelet lock | 77.5 in | Smithsonian nmah_414375 | 1,404 |
+| wpn_light_fowler | Flintlock fowler, about 1815 | 53 in | Smithsonian AF*16086 | 1,044 |
+| wpn_rifle_harpers | U.S. rifle, model 1803 Harpers Ferry | 50 in | Smithsonian AF*43474 | 1,118 |
+| wpn_rifle_jaeger | Hessian Jaeger rifle | 37.25 in | Smithsonian AF*43473 | 1,174 |
+| wpn_rifle_long_double | American swivel-barrel double rifle | 54.25 in | Smithsonian nmah_688963 | 1,136 |
+| pist_french | French cavalry pistol, year XIII | 13.8 in | Proantic | 960 |
+| pist_sea | British sea service pistol | 15.5 in | Smithsonian AF*43531 | 976 |
+| pist_american | U.S. pistol, model 1816 | 15.75 in | Smithsonian AF*43533 | 1,030 |
+| pist_duelling | Saw-handled duelling pistol by Richard Hollis | 15.25 in | Smithsonian AF*43546A | 1,064 |
+| pist_spanish | Spanish miquelet pistol, about 1800 | 15.75 in | Smithsonian AF*43513 | 984 |
+| pist_brass | Brass-barrelled pistol with a spring bayonet | 11.75 in | Smithsonian AF*43544A | 818 |
+| side_plug_bayonet | Plug bayonet, ivory grip | 18 in | Smithsonian AF*43411 | 540 |
+| side_pioneer_bayonet | The pioneer musket's sword bayonet | 28 in | with that musket | 248 |
+| side_sabre_french | French light cavalry sabre, year XI | 34.6 in blade | Proantic | 646 |
+| side_cuirassier | French cuirassier sword, year XIII | 45 in (the usual length; the seller gives none) | Proantic | 556 |
+| side_sabre_officer | American infantry officer's sabre, 1805 to 1815 | 36.6 in | Smithsonian AF*33676 | 626 |
+| lance_french | French ball lance, model 1807 | 2.51 m | Bertrand Malvaux | 444 |
+| lance_british | British lance, 1821 | 2.75 m | National Army Museum | 628 |
