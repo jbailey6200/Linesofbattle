@@ -2,18 +2,22 @@
 --[[
 	SimpleBots (docs/lobby-design.md, step 1): the bots of the field camp's 5 v 5, not the shelved AI
 	tree. Line infantry only. Once a second each bot (a regiment no player commands):
-	- an enemy within musket range (0.9 of it): halts and stands; the Sim's own targeting faces it
-	  and fires until it is gone;
+	- an enemy within ENGAGE studs by man (Targeting.reach): closes to about CLOSE studs of it by
+	  man, facing it, and halts once half its firing men can reach it (Fire.reachShare); the Sim's
+	  own targeting then faces it and fires until it is gone. Its auto-fire waits for the same half
+	  (r.cautiousFire, Dec 24: a bot off on a flank stood at 135 studs and hit nothing);
 	- else walks in line to the nearest point its side doesn't hold, the bots of a side spread over
 	  those points (each point taken costs the next bot `spread` studs), and stands in its circle;
-	- every point held: walks at the nearest enemy and halts at musket range.
+	- every point held: walks at the nearest enemy and closes in the same way.
 	No charges, pairs or roles. Morale is the Sim's own (a broken bot runs as anyone's does).
 ]]
 
 local Battle = require("./Battle")
+local Fire = require("./Fire")
 local Objectives = require("./Objectives")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -21,7 +25,9 @@ type BattleState = SimTypes.BattleState
 local SimpleBots = {}
 
 SimpleBots.EVERY = 10 -- ticks between looks (1 s at 10 Hz)
-SimpleBots.STAND = 0.9 -- of musket range: an enemy this near, the bot halts
+SimpleBots.ENGAGE = 170 -- studs by man: an enemy this near, the bot goes for it
+SimpleBots.CLOSE = 100 -- studs by man: it closes to about this
+SimpleBots.STEP = 35 -- studs: the least it steps in when it can't yet reach (so it turns and moves)
 SimpleBots.SPREAD = 400 -- studs a point already sent a bot costs the next one
 SimpleBots.AGAIN = 25 -- studs: a goal this near the last one is the same, no new order
 SimpleBots.RETRY = 10 -- seconds: a bot standing short of its goal is sent again after this
@@ -45,7 +51,7 @@ local function nearestEnemy(state: BattleState, r: Regiment): (Regiment?, number
 	local bestD = math.huge
 	for _, e in state.regiments do
 		if e.side ~= r.side and able(e) then
-			local d = RegimentSim.distance(r.x, r.z, e.x, e.z)
+			local d = Targeting.reach(r, e)
 			if d < bestD then
 				best, bestD = e, d
 			end
@@ -68,18 +74,38 @@ local function send(bots: Bots, state: BattleState, r: Regiment, x: number, z: n
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = math.atan2(x - r.x, z - r.z) })
 end
 
+-- Closes on `enemy` (d studs off by man) to about CLOSE studs, straight at its centre and facing
+-- it, so a bot off on its flank comes round in front of it; at least STEP studs a time, so a bot
+-- near enough but facing badly still turns and steps in.
+local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number)
+	local cx, cz = RegimentSim.center(enemy)
+	local away = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1)
+	local step = math.min(math.max(d - SimpleBots.CLOSE * 0.95, SimpleBots.STEP), math.max(away - 40, 0))
+	local x, z = r.x + (cx - r.x) * step / away, r.z + (cz - r.z) * step / away
+	local goal = bots.goals[r.id]
+	if goal and RegimentSim.distance(goal.x, goal.z, x, z) <= SimpleBots.AGAIN and r.move ~= nil then
+		return -- on its way
+	end
+	bots.goals[r.id] = { x = x, z = z, at = state.time }
+	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = math.atan2(cx - r.x, cz - r.z) })
+end
+
 -- One side's bots: who goes to which point.
 local function plan(bots: Bots, state: BattleState, side: number, list: { Regiment })
-	local range = (state.balance :: any).weapons.musket.effectiveRange * SimpleBots.STAND
 	local hold = state.hold
 	local sent: { [number]: number } = {} -- node id -> bots sent there this look
 	for _, r in list do
 		local enemy, d = nearestEnemy(state, r)
-		if enemy and d <= range then
-			if r.move ~= nil then
-				Battle.order(state, r.id, { kind = "Halt" })
+		if enemy and d <= SimpleBots.ENGAGE then
+			local near = d <= Fire.CLOSE_ANYWAY -- this close it fires anyway; no closer (no walking into them)
+			if d <= SimpleBots.CLOSE and (near or Fire.reachShare(state, r, enemy) >= 0.5) then
+				if r.move ~= nil then
+					Battle.order(state, r.id, { kind = "Halt" })
+				end
+				bots.goals[r.id] = nil
+			else
+				approach(bots, state, r, enemy, d)
 			end
-			bots.goals[r.id] = nil
 			continue
 		end
 		local best, bestCost = nil :: any, math.huge
@@ -98,10 +124,7 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 			local off = if k == 0 then 0 else (if k % 2 == 1 then 1 else -1) * 30
 			send(bots, state, r, best.x + off, best.z)
 		elseif enemy then
-			-- Every point is ours: at the nearest enemy, to musket range.
-			local away = math.max(d, 1)
-			local stop = math.max(0, d - range * 0.95)
-			send(bots, state, r, r.x + (enemy.x - r.x) * stop / away, r.z + (enemy.z - r.z) * stop / away)
+			approach(bots, state, r, enemy, d) -- every point is ours: at the nearest enemy
 		end
 	end
 end
@@ -113,6 +136,7 @@ function SimpleBots.step(bots: Bots, state: BattleState)
 	local sides: { { Regiment } } = { {}, {} }
 	for _, r in state.regiments do
 		local list = sides[r.side]
+		r.cautiousFire = not bots.isHuman(r.id) or nil
 		if list and not bots.isHuman(r.id) and able(r) and r.charge == nil and r.brawl == nil then
 			table.insert(list, r)
 		elseif not able(r) or bots.isHuman(r.id) then

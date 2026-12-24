@@ -1,0 +1,84 @@
+--!strict
+-- Dec 24 (Jeremy): "the enemy was shooting and it was trying to enfilade but it was too far away
+-- from me to hit anything". A bot closes to about 100 studs by man, facing its enemy, and only
+-- opens fire once half its firing men can reach it; a player's own regiment keeps its range.
+local Battle = require("../src/shared/Sim/Battle")
+local Fire = require("../src/shared/Sim/Fire")
+local Fixtures = require("./lib/Fixtures")
+local SimpleBots = require("../src/shared/Sim/SimpleBots")
+local Targeting = require("../src/shared/Sim/Targeting")
+local TestKit = require("./lib/TestKit")
+
+local B = Fixtures.realBalance
+
+-- A 40-man line with an enemy line off on its right flank, ~150 studs off by man, holding fire.
+local function flank(human: boolean): any
+	local s = Battle.new({
+		seed = 1,
+		balance = B,
+		regiments = {
+			{ id = 1, side = 1, strength = 40, x = 0, z = 0, facing = 0 },
+			{ id = 2, side = 2, strength = 40, x = 200, z = 10, facing = -math.pi / 2 },
+		},
+		ai = SimpleBots.hook(SimpleBots.new(function(id: number): boolean
+			return human and id == 1
+		end)),
+	} :: any)
+	s.regiments[2].holdFire = true
+	return s
+end
+
+-- Steps `seconds`; returns each volley of regiment 1 as { reach, share, time }.
+local function run(s: any, seconds: number): { { reach: number, share: number, time: number } }
+	local out = {}
+	for _ = 1, math.floor(seconds / B.tickSeconds) do
+		for _, e in Battle.step(s) do
+			if e.kind == "Volley" and (e :: any).from == 1 then
+				local r1, r2 = s.regiments[1], s.regiments[2]
+				table.insert(
+					out,
+					{ reach = Targeting.reach(r1, r2), share = Fire.reachShare(s, r1, r2), time = s.time }
+				)
+			end
+		end
+	end
+	return out
+end
+
+return function(t: TestKit.Kit)
+	t.describe("Bots fire from in reach (Dec 24)", function()
+		t.it("reach share: a line squarely opposite at 100 studs all reach; an enemy far off the flank none", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, strength = 40, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 100, facing = math.pi },
+					{ id = 3, side = 2, strength = 40, x = 200, z = 10, facing = -math.pi / 2 },
+				},
+			} :: any)
+			t.expect(Fire.reachShare(s, s.regiments[1], s.regiments[2])).toBe(1)
+			t.expect(Fire.reachShare(s, s.regiments[1], s.regiments[3])).toBe(0)
+		end)
+
+		t.it("a bot off on a flank closes in, faces it, and fires only once half its men reach", function()
+			local s = flank(false)
+			local volleys = run(s, 60)
+			t.expect(#volleys > 0).toBe(true)
+			for _, v in volleys do
+				t.expect(v.share >= 0.5).toBe(true)
+				t.expect(v.reach <= SimpleBots.CLOSE + 10).toBe(true)
+			end
+			t.expect(s.regiments[1].cautiousFire).toBe(true)
+		end)
+
+		t.it("a player's own regiment keeps its range: it fires from where it stands", function()
+			local s = flank(true)
+			local volleys = run(s, 10)
+			t.expect(#volleys > 0).toBe(true)
+			t.expect(volleys[1].reach > SimpleBots.CLOSE + 20).toBe(true)
+			t.expect(s.regiments[1].x).toBe(0) -- nobody moved it
+			t.expect(s.regiments[1].cautiousFire).toBe(nil)
+		end)
+	end)
+end

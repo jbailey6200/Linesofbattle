@@ -326,11 +326,12 @@ return function(t: TestKit.Kit)
 			t.expect(points >= 4).toBe(true) -- 5 bots over 5 points: not all to one
 		end)
 
-		t.it("a bot with an enemy in musket range halts and fires", function()
+		-- Dec 24: bots close to about 100 studs by man before they stand (BotRange.spec).
+		t.it("a bot with an enemy squarely in reach (90 studs) halts and fires", function()
 			local s = battle()
 			local a, b = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
 			a.x, a.z, a.facing = 0, -400, 0
-			b.x, b.z, b.facing = 0, -290, math.pi
+			b.x, b.z, b.facing = 0, -310, math.pi
 			for _ = 1, 11 do
 				Battle.step(s)
 			end

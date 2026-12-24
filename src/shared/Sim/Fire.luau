@@ -6,7 +6,8 @@
 
 	Infantry:
 	- Auto-fire goes as soon as the regiment is loaded and its target is within effective range
-	  (150 musket); "Fire now" allows max range. Hold fire keeps the target and stops auto volleys.
+	  (150 musket); "Fire now" allows max range. A bot (r.cautiousFire, SimpleBots) also waits
+	  until half its firing men can reach the target (Fire.reachShare, Dec 24). Hold fire keeps the target and stops auto volleys.
 	- Fire by command (7B.21): holding, loaded for 5 s and with a target, "Fire now" starts "Make
 	  ready" (0.8 s) and "Present" (0.6 s), then a full volley; within 50 studs it aims ×1.2 and costs
 	  the target an extra -5 morale.
@@ -25,6 +26,7 @@ local Combat = require("./Combat")
 local Cover = require("./Cover")
 local Disorder = require("./Disorder")
 local Formations = require("./Formations")
+local Men = require("./Men")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -48,6 +50,41 @@ export type Hooks = {
 		dirZ: number
 	) -> number,
 }
+
+Fire.CLOSE_ANYWAY = 60 -- studs (by man): a bot this close fires however few of its men bear
+
+--[[
+	The share of r's firing men who could hit `target` now (Dec 24): each has some of its men within
+	±45° of his front and within effective range (Arcs.aimPoint). Bots (r.cautiousFire) only open
+	fire once this is at least half: an enemy off on a flank 135 studs away used to stand and shoot
+	with hardly anyone able to hit.
+]]
+function Fire.reachShare(state: BattleState, r: Regiment, target: Regiment): number
+	local balance = state.balance
+	local range = balance.weapons[r.weapon].effectiveRange
+	local slots = Arcs.firingSlots(r, balance)
+	if #slots == 0 then
+		return 0
+	end
+	local men: { Arcs.Mark } = {}
+	local enemies = Men.positions(target)
+	for _, slot in RegimentSim.hittableSlots(target) do
+		local p = enemies[slot]
+		if p then
+			table.insert(men, { slot = slot, x = p.x, z = p.z, down = false })
+		end
+	end
+	local positions = Men.positions(r)
+	local half = Arcs.manHalfAngle(r, balance)
+	local n = 0
+	for _, slot in slots do
+		local from = positions[slot]
+		if from and Arcs.aimPoint(from, r.facing, half, range, men) ~= nil then
+			n += 1
+		end
+	end
+	return n / #slots
+end
 
 local function canFire(r: Regiment): boolean
 	return r.role ~= "Cavalry" and r.moraleState ~= "Broken" and r.moraleState ~= "Spent" and r.strength > 0
@@ -269,7 +306,18 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 				and state.time >= (r.settleUntil or -math.huge) -- still facing round (Dec 23)
 			then
 				-- Range by man: enemy men within effective range of its men (Targeting.reach).
-				if Targeting.reach(r, target) <= weapon.effectiveRange or r.fireNow then
+				local reach = Targeting.reach(r, target)
+				local ready = reach <= weapon.effectiveRange or r.fireNow
+				if
+					ready
+					and r.cautiousFire
+					and not r.fireNow
+					and reach > Fire.CLOSE_ANYWAY
+					and Fire.reachShare(state, r, target) < 0.5
+				then
+					ready = false -- a bot waits until half its men can reach (it closes in)
+				end
+				if ready then
 					if r.formation == "Loose" then
 						local group, share = Fire.skirmishers(state, r)
 						table.insert(landing, volley(state, r, target, false, hooks, group, share))
