@@ -70,7 +70,7 @@ local function showResults(playerGui: Instance, pay: any)
 	local cost: number? = nil
 	local view = LobbyState.view()
 	local unit = if type(pay.result) == "table" then pay.result.unit else pay.unit
-	local reg = if view and type(view.regiments) == "table" then view.regiments[unit] else nil
+	local reg = if view and type(view.regiments) == "table" then (view.regiments :: any)[unit] else nil
 	if reg and type(reg.xp) == "number" then
 		local _, _, next_ = Experience.earned(reg.xp, unit)
 		cost = next_

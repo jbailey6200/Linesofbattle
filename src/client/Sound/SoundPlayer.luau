@@ -25,7 +25,7 @@ local SoundRules = require(script.Parent.SoundRules)
 
 local SoundPlayer = {}
 
-local SETTING = { Battle = "Sound", Buttons = "Buttons" } -- each group's setting
+local SETTING: { [string]: string } = { Battle = "Sound", Buttons = "Buttons" } -- each group's setting
 local FADE = 5 -- a loop closes this share of the gap to its volume each second
 
 type Voice = SoundRules.Voice & { sound: Sound, part: Part }

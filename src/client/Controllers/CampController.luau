@@ -258,7 +258,9 @@ local function wordButton(
 	limit.MaxTextSize = math.round(size)
 	limit.Parent = l
 	l.Text = words
-	b.Activated:Connect(press)
+	b.Activated:Connect(function()
+		press()
+	end)
 	return b, l
 end
 

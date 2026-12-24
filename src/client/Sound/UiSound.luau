@@ -10,7 +10,7 @@ local UiSound = {}
 
 export type Name = "click" | "confirm" | "deny" | "coin" | "reward" | "star" | "open" | "close"
 
-local BANK: { [string]: string } = table.freeze({
+local BANK: { [string]: string } = {
 	click = "uiClick",
 	confirm = "uiConfirm",
 	deny = "uiDeny",
@@ -19,7 +19,7 @@ local BANK: { [string]: string } = table.freeze({
 	star = "uiStar", -- a star or a rank
 	open = "uiOpen", -- a panel opens
 	close = "uiClose",
-})
+}
 
 function UiSound.play(name: Name)
 	local sound = BANK[name]

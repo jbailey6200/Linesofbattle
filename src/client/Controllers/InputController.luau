@@ -1074,7 +1074,9 @@ local function buildInputs()
 		end
 	end
 	-- Keys (not Tab: that opens Roblox's player list).
-	for id, key in { FireNow = K.F, HoldFire = K.H, Run = K.R, Charge = K.C, Follow = K.Z, Halt = K.X, Formation = K.G } do
+	local keys: { [string]: Enum.KeyCode } =
+		{ FireNow = K.F, HoldFire = K.H, Run = K.R, Charge = K.C, Follow = K.Z, Halt = K.X, Formation = K.G }
+	for id, key in keys do
 		bind(`Order{id}`, key, order(id))
 	end
 	local function spyglassUp()

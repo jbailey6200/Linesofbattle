@@ -145,7 +145,9 @@ end
 -- A row of stakes goes in: a few knocks, as they come up out of the grass.
 function BattleSound.stakes(at: Vector3)
 	for k = 0, 3 do
-		task.delay(0.1 + k * 0.2 + math.random() * 0.08, SoundPlayer.play, "stake", at)
+		task.delay(0.1 + k * 0.2 + math.random() * 0.08, function()
+			SoundPlayer.play("stake", at)
+		end)
 	end
 end
 
