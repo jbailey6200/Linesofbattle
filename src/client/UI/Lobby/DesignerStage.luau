@@ -41,8 +41,8 @@ type Fit = { tall: number, wide: number, middle: number, right: number, lens: nu
 local FOOT: Fit = { tall = 7.4, wide = 5.2, middle = 3.6, right = 0, lens = 34 }
 local ARMED: Fit = { tall = 9.2, wide = 5.6, middle = 4.4, right = 0, lens = 38 } -- his musket across him, all of it
 local HORSE: Fit = { tall = 13.6, wide = 8.5, middle = 6.2, right = 0, lens = 46 }
--- From his boots to the top of the pole.
-local FLAG: Fit = { tall = 12.8, wide = 7.4, middle = 6, right = 1.6, lens = 44 }
+-- From his boots to the top of the pole (10.3 studs), no more: the flag is what's being chosen.
+local FLAG: Fit = { tall = 11.2, wide = 7.4, middle = 5.2, right = 1.6, lens = 44 }
 
 local opening: GuiObject? = nil
 local rig: SoldierFactory.Rig? = nil
