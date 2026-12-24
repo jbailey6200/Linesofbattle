@@ -1,13 +1,15 @@
 --!strict
 --[[
 	ShopPanel (docs/lobby-panels.md "Shop", docs/pics/lobby/shop-*.jpg): the quartermaster and the Shop
-	button open it. Tabs: Regiments, Dyes, Coats, Hats, Kit (the new uniform set's coat cuts, hats and
-	worn kit, each shown on a turning soldier wearing it), Flag pieces, and Gold only once a gold pack
-	has a product id. Gold prices from Config/Catalog; a buy takes two taps (the price, then "Buy?") and the
-	server checks gold and ownership again (ShopBuy). Robux: an item or pack shows a Robux button only
-	when it has a product id (Config/Economy; all empty for now, so none show); its price is read live and
-	the purchase is granted by the server's ProcessReceipt. No random boxes, nothing sold in battle,
-	no pop-up offers: a prompt only ever follows a tap here.
+	button open it. What the buttons say and do is UI/Lobby/ShopModel. Tabs: Regiments, Sets (Config/
+	Economy BUNDLES: the pieces, how many are owned, one price), Dyes, Coats, Hats, Kit (each shown on a
+	turning soldier wearing it), Flags, and Gold only once a gold pack has a product id.
+	A buy takes two taps (the price, then "Buy?") and the server checks gold and ownership again
+	(ShopBuy). Without the gold it says how much is missing, and leads to the Gold tab if there is one.
+	Robux: only things with a product id (Config/Economy; all 0 for now, so none show). All prices are
+	asked for once before drawing (RobuxPrices); a failed one is a button that tries again. None for a
+	tester, who has everything free, or while the player's save hasn't loaded. No random boxes, nothing
+	sold in battle, no pop-up offers: a prompt only ever follows a tap here.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -21,162 +23,206 @@ local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LobbyState = require(script.Parent.LobbyState)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
+local RobuxPrices = require(script.Parent.RobuxPrices)
 local Shop = require(ReplicatedStorage.Shared.Lobby.Shop)
+local ShopModel = require(script.Parent.ShopModel)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local UiSound = require(script.Parent.Parent.Parent.Sound.UiSound)
 local Horses = require(script.Parent.Parent.Parent.Render.Horses)
 
 local ShopPanel = {}
 
-local TABS = { "units", "dyes", "coats", "hats", "kit", "flag", "gold" }
-local TAB_NAMES = {
-	units = "Regiments",
-	dyes = "Dyes",
-	coats = "Coats",
-	hats = "Hats",
-	kit = "Kit",
-	flag = "Flag pieces",
-	gold = "Gold",
-}
+local S: any = (Strings :: any).Shop
+local L = ShopModel.LAYOUT
 
-local prices: { [number]: number } = {} -- product id -> Robux, read live
 local lastPrompt = -math.huge
 local declinedAt: { [number]: number } = {} -- product id -> when its prompt was turned down (bible 11.6)
 
-local function robuxPrice(productId: number): number?
-	if productId <= 0 then
-		return nil
-	end
-	if prices[productId] == nil then
-		local ok, info = pcall(function()
-			return MarketplaceService:GetProductInfo(productId, Enum.InfoType.Product)
-		end)
-		if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
-			prices[productId] = info.PriceInRobux
-		end
-	end
-	return prices[productId]
-end
-
-local function anyPack(): boolean
+-- Every product the shop could show, to ask all their prices at once.
+local function products(): { number }
+	local out = {}
 	for _, pack in Lobby.GOLD_PACKS do
-		if pack.productId > 0 then
-			return true
-		end
+		table.insert(out, pack.productId)
 	end
-	return false
-end
-
-local function prompt(productId: number): boolean
-	if productId <= 0 or os.clock() - lastPrompt < 2 then
-		return false
+	for _, id in Lobby.ITEM_PRODUCTS do
+		table.insert(out, id)
 	end
-	if os.clock() - (declinedAt[productId] or -math.huge) < Lobby.PROMPT_COOLDOWN then
-		return false -- not again so soon after a "no"
+	for _, b in Lobby.BUNDLES do
+		table.insert(out, b.productId)
 	end
-	lastPrompt = os.clock()
-	pcall(function()
-		MarketplaceService:PromptProductPurchase(Players.LocalPlayer, productId)
-	end)
-	return true
+	return out
 end
 
 function ShopPanel.build(root: Frame, panels: any): any
-	local frame = panels.frame(root, "Quartermaster")
+	local frame = panels.frame(root, S.Title)
 	local tab = "units"
 	local armed: string? = nil -- the item whose "Buy?" is showing (second tap buys)
 	local status = Kit.label(frame, "", Kit.SMALL, Kit.DIM)
-	status.Size = UDim2.fromOffset(676, 24)
-	status.Position = UDim2.fromOffset(22, 388)
-	local body = Kit.scroller(frame, UDim2.fromOffset(676, 268), UDim2.fromOffset(22, 116))
+	status.Size = UDim2.fromOffset(L.status.w, L.status.h)
+	status.Position = UDim2.fromOffset(L.status.x, L.status.y)
+	local body = Kit.scroller(frame, UDim2.fromOffset(L.body.w, L.body.h), UDim2.fromOffset(L.body.x, L.body.y))
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(160, 210) -- bigger cards with a picture (shop-pc.jpg)
-	grid.CellPadding = UDim2.fromOffset(12, 10)
+	grid.CellPadding = UDim2.fromOffset(11, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = body
 
 	local refresh: () -> () = function() end
 	local setTab: (string) -> () = function(_n: string) end
+	local shown: { string } = {}
+
+	local function who(): ShopModel.Who
+		local tester, readOnly = LobbyState.tester(), LobbyState.readOnly()
+		return {
+			gold = LobbyState.gold(),
+			tester = tester,
+			readOnly = readOnly,
+			goldTab = ShopModel.goldTab(Lobby.GOLD_PACKS, tester, readOnly),
+		}
+	end
+
+	-- The status line with nothing special to say.
+	local function rest()
+		status.Text = if not LobbyState.inCamp()
+			then S.CampOnly
+			elseif LobbyState.readOnly() then (Strings.Lobby :: any).NotLoaded
+			elseif LobbyState.tester() then S.Tester
+			else ""
+	end
 
 	local function card(order: number, title: string): Frame
-		local c = Kit.panel(body, "panelParchment", UDim2.fromOffset(160, 128))
+		local c = Kit.panel(body, "panelParchment", UDim2.fromOffset(L.card.w, L.card.h))
 		c.LayoutOrder = order
 		local t = Kit.label(c, title, Kit.SMALL, Kit.INK, true)
-		t.Size = UDim2.new(1, -12, 0, 24)
-		t.Position = UDim2.fromOffset(6, 118)
+		t.Name = "Title"
+		t.Size = UDim2.new(1, -16, 0, 24)
+		t.Position = UDim2.fromOffset(8, 116)
 		return c
 	end
 
 	local function picture(c: Frame): Frame
 		local p = Instance.new("Frame")
-		p.Size = UDim2.new(1, -16, 0, 110)
-		p.Position = UDim2.fromOffset(8, 6)
+		p.Name = "Picture"
+		p.Size = UDim2.new(1, -16, 0, 106)
+		p.Position = UDim2.fromOffset(8, 8)
 		p.BackgroundColor3 = Kit.NAVY_DARK
 		p.BorderSizePixel = 0
 		p.Parent = c
 		return p
 	end
 
-	local function priceButton(c: Frame, item: any)
-		local data = { owned = LobbyState.owned(), gold = LobbyState.gold() }
-		local _, why = Shop.check(data, item.id, LobbyState.allOpen())
-		local b = Kit.button(
-			c,
-			"",
-			if armed == item.id then "red" else "navy",
-			UDim2.new(1, -16, 0, 40),
-			UDim2.fromOffset(8, 164)
-		)
-		local productId = Lobby.ITEM_PRODUCTS[item.id] or 0
-		if why == "owned" then
-			b.Text = "Owned"
-			b.AutoButtonColor = false
-		elseif why == "open" then
-			b.Text = "Open to all for now"
-			b.AutoButtonColor = false
-		elseif armed == item.id then
-			b.Text = `Buy? {Kit.comma(item.price)}`
-		else
-			b.Text = `{Kit.comma(item.price)} gold`
-			if why == "gold" then
-				b.TextColor3 = Kit.TEXT -- cream, dimmed: not enough gold yet (pink on navy was hard to read)
-				b.TextTransparency = 0.4
-			end
+	-- A small line under a card's name.
+	local function small(c: Frame, words: string)
+		local l = Kit.label(c, words, 15, Kit.INK)
+		l.Size = UDim2.new(1, -16, 0, 20)
+		l.Position = UDim2.fromOffset(8, 139)
+		l.TextTransparency = 0.2
+	end
+
+	local function prompt(productId: number)
+		local wait = ShopModel.cooldown(declinedAt[productId], os.clock(), Lobby.PROMPT_COOLDOWN)
+		if wait > 0 then
+			status.Text = Strings.format(S.Cooldown, { n = wait })
+			UiSound.play("deny")
+			return
 		end
-		-- A coin beside a gold price (the icon sheet's; Kit.coin draws a plain one without it).
-		if why ~= "owned" and why ~= "open" then
+		if productId <= 0 or os.clock() - lastPrompt < 2 then
+			return -- the first tap's prompt is opening
+		end
+		lastPrompt = os.clock()
+		status.Text = S.Working
+		local ok = pcall(function()
+			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, productId)
+		end)
+		if not ok then
+			status.Text = Strings.Common.TryAgain
+		end
+	end
+
+	local function askPrices()
+		RobuxPrices.load(products(), function()
+			if panels.isOpen("Shop") then
+				refresh()
+			end
+		end)
+	end
+
+	local function robuxButton(c: Frame, productId: number, size: UDim2, pos: UDim2): boolean
+		local r = ShopModel.robux(productId, RobuxPrices.get(productId), who(), Strings)
+		if r == nil then
+			return false
+		end
+		local b = Kit.button(c, r.text, if r.act == "none" then "navy" else "red", size, pos)
+		b.Name = "Robux"
+		b.Activated:Connect(function()
+			if r.act == "prompt" then
+				prompt(productId)
+			elseif r.act == "retry" then
+				status.Text = S.PriceFailedNote
+				askPrices()
+				refresh()
+			end
+		end)
+		return true
+	end
+
+	-- The gold button of an item or a set (and Robux beside it if it has a product), at x, w wide.
+	local function priceButton(c: Frame, item: { id: string, name: string }, x: number, w: number, productId: number)
+		local data = { owned = LobbyState.owned(), gold = LobbyState.gold() }
+		local price: number, why: string? = 0, nil
+		if Shop.bundle(item.id) then
+			local p, reason = Shop.bundlePrice(data, item.id)
+			price, why = p or 0, reason
+		else
+			local _, reason = Shop.check(data, item.id, LobbyState.allOpen())
+			price, why = (Catalog.get(item.id) :: any).price, reason
+		end
+		local say = ShopModel.button(price, why, armed == item.id, who(), Strings)
+		local y, h = L.button.y, L.button.h
+		local forSale = say.act ~= "none"
+		local half = (w - 6) / 2
+		if forSale and robuxButton(c, productId, UDim2.fromOffset(half, h), UDim2.fromOffset(x + half + 6, y)) then
+			w = half
+		end
+		local b =
+			Kit.button(c, say.text, if say.red then "red" else "navy", UDim2.fromOffset(w, h), UDim2.fromOffset(x, y))
+		b.Name = "Buy"
+		b.AutoButtonColor = forSale
+		b.Selectable = forSale
+		if say.dim then
+			b.TextTransparency = 0.4 -- not enough gold yet (pink on navy was hard to read)
+		end
+		if say.coin then
 			local pad = b:FindFirstChildOfClass("UIPadding")
 			if pad then
-				pad.PaddingLeft = UDim.new(0, 30)
+				pad.PaddingLeft = UDim.new(0, 32)
 			end
-			Kit.coin(b, 22, UDim2.new(0, -24, 0.5, -11))
+			Kit.coin(b, 22, UDim2.new(0, -23, 0.5, -11))
 		end
 		b.Activated:Connect(function()
-			if why == "owned" or why == "open" then
+			if say.act == "none" then
 				return
-			end
-			if why == "gold" then
-				status.Text = LobbyState.REASONS.gold
-				return
-			end
-			if armed == item.id then
+			elseif say.act == "short" then
+				armed = item.id
+				status.Text = ShopModel.short(price, who(), Strings)
+				UiSound.play("deny")
+			elseif say.act == "gold" then
+				armed, tab = nil, "gold"
+				rest()
+			elseif say.act == "buy" then
 				armed = nil
-				status.Text = "..."
+				status.Text = S.Working
 				LobbyState.buy(item.id)
 			else
 				armed = item.id
-				status.Text = `Tap again to buy {item.name} for {Kit.comma(item.price)} gold.`
+				status.Text = Strings.format(S.TapAgain, { name = item.name, n = Kit.comma(price) })
 			end
 			refresh()
 		end)
-		local robux = robuxPrice(productId)
-		if robux and why ~= "owned" and why ~= "open" then
-			-- An item with a product id: a Robux button beside the gold one.
-			b.Size = UDim2.new(0.5, -10, 0, 40)
-			local r = Kit.button(c, `R$ {robux}`, "red", UDim2.new(0.5, -10, 0, 40), UDim2.new(0.5, 2, 0, 164))
-			r.Activated:Connect(function()
-				prompt(productId)
-			end)
-		end
+	end
+
+	local function itemButton(c: Frame, item: any)
+		priceButton(c, item, 8, L.card.w - 16, Lobby.ITEM_PRODUCTS[item.id] or 0)
 	end
 
 	-- A man in a card's picture, dressed in a look (a unit's default, or with this hat): a pooled
@@ -265,8 +311,121 @@ function ShopPanel.build(root: Frame, panels: any): any
 		end
 	end
 
+	-- A set's look on a man: its hat, coat, kit and coat dye over the usual dress.
+	local function wearing(bundle: any): (any, boolean)
+		local look: any = LookRules.default("Line")
+		local worn = false
+		for _, id in bundle.items do
+			local item = Catalog.get(id)
+			if item == nil then
+				continue
+			elseif item.kind == "hat" then
+				look.hat, worn = item.id, true
+			elseif item.kind == "coat" then
+				look.coat, worn = item.id, true
+			elseif item.kind == "extra" then
+				local extras = { item.id }
+				for _, e in look.extras do
+					if not Catalog.clash(e, item.id) then
+						table.insert(extras, e)
+					end
+				end
+				look.extras, worn = extras, true
+			elseif item.kind == "dye" and type(look.dyes) == "table" then
+				look.dyes.coat = item.dye
+			end
+		end
+		return look, worn
+	end
+
+	-- One piece without a man: a dye's colour, or a flag with the emblem or pattern on it.
+	local function swatch(parent: Frame, item: any, r: { number })
+		local s = Instance.new("Frame")
+		s.Name = "Swatch"
+		s.BorderSizePixel = 0
+		s.Position = UDim2.fromOffset(r[1], r[2])
+		s.Size = UDim2.fromOffset(r[3], r[4])
+		s.Parent = parent
+		if item.kind == "dye" then
+			local d = Palette.get(item.dye or 1)
+			s.BackgroundColor3 = if d then Color3.fromRGB(d.rgb[1], d.rgb[2], d.rgb[3]) else Kit.RED
+			Kit.stroke(s, Kit.BRASS, 1)
+		else
+			s.BackgroundTransparency = 1
+			FlagView.draw(s, {
+				pattern = if item.kind == "pattern" then item.id else "pat_plain",
+				colours = { 15, 19, 1 },
+				emblem = if item.kind == "emblem" then item.id else "emb_none",
+				emblemColour = 19,
+			})
+		end
+	end
+
+	-- A set: its picture, its pieces (a tick beside the owned ones), how many are owned, one price.
+	local function setCard(order: number, b: any)
+		local c = Kit.panel(body, "panelParchment", UDim2.fromOffset(L.set.w, L.set.h))
+		c.LayoutOrder = order
+		local p = picture(c)
+		p.Size = UDim2.fromOffset(112, 146)
+		local look, worn = wearing(b)
+		if worn then
+			man(p, "Line", look)
+		else
+			local n = #b.items
+			local rows = math.ceil(n / 2)
+			local h = (146 - 8 * (rows + 1)) / rows
+			for i, id in b.items do
+				local at = { 8 + ((i - 1) % 2) * 50, 8 + ((i - 1) // 2) * (h + 8), 46, h }
+				swatch(p, Catalog.get(id), at)
+			end
+		end
+		local title = Kit.label(c, b.name, Kit.SMALL, Kit.INK, true)
+		title.Size = UDim2.fromOffset(188, 24)
+		title.Position = UDim2.fromOffset(128, 8)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		local pieces, owned = ShopModel.set(b, LobbyState.owns, function(id: string): string
+			local item = Catalog.get(id)
+			return if item then item.name else id
+		end, Strings)
+		local whole = true
+		for _, piece in pieces do
+			whole = whole and piece.owned
+		end
+		local count = Kit.label(c, owned, 15, if whole then Kit.GOOD else Kit.INK, true)
+		count.Size = UDim2.fromOffset(188, 20)
+		count.Position = UDim2.fromOffset(128, 32)
+		count.TextXAlignment = Enum.TextXAlignment.Left
+		-- Up to four pieces one under the other; more in two columns.
+		local two = #pieces > 4
+		local perCol = if two then math.ceil(#pieces / 2) else #pieces
+		local rowH = math.min(25, 100 / perCol)
+		for i, piece in pieces do
+			local col, row = (i - 1) // perCol, (i - 1) % perCol
+			local x, w = 128 + col * 95, if two then 92 else 188
+			local mark = Instance.new("Frame")
+			mark.Name = if piece.owned then "Have" else "Lack"
+			mark.AnchorPoint = Vector2.new(0, 0.5)
+			mark.Position = UDim2.fromOffset(x, 54 + row * rowH + rowH / 2)
+			mark.Size = UDim2.fromOffset(9, 9)
+			mark.Rotation = 45
+			mark.BorderSizePixel = 0
+			mark.BackgroundColor3 = Kit.GOOD
+			mark.BackgroundTransparency = if piece.owned then 0 else 1
+			Kit.stroke(mark, if piece.owned then Kit.GOOD else Kit.INK, 1)
+			mark.Parent = c
+			local l = Kit.label(c, piece.name, 15, if piece.owned then Kit.GOOD else Kit.INK)
+			l.Size = UDim2.fromOffset(w - 16, rowH)
+			l.Position = UDim2.fromOffset(x + 16, 54 + row * rowH)
+			l.TextXAlignment = Enum.TextXAlignment.Left
+		end
+		priceButton(c, b, 8, L.set.w - 16, b.productId)
+	end
+
 	local function fill()
 		putBack()
+		grid.CellSize = if tab == "sets"
+			then UDim2.fromOffset(L.set.w, L.set.h)
+			else UDim2.fromOffset(L.card.w, L.card.h)
 		for _, c in body:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
@@ -290,11 +449,10 @@ function ShopPanel.build(root: Frame, panels: any): any
 				local u = item.unit or "Line"
 				local def = Catalog.UNITS[u]
 				man(p, u, LookRules.default(u))
-				local words = Kit.label(c, `{def.men} men`, Kit.SMALL, Kit.INK)
-				words.Size = UDim2.new(1, -12, 0, 20)
-				words.Position = UDim2.fromOffset(6, 140) -- on the parchment, under the name
-				words.TextTransparency = 0.25
-				priceButton(c, item)
+				local men = Strings.format(S.Men, { n = def.men })
+				local free = ShopModel.trial(LobbyState.trials(), item.id, LobbyState.owns(item.id), Strings)
+				small(c, if free then `{men}, {free}` else men)
+				itemButton(c, item)
 			end
 		elseif tab == "dyes" then
 			for _, item in items("dye") do
@@ -303,7 +461,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 				local p = picture(c)
 				local d = Palette.get(item.dye or 1)
 				p.BackgroundColor3 = if d then Color3.fromRGB(d.rgb[1], d.rgb[2], d.rgb[3]) else Kit.RED
-				priceButton(c, item)
+				itemButton(c, item)
 			end
 		elseif tab == "hats" then
 			for _, item in items("hat") do
@@ -311,16 +469,12 @@ function ShopPanel.build(root: Frame, panels: any): any
 				local c = card(order, item.name)
 				local p = picture(c)
 				local cav = item.units and item.units[1] == "Cavalry"
-				local who = if cav then "Cavalry" else "Line and light"
 				local u = if cav then "Cavalry" else "Line"
 				local look = LookRules.default(u)
 				look.hat = item.id
 				man(p, u, look, true)
-				local words = Kit.label(p, who, Kit.SMALL, Kit.TEXT)
-				words.Size = UDim2.new(1, 0, 0, 22)
-				words.Position = UDim2.new(0, 0, 1, -22)
-				words.ZIndex = 3
-				priceButton(c, item)
+				small(c, if cav then S.CavalryHat else S.FootHat)
+				itemButton(c, item)
 			end
 		elseif tab == "coats" or tab == "kit" then
 			-- The man in the item: a coat cut with the usual kit, or the usual dress with this kit on.
@@ -341,7 +495,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 					look.extras = extras
 				end
 				man(p, "Line", look)
-				priceButton(c, item)
+				itemButton(c, item)
 			end
 		elseif tab == "flag" then
 			local look = LookRules.default("Line")
@@ -357,51 +511,63 @@ function ShopPanel.build(root: Frame, panels: any): any
 						emblem = if kind == "emblem" then item.id else "emb_none",
 						emblemColour = if kind == "emblem" then 19 else look.flag.emblemColour,
 					})
-					priceButton(c, item)
+					itemButton(c, item)
 				end
+			end
+		elseif tab == "sets" then
+			for _, b in Lobby.BUNDLES do
+				order += 1
+				setCard(order, b)
 			end
 		elseif tab == "gold" then
 			for _, pack in Lobby.GOLD_PACKS do
-				local robux = robuxPrice(pack.productId)
-				if robux then
+				if pack.productId > 0 then
 					order += 1
-					local c = card(order, `{Kit.comma(pack.gold)} gold`)
+					local c = card(order, Strings.format(S.Pack, { n = Kit.comma(pack.gold) }))
 					local p = picture(c)
-					p.BackgroundTransparency = 1
-					Kit.coin(p, 40, UDim2.new(0.5, -20, 0, 2))
-					local b = Kit.button(c, `R$ {robux}`, "red", UDim2.new(1, -16, 0, 40), UDim2.fromOffset(8, 80))
-					b.Activated:Connect(function()
-						prompt(pack.productId)
-					end)
+					Kit.coin(p, 78, UDim2.new(0.5, -39, 0.5, -39), true)
+					robuxButton(
+						c,
+						pack.productId,
+						UDim2.fromOffset(L.card.w - 16, L.button.h),
+						UDim2.fromOffset(8, L.button.y)
+					)
 				end
 			end
 		end
 	end
 
+	-- The tabs are made again when the Gold tab comes or goes (a save that loaded).
+	local tabRow = Instance.new("Frame")
+	tabRow.Name = "Tabs"
+	tabRow.BackgroundTransparency = 1
+	tabRow.Size = UDim2.fromOffset(L.tabs.w, L.tabs.h)
+	tabRow.Position = UDim2.fromOffset(L.tabs.x, L.tabs.y)
+	tabRow.Parent = frame
+	local function makeTabs()
+		local want = ShopModel.tabs(who().goldTab, #Lobby.BUNDLES > 0)
+		if table.concat(want, " ") == table.concat(shown, " ") then
+			return
+		end
+		shown = want
+		tabRow:ClearAllChildren()
+		setTab = Kit.tabs(tabRow, shown, S.Tabs, UDim2.new(1, 6, 1, 0), UDim2.new(), function(name: string)
+			tab = name
+			armed = nil
+			rest()
+			body.CanvasPosition = Vector2.zero
+			refresh()
+		end, true)
+	end
+
 	refresh = function()
+		makeTabs()
+		if table.find(shown, tab) == nil then
+			tab = "units"
+		end
 		setTab(tab)
 		fill()
 	end
-
-	local shown = {}
-	for _, t in TABS do
-		if t ~= "gold" or anyPack() then
-			table.insert(shown, t)
-		end
-	end
-	setTab = Kit.tabs(
-		frame,
-		shown,
-		TAB_NAMES,
-		UDim2.fromOffset(math.min(112, math.floor(676 / #shown)) * #shown, 44),
-		UDim2.fromOffset(22, 64),
-		function(name: string)
-			tab = name
-			armed = nil
-			status.Text = ""
-			refresh()
-		end
-	)
 
 	LobbyState.changed(function()
 		if panels.isOpen("Shop") then
@@ -412,11 +578,13 @@ function ShopPanel.build(root: Frame, panels: any): any
 		if action ~= "buy" or not panels.isOpen("Shop") then
 			return
 		end
-		local item = Catalog.get(extra)
+		local item: any = Catalog.get(extra) or Shop.bundle(extra)
 		if ok then
-			status.Text = if item then `Bought {item.name}.` else "Bought."
+			status.Text = if item then Strings.format(S.Bought, { name = item.name }) else S.BoughtOther
+			UiSound.play("coin")
 		else
-			status.Text = LobbyState.REASONS[reason or ""] or "Not bought."
+			status.Text = LobbyState.reason(reason)
+			UiSound.play("deny")
 		end
 		refresh()
 	end)
@@ -426,18 +594,20 @@ function ShopPanel.build(root: Frame, panels: any): any
 				declinedAt[productId] = os.clock()
 			end
 			if userId == Players.LocalPlayer.UserId and panels.isOpen("Shop") then
-				status.Text = if bought then "Thank you. It is on its way." else ""
+				status.Text = if bought then S.Thanks else ""
 			end
 		end
 	)
 
 	return {
 		show = function(arg: any?)
+			makeTabs()
 			if type(arg) == "string" and table.find(shown, arg) then
 				tab = arg
 			end
 			armed = nil
-			status.Text = if LobbyState.inCamp() then "" else LobbyState.REASONS.battle
+			rest()
+			askPrices()
 			refresh()
 		end,
 		hide = function()

@@ -11,7 +11,11 @@
 		LobbyPanels.close(), LobbyPanels.isOpen(name?), LobbyPanels.onChanged(fn(name?))
 	Opening one closes the one before. While one is open the screen behind is dimmed and blocked, the
 	character's controls and the touch stick and jump button are off (so nothing sits under them), and
-	the panel stays inside the safe area (clear of Roblox's top-left menu). Escape or the X closes it.
+	the panel stays inside the safe area. The X closes it, a tap beside it, or a gamepad's B (Escape is
+	Roblox's own menu and never reaches a game). A gamepad starts on the panel's first button.
+	On a phone a panel uses the top bar's height too, so its buttons are a thumb's size; its title keeps
+	clear of Roblox's own buttons. When the march out is near (Player attribute MarchSoon) a strip over
+	the panel says so, with the seconds left; tapping it closes the panel too.
 	Panels are made the first time they open. Each panel module returns { build(root, api) } and its
 	object may have show(arg?), hide().
 	A module with WINDOW = { minHeight, maxHeight, minWidth, maxWidth } is a window of its own (the
@@ -24,10 +28,17 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+ReplicatedStorage:WaitForChild("Shared", 10)
 local Kit = require(script.Parent.Kit)
+local Motion = require(script.Parent.Parent.Motion)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require(script.Parent.Parent.Theme)
+local TimeWords = require(script.Parent.Parent.TimeWords)
+local UiSound = require(script.Parent.Parent.Parent.Sound.UiSound)
 
 local LobbyPanels = {}
 
@@ -54,6 +65,8 @@ local scaler: UIScale? = nil
 local dimButton: TextButton? = nil
 local hooks: { (string?) -> () } = {}
 local touchWas: boolean? = nil
+local titles: { [Instance]: TextLabel } = {} -- the panels' titles, kept clear of Roblox's buttons
+local soon: TextButton? = nil -- the march out strip
 
 -- Adds a panel module under a name (ShopController does it for the four panels).
 function LobbyPanels.register(name: string, module: any)
@@ -82,6 +95,22 @@ end
 
 local SMALL = 600 -- a screen shorter than this is a phone
 
+-- How much of the open panel's top left lies under Roblox's own buttons, in design pixels.
+local function clearOf(g: ScreenGui, width: number, k: number): number
+	if g.ScreenInsets ~= Enum.ScreenInsets.DeviceSafeInsets then
+		return 0
+	end
+	local leftEdge = g.AbsolutePosition.X + (g.AbsoluteSize.X - width * k) / 2
+	return math.max(0, (GuiService.TopbarInset.Min.X - leftEdge) / k)
+end
+
+local function placeSoon(clear: number)
+	if soon then
+		soon.Position = UDim2.fromOffset(clear + 8, 8)
+		soon.Size = UDim2.new(1, -clear - 84, 0, 52)
+	end
+end
+
 local function fit()
 	local s, h, g = scaler, holder, gui
 	if s == nil or h == nil or g == nil then
@@ -100,20 +129,24 @@ local function fit()
 		local height = math.clamp(math.floor(room.Y / k), window.minHeight, window.maxHeight)
 		s.Scale = k
 		h.Size = UDim2.fromOffset(width, height)
+		local clear = clearOf(g, width, k)
+		placeSoon(clear)
 		if e.panel and e.panel.resize then
-			local clear = 0
-			if g.ScreenInsets == Enum.ScreenInsets.DeviceSafeInsets then
-				local leftEdge = g.AbsolutePosition.X + (size.X - width * k) / 2
-				clear = math.max(0, (GuiService.TopbarInset.Min.X - leftEdge) / k)
-			end
 			e.panel.resize(width, height, clear)
 		end
 		return
 	end
 	local d = LobbyPanels.DESIGN
 	h.Size = UDim2.fromOffset(d.X, d.Y)
-	local k = math.min((size.X - 16) / d.X, (size.Y - 12) / d.Y)
-	s.Scale = math.clamp(k, 0.5, 2.4) -- grows with the window (Dec 23 look check: text too small on PC)
+	-- Grows with the window (Dec 23 look check: text too small on PC).
+	local k = math.clamp(math.min((size.X - 12) / d.X, (size.Y - 8) / d.Y), 0.5, 2.4)
+	s.Scale = k
+	local clear = clearOf(g, d.X, k)
+	placeSoon(clear)
+	local title = if e and e.root then titles[e.root] else nil
+	if title then
+		title.Position = UDim2.fromOffset(math.max(22, clear + 6), 12)
+	end
 end
 
 local function setup()
@@ -139,6 +172,13 @@ local function setup()
 	dim.BorderSizePixel = 0
 	dim.Parent = dg
 	dimButton = dim
+	dim.Activated:Connect(function()
+		-- A tap beside a panel closes it; a window of its own (the designer) may hold unsaved work.
+		local e = if currentName then entries[currentName] else nil
+		if e and not e.module.WINDOW then
+			LobbyPanels.close()
+		end
+	end)
 	dg.Parent = playerGui
 	dimGui = dg
 	-- The panels, inside the safe area (CoreUISafeInsets: clear of the top bar and notches).
@@ -161,6 +201,14 @@ local function setup()
 	s.Parent = h
 	g.Parent = playerGui
 	gui, holder, scaler = g, h, s
+	local strip = Kit.button(h, "", "red", UDim2.new(1, -92, 0, 52), UDim2.fromOffset(8, 8))
+	strip.Name = "MarchSoon"
+	strip.ZIndex = 50
+	strip.Visible = false
+	strip.Activated:Connect(function()
+		LobbyPanels.close()
+	end)
+	soon = strip
 	g:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 end
@@ -223,6 +271,8 @@ function LobbyPanels.close()
 	end
 	ContextActionService:UnbindAction("LobbyPanelClose")
 	controls(true)
+	GuiService.SelectedObject = nil
+	UiSound.play("close")
 	for _, fn in hooks do
 		task.spawn(fn, nil)
 	end
@@ -267,21 +317,63 @@ function LobbyPanels.open(asked: string, arg: any?)
 		closeKey,
 		false,
 		Enum.ContextActionPriority.High.Value,
-		Enum.KeyCode.Escape,
 		Enum.KeyCode.ButtonB
 	)
 	local camera = Workspace.CurrentCamera
 	local phone = camera ~= nil and camera.ViewportSize.Y < SMALL;
-	(gui :: ScreenGui).ScreenInsets = if e.module.WINDOW and phone
+	(gui :: ScreenGui).ScreenInsets = if phone
 		then Enum.ScreenInsets.DeviceSafeInsets
 		else Enum.ScreenInsets.CoreUISafeInsets
 	fit()
 	if e.panel and e.panel.show then
 		e.panel.show(arg)
 	end
+	Motion.slideIn(h, UDim2.fromScale(0.5, 0.5), 16)
+	UiSound.play("open")
+	LobbyPanels.march()
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		LobbyPanels.select(e.root :: Frame)
+	end
 	for _, fn in hooks do
 		task.spawn(fn, name)
 	end
+end
+
+-- Puts a gamepad on the first button of something: the one with the attribute First, else the first
+-- one that isn't the X.
+function LobbyPanels.select(root: Instance)
+	local first: GuiObject? = nil
+	for _, d in root:GetDescendants() do
+		if d:IsA("GuiButton") and d.Visible and d.Selectable then
+			if d:GetAttribute("First") == true then
+				first = d
+				break
+			elseif first == nil or first.Name == "Close" then
+				first = d
+			end
+		end
+	end
+	GuiService.SelectedObject = first
+end
+
+-- The strip over an open panel when the march out is near: he would miss it with a panel open.
+function LobbyPanels.march()
+	local strip = soon
+	if strip == nil or currentName == nil then
+		return
+	end
+	local ends = Workspace:GetAttribute("MatchEndsAt")
+	local left = if type(ends) == "number" then ends - Workspace:GetServerTimeNow() else math.huge
+	local near = Players.LocalPlayer:GetAttribute("MarchSoon") == true
+		and Workspace:GetAttribute("MatchState") == "Camp"
+		and left < 60
+	if near then
+		strip.Text = Strings.format((Strings.Lobby :: any).Soon, { time = TimeWords.clock(left) })
+	end
+	if near and not strip.Visible then
+		UiSound.play("deny")
+	end
+	strip.Visible = near
 end
 
 -- The panel's frame, title and close X (every panel starts with it).
@@ -289,10 +381,11 @@ function LobbyPanels.frame(root: Frame, title: string): (Frame, TextLabel)
 	local d = LobbyPanels.DESIGN
 	local f = Kit.panel(root, "panelNavy", UDim2.fromOffset(d.X, d.Y))
 	local t = Kit.label(f, title, Kit.TITLE, Kit.TEXT, true)
-	t.Size = UDim2.new(0, 300, 0, 40)
+	t.Size = UDim2.new(0, 290, 0, 40)
 	t.Position = UDim2.fromOffset(22, 12)
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	local x = Kit.button(f, "X", "navy", UDim2.fromOffset(48, 44), UDim2.new(1, -62, 0, 12))
+	titles[root] = t
+	local x = Kit.button(f, "X", "navy", UDim2.fromOffset(54, 52), UDim2.new(1, -66, 0, 8))
 	x.Name = "Close"
 	x.Activated:Connect(LobbyPanels.close)
 	-- The gold, top right of every panel (the top-right gold is under the dim).
@@ -331,6 +424,12 @@ local function leftCamp()
 		LobbyPanels.close()
 	end
 end
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		LobbyPanels.march()
+	end
+end)
 Workspace:GetAttributeChangedSignal("MatchState"):Connect(leftCamp)
 Players.LocalPlayer:GetAttributeChangedSignal("RegimentId"):Connect(leftCamp)
 Players.LocalPlayer:GetAttributeChangedSignal("InCamp"):Connect(leftCamp)

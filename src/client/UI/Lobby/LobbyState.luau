@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local LobbyState = {}
 
@@ -40,11 +41,25 @@ function LobbyState.owned(): { [string]: boolean }
 end
 
 function LobbyState.owns(id: string): boolean
-	return LookRules.owns(ownedSet, id, if current then current.allOpen else nil)
+	return LobbyState.tester() or LookRules.owns(ownedSet, id, if current then current.allOpen else nil)
 end
 
 function LobbyState.allOpen(): boolean
 	return current ~= nil and current.allOpen == true
+end
+
+-- A test account: everything is his for nothing (the server's word).
+function LobbyState.tester(): boolean
+	return current ~= nil and current.tester == true
+end
+
+-- His save hasn't loaded (yet): what he does now isn't kept, and nothing can be bought.
+function LobbyState.readOnly(): boolean
+	return current ~= nil and (current.readOnly == true or current.loading == true)
+end
+
+function LobbyState.trials(): any
+	return if current then current.trials else nil
 end
 
 function LobbyState.changed(fn: (any) -> ())
@@ -145,31 +160,12 @@ function LobbyState.start()
 	end)
 end
 
--- Words for the server's reasons (LobbyReply).
-LobbyState.REASONS = table.freeze({
-	gold = "Not enough gold.",
-	owned = "You already have it.",
-	open = "Open to everyone for now.",
-	notForSale = "Not for sale.",
-	unknown = "Unknown item.",
-	battle = "Not during a battle.",
-	loading = "Your regiment's papers are still loading.",
-	claimed = "Already collected today. Come back tomorrow.",
-	notOwned = "You don't own every piece yet.",
-	flagBlocked = "That flag isn't allowed.",
-	unitLocked = "That unit is locked.",
-	hat = "That hat isn't for this unit.",
-	coat = "That coat isn't for this unit.",
-	extra = "That kit isn't for this unit.",
-	combo = "The sash and the double sash can't be worn together.",
-	colour = "Unknown colour.",
-	pattern = "Unknown pattern.",
-	emblem = "Unknown emblem.",
-	shape = "Something went wrong.",
-	unit = "Unknown unit.",
-	stat = "Unknown skill.",
-	noStar = "No star to place yet.",
-	maxed = "That skill has all its stars.",
-}) :: { [string]: string }
+-- Words for the server's reasons (LobbyReply): Strings.Reply. A reason we have no words for still says
+-- something.
+LobbyState.REASONS = (Strings :: any).Reply :: { [string]: string }
+
+function LobbyState.reason(code: string?): string
+	return LobbyState.REASONS[code or "other"] or LobbyState.REASONS.other
+end
 
 return LobbyState
