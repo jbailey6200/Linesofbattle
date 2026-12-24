@@ -6,10 +6,12 @@
 	pop, about 0.8 s, the same size on screen near or far (it reads at 150 studs). Pooled and
 	capped only for speed: made as needed, and only past the cap is the oldest reused.
 
-	The picture: UIConfig.KILL_SKULL_IMAGE, if set, is shown as an ImageLabel; empty (the default)
-	builds the skull from shapes (Render/SkullShape) in KillMarkers.build.
+	The picture: the skull built from shapes (Render/SkullShape) in KillMarkers.build; with
+	UIConfig.KILL_SKULL_IMAGE set, that image takes over once ContentProvider has loaded it (the
+	shapes stay until then, and for good if it fails or is still under review).
 ]]
 
+local ContentProvider = game:GetService("ContentProvider")
 local UserInputService = game:GetService("UserInputService")
 
 local SkullShape = require(script.Parent.SkullShape)
@@ -17,7 +19,7 @@ local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 
 local KillMarkers = {}
 
-KillMarkers.SIZE_PC, KillMarkers.SIZE_PHONE = 36, 30 -- pixels on screen
+KillMarkers.SIZE_PC, KillMarkers.SIZE_PHONE = 40, 32 -- pixels on screen
 KillMarkers.POOL_PC, KillMarkers.POOL_PHONE = 48, 24 -- made as needed, up to this many at once
 KillMarkers.ABOVE = 1.5 -- studs over where he stood (his chest), so the falling body doesn't cover it
 KillMarkers.INSET = 0.08 -- of the marker's box left round the shapes (the bones' knobs reach out)
@@ -33,6 +35,7 @@ type Marker = {
 
 local pool: { Marker } = {}
 local clock = 0
+local imageState: "none" | "loading" | "ready" | "failed" = "none"
 
 local function rgb(c: SkullShape.RGB): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -42,20 +45,64 @@ local function isPhone(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end
 
--- Builds the skull into `parent` (filling it). The one place the picture is made: set
--- UIConfig.KILL_SKULL_IMAGE to an approved image and it shows that instead.
-function KillMarkers.build(parent: GuiObject)
-	local image = UIConfig.KILL_SKULL_IMAGE
-	if image ~= "" then
-		local label = Instance.new("ImageLabel")
-		label.Name = "Skull"
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Image = image
-		label.ScaleType = Enum.ScaleType.Fit
-		label.Parent = parent
+-- Shows the image or the shapes in one marker's group.
+local function showImage(group: Instance, on: boolean)
+	local image = group:FindFirstChild("SkullImage") :: ImageLabel?
+	local shapes = group:FindFirstChild("SkullShapes") :: Frame?
+	if image then
+		image.Visible = on
+	end
+	if shapes then
+		shapes.Visible = not on
+	end
+end
+
+-- Loads the image once; when it is in, every marker switches to it.
+local function loadImage()
+	local id = UIConfig.KILL_SKULL_IMAGE
+	if id == "" or imageState ~= "none" then
 		return
 	end
+	imageState = "loading"
+	task.spawn(function()
+		local probe = Instance.new("ImageLabel")
+		probe.Image = id
+		local ok = pcall(function()
+			ContentProvider:PreloadAsync({ probe }, function(_: string, status: Enum.AssetFetchStatus)
+				imageState = if status == Enum.AssetFetchStatus.Success then "ready" else "failed"
+			end)
+		end)
+		probe:Destroy()
+		if not ok or imageState ~= "ready" then
+			imageState = "failed" -- the shapes stay
+			return
+		end
+		for _, m in pool do
+			showImage(m.group, true)
+		end
+	end)
+end
+
+-- Builds the skull into `parent` (filling it): the shapes, and the image (hidden until loaded).
+-- The one place the picture is made.
+function KillMarkers.build(parent: GuiObject)
+	if UIConfig.KILL_SKULL_IMAGE ~= "" then
+		local label = Instance.new("ImageLabel")
+		label.Name = "SkullImage"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Image = UIConfig.KILL_SKULL_IMAGE
+		label.ScaleType = Enum.ScaleType.Fit
+		label.Visible = imageState == "ready"
+		label.Parent = parent
+	end
+	local holder = Instance.new("Frame")
+	holder.Name = "SkullShapes"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.Visible = imageState ~= "ready"
+	holder.Parent = parent
+	parent = holder
 	local inset = KillMarkers.INSET
 	local span = 1 - 2 * inset
 	for _, s in SkullShape.shapes() do
@@ -129,13 +176,14 @@ local function take(): Marker
 		table.insert(pool, m)
 		return m
 	end
-	return oldest
+	return oldest :: Marker
 end
 
 KillMarkers.pops = 0 -- skulls shown (a Studio check)
 
 -- Pops a skull over the man who stood at `at` (world).
 function KillMarkers.pop(at: Vector3)
+	loadImage()
 	local m = take()
 	KillMarkers.pops += 1
 	m.att.WorldPosition = at + Vector3.new(0, KillMarkers.ABOVE, 0)
