@@ -20,7 +20,7 @@ local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
-local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
 local LobbyMode = require(script.Parent.LobbyMode)
 
@@ -72,15 +72,9 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 	if LobbyMode.on() then
 		-- The camp's 5 v 5: line bots, and each marching player's own unit type (HoldMode.lobbyRoles).
 		local specs = LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any, HoldMode.lobbyRoles, HORSE)
-		local players = {}
-		for _, stars in HoldMode.lobbyTiers or {} do
-			table.insert(players, stars)
-		end
-		local botSize = Experience.botSize(players)
 		for _, spec in specs :: { any } do
-			local stars = HoldMode.lobbyTiers and HoldMode.lobbyTiers[spec.id]
-			spec.tiers = stars or { Size = botSize } -- (the bots' other skills stay at spec.tier)
-			spec.strength = Experience.men(spec.role or "Line", if stars then stars.Size else botSize)
+			spec.tiers = HoldMode.lobbyTiers and HoldMode.lobbyTiers[spec.id]
+			spec.strength = Catalog.UNITS[spec.role].men
 		end
 		return specs
 	end

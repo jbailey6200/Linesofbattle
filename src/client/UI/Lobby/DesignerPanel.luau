@@ -7,7 +7,7 @@
 	  24 dyes. One look at a time, nothing scrolls but the pieces.
 	- Middle, your soldier, as big as the window allows, wearing what you pick (DesignerStage: the
 	  battle's own soldier, standing in the camp). Drag to turn him. Flag shows the bearer.
-	- Right, experience (Lobby/Experience): the regiment's name, the way to its next star, and its six
+	- Right, experience (Lobby/Experience): the regiment's name, the way to its next star, and its five
 	  skills in stars. A star that is earned is placed on the skill picked.
 	The unit types are along the top. Tapping one takes it to battle (SetUnit); a locked one shows its price.
 	Tapping a locked piece puts it on and shows its price; the big button then says "Buy ...", and only
@@ -748,7 +748,6 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			row.button.BackgroundTransparency = if stat == picked then 0.6 else 1
 			for k, star in row.stars do
 				local lit = k <= reg.stars[stat]
-				star.Visible = k <= Experience.top(unit, stat)
 				if star:IsA("ImageLabel") then
 					star.ImageColor3 = if lit then Color3.new(1, 1, 1) else Color3.fromRGB(70, 56, 40)
 					star.ImageTransparency = if lit then 0 else 0.55
@@ -759,7 +758,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		local does, now, next_ = Experience.describe(unit, picked, reg.stars[picked])
 		detail.Text = `{does}\n{now}{if next_ then "\n" .. next_ else ""}`
-		local canPlace = free > 0 and reg.stars[picked] < Experience.top(unit, picked)
+		local canPlace = free > 0 and reg.stars[picked] < Experience.MAX_TIER
 		placeStar.Visible = canPlace
 		placeStar.Text = if free > 1 then `Add a star ({free} left)` else "Add a star"
 		earn.Text = if free > 0
@@ -776,8 +775,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local def = Catalog.UNITS[unit]
 		local item, n = missing()
 		name.Text = def.name
-		local reg = regiment()
-		under.Text = `{Experience.men(unit, reg.stars.Size)} men, {string.lower(Experience.title(reg.xp, unit))}`
+		under.Text = `{def.men} men, {string.lower(Experience.title(regiment().xp, unit))}`
 		undo.Visible = #history > 0
 		local text, press, kind = "", "Save", "red"
 		if LobbyState.view() == nil then
@@ -877,10 +875,10 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(bar, 16, 48, cw, 12)
 		place(progress, 16, 62, cw, 22)
 		for i, row in rows do
-			place(row.button, 10, 90 + (i - 1) * (29 + taller / 10), rw - 20, 28)
-			place(row.name, 6, 2, cw - 108, 24)
+			place(row.button, 10, 90 + (i - 1) * (34 + taller / 10), rw - 20, 32)
+			place(row.name, 6, 4, cw - 108, 24)
 			for k, star in row.stars do
-				place(star, rw - 20 - 108 + (k - 1) * 21, 3, 21, 21)
+				place(star, rw - 20 - 108 + (k - 1) * 21, 5, 21, 21)
 			end
 		end
 		place(detail, 16, 266 + taller / 2, cw, 66 + taller / 2)

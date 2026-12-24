@@ -3,15 +3,14 @@
 	sizetest (Dec 23: what a bigger regiment is worth): two lines 80 studs apart, standing and
 	firing, or fought hand to hand; how often the first wins with these multipliers on its men.
 	  lune run tools/sizetest <seeds> <men a> <aim> <reload> <bayonet> <men b> <aim> <reload> <bayonet> [melee|fire] [Light|Cavalry]
-	Or by the real stars (Config/StatTiers, Config/Experience): "s" then Size and the other five' stars:
-	  lune run tools/sizetest <seeds> s <size a> <skills a> <size b> <skills b> [melee|fire] [Light|Cavalry]
+	Or by the real stars (Config/StatTiers): "s", then the men and the stars in every skill:
+	  lune run tools/sizetest <seeds> s <men a> <stars a> <men b> <stars b> [melee|fire] [Light|Cavalry]
 ]]
 
 local process = require("@lune/process")
 
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
-local Experience = require("../src/shared/Lobby/Experience")
 local StatTiers = require("../src/shared/Config/StatTiers")
 local Stats = require("../src/shared/Sim/Stats")
 
@@ -26,8 +25,8 @@ local role = process.args[if stars then 8 else 11]
 if stars then
 	local a, b = { n[3], n[4] }, { n[5], n[6] }
 	for k, side in { [2] = a, [6] = b } do
-		local f = Stats.freeze(StatTiers, role, side[2], { Size = side[1] })
-		n[k], n[k + 1], n[k + 2], n[k + 3] = Experience.men(role or "Line", side[1]), f.aim, f.reload, f.bayonet
+		local f = Stats.freeze(StatTiers, role, side[2])
+		n[k], n[k + 1], n[k + 2], n[k + 3] = side[1], f.aim, f.reload, f.bayonet
 	end
 end
 
