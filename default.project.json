@@ -32,6 +32,7 @@
 		},
 		"StarterPlayer": {
 			"$className": "StarterPlayer",
+			"$properties": { "DevTouchCameraMovementMode": "Classic" },
 			"StarterPlayerScripts": {
 				"$className": "StarterPlayerScripts",
 				"Client": {

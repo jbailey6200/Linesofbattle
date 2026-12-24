@@ -638,8 +638,8 @@ function CameraController.start()
 	)
 	startPinch()
 	-- On a phone Roblox's default camera swings round by itself as he walks (Follow), so a player
-	-- loses his bearings (Jeremy Dec 24: "I was getting lost on mobile"). Classic turns only with his finger.
-	Players.LocalPlayer.DevTouchCameraMode = Enum.DevTouchCameraMovementMode.Classic
+	-- loses his bearings (Jeremy Dec 24: "I was getting lost on mobile"). Classic turns only with his finger:
+	-- set as StarterPlayer.DevTouchCameraMovementMode in the project files (a client may not set it).
 	local lastRot = 0
 	UserInputService.TouchRotate:Connect(
 		function(_t: { Vector2 }, rotation: number, _v: number, state: Enum.UserInputState, processed: boolean)
