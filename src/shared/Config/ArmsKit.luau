@@ -9,79 +9,79 @@ local ArmsKit = {}
 
 ArmsKit.items = {
 	eq_boots = {
-		mesh = "",
+		mesh = "rbxassetid://112226394880372",
 		size = Vector3.new(0.9528, 1.6566, 1.1707),
 		middle = Vector3.new(0.0000, 0.0073, -0.3370),
 		tip = 0.9224,
 	},
 	eq_cartridge_box = {
-		mesh = "",
+		mesh = "rbxassetid://134387620681899",
 		size = Vector3.new(0.9528, 1.4139, 0.5625),
 		middle = Vector3.new(0.0000, 0.2357, 0.1039),
 		tip = 0.1774,
 	},
 	eq_drill_book = {
-		mesh = "",
+		mesh = "rbxassetid://86247276918508",
 		size = Vector3.new(0.6220, 0.8615, 0.1784),
 		middle = Vector3.new(-0.0272, 0.0000, 0.0000),
 		tip = 0.0892,
 	},
 	side_bayonet = {
-		mesh = "",
+		mesh = "rbxassetid://78321192156131",
 		size = Vector3.new(0.1080, 0.2929, 2.1538),
 		middle = Vector3.new(0.0000, 0.0897, -0.8691),
 		tip = 1.9461,
 	},
 	side_heavy_sword = {
-		mesh = "",
+		mesh = "rbxassetid://139814906473506",
 		size = Vector3.new(0.3649, 0.5466, 4.2150),
 		middle = Vector3.new(0.0000, -0.0402, -1.8454),
 		tip = 3.9529,
 	},
 	side_sabre = {
-		mesh = "",
+		mesh = "rbxassetid://82921620719308",
 		size = Vector3.new(0.1166, 0.5718, 3.9114),
 		middle = Vector3.new(0.0000, -0.0102, -1.6932),
 		tip = 3.6489,
 	},
 	side_sword_bayonet = {
-		mesh = "",
+		mesh = "rbxassetid://107649126435902",
 		size = Vector3.new(0.0849, 0.4430, 2.7620),
 		middle = Vector3.new(0.0000, -0.0432, -1.1124),
 		tip = 2.4934,
 	},
 	wpn_musket_light = {
-		mesh = "",
+		mesh = "rbxassetid://70528963383356",
 		size = Vector3.new(0.2706, 0.7500, 5.6588),
 		middle = Vector3.new(0.0258, -0.0659, -1.5817),
 		tip = 4.4111,
 	},
 	wpn_musket_line = {
-		mesh = "",
+		mesh = "rbxassetid://86174822960360",
 		size = Vector3.new(0.2706, 0.8261, 5.6040),
 		middle = Vector3.new(0.0258, -0.0786, -1.5533),
 		tip = 4.3553,
 	},
 	wpn_musket_long = {
-		mesh = "",
+		mesh = "rbxassetid://115275104007950",
 		size = Vector3.new(0.2706, 0.9680, 6.0485),
 		middle = Vector3.new(0.0258, -0.1242, -1.7720),
 		tip = 4.7962,
 	},
 	wpn_musket_short = {
-		mesh = "",
+		mesh = "rbxassetid://121181806457432",
 		size = Vector3.new(0.2706, 0.7399, 4.1626),
 		middle = Vector3.new(0.0258, -0.0760, -0.8297),
 		tip = 2.9110,
 	},
 	wpn_rifle = {
-		mesh = "",
+		mesh = "rbxassetid://104624865678211",
 		size = Vector3.new(0.2706, 0.8311, 4.6461),
 		middle = Vector3.new(0.0258, -0.1166, -1.0694),
 		tip = 3.3924,
 	},
 	wpn_rifle_long = {
-		mesh = "",
+		mesh = "rbxassetid://131785368290718",
 		size = Vector3.new(0.2706, 1.0592, 6.4899),
 		middle = Vector3.new(0.0258, -0.2559, -1.9871),
 		tip = 5.2321,
@@ -90,13 +90,13 @@ ArmsKit.items = {
 
 -- One picture for every finish; all the meshes share it.
 ArmsKit.finishes = {
-	fin_black = "",
-	fin_elite = "",
-	fin_gilt = "",
-	fin_plain = "",
-	fin_red = "",
-	fin_veteran = "",
-	fin_white = "",
+	fin_black = "rbxassetid://121670581898076",
+	fin_elite = "rbxassetid://111499436769175",
+	fin_gilt = "rbxassetid://97509999919020",
+	fin_plain = "rbxassetid://134370354764277",
+	fin_red = "rbxassetid://86150059088808",
+	fin_veteran = "rbxassetid://94164438904309",
+	fin_white = "rbxassetid://126580757420031",
 } :: { [string]: string }
 
 return ArmsKit
