@@ -11,5 +11,10 @@ return table.freeze({
 		["shako-flared"] = { model = 130317532206505, texture = 79687255174328 },
 		["cross-belts"] = { model = 96918061314061, texture = 100551741032422 },
 	}),
-	coats = table.freeze({}),
+	coats = table.freeze({
+		["line-infantry"] = { shirt = 89535251456650, pants = 130186364008498 }, -- lapelled
+		["closed-single"] = { shirt = 123977972232350, pants = 111636176327549 },
+		["closed-double"] = { shirt = 84758683495430, pants = 132745369431077 },
+		greatcoat = { shirt = 135579210674093, pants = 77025204544618 },
+	}),
 })
