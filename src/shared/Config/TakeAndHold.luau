@@ -10,9 +10,9 @@
 ]]
 
 local TakeAndHold = {
-	-- 3.8 (Dec 24): the camp's bots now run, clash and charge, and at 3.5 their matches averaged 13:45 (24
+	-- 4.5 (Dec 24): the camp's bots now run, clash and charge, and at 3.8 their matches averaged 12:30 (24
 	-- matches, tools/camptest).
-	tickSeconds = 3.8, -- points are counted this often (was 5; with the human walk matches ran 20 min. 48 matches Dec 23: 4 s 17:09, 3.5 s 15:36 average, 1 to the clock, wins 24-24)
+	tickSeconds = 4.5, -- points are counted this often (was 5; with the human walk matches ran 20 min. 48 matches Dec 23: 4 s 17:09, 3.5 s 15:36 average, 1 to the clock, wins 24-24)
 	pointsToWin = 250, -- Jeremy, Dec 22; bot matches average about 15 minutes (tools/camptest)
 	battleSeconds = 25 * 60, -- then the side with more points wins
 
