@@ -3,12 +3,14 @@
 	Kit: the camp panels' parts, in the battle HUD's ForgeGUI skins (UI/Sheet: panelNavy, panelParchment,
 	buttonRed, buttonNavy) with a plain brass-edged fallback when the sheet isn't there. Every size is
 	in the panels' design pixels (LobbyPanels.DESIGN, 720 x 420); LobbyPanels scales the whole panel to
-	the screen, so on a phone the text stays at 14 px or more and buttons near 44 px. Text that could
+	the screen (about 0.86 on a phone), so a button of Kit.BUTTON_H (52) or more is 44 px or more to a
+	thumb there. Every button clicks (Sound/UiSound). Text that could
 	be long shrinks to fit (TextScaled with a UITextSizeConstraint) instead of being clipped.
 ]]
 
 local Sheet = require(script.Parent.Parent.Sheet)
 local Theme = require(script.Parent.Parent.Theme)
+local UiSound = require(script.Parent.Parent.Parent.Sound.UiSound)
 local LobbyIcons = require(script.Parent.LobbyIcons)
 
 local Kit = {}
@@ -109,6 +111,9 @@ function Kit.button(parent: Instance, text: string, kind: "red" | "navy", size: 
 	b.BorderSizePixel = 0
 	b.Parent = parent
 	Kit.skin(b, kind)
+	b.Activated:Connect(function()
+		UiSound.play("click")
+	end)
 	return b
 end
 
@@ -147,14 +152,16 @@ function Kit.skin(b: GuiObject, kind: "red" | "navy")
 	end
 end
 
--- A row of tabs. Returns set(name) to show one as chosen; onPick(name) when tapped.
+-- A row of tabs. Returns set(name) to show one as chosen; onPick(name) when tapped. byWords: each as
+-- wide as its words need instead of all the same.
 function Kit.tabs(
 	parent: Instance,
 	names: { string },
 	labels: { [string]: string },
 	size: UDim2,
 	pos: UDim2,
-	onPick: (string) -> ()
+	onPick: (string) -> (),
+	byWords: boolean?
 ): (string) -> ()
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
@@ -167,8 +174,12 @@ function Kit.tabs(
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = row
 	local buttons: { [string]: TextButton } = {}
-	local w = 1 / math.max(1, #names)
+	local total = 0
+	for _, name in names do
+		total += #(labels[name] or name) + 4
+	end
 	for i, name in names do
+		local w = if byWords then (#(labels[name] or name) + 4) / total else 1 / math.max(1, #names)
 		local b = Kit.button(row, labels[name] or name, "navy", UDim2.new(w, -6, 1, 0))
 		b.LayoutOrder = i
 		b.Activated:Connect(function()

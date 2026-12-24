@@ -7,15 +7,19 @@
 	  Move with its facing on release (Ctrl or "+ Waypoint" appends). Drags on open ground pan the
 	  camera; a second finger hands over to the camera's pan and pinch.
 	- Keys and the gamepad use the Input Action System (OrdersContext in ReplicatedStorage.Inputs):
-	  F fire now, H hold fire, C charge, Z follow, X halt, G formation, 1 to 8 the bar's buttons;
-	  gamepad d-pad up / down / left / right = fire now / halt / hold fire / charge, X formation,
-	  A moves to the point at the camera's center.
+	  F fire now, H hold fire, C charge, Z follow, X halt, G formation, R run, P position, Shift spyglass.
+	  Gamepad: d-pad up / down / left / right = fire now / halt / hold fire / charge, X formation,
+	  B follow, left stick click run, L2 held spyglass, R2 position. While a line is laid out it lies
+	  where the camera looks: L1 and R1 turn it, d-pad left and right close or open it, R2 places it,
+	  B drops it. From the eagle view A moves to the middle of the screen (on foot A only jumps, and
+	  the bumpers turn the view there). No orders while a panel is open or a button is selected.
 	- The context bar (HudController) calls back here; every order goes out once through the Order
 	  remote as 7 bytes (OrderCodec). The server checks everything again.
 	- My regiment is the server-set "RegimentId" attribute on the LocalPlayer.
 	SnapshotController calls update(dt) from the one RenderStepped loop.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -33,6 +37,7 @@ local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local InputController = {}
@@ -49,6 +54,9 @@ local orderRemote: RemoteEvent? = nil
 local sent = 0
 local cardAt = 0
 local fullStrength: { [number]: number } = {}
+local orderHooks: { (order: { [string]: any }) -> () } = {}
+local padTurn = 0 -- gamepad placing: the line's turn from the way the camera looks (radians)
+local padAt = 0
 
 local function ownId(): number?
 	local id = Players.LocalPlayer:GetAttribute("RegimentId")
@@ -484,6 +492,9 @@ local function send(order: { [string]: any })
 	remote:FireServer(OrderCodec.encode(wire))
 	sent += 1
 	Players.LocalPlayer:SetAttribute("OrdersSent", sent)
+	for _, fn in orderHooks do
+		fn(order)
+	end
 	barKey = "" -- redraw the bar
 end
 
@@ -652,6 +663,17 @@ local function nearestByGap(): (number?, number)
 	return best, bestGap
 end
 
+-- The ground in the middle of the screen now, and the way the camera looks.
+local function lookedAt(): (InputMachine.Ground?, number)
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return nil, 0
+	end
+	local ahead = camera.CFrame.LookVector
+	local middle = camera.ViewportSize / 2 - GuiService:GetGuiInset()
+	return groundAt(middle), math.atan2(ahead.X, ahead.Z)
+end
+
 local function press(id: string, arg: any?)
 	local m = machine
 	if m == nil then
@@ -676,6 +698,7 @@ local function press(id: string, arg: any?)
 		-- The laid-out line waits for Place, and can be drawn again until then.
 		heldMove, heldGhost = nil, nil
 		dialHold, m.hold = true, true
+		padTurn = 0
 		run(InputMachine.togglePosition(m, true))
 		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
 			lockWheel(true) -- the wheel is Closer and Wider now
@@ -688,6 +711,7 @@ local function press(id: string, arg: any?)
 			local order = heldMove
 			stopPlacing()
 			if what == "Place" and order then
+				order.placed = true
 				send(order)
 			end
 		elseif what == "Closer" or what == "Wider" then
@@ -725,7 +749,8 @@ local function press(id: string, arg: any?)
 		-- One press charges at once: the enemy under the mouse, else the nearest (Jeremy Dec 21).
 		local target: number? = nil
 		local mouse = UserInputService:GetMouseLocation()
-		local ground = groundAt(mouse)
+		local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		local ground: InputMachine.Ground? = if pad then (lookedAt()) else groundAt(mouse)
 		if ground then
 			local hit = hitAt(ground)
 			if hit.kind == "enemy" then
@@ -783,6 +808,11 @@ end
 -- For checks (tools/netcheck): press a bar button, or send an order as the drag would.
 InputController.press = press
 InputController.send = send
+
+-- fn(order) after every order sent (the first battles' prompts: TutorialController).
+function InputController.onOrder(fn: (order: { [string]: any }) -> ())
+	table.insert(orderHooks, fn)
+end
 
 -- Charge button state and the lines on the grass, refreshed a few times a second (item 19).
 local chargeReady = false
@@ -971,22 +1001,45 @@ local function onEnded(input: InputObject, _processed: boolean)
 	run(InputMachine.pointerUp(m, ground, hitAt(ground), appendDown(), os.clock()))
 end
 
--- Gamepad A: move to the ground at the camera's center, facing away from where we stand.
+-- Keys and buttons belong to a panel while one is open, and to the selected button of a gamepad.
+local function elsewhere(): boolean
+	return LobbyPanels.isOpen() or GuiService.SelectedObject ~= nil
+end
+
+-- Gamepad A in the eagle view: move to the middle of the screen, facing away from where we stand.
 local function moveToFocus()
 	local info = battleInfo()
 	local pose = ownPose()
-	if info == nil or pose == nil then
+	local ground = lookedAt()
+	if info == nil or pose == nil or ground == nil then
 		return
 	end
-	local focus = controllers.CameraController.state().focus
 	local fx, fz = pose.x + info.originX, pose.z + info.originZ
-	send({
-		kind = "Move",
-		x = focus.X,
-		z = focus.Y,
-		facing = math.atan2(focus.X - fx, focus.Y - fz),
-		append = appendDown(),
-	})
+	send({ kind = "Move", x = ground.x, z = ground.z, facing = math.atan2(ground.x - fx, ground.z - fz) })
+end
+
+-- Gamepad placing: the line lies where the camera looks and turns with it, until R2 places it.
+local function aimLine(now: number)
+	if not dialHold or UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad or now - padAt < 0.06 then
+		return
+	end
+	padAt = now
+	local ground, look = lookedAt()
+	if ground == nil then
+		return
+	end
+	local facing = look + padTurn
+	local held, ghost = heldMove, heldGhost
+	if held and ghost then
+		local still = math.abs(held.x - ground.x) + math.abs(held.z - ground.z) < 0.5
+		if still and math.abs(held.facing - facing) < 0.01 then
+			return
+		end
+	end
+	local open = if held then held.spacing else nil
+	heldMove = { kind = "Move", x = ground.x, z = ground.z, facing = facing, spacing = open }
+	heldGhost = { from = ground, to = ground, facing = facing, files = nil, open = open }
+	showGhost(ground, ground, facing, true, nil, open)
 end
 
 local function buildInputs()
@@ -997,64 +1050,91 @@ local function buildInputs()
 	context.Name = "OrdersContext"
 	context.Priority = 1000
 	context.Parent = folder
-	local function bind(name: string, keys: { Enum.KeyCode }, handler: () -> ())
+	local function bind(name: string, key: Enum.KeyCode, pressed: () -> (), released: (() -> ())?)
 		local a = Instance.new("InputAction")
 		a.Name = name
-		a.Type = Enum.InputActionType.Bool
-		a.Parent = context
-		for _, key in keys do
-			local b = Instance.new("InputBinding")
-			b.KeyCode = key
-			b.Parent = a
-		end
-		a.Pressed:Connect(handler)
-	end
-	local named: { [string]: { Enum.KeyCode } } = {
-		FireNow = { Enum.KeyCode.F, Enum.KeyCode.DPadUp },
-		HoldFire = { Enum.KeyCode.H, Enum.KeyCode.DPadLeft },
-		Run = { Enum.KeyCode.R },
-		Charge = { Enum.KeyCode.C, Enum.KeyCode.DPadRight },
-		Follow = { Enum.KeyCode.Z },
-		Halt = { Enum.KeyCode.X, Enum.KeyCode.DPadDown },
-		Formation = { Enum.KeyCode.G, Enum.KeyCode.ButtonX }, -- not Tab: that opens Roblox's player list
-	}
-	for _, id in ContextBar.ORDER do
-		local keys = named[id]
-		if keys then
-			bind(`Order{id}`, keys, function()
-				pressBar(id)
-			end)
-		end
-	end
-	-- Shift, held: the spyglass (Jeremy Dec 22).
-	for _, key in { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift } do
-		local a = Instance.new("InputAction")
-		a.Name = `Spyglass{key.Name}`
 		a.Type = Enum.InputActionType.Bool
 		a.Parent = context
 		local b = Instance.new("InputBinding")
 		b.KeyCode = key
 		b.Parent = a
 		a.Pressed:Connect(function()
-			press("Spyglass", true)
+			if not elsewhere() then
+				pressed()
+			end
 		end)
-		a.Released:Connect(function()
-			press("Spyglass", false)
-		end)
+		if released then
+			a.Released:Connect(released) -- always, so nothing stays held behind a panel
+		end
+	end
+	local K = Enum.KeyCode
+	local function order(id: string): () -> ()
+		return function()
+			pressBar(id)
+		end
+	end
+	-- Keys (not Tab: that opens Roblox's player list).
+	for id, key in { FireNow = K.F, HoldFire = K.H, Run = K.R, Charge = K.C, Follow = K.Z, Halt = K.X, Formation = K.G } do
+		bind(`Order{id}`, key, order(id))
+	end
+	local function spyglassUp()
+		press("Spyglass", true)
+	end
+	local function spyglassDown()
+		press("Spyglass", false)
+	end
+	for _, key in { K.LeftShift, K.RightShift, K.ButtonL2 } do
+		bind(`Spyglass{key.Name}`, key, spyglassUp, spyglassDown)
 	end
 	-- Position, and Enter to place the line (the wheel is Closer and Wider meanwhile).
-	bind("OrderPosition", { Enum.KeyCode.P }, function()
+	local function position()
 		local view = InputController.view()
 		if view and (view.positionArmed or (view.canOrder and not view.locked)) then
 			press("Position")
 		end
-	end)
-	bind("OrderPlace", { Enum.KeyCode.Return }, function()
+	end
+	bind("OrderPosition", K.P, position)
+	bind("OrderPlace", K.Return, function()
 		if dialHold then
 			press("Dial:Place")
 		end
 	end)
-	bind("OrderMoveToFocus", { Enum.KeyCode.ButtonA }, moveToFocus)
+	-- The gamepad: some buttons mean something else while a line is laid out.
+	local function pad(key: Enum.KeyCode, usual: (() -> ())?, placing: (() -> ())?)
+		bind(`Pad{key.Name}`, key, function()
+			local fn = if dialHold then placing else usual
+			if fn then
+				fn()
+			end
+		end)
+	end
+	local function dial(what: string): () -> ()
+		return function()
+			press("Dial:" .. what)
+		end
+	end
+	local function turn(by: number): () -> ()
+		return function()
+			if not controllers.CameraController.isOverhead() then
+				padTurn += by
+			end
+		end
+	end
+	pad(K.DPadUp, order("FireNow"))
+	pad(K.DPadDown, order("Halt"))
+	pad(K.DPadLeft, order("HoldFire"), dial("Closer"))
+	pad(K.DPadRight, order("Charge"), dial("Wider"))
+	pad(K.ButtonX, order("Formation"))
+	pad(K.ButtonB, order("Follow"), dial("Cancel"))
+	pad(K.ButtonL3, order("Run"))
+	pad(K.ButtonR2, position, dial("Place"))
+	pad(K.ButtonL1, nil, turn(-math.rad(15)))
+	pad(K.ButtonR1, nil, turn(math.rad(15)))
+	pad(K.ButtonA, function()
+		if controllers.CameraController.isOverhead() then
+			moveToFocus()
+		end
+	end)
 end
 
 local function resetMachine()
@@ -1097,6 +1177,7 @@ function InputController.update(_dt: number)
 	end
 	local now = os.clock()
 	updateCharge(now)
+	aimLine(now)
 	local view = InputController.view()
 	local hud = controllers.HudController
 	local id = ownId()
@@ -1152,26 +1233,14 @@ function InputController.start()
 	UserInputService.InputBegan:Connect(onBegan)
 	UserInputService.InputChanged:Connect(onChanged)
 	UserInputService.InputEnded:Connect(onEnded)
-	-- The key players won't guess, once, when the first battle starts.
-	local told = false
-	Workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
-		if
-			not told
-			and Workspace:GetAttribute("MatchState") == "Battle"
-			and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-		then
-			told = true
-			hint((Strings.Hud :: any).SpyglassKey, 6)
-		end
-	end)
 	-- The sword and spyglass are Roblox Tools: no backpack bar for them.
 	pcall(function()
 		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 	end)
-	-- Switching to a gamepad mid-game, which has no menu for it: drop a lit Position.
+	-- Another input mid-placing (each lays a line out its own way): drop a lit Position.
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		local m = machine
-		if m and m.positionArmed and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if m and m.positionArmed then
 			stopPlacing()
 		end
 	end)

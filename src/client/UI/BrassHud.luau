@@ -18,8 +18,10 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrassLayout = require(script.Parent.BrassLayout)
 local Icons = require(script.Parent.Icons)
 local Sheet = require(script.Parent.Sheet)
+local SideColors = require(script.Parent.SideColors)
 local Theme = require(script.Parent.Theme)
 local UIConfig = require(script.Parent.UIConfig)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
 
 local BrassHud = {}
 
@@ -45,6 +47,7 @@ local GLYPHS: { [string]: string } = {
 	line = "Line",
 	column = "Column",
 	cancel = "Cancel",
+	run = "Run",
 	square = "Square",
 	wedge = "Wedge",
 	stakes = "Stakes",
@@ -59,6 +62,7 @@ type Plate = {
 	name: TextLabel,
 	key: ImageLabel?,
 	keyText: TextLabel?,
+	glyph: ImageLabel?, -- the gamepad button's own picture, in the key's place
 	keyW: number,
 	mouse: Frame?, -- the mouse picture, while the wheel does this plate
 	item: BrassLayout.Item?,
@@ -92,6 +96,7 @@ export type Handles = {
 	myMen: TextLabel?,
 	hint: TextLabel?,
 	hintText: string?,
+	near: boolean, -- the officer stands with his men (they load faster)
 	map: { face: Frame, arrow: GuiObject, dots: { [number]: Frame } }?,
 	tip: Frame?,
 	tipAt: { plate: Plate, rect: Rect, words: string }?, -- the plate the parchment is over
@@ -100,6 +105,28 @@ export type Handles = {
 local function isTouch(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		or workspace:GetAttribute("DevTouchLayout") == true
+end
+
+local function isPad(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and not isTouch()
+end
+
+-- A gamepad button's short name, for a pad Roblox has no picture for.
+local PAD_WORDS: { [string]: string } = {
+	DPadUp = "Up",
+	DPadDown = "Down",
+	DPadLeft = "Left",
+	DPadRight = "Right",
+}
+local function padWords(name: string): string
+	return PAD_WORDS[name] or (string.gsub(name, "Button", ""))
+end
+
+local function padPicture(name: string): string
+	local ok, image = pcall(function(): string
+		return UserInputService:GetImageForKeyCode((Enum.KeyCode :: any)[name])
+	end)
+	return if ok and type(image) == "string" then image else ""
 end
 
 local function place(o: GuiObject, r: Rect)
@@ -244,14 +271,16 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 	local name = text(
 		b,
 		"",
-		{ x = r.w * 0.07, y = r.h * 0.7, w = r.w * 0.86, h = r.h * 0.24 },
-		if l.touch then 11 * l.unit / 0.77 else 11.4 * l.unit
+		if l.touch
+			then { x = r.w * 0.05, y = r.h * 0.68, w = r.w * 0.9, h = r.h * 0.26 }
+			else { x = r.w * 0.07, y = r.h * 0.7, w = r.w * 0.86, h = r.h * 0.24 },
+		11
 	)
 	name.ZIndex = 3
 	name.TextScaled = true -- "Form Square" shrinks to fit, the short names stay at the full size
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = math.round(if l.touch then 11 * l.unit / 0.77 else 11.4 * l.unit)
-	limit.MinTextSize = 7
+	limit.MaxTextSize = math.round(if l.touch then math.max(11 * l.unit / 0.77, 12) else 11.4 * l.unit)
+	limit.MinTextSize = if l.touch then 10 else 7
 	limit.Parent = name
 	local wait = text(b, "", { x = 0, y = r.h * 0.12, w = r.w, h = r.h * 0.56 }, r.h * 0.4, Theme.Belt.Brass)
 	wait.ZIndex = 4
@@ -264,6 +293,7 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 		name = name,
 		key = nil,
 		keyText = nil,
+		glyph = nil,
 		keyW = if l.keys[k] then math.round(l.keys[k].w) else 0,
 		mouse = nil,
 		item = nil,
@@ -276,6 +306,16 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 		local kt = text(key, "", { x = 0, y = 0, w = kr.w, h = kr.h }, 10.5 * l.unit)
 		kt.ZIndex = 6
 		plate.key, plate.keyText = key, kt
+		local glyph = Instance.new("ImageLabel")
+		glyph.Name = "Glyph"
+		glyph.BackgroundTransparency = 1
+		glyph.ScaleType = Enum.ScaleType.Fit
+		glyph.ZIndex = 6
+		glyph.Visible = false
+		local g = kr.w * 1.25 -- a little bigger than the key it stands for
+		place(glyph, { x = r.w / 2 - g / 2, y = kr.y - r.y + kr.h / 2 - g / 2, w = g, h = g })
+		glyph.Parent = b
+		plate.glyph = glyph
 		plate.mouse = wheelPicture(b, l.wheels[k], r)
 	end
 	b.Activated:Connect(function()
@@ -289,6 +329,7 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 			b.Position = UDim2.fromOffset(math.round(r.x), math.round(r.y))
 		end)
 		hideTip(h)
+		UiSound.play(if it.dim then "deny" else "click")
 		h.onPress(it.id, it.arg)
 	end)
 	if not l.touch then
@@ -311,7 +352,7 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 	return plate
 end
 
-local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSeconds: number)
+local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSeconds: number, pad: boolean)
 	local changed = p.item == nil or (p.item :: any).icon ~= it.icon
 	p.item = it
 	p.glow.Visible = it.on == true
@@ -320,9 +361,11 @@ local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSe
 		p.back.BackgroundColor3 = if it.on then Theme.Belt.Red else Theme.Belt.Enamel
 	end
 	if changed then
-		cut(p.icon, it.icon)
-		if UIConfig.HUD_SHEET == "" then
-			p.icon:ClearAllChildren()
+		p.icon:ClearAllChildren()
+		if Sheet.has(it.icon) then
+			cut(p.icon, it.icon)
+		else
+			p.icon.Image = "" -- not on the sheet (Run): drawn from strokes
 			local draw = (Icons.ICONS :: any)[GLYPHS[it.icon] or it.icon] :: any
 			if draw ~= nil then
 				local go = draw :: (Instance) -> ()
@@ -336,21 +379,34 @@ local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSe
 	p.wait.Text = if loading then tostring(math.max(1, math.ceil((1 - loaded) * reloadSeconds))) else ""
 	local fade = if it.dim then 0.5 else 0
 	p.icon.ImageTransparency = if loading then 0.8 else fade
+	for _, c in p.icon:GetChildren() do
+		if c:IsA("Frame") then
+			c.BackgroundTransparency = fade
+		end
+	end
 	p.name.TextTransparency = fade
 	p.back.ImageTransparency = if it.dim then 0.35 else 0
 	if p.key and p.keyText then
 		p.key.ImageTransparency = fade
 		p.keyText.TextTransparency = fade
-		p.keyText.Text = it.key or ""
-		p.key.Visible = it.key ~= nil
+		-- After a gamepad: Roblox's picture of its button, or the button's name on the key.
+		local glyph = if pad and it.pad then padPicture(it.pad) else ""
+		local words = if pad and it.pad then padWords(it.pad) else it.key
+		if p.glyph then
+			p.glyph.Visible = glyph ~= ""
+			p.glyph.Image = glyph
+			p.glyph.ImageTransparency = fade
+		end
+		p.keyText.Text = words or ""
+		p.key.Visible = words ~= nil and glyph == ""
 		-- "Enter" needs a wider tab than a letter.
-		local wide = if #(it.key or "") > 1 then 2.1 else 1
+		local wide = if #(words or "") > 2 then 2.1 elseif #(words or "") > 1 then 1.3 else 1
 		p.key.Size = UDim2.fromOffset(p.keyW * wide, p.key.Size.Y.Offset)
 		p.key.Position = UDim2.fromOffset(p.frame.Size.X.Offset / 2 - p.keyW * wide / 2, p.key.Position.Y.Offset)
 		p.keyText.Size = UDim2.fromScale(1, 1)
 	end
 	if p.mouse then
-		p.mouse.Visible = it.wheel ~= nil
+		p.mouse.Visible = it.wheel ~= nil and not pad
 		for _, c in p.mouse:GetChildren() do
 			if c:IsA("GuiObject") and c.Name ~= "Body" then
 				c.Visible = c.Name == (if it.wheel == 1 then "Up" else "Down")
@@ -379,6 +435,17 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		place(clip, r)
 		local bright =
 			picture(clip, name, { x = 0, y = 0, w = r.w, h = r.h }, if k == 1 then Theme.Belt.Red else Theme.Belt.Blue)
+		if k == 1 and SideColors.orange() and UIConfig.HUD_SHEET ~= "" then
+			-- The sheet has no orange ribbon: the red one's cloth covered, its gold edges left.
+			local cloth = Instance.new("Frame")
+			cloth.Name = "Cloth"
+			cloth.BorderSizePixel = 0
+			cloth.BackgroundColor3 = SideColors.get("bar", 1)
+			cloth.BackgroundTransparency = 0.12
+			cloth.Position = UDim2.fromScale(0.07, 0.075)
+			cloth.Size = UDim2.fromScale(0.93, 0.47)
+			cloth.Parent = bright
+		end
 		table.insert(fills, bright)
 	end
 	local counts: { TextLabel } = {}
@@ -436,7 +503,7 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		place(fill, inner)
 		fill.Parent = frame
 		local words =
-			text(frame, (Strings.Hud :: any).Stamina, { x = 0, y = 0, w = r.w, h = r.h }, math.max(r.h * 0.62, 9))
+			text(frame, (Strings.Hud :: any).Stamina, { x = 0, y = 0, w = r.w, h = r.h }, math.max(r.h * 0.62, 10))
 		-- Cream with a dark edge: it reads over the pale fill and the empty navy alike.
 		outline(words)
 		words.ZIndex = 4
@@ -502,7 +569,8 @@ local function rebuild(h: Handles)
 	end
 	local touch = isTouch()
 	local list = BrassLayout.items(h.view or { role = "Line", formation = "Line" }, touch, h.loaded, Strings)
-	local shape = `{size.X}x{size.Y}:{touch}:{#list}`
+	local pad = isPad()
+	local shape = `{size.X}x{size.Y}:{touch}:{#list}:{SideColors.orange()}`
 	if shape ~= h.shape then
 		h.shape = shape
 		hideTip(h)
@@ -552,6 +620,24 @@ local function rebuild(h: Handles)
 		end
 		buildTop(h, l)
 		buildMap(h, l)
+		local cog = Instance.new("ImageButton")
+		cog.Name = "Settings"
+		cog.BackgroundTransparency = 1
+		cog.AutoButtonColor = false
+		place(cog, l.settings)
+		picture(cog, "slot", { x = 0, y = 0, w = l.settings.w, h = l.settings.h }, Theme.Belt.Enamel)
+		local face = Instance.new("Frame")
+		face.BackgroundTransparency = 1
+		face.Size = UDim2.fromScale(0.62, 0.62)
+		face.Position = UDim2.fromScale(0.19, 0.19)
+		face.ZIndex = 2
+		face.Parent = cog
+		Icons.ICONS.Settings(face)
+		cog.Activated:Connect(function()
+			UiSound.play("click")
+			h.onPress("Settings")
+		end)
+		cog.Parent = h.root
 		local mine: TextLabel
 		if touch then
 			mine = text(h.root, "", l.men, 13)
@@ -561,15 +647,16 @@ local function rebuild(h: Handles)
 			mine = text(back, "", { x = l.men.w * 0.06, y = 0, w = l.men.w * 0.94, h = l.men.h * 0.92 }, 10.5 * l.unit)
 		end
 		h.myMen = mine
-		local hint = text(h.root, h.hintText or "", l.hint, if touch then 14 else 10.5 * l.unit)
+		local hint = text(h.root, "", l.hint, if touch then 14 else 10.5 * l.unit)
 		hint.Name = "Hint"
 		outline(hint)
 		h.hint = hint
+		BrassHud.hint(h, h.hintText)
 		BrassHud.men(h)
 	end
 	for k, it in list do
 		h.plates[k].frame.Visible = h.platesShown
-		setPlate(h.plates[k], it, h.loaded, Catalog.reloadSeconds(h.view and h.view.role))
+		setPlate(h.plates[k], it, h.loaded, Catalog.reloadSeconds(h.view and h.view.role), pad)
 	end
 	-- The plate under the mouse changed its words (Charge turning "Too Tired"): the parchment follows.
 	local at = h.tipAt
@@ -608,6 +695,7 @@ function BrassHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ()
 		myMen = nil,
 		hint = nil,
 		hintText = nil,
+		near = false,
 		map = nil,
 		tip = nil,
 	}
@@ -617,6 +705,7 @@ function BrassHud.build(parent: Instance, onPress: (id: string, arg: any?) -> ()
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(again)
 	workspace:GetAttributeChangedSignal("DevTouchLayout"):Connect(again)
+	SideColors.changed(again)
 	gui.Parent = parent
 	task.defer(again)
 	return h
@@ -658,8 +747,25 @@ end
 function BrassHud.hint(h: Handles, words: string?)
 	h.hintText = words
 	if h.hint then
-		h.hint.Text = words or ""
+		-- With nothing to say: the small mark that the officer is near.
+		local quiet = words == nil or words == ""
+		local mark = quiet and h.near
+		h.hint.Text = if mark then (Strings.Hud :: any).OfficerNear else words or ""
+		h.hint.TextColor3 = if mark then STAMINA_OK else CREAM
 	end
+end
+
+-- The officer stands with his men, and they load faster for it (Player attribute OfficerNear).
+function BrassHud.officerNear(h: Handles, near: boolean)
+	if near ~= h.near then
+		h.near = near
+		BrassHud.hint(h, h.hintText)
+	end
+end
+
+-- Where the first battles' prompt goes (pixels of the safe area), nil before the first build.
+function BrassHud.promptAt(h: Handles): BrassLayout.Rect?
+	return if h.layout then h.layout.prompt else nil
 end
 
 -- Away while something else stands in their place (Take and Hold's respawn panel).
@@ -787,10 +893,7 @@ function BrassHud.map(h: Handles, dots: { Dot }, atX: number, atZ: number, lookX
 			m.dots[d.id] = f
 		end
 		f.Size = if d.node then UDim2.fromScale(0.1, 0.1) else UDim2.fromScale(if d.mine then 0.17 else 0.12, 0.045)
-		f.BackgroundColor3 = if d.side == 1
-			then Color3.fromHex("D33A2C")
-			elseif d.side == 2 then Color3.fromHex("2E5BE0")
-			else Color3.fromHex("241C15")
+		f.BackgroundColor3 = SideColors.get("map", d.side)
 		local x, y = BrassLayout.onMap(d.x, d.z, atX, atZ, MAP_RANGE)
 		f.Position = UDim2.fromScale(x, y)
 	end

@@ -2,15 +2,20 @@
 --[[
 	CampController (docs/lobby-design.md "The screen", docs/pics/lobby/*-phone.jpg): the field camp's
 	screen and the camp's boards and prompts. Only while the server runs the camp (Workspace LobbyOn).
-	- The top strip, top centre: the time plate; during a battle a bar and the score of each side
-	  beside it, mode and map and players a side under it; in camp the vote cards under it (one vote,
-	  changeable, until 10 s left), or during a battle one big red Play button (not in the last 2
-	  minutes: then the time to the next battle). For the first 10 s of the countdown, the last
-	  battle's result: who won, your regiment's kills.
+	- What is where is UI/CampLayout. Top centre: the time plate; during a battle a bar and the score of
+	  each side beside it, mode and map and players a side under it; in camp the vote cards with each
+	  mode's rule (one vote, changeable, until 10 s left) and "March now" with who else wants to (alone,
+	  it marches at once), or during a battle one big red Play button (not in the last 2 minutes: then
+	  the time to the next battle).
+	- After a battle the results card (UI/ResultsCard) stands in front of it all. A player who wasn't in
+	  that battle sees who won in a small note for the first 10 s.
 	- Top right: gold (the Player attribute Gold, when saving gives one), then the four labelled
-	  buttons Regiment, Shop, Reward, Top kills, only when the panels exist
-	  (UI/Lobby/LobbyPanels: open(name), and has(name) if it can say). No dead buttons.
-	- On the field during a battle: a small "Leave battle" under the map (a second tap to be sure).
+	  buttons Regiment ("Star ready" on it while a star waits to be placed), Shop, Reward, Top kills, only
+	  when the panels exist (UI/Lobby/LobbyPanels: open(name), has(name)); then Settings, and Invite
+	  where Roblox allows inviting friends. No dead buttons.
+	- While his save hasn't loaded, a notice low in the middle says so.
+	- On the field during a battle: a small "Leave battle" under the map (a second tap to be sure: a
+	  bot takes over).
 	- In the world: the battle board (SurfaceGui), the vote on the map table (tap a card), and
 	  prompts: the gate (Play), your tent, the quartermaster, the pay chest and the kills board
 	  (their panels, only when they exist).
@@ -23,6 +28,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -31,8 +37,16 @@ local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrassLayout = require(script.Parent.Parent.UI.BrassLayout)
+local CampLayout = require(script.Parent.Parent.UI.CampLayout)
+local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
+local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
+local ResultsCard = require(script.Parent.Parent.UI.ResultsCard)
+local SideColors = require(script.Parent.Parent.UI.SideColors)
+local TimeWords = require(script.Parent.Parent.UI.TimeWords)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local Kit = require(script.Parent.Parent.UI.Lobby.Kit)
 local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
 
 local CampController = {}
@@ -65,6 +79,11 @@ type Parts = {
 	cards: { { button: ImageButton, title: TextLabel, sub: TextLabel, count: TextLabel, stroke: UIStroke, id: number } },
 	play: ImageButton,
 	playWords: TextLabel,
+	march: ImageButton,
+	marchWords: TextLabel,
+	star: GuiObject?,
+	notice: GuiObject,
+	noticeWords: TextLabel,
 	result: Frame,
 	resultTitle: TextLabel,
 	resultLines: TextLabel,
@@ -78,6 +97,7 @@ local board: TextLabel? = nil
 local tableCards: { { button: TextButton, id: number } } = {}
 local gatePrompt: ProximityPrompt? = nil
 local shape = ""
+local canInvite = false -- Roblox lets this player invite friends (asked once)
 
 local Lighting = game:GetService("Lighting")
 local warmth: ColorCorrectionEffect? = nil
@@ -93,10 +113,7 @@ local function num(name: string): number
 	return if type(v) == "number" then v else 0
 end
 
-local function clock(seconds: number): string
-	local s = math.max(0, math.ceil(seconds))
-	return string.format("%d:%02d", s // 60, s % 60)
-end
+local clock = TimeWords.clock
 
 local function touch(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -213,12 +230,58 @@ local function icon(parent: GuiObject, name: string)
 	end
 end
 
+local function put(o: GuiObject, r: CampLayout.Rect)
+	box(o, r.x, r.y, r.w, r.h)
+end
+
+-- A framed button with one line of words.
+local function wordButton(
+	root: Frame,
+	name: string,
+	frame: string,
+	r: CampLayout.Rect,
+	size: number,
+	words: string,
+	press: () -> ()
+): (ImageButton, TextLabel)
+	local b = Instance.new("ImageButton")
+	b.Name = name
+	skin(b, frame, math.min(14, r.h * 0.24), if frame == "buttonRed" then Color3.fromHex("97302B") else NAVY)
+	put(b, r)
+	b.Parent = root
+	local l = label(b, size)
+	l.Name = "Words"
+	l.Position = UDim2.fromScale(0.07, 0.12)
+	l.Size = UDim2.fromScale(0.86, 0.76)
+	l.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = math.round(size)
+	limit.Parent = l
+	l.Text = words
+	b.Activated:Connect(press)
+	return b, l
+end
+
+local function invite()
+	UiSound.play("click")
+	task.spawn(function()
+		pcall(function()
+			SocialService:PromptGameInvite(Players.LocalPlayer)
+		end)
+	end)
+end
+
 local function build(root: Frame, w: number, h: number)
 	root:ClearAllChildren()
 	local t = touch()
-	local k = if t then math.clamp(h / 390, 0.85, 1.6) else math.clamp(h / 560, 0.9, 1.8)
-	local cx = w / 2
-	local top = 4 * k
+	local shown = {}
+	for _, name in PANELS do
+		if hasPanel(name) then
+			table.insert(shown, name)
+		end
+	end
+	local at = CampLayout.new(w, h, t, #Lobby.choices, #shown, canInvite)
+	local k = at.k
 	-- The time plate.
 	local clockBack = Instance.new("ImageLabel")
 	clockBack.Name = "Clock"
@@ -228,7 +291,7 @@ local function build(root: Frame, w: number, h: number)
 	else
 		skin(clockBack, "panelNavy", 8, NAVY)
 	end
-	box(clockBack, cx - 52 * k, top, 104 * k, 44 * k)
+	put(clockBack, at.clock)
 	clockBack.ZIndex = 3
 	clockBack.Parent = root
 	local time = label(clockBack, 24 * k)
@@ -239,8 +302,7 @@ local function build(root: Frame, w: number, h: number)
 		local frame = Instance.new("Frame")
 		frame.Name = `Side{side}`
 		frame.BackgroundTransparency = 1
-		local bw = math.min(130 * k, (w / 2 - 60 * k) * 0.5)
-		box(frame, if side == 1 then cx - 58 * k - bw else cx + 58 * k, top + 2 * k, bw, 34 * k)
+		put(frame, at.bars[side])
 		frame.Parent = root
 		local words = label(frame, 17 * k)
 		words.Size = UDim2.new(1, 0, 0, 20 * k)
@@ -257,7 +319,7 @@ local function build(root: Frame, w: number, h: number)
 		c.Parent = back
 		local fill = Instance.new("Frame")
 		fill.BorderSizePixel = 0
-		fill.BackgroundColor3 = if side == 1 then Color3.fromHex("C8433B") else Color3.fromHex("4A6FB5")
+		fill.BackgroundColor3 = SideColors.get("bar", side)
 		fill.AnchorPoint = Vector2.new(if side == 1 then 1 else 0, 0)
 		fill.Position = UDim2.fromScale(if side == 1 then 1 else 0, 0)
 		fill.Size = UDim2.fromScale(0, 1)
@@ -268,21 +330,23 @@ local function build(root: Frame, w: number, h: number)
 	-- Mode and map (battle), the vote's line (camp).
 	local underHolder = Instance.new("Frame")
 	underHolder.BackgroundTransparency = 1
-	box(underHolder, cx - 220 * k, top + 46 * k, 440 * k, 22 * k)
+	put(underHolder, at.under)
 	underHolder.Parent = root
 	local under = label(underHolder, 16 * k)
+	under.TextScaled = true
+	local underLimit = Instance.new("UITextSizeConstraint")
+	underLimit.MaxTextSize = math.round(16 * k)
+	underLimit.Parent = under
 	edge(under)
-	-- The vote cards.
+	-- The vote cards: the mode, its rule in one line, the votes.
 	local cards = {}
-	local n = #Lobby.choices
-	local cw, gap = 138 * k, 8 * k
-	local x0 = cx - (n * cw + (n - 1) * gap) / 2
 	for i, c in Lobby.choices do
+		local r = at.cards[i]
 		local b = Instance.new("ImageButton")
 		b.Name = `Vote{c.id}`
 		b.AutoButtonColor = true
 		skin(b, "panelNavy", 10 * k, NAVY)
-		box(b, x0 + (i - 1) * (cw + gap), top + 72 * k, cw, 50 * k)
+		put(b, r)
 		b.Parent = root
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = GOLD
@@ -290,52 +354,50 @@ local function build(root: Frame, w: number, h: number)
 		stroke.Enabled = false
 		stroke.Parent = b
 		local title = label(b, 15 * k)
-		box(title, 10 * k, 6 * k, cw - 44 * k, 20 * k)
+		box(title, 11 * k, r.h / 2 - 20 * k, r.w - 46 * k, 20 * k)
 		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextScaled = false -- one size for every card (Dec 23 look check: scaled titles differed)
 		title.TextTruncate = Enum.TextTruncate.AtEnd
 		title.Text = L.Modes[c.mode] or c.mode
-		local sub = label(b, 13 * k, Color3.fromHex("B9B2A2"))
-		box(sub, 10 * k, 26 * k, cw - 44 * k, 18 * k)
+		local sub = label(b, math.max(12 * k, 12), Color3.fromHex("CFC7B5"))
+		box(sub, 11 * k, r.h / 2, r.w - 46 * k, r.h / 2 - 5 * k)
 		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.Text = L.Maps[c.map] or c.map
+		sub.TextYAlignment = Enum.TextYAlignment.Top
+		sub.TextWrapped = true
+		sub.Text = L.Rules[c.mode] or L.Maps[c.map] or c.map
 		local count = label(b, 22 * k)
-		box(count, cw - 36 * k, 0, 28 * k, 50 * k)
+		box(count, r.w - 38 * k, 0, 30 * k, r.h)
 		b.Activated:Connect(function()
+			UiSound.play("click")
 			send("vote", c.id)
 		end)
 		table.insert(cards, { button = b, title = title, sub = sub, count = count, stroke = stroke, id = c.id })
 	end
 	-- Play.
-	local play = Instance.new("ImageButton")
-	play.Name = "Play"
-	skin(play, "buttonRed", 14 * k, Color3.fromHex("97302B"))
-	box(play, cx - 112 * k, top + 72 * k, 224 * k, 54 * k)
-	play.Parent = root
-	local playWords = label(play, 30 * k)
-	playWords.Text = L.Play
-	edge(playWords)
-	play.Activated:Connect(function()
+	local play, playWords = wordButton(root, "Play", "buttonRed", at.play, 30 * k, L.Play, function()
+		UiSound.play("confirm")
 		send("play")
 	end)
-	-- The last battle's result (first 10 s of the countdown), under the cards.
+	edge(playWords)
+	-- March now: a second press takes it back.
+	local march, marchWords = wordButton(root, "March", "buttonRed", at.march, 19 * k, L.March, function()
+		UiSound.play("confirm")
+		send("march", Players.LocalPlayer:GetAttribute("WantsMarch") ~= true)
+	end)
+	-- Who won, for a player who wasn't in it.
 	local result = Instance.new("ImageLabel")
 	result.Name = "Result"
 	skin(result, "panelParchment", 12 * k, Color3.fromHex("E8DCB8"))
-	box(result, cx - 130 * k, top + 130 * k, 260 * k, 74 * k)
+	put(result, at.result)
 	result.Parent = root
-	local resultTitle = label(result, 22 * k, INK)
-	box(resultTitle, 0, 6 * k, 260 * k, 28 * k)
+	local resultTitle = label(result, 19 * k, INK)
+	box(resultTitle, 0, 7 * k, at.result.w, 24 * k)
 	local resultLines = label(result, 14 * k, INK)
-	box(resultLines, 8 * k, 34 * k, 244 * k, 36 * k)
-	resultLines.TextWrapped = true
+	box(resultLines, 8 * k, 31 * k, at.result.w - 16 * k, 20 * k)
 	-- Top right: gold, then the panel buttons in a 2 x 2 block.
-	local bw, bh, bg = 80 * k, 58 * k, 6 * k
-	local right = w - 8 * k
 	local gold = Instance.new("ImageLabel")
 	gold.Name = "Gold"
 	skin(gold, "panelNavy", 10 * k, NAVY)
-	box(gold, right - 2 * bw - bg, top, 2 * bw + bg, 36 * k)
+	put(gold, at.gold)
 	gold.Parent = root
 	if not LobbyIcons.put(gold, "coin", UDim2.fromOffset(26 * k, 26 * k), UDim2.fromOffset(9 * k, 5 * k)) then
 		local coin = Instance.new("Frame")
@@ -348,40 +410,74 @@ local function build(root: Frame, w: number, h: number)
 		coin.Parent = gold
 	end
 	local goldWords = label(gold, 20 * k)
-	box(goldWords, 38 * k, 0, 2 * bw + bg - 46 * k, 36 * k)
+	box(goldWords, 38 * k, 0, at.gold.w - 48 * k, 36 * k)
 	goldWords.TextXAlignment = Enum.TextXAlignment.Right
 	local buttons: { [string]: GuiObject } = {}
-	local shown = {}
-	for _, name in PANELS do
-		if hasPanel(name) then
-			table.insert(shown, name)
-		end
-	end
+	local star: GuiObject? = nil
 	for i, name in shown do
-		local col, row = (i - 1) % 2, (i - 1) // 2
+		local r = at.panels[i]
 		local b = Instance.new("ImageButton")
 		b.Name = name
 		skin(b, "panelNavy", 10 * k, NAVY)
-		box(b, right - (2 - col) * bw - (1 - col) * bg, top + 42 * k + row * (bh + bg), bw, bh)
+		put(b, r)
 		b.Parent = root
 		local pic = Instance.new("Frame")
 		pic.BackgroundTransparency = 1
 		if LobbyIcons.has(SHEET_ICON[name] or "") then
-			box(pic, bw / 2 - 17 * k, 2 * k, 34 * k, 34 * k) -- about 60% of the button (icons-preview.jpg)
+			box(pic, r.w / 2 - 17 * k, 2 * k, 34 * k, 34 * k) -- about 60% of the button (icons-preview.jpg)
 		else
-			box(pic, bw / 2 - 14 * k, 6 * k, 28 * k, 28 * k)
+			box(pic, r.w / 2 - 14 * k, 6 * k, 28 * k, 28 * k)
 		end
 		pic.Parent = b
 		icon(pic, name)
 		local words = label(b, 13 * k)
-		box(words, 6 * k, 34 * k, bw - 12 * k, 20 * k) -- clear of the frame's gold edge
+		box(words, 6 * k, 34 * k, r.w - 12 * k, 20 * k) -- clear of the frame's gold edge
 		words.TextScaled = true
+		local most = Instance.new("UITextSizeConstraint")
+		most.MaxTextSize = math.round(14 * k)
+		most.Parent = words
 		words.Text = L.Panels[name]
 		b.Activated:Connect(function()
 			openPanel(name)
 		end)
 		buttons[name] = b
+		if name == "Regiment" then
+			-- "Star ready": a gold tab over the button's foot, so the button's name gives way to it.
+			local tab = Instance.new("Frame")
+			tab.Name = "StarReady"
+			tab.BorderSizePixel = 0
+			tab.BackgroundColor3 = GOLD
+			tab.ZIndex = 5
+			box(tab, 4 * k, r.h - 23 * k, r.w - 8 * k, 19 * k)
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0, math.round(4 * k))
+			round.Parent = tab
+			local tw = label(tab, 12 * k, INK)
+			tw.TextScaled = true
+			tw.Position = UDim2.fromScale(0.05, 0.08)
+			tw.Size = UDim2.fromScale(0.9, 0.84)
+			tw.Text = L.StarReady
+			tab.Visible = false
+			tab.Parent = b
+			star = tab
+		end
 	end
+	wordButton(root, "Settings", "buttonNavy", at.settings, 14 * k, L.Settings, function()
+		openPanel("Settings")
+	end)
+	if at.invite then
+		wordButton(root, "Invite", "buttonNavy", at.invite, 14 * k, L.Invite, invite)
+	end
+	-- His save didn't load.
+	local notice = Instance.new("ImageLabel")
+	notice.Name = "Notice"
+	skin(notice, "panelParchment", 12 * k, Color3.fromHex("E8DCB8"))
+	put(notice, at.notice)
+	notice.Visible = false
+	notice.Parent = root
+	local noticeWords = label(notice, 14 * k, INK)
+	box(noticeWords, 14 * k, 7 * k, at.notice.w - 28 * k, at.notice.h - 14 * k)
+	noticeWords.TextWrapped = true
 	parts = {
 		root = root,
 		clock = time,
@@ -391,6 +487,11 @@ local function build(root: Frame, w: number, h: number)
 		cards = cards,
 		play = play,
 		playWords = playWords,
+		march = march,
+		marchWords = marchWords,
+		star = star,
+		notice = notice,
+		noticeWords = noticeWords,
 		result = result,
 		resultTitle = resultTitle,
 		resultLines = resultLines,
@@ -408,23 +509,29 @@ local function buildLeave(root: Frame, w: number, h: number)
 	local b = Instance.new("ImageButton")
 	b.Name = "Leave"
 	skin(b, "buttonNavy", 8, NAVY)
-	local bh = math.max(30, m.h * 0.26)
+	local bh = if touch() then 44 else math.max(34, m.h * 0.26)
 	box(b, m.x, m.y + m.h + 6, m.w, bh)
 	b.Parent = root
 	local words = label(b, math.max(12, bh * 0.42))
 	words.TextScaled = true
+	words.TextWrapped = true
+	words.Position = UDim2.fromScale(0.08, 0.1)
+	words.Size = UDim2.fromScale(0.84, 0.8)
 	words.Text = L.Leave
 	local c = Instance.new("UITextSizeConstraint")
-	c.MaxTextSize = math.max(12, bh * 0.45)
+	c.MaxTextSize = math.round(math.max(12, bh * 0.4))
 	c.Parent = words
 	local it = { button = b, words = words, sureUntil = 0 }
 	b.Activated:Connect(function()
 		if os.clock() < it.sureUntil then
 			it.sureUntil = 0
+			UiSound.play("confirm")
 			send("leave")
 		else
-			it.sureUntil = os.clock() + 3
+			it.sureUntil = os.clock() + 4
+			UiSound.play("click")
 		end
+		words.Text = if os.clock() < it.sureUntil then L.LeaveSure else L.Leave
 	end)
 	leave = it
 end
@@ -459,24 +566,27 @@ local function score(): (number, number, number)
 	return num("Points1"), num("Points2"), goal
 end
 
+-- For a player who wasn't in the last battle: who won it.
 local function resultWords(): (string, string)
-	local me = Players.LocalPlayer
 	local winner = num("MatchWinner")
-	local side = me:GetAttribute("BattleSide")
-	local title = if winner == 0
-		then L.Draw
-		elseif side == winner then L.YouWon
-		elseif type(side) == "number" then L.YouLost
-		else Strings.format(L.Won, { side = L.Sides[winner] or "" })
-	local lines = {}
-	if type(side) == "number" and winner ~= 0 then
-		table.insert(lines, Strings.format(L.Won, { side = L.Sides[winner] or "" }))
+	return if winner == 0 then L.Draw else Strings.format(L.Won, { side = SideColors.name(winner, Strings) }),
+		modeAndMap()
+end
+
+-- A star earned and not placed yet, on any regiment he has.
+local function starWaits(): boolean
+	local view = LobbyState.view()
+	local regs = if view then view.regiments else nil
+	if type(regs) ~= "table" or LobbyState.readOnly() then
+		return false
 	end
-	local kills = me:GetAttribute("BattleKills")
-	if type(kills) == "number" then
-		table.insert(lines, Strings.format(L.YourKills, { n = kills }))
+	for unit, reg in regs do
+		local ok, n = pcall(Experience.free, reg, unit)
+		if ok and n > 0 then
+			return true
+		end
 	end
-	return title, table.concat(lines, "\n")
+	return false
 end
 
 local function update()
@@ -491,7 +601,7 @@ local function update()
 	local left = num("MatchEndsAt") - now
 	local onField = me:GetAttribute("RegimentId") ~= nil
 	local battle = state == "Battle"
-	g.Enabled = not onField and not designing
+	g.Enabled = not onField and not designing and not ResultsCard.isOpen()
 	-- A warmer, softer light in camp (the field keeps the battle's grey day; Dec 23 look check).
 	local w = warmth
 	if w == nil then
@@ -568,7 +678,7 @@ local function update()
 	for side, bar in p.bars do
 		bar.frame.Visible = battle
 		local v = if side == 1 then a else b
-		bar.words.Text = Strings.format(L.Score, { side = L.Sides[side], points = math.floor(v) })
+		bar.words.Text = Strings.format(L.Score, { side = SideColors.name(side, Strings), points = math.floor(v) })
 		bar.fill.Size = UDim2.fromScale(math.clamp(v / full, 0, 1), 1)
 	end
 	-- The line under the plate.
@@ -596,8 +706,27 @@ local function update()
 		c.stroke.Enabled = mine == c.id
 	end
 	p.play.Visible = playOpen and room
-	-- The result, for the first 10 s back in camp.
-	local showResult = state == "Camp" and now < num("MatchResultsUntil") and attr("MatchWinner") ~= nil
+	-- March now, and who else wants to.
+	p.march.Visible = voting
+	local need = math.max(num("MarchNeeded"), 1)
+	local wantsNow, wants = num("MarchVotes"), me:GetAttribute("WantsMarch") == true
+	p.marchWords.Text = if need <= 1
+		then L.March
+		else Strings.format(if wants then L.MarchTaken else L.MarchVote, { n = wantsNow, need = need })
+	if Sheet.has("buttonNavy") then
+		Sheet.slice(p.march, if wants then "buttonNavy" else "buttonRed", 11)
+	end
+	if p.star then
+		p.star.Visible = starWaits()
+	end
+	local view = LobbyState.view()
+	p.notice.Visible = view ~= nil and LobbyState.readOnly() and view.memory ~= true
+	p.noticeWords.Text = L.NotLoaded
+	-- The result, for the first 10 s back in camp, if he wasn't in it (he has the results card).
+	local showResult = state == "Camp"
+		and now < num("MatchResultsUntil")
+		and attr("MatchWinner") ~= nil
+		and me:GetAttribute("BattleSide") == nil
 	p.result.Visible = showResult
 	if showResult then
 		local title, lines = resultWords()
@@ -608,7 +737,7 @@ local function update()
 	local gold = me:GetAttribute("Gold")
 	p.gold.Visible = type(gold) == "number"
 	if type(gold) == "number" then
-		p.goldWords.Text = Strings.format(L.Gold, { n = string.format("%d", gold) })
+		p.goldWords.Text = Strings.format(L.Gold, { n = Kit.comma(gold) })
 	end
 	-- The battle board and the vote at the map table.
 	local bl = board
@@ -618,8 +747,8 @@ local function update()
 				mode = L.Modes[attr("MatchMode")] or "",
 				map = L.Maps[attr("MatchMap")] or "",
 				time = clock(left),
-				left = Strings.format(L.Score, { side = L.Sides[1], points = math.floor(a) }),
-				right = Strings.format(L.Score, { side = L.Sides[2], points = math.floor(b) }),
+				left = Strings.format(L.Score, { side = SideColors.name(1, Strings), points = math.floor(a) }),
+				right = Strings.format(L.Score, { side = SideColors.name(2, Strings), points = math.floor(b) }),
 				a = h[1],
 				b = h[2],
 			})
@@ -700,14 +829,13 @@ local function dressCamp(camp: Instance)
 	end
 	-- The most-kills board: this week and all time, from the same rolls as the Top kills panel.
 	local killsBoard = findPart(camp, "KillsBoard")
-	local okState, LobbyState = pcall(require, script.Parent.Parent.UI.Lobby.LobbyState)
-	if killsBoard and killsBoard:IsA("BasePart") and okState then
+	if killsBoard and killsBoard:IsA("BasePart") then
 		local _, root = surface(killsBoard, Enum.NormalId.Front)
 		local title = label(root, 54, INK)
 		title.Size = UDim2.fromScale(1, 0.2)
-		title.Text = "MOST KILLS"
+		title.Text = L.KillsTitle
 		local cols: { TextLabel } = {}
-		for i, head in { "This week", "All time" } do
+		for i, head in { (Strings :: any).Board.Week, (Strings :: any).Board.AllTime } do
 			local h = label(root, 30, INK)
 			h.Position = UDim2.fromScale(0.05 + (i - 1) * 0.47, 0.2)
 			h.Size = UDim2.fromScale(0.43, 0.12)
@@ -718,7 +846,7 @@ local function dressCamp(camp: Instance)
 			body.Size = UDim2.fromScale(0.43, 0.64)
 			body.TextXAlignment = Enum.TextXAlignment.Left
 			body.TextYAlignment = Enum.TextYAlignment.Top
-			body.Text = "No battles fought yet"
+			body.Text = L.NoKills
 			cols[i] = body
 		end
 		local function lines(list: any): string
@@ -729,7 +857,7 @@ local function dressCamp(camp: Instance)
 				end
 				table.insert(out, `{i}  {row.name}  {row.kills}`)
 			end
-			return if #out == 0 then "No battles fought yet" else table.concat(out, "\n")
+			return if #out == 0 then L.NoKills else table.concat(out, "\n")
 		end
 		LobbyState.board(function(v: any)
 			cols[1].Text = lines(v and v.week)
@@ -812,7 +940,7 @@ local function findPanels()
 				pcall(got.onChanged, function(open: string?)
 					designing = open == "Regiment"
 					update()
-					send("busy", open ~= nil)
+					send("busy", open ~= nil and Players.LocalPlayer:GetAttribute("RegimentId") == nil)
 				end)
 			end
 		elseif not ok then
@@ -856,7 +984,7 @@ function CampController.start()
 		gui, fieldGui = strip, field
 		local function again()
 			local size = root.AbsoluteSize
-			local key = `{size.X}x{size.Y}:{touch()}`
+			local key = `{size.X}x{size.Y}:{touch()}:{canInvite}:{SideColors.orange()}`
 			if size.X < 10 or key == shape then
 				return
 			end
@@ -866,7 +994,18 @@ function CampController.start()
 		end
 		root:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
 		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(again)
+		SideColors.changed(again)
 		again()
+		ResultsCard.onChanged(update)
+		task.spawn(function()
+			local ok, can = pcall(function(): any
+				return SocialService:CanSendGameInviteAsync(Players.LocalPlayer)
+			end)
+			canInvite = ok and can == true
+			if canInvite then
+				again()
+			end
+		end)
 		local camp = Workspace:WaitForChild("Camp", 30)
 		if camp then
 			dressCamp(camp)

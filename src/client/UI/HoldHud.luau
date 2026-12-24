@@ -10,6 +10,7 @@
 	A ScreenGui of its own over BrassHud's. Built again only when the screen or the input changes.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -20,6 +21,8 @@ local BrassLayout = require(script.Parent.BrassLayout)
 local HoldModel = require(script.Parent.HoldModel)
 local Icons = require(script.Parent.Icons)
 local Sheet = require(script.Parent.Sheet)
+local SideColors = require(script.Parent.SideColors)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
 
 local HoldHud = {}
 
@@ -30,7 +33,6 @@ local INK = Color3.fromHex("3A2412")
 local DARK = Color3.fromHex("15100C")
 local BRASS = Color3.fromHex("C08C4E")
 local EMPTY = Color3.fromHex("1B2230")
-HoldHud.SIDES = { Color3.fromHex("B3261E"), Color3.fromHex("2446A8") }
 local FAR = 130 -- studs from which a pole wears its badge
 local WORDS = (Strings :: any).Hold
 
@@ -264,7 +266,7 @@ local function setBadge(b: Badge, n: HoldModel.Node?)
 		return
 	end
 	b.shown = key
-	local color = HoldHud.SIDES[banner] or EMPTY
+	local color = SideColors.get("badge", banner, EMPTY)
 	if up >= 0.98 or up <= 0.02 then
 		b.gradient.Color = ColorSequence.new(if up >= 0.98 then color else EMPTY)
 	else
@@ -348,6 +350,7 @@ local function buildPanel(h: Handles, at: HoldModel.Layout, size: number)
 		}
 		b.Activated:Connect(function()
 			h.chosen = id
+			UiSound.play("confirm")
 			for other, c in h.cards do
 				c.rim.Enabled = other == id
 			end
@@ -451,6 +454,12 @@ function HoldHud.build(
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(again)
 	Workspace:GetAttributeChangedSignal("DevTouchLayout"):Connect(again)
+	SideColors.changed(function()
+		for _, m in h.markers do
+			m.badge.shown = "" -- coloured again at the next update
+		end
+		again()
+	end)
 	gui.Parent = parent
 	task.defer(again)
 	return h
@@ -513,6 +522,18 @@ function HoldHud.update(h: Handles, s: State): boolean
 		h.status.Text = words
 	end
 	if h.panel and h.title then
+		-- A gamepad starts on the camp's card (always open), and lets go when the panel does.
+		local camp = h.cards[0]
+		if down and not h.panel.Visible and camp then
+			if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+				GuiService.SelectedObject = camp.button
+			end
+		elseif not down and h.panel.Visible then
+			local on = GuiService.SelectedObject
+			if on and on:IsDescendantOf(h.panel) then
+				GuiService.SelectedObject = nil
+			end
+		end
 		h.panel.Visible = down
 		if down then
 			h.title.Text = Strings.format(WORDS.BackIn, { n = math.ceil(s.backIn :: number) })

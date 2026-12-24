@@ -1,59 +1,109 @@
 --!strict
 --[[
-	ShopController: starts the camp's panels (UI/Lobby): the profile view (LobbyState), the four panels
-	under their names (LobbyPanels.register), and:
-	- the login reward opens by itself once a session when a reward is waiting, only in camp, and only
-	  when no other panel is open;
-	- after a battle, a short pay note (BattlePay: the gold and kills the server paid).
+	ShopController: starts the camp's panels (UI/Lobby): the profile view (LobbyState), the panels under
+	their names (LobbyPanels.register; Settings is SettingsController's), and:
+	- the login reward opens by itself once a session when a reward is waiting, only in camp, with no
+	  other panel or the battle's card open, and not when the march out is too near to read it;
+	- after a battle, the results card (UI/ResultsCard) from the server's BattlePay;
+	- a refused request always says why: on its own open panel, else as a short note (UI/Toast).
 	The camp's buttons and prompts (CampController) open the panels.
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
-local Kit = require(script.Parent.Parent.UI.Lobby.Kit)
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
-local Theme = require(script.Parent.Parent.UI.Theme)
+local ResultsCard = require(script.Parent.Parent.UI.ResultsCard)
+local ResultsModel = require(script.Parent.Parent.UI.ResultsModel)
+local SideColors = require(script.Parent.Parent.UI.SideColors)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Toast = require(script.Parent.Parent.UI.Toast)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
 
 local ShopController = {}
 
 local autoOpened = false
+local REWARD_NEEDS = 20 -- seconds of countdown left
 
 local function maybeOpenReward()
 	local view = LobbyState.view()
-	if autoOpened or view == nil or not view.calendar.canClaim then
+	if autoOpened or view == nil or not view.calendar.canClaim or LobbyState.readOnly() then
 		return
 	end
-	if not LobbyState.campOn() or not LobbyState.inCamp() or LobbyPanels.isOpen() then
+	if not LobbyState.campOn() or not LobbyState.inCamp() or LobbyPanels.isOpen() or ResultsCard.isOpen() then
 		return
+	end
+	local ends = Workspace:GetAttribute("MatchEndsAt")
+	if
+		Workspace:GetAttribute("MatchState") == "Camp"
+		and Workspace:GetAttribute("MatchWaiting") ~= true
+		and type(ends) == "number"
+		and ends - Workspace:GetServerTimeNow() < REWARD_NEEDS
+	then
+		return -- it would keep him from this battle: next time in camp
 	end
 	autoOpened = true
 	LobbyPanels.open("Reward")
 end
 
-local function payNote(playerGui: Instance, pay: any)
-	if type(pay) ~= "table" or type(pay.gold) ~= "number" then
+local function number(v: any): number?
+	return if type(v) == "number" then v else nil
+end
+
+local function showResults(playerGui: Instance, pay: any)
+	if type(pay) ~= "table" then
 		return
 	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "LobbyPay"
-	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.DisplayOrder = Theme.DisplayOrder.Toast
-	local note = Kit.panel(gui, "panelParchment", UDim2.fromOffset(340, 64), UDim2.new(0.5, -170, 0, 120))
-	local text = Kit.label(
-		note,
-		`Your regiment killed {Kit.comma(pay.kills or 0)}. Pay: {Kit.comma(pay.gold)} gold, {Kit.comma(pay.xp or 0)} experience.`,
-		Kit.TEXT_SIZE,
-		Kit.INK,
-		true
-	)
-	text.Size = UDim2.new(1, -20, 1, -12)
-	text.Position = UDim2.fromOffset(10, 6)
-	gui.Parent = playerGui
-	task.delay(8, function()
-		gui:Destroy()
+	local me = Players.LocalPlayer
+	local last: ResultsModel.Last = {
+		winner = number(Workspace:GetAttribute("MatchWinner")),
+		side = number(me:GetAttribute("BattleSide")) or number(me:GetAttribute("Side")),
+		mode = Workspace:GetAttribute("MatchMode") :: any,
+		seconds = number(Workspace:GetAttribute("MatchSeconds")),
+		reason = Workspace:GetAttribute("MatchReason") :: any,
+	}
+	-- What his next star costs in all, for the bar.
+	local cost: number? = nil
+	local view = LobbyState.view()
+	local unit = if type(pay.result) == "table" then pay.result.unit else pay.unit
+	local reg = if view and type(view.regiments) == "table" then view.regiments[unit] else nil
+	if reg and type(reg.xp) == "number" then
+		local _, _, next_ = Experience.earned(reg.xp, unit)
+		cost = next_
+	end
+	local v = ResultsModel.view(pay, last, function(side: number): string
+		return SideColors.name(side, Strings)
+	end, cost, Strings)
+	LobbyPanels.close()
+	ResultsCard.show(playerGui, v, function()
+		LobbyPanels.open("Regiment")
 	end)
+end
+
+-- Which open panel shows the answer to a request itself.
+local ANSWERED: { [string]: { string } } = {
+	buy = { "Shop", "Regiment" },
+	claim = { "Reward" },
+	look = { "Regiment" },
+	unit = { "Regiment" },
+	star = { "Regiment" },
+}
+
+local function refused(action: string, ok: boolean, reason: string?)
+	if ok then
+		return
+	end
+	for _, panel in ANSWERED[action] or {} do
+		if LobbyPanels.isOpen(panel) then
+			return
+		end
+	end
+	Toast.show(LobbyState.reason(reason), if action == "camp" then 8 else nil)
+	UiSound.play("deny")
 end
 
 function ShopController.init(_controllers: { [string]: any })
@@ -80,8 +130,23 @@ function ShopController.start()
 	Players.LocalPlayer:GetAttributeChangedSignal("InCamp"):Connect(maybeOpenReward)
 	Players.LocalPlayer:GetAttributeChangedSignal("RegimentId"):Connect(maybeOpenReward)
 	workspace:GetAttributeChangedSignal("LobbyOn"):Connect(maybeOpenReward)
+	LobbyState.replied(refused)
 	LobbyState.paid(function(pay: any)
-		payNote(playerGui, pay)
+		-- (a moment for the regiment and the battle's attributes to arrive with it)
+		task.delay(0.3, function()
+			showResults(playerGui, pay)
+		end)
+	end)
+	ResultsCard.onChanged(function()
+		if not ResultsCard.isOpen() then
+			task.delay(0.5, maybeOpenReward)
+		end
+	end)
+	-- Off to the next battle: the card goes at once.
+	Players.LocalPlayer:GetAttributeChangedSignal("RegimentId"):Connect(function()
+		if Players.LocalPlayer:GetAttribute("RegimentId") ~= nil then
+			ResultsCard.close()
+		end
 	end)
 end
 

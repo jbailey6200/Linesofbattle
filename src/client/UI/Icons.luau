@@ -150,6 +150,21 @@ Icons.ICONS.Orders = function(p) -- three bars
 		stroke(p, 0.5, y, 0.56, 0.07, 0)
 	end
 end
+-- Gold like the sheet's own icons, for the ones it has no cell for.
+local GOLD = Color3.fromHex("DDAE54")
+Icons.ICONS.Run = function(p) -- three chevrons: at the double
+	for _, x in { 0.24, 0.48, 0.72 } do
+		stroke(p, x, 0.36, 0.4, 0.13, 45, GOLD)
+		stroke(p, x, 0.62, 0.4, 0.13, -45, GOLD)
+	end
+end
+Icons.ICONS.Settings = function(p) -- a cog: teeth round a ring
+	for k = 0, 3 do
+		stroke(p, 0.5, 0.5, 0.86, 0.17, k * 45, GOLD)
+	end
+	stroke(p, 0.5, 0.5, 0.62, 0.62, 0, GOLD)
+	stroke(p, 0.5, 0.5, 0.28, 0.28, 0, Color3.fromHex("15202F"))
+end
 local _ = PIPECLAY
 
 return Icons

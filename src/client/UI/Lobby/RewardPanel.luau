@@ -2,7 +2,8 @@
 --[[
 	RewardPanel (docs/lobby-panels.md "Login reward", docs/pics/lobby/lobby-reward-phone.jpg): the 7 days,
 	the days already collected ticked, today's lit, and Collect. The server decides (ClaimReward); this
-	only shows its answer. Test builds add "+10,000 gold" and "Next login day" (Studio or TEST_TOOLS).
+	only shows its answer. Collected: a moment to read what it was, then it closes by itself, so nobody
+	misses the march out behind it. Test builds add "+10,000 gold" and "Next login day" (Studio or TEST_TOOLS).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,10 +15,16 @@ local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LobbyState = require(script.Parent.LobbyState)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local UiSound = require(script.Parent.Parent.Parent.Sound.UiSound)
+
 local RewardPanel = {}
 
+local S: any = (Strings :: any).Reward
+local CLOSE_AFTER = 1.6
+
 function RewardPanel.build(root: Frame, panels: any): any
-	local frame = panels.frame(root, "Login reward")
+	local frame = panels.frame(root, S.Title)
 	local cards: { { frame: Frame, mark: Frame, amount: TextLabel, day: TextLabel } } = {}
 	local W, GAP = 92, 6
 	for day = 1, 7 do
@@ -28,7 +35,7 @@ function RewardPanel.build(root: Frame, panels: any): any
 			UDim2.fromOffset(W, 196),
 			UDim2.fromOffset(20 + (day - 1) * (W + GAP), 72)
 		)
-		local title = Kit.label(card, `Day {day}`, Kit.TEXT_SIZE, Kit.INK, true)
+		local title = Kit.label(card, Strings.format(S.Day, { n = day }), Kit.TEXT_SIZE, Kit.INK, true)
 		title.Size = UDim2.new(1, -8, 0, 30)
 		title.Position = UDim2.fromOffset(4, 8)
 		local mark = Instance.new("Frame")
@@ -38,15 +45,16 @@ function RewardPanel.build(root: Frame, panels: any): any
 		mark.Position = UDim2.new(0.5, -26, 0, 52)
 		mark.Parent = card
 		local words = if spec.gold
-			then `{spec.gold}\ngold`
-			elseif spec.item == "emblem" then "Flag\nemblem"
-			else "Coat\ndye"
+			then Strings.format(S.Gold, { n = spec.gold })
+			elseif spec.item == "emblem" then S.Emblem
+			else S.Dye
 		local amount = Kit.label(card, words, Kit.TEXT_SIZE + 2, Kit.INK, true)
 		amount.Size = UDim2.new(1, -8, 0, 64)
 		amount.Position = UDim2.fromOffset(4, 120)
 		cards[day] = { frame = card, mark = mark, amount = amount, day = title }
 	end
-	local collect = Kit.button(frame, "Collect", "red", UDim2.fromOffset(260, 58), UDim2.new(0.5, -130, 0, 290))
+	local collect = Kit.button(frame, S.Collect, "red", UDim2.fromOffset(260, 58), UDim2.new(0.5, -130, 0, 290))
+	collect:SetAttribute("First", true)
 	local status = Kit.label(frame, "", Kit.SMALL, Kit.DIM)
 	status.Size = UDim2.new(1, -40, 0, 26)
 	status.Position = UDim2.fromOffset(20, 356)
@@ -109,6 +117,7 @@ function RewardPanel.build(root: Frame, panels: any): any
 		end
 	end
 
+	local got = false
 	local function refresh()
 		local view = LobbyState.view()
 		if view == nil then
@@ -132,7 +141,12 @@ function RewardPanel.build(root: Frame, panels: any): any
 			end
 		end
 		collect.Visible = cal.canClaim == true
-		status.Text = if cal.canClaim then "" else LobbyState.REASONS.claimed
+		if not got then -- (what he just got stays readable until it closes)
+			status.Text = if LobbyState.readOnly()
+				then (Strings.Lobby :: any).NotLoaded
+				elseif cal.canClaim then ""
+				else LobbyState.REASONS.claimed
+		end
 		tools.Visible = view.testTools == true
 	end
 
@@ -148,14 +162,29 @@ function RewardPanel.build(root: Frame, panels: any): any
 		end
 		if ok and type(extra) == "table" then
 			local item = if extra.item then Catalog.get(extra.item) else nil
-			status.Text = if item then `Collected: {item.name}.` else `Collected {Kit.comma(extra.gold or 0)} gold.`
+			status.Text = if item
+				then Strings.format(S.GotItem, { name = item.name })
+				else Strings.format(S.GotGold, { n = Kit.comma(extra.gold or 0) })
+			got = true
+			UiSound.play("reward")
+			task.delay(CLOSE_AFTER, function()
+				if panels.isOpen("Reward") then
+					panels.close()
+				end
+			end)
 		else
-			status.Text = LobbyState.REASONS[reason or ""] or "Not collected."
+			status.Text = LobbyState.reason(reason)
+			UiSound.play("deny")
 			refresh()
 		end
 	end)
 	refresh()
-	return { show = refresh }
+	return {
+		show = function()
+			got = false
+			refresh()
+		end,
+	}
 end
 
 return RewardPanel

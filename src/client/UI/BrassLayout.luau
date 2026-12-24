@@ -5,6 +5,11 @@
 	  Charge C, and one formation plate G set by the kind of unit. While a line is laid out the row
 	  is Cancel, Closer, Wider, Place; with a mouse, Closer and Wider wear a mouse with its wheel
 	  turning instead of a key, so players learn the wheel (Jeremy Dec 22).
+	- Touch: plates are at least 52 px (Jeremy's audit, Dec 24). Where a row of that size doesn't fit
+	  between the thumbstick and the jump button, the last plates stand in a second row over its right
+	  end. Cavalry have no Fire and Hold Fire: no plates for what a unit can't do.
+	- After a gamepad was used the plates name its buttons (pad) instead of keys.
+	- The settings button is left of the map; the first battles' prompt line (UI/Teach) over the hint.
 	- Touch: one button for the spyglass over the jump button (keys: hold Shift). Ribbons and clock top centre; the map
 	  top right; "32 of 40 men" bottom left (touch: under the clock).
 	Rects are in pixels of the safe area. BrassHud draws them.
@@ -19,6 +24,7 @@ export type Item = {
 	label: string,
 	icon: string,
 	key: string?,
+	pad: string?, -- the gamepad button (an Enum.KeyCode name)
 	wheel: number?, -- the mouse wheel does this: 1 rolled up, -1 rolled down
 	on: boolean?,
 	dim: boolean?,
@@ -40,6 +46,8 @@ export type Layout = {
 	men: Rect,
 	map: Rect,
 	hint: Rect,
+	prompt: Rect, -- the first battles' prompt
+	settings: Rect,
 	lane: { left: number, right: number }, -- touch: between the thumbstick and the jump button
 }
 
@@ -51,17 +59,21 @@ local WHEEL_W, WHEEL_H = 24, 34
 -- The order bar's usual number of plates (Position, Follow, Run, Halt, Fire, Hold Fire, Charge, the
 -- formation): plates are sized for this many, so a shorter row (Position's four) keeps their size.
 BrassLayout.PLATES = 8
+BrassLayout.TOUCH_MIN = 52 -- a plate on touch, both ways
 
 function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): Layout
 	local tablet = touch and math.min(w, h) >= 600
 	local n = math.max(plates, BrassLayout.PLATES)
+	local row = plates -- how many stand in the bottom row
 	local u, pw, ph, gap, left, right, bottom
 	if touch then
 		-- Between Roblox's thumbstick and its jump button (70 px on a phone, 120 on a tablet).
 		left, right = if tablet then 200 else 150, w - (if tablet then 184 else 106)
 		gap, bottom = 5, 8
-		pw = math.min(if tablet then 84 else 64, (right - left - (n - 1) * gap) / n)
-		ph = math.max(pw * 58 / 64, 44) -- (eight plates on a 667 px phone: still a 44 px touch)
+		local room = right - left
+		row = math.min(plates, math.max(1, (room + gap) // (BrassLayout.TOUCH_MIN + gap)))
+		pw = math.min(if tablet then 84 else 64, (room - (row - 1) * gap) / row)
+		ph = math.max(pw * 58 / 64, BrassLayout.TOUCH_MIN)
 		u = pw / PLATE_W
 	else
 		u = math.clamp(h / 1080 * 1.62, 0.95, 2.6)
@@ -70,7 +82,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		gap, bottom = PLATE_GAP * u, 9 * u
 		pw, ph = PLATE_W * u, PLATE_H * u
 	end
-	local width = plates * pw + (plates - 1) * gap
+	local width = row * pw + (row - 1) * gap
 	local x0 = (left + right - width) / 2
 	local y0 = h - bottom - ph
 	local out: Layout = {
@@ -89,11 +101,16 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		men = { x = 0, y = 0, w = 0, h = 0 },
 		map = { x = 0, y = 0, w = 0, h = 0 },
 		hint = { x = 0, y = 0, w = 0, h = 0 },
+		prompt = { x = 0, y = 0, w = 0, h = 0 },
+		settings = { x = 0, y = 0, w = 0, h = 0 },
 		lane = { left = left, right = right },
 	}
 	for i = 1, plates do
-		local x = x0 + (i - 1) * (pw + gap)
-		table.insert(out.plates, { x = x, y = y0, w = pw, h = ph })
+		local x, y = x0 + (i - 1) * (pw + gap), y0
+		if i > row then -- the second row: over the right end of the first
+			x, y = x0 + width - (plates - i + 1) * (pw + gap) + gap, y0 - ph - gap
+		end
+		table.insert(out.plates, { x = x, y = y, w = pw, h = ph })
 		if not touch then
 			table.insert(out.keys, { x = x + pw / 2 - KEY_W * u / 2, y = y0 - 12 * u, w = KEY_W * u, h = KEY_H * u })
 			table.insert(
@@ -143,7 +160,20 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		{ x = cx + 186 * v - pairW, y = py, w = pairW, h = pairH },
 	}
 	local hh = if touch then 18 else 15 * u
-	out.hint = { x = (left + right) / 2 - 220, y = y0 - hh - (if touch then 8 else 30 * u), w = 440, h = hh }
+	local hy = y0 - hh - (if touch then 8 else 30 * u)
+	out.hint = { x = (left + right) / 2 - 220, y = hy, w = 440, h = hh }
+	local second = plates - row
+	if touch then
+		-- Over the plates, beside those of the second row.
+		local w0 = math.min(right - left - second * (pw + gap), 440)
+		local mid = if second > 0 then left + w0 / 2 else (left + right) / 2
+		out.hint = { x = mid - w0 / 2, y = hy, w = w0, h = hh }
+		out.prompt = { x = mid - w0 / 2, y = hy - 42, w = w0, h = 40 }
+	else
+		out.prompt = { x = w / 2 - 175 * u, y = hy - 32 * u, w = 350 * u, h = 27 * u }
+	end
+	local sd = if touch then 44 else 30 * u
+	out.settings = { x = out.map.x - sd - (if touch then 6 else 8 * u), y = out.map.y, w = sd, h = sd }
 	if touch then
 		-- Roblox's jump button is 70 px on a phone, 120 on a tablet, in the bottom right corner.
 		local s = if tablet then 84 else 62
@@ -168,10 +198,10 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 	local s = strings.Hud
 	if v.positionArmed then
 		return {
-			{ id = "Dial:Cancel", label = s.Cancel, icon = "cancel", key = "P" },
-			{ id = "Dial:Closer", label = s.Closer, icon = "column", wheel = -1 },
-			{ id = "Dial:Wider", label = s.Wider, icon = "line", wheel = 1 },
-			{ id = "Dial:Place", label = s.Place, icon = "position", key = "Enter", on = true },
+			{ id = "Dial:Cancel", label = s.Cancel, icon = "cancel", key = "P", pad = "ButtonB" },
+			{ id = "Dial:Closer", label = s.Closer, icon = "column", wheel = -1, pad = "DPadLeft" },
+			{ id = "Dial:Wider", label = s.Wider, icon = "line", wheel = 1, pad = "DPadRight" },
+			{ id = "Dial:Place", label = s.Place, icon = "position", key = "Enter", pad = "ButtonR2", on = true },
 		}
 	end
 	local cavalry, guns = v.role == "Cavalry", v.role == "Artillery"
@@ -181,10 +211,15 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 	if touch and v.locked and v.fallBack then
 		table.insert(out, { id = "Dial:FallBack", label = s.FallBack, icon = "position", on = true })
 	else
-		table.insert(
-			out,
-			{ id = "Position", label = s.Position, icon = "position", key = "P", dim = not can, tip = s.PositionTip }
-		)
+		table.insert(out, {
+			id = "Position",
+			label = s.Position,
+			icon = "position",
+			key = "P",
+			pad = "ButtonR2",
+			dim = not can,
+			tip = s.PositionTip,
+		})
 	end
 	local muskets = can and not cavalry
 	local tired = (v.stamina or 100) < BrassLayout.STAMINA_MIN
@@ -200,6 +235,7 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			label = s.Follow,
 			icon = "follow",
 			key = "Z",
+			pad = "ButtonB",
 			on = v.following == true,
 			dim = not can,
 			tip = s.FollowTip,
@@ -209,20 +245,22 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			-- Walk unless told to run (Jeremy Dec 22): lit while they run, dim when too tired to start.
 			id = "Run",
 			label = s.Run,
-			icon = "follow",
+			icon = "run",
 			key = "R",
+			pad = "ButtonL3",
 			on = v.running == true,
 			dim = not can or (v.running ~= true and tired),
 			tip = if v.running then s.RunOnTip elseif tired then s.RunTiredTip else s.RunTip,
 			arg = not v.running,
 		},
-		{ id = "Halt", label = s.Halt, icon = "halt", key = "X", dim = not can, tip = s.HaltTip },
+		{ id = "Halt", label = s.Halt, icon = "halt", key = "X", pad = "DPadDown", dim = not can, tip = s.HaltTip },
 		{
 			id = "FireNow",
 			-- On the march with empty muskets: it says what gets them loaded.
 			label = if muskets and loaded < 1 and v.marching then s.HaltToLoad else s.Fire,
 			icon = "fire",
 			key = "F",
+			pad = "DPadUp",
 			dim = not muskets or loaded < 1,
 			tip = s.FireTip,
 		},
@@ -231,6 +269,7 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			label = s.HoldFire,
 			icon = "hold",
 			key = "H",
+			pad = "DPadLeft",
 			on = v.holdFire == true,
 			dim = not muskets,
 			tip = s.HoldFireTip,
@@ -242,6 +281,7 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			label = if tired and not guns then s.Tired else s.Charge,
 			icon = if cavalry then "sabres" else "charge",
 			key = "C",
+			pad = "DPadRight",
 			on = v.chargeArmed == true,
 			dim = not can or guns or v.formation == "Square" or v.chargeReady == false or tired,
 			tip = if tired then s.ChargeTiredTip else s.ChargeTip,
@@ -256,12 +296,15 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			on = v.staking == true,
 			icon = if target == nil or target == "Line" then "line" else (f :: any).icon,
 			key = "G",
+			pad = "ButtonX",
 			dim = not can or target == nil,
 			tip = if target then s["Form" .. target .. "Tip"] else nil,
 		},
 	}
 	for _, it in rest do
-		table.insert(out, it)
+		if not (cavalry and (it.id == "FireNow" or it.id == "HoldFire")) then
+			table.insert(out, it)
+		end
 	end
 	return out
 end
