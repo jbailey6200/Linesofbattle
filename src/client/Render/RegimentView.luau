@@ -17,7 +17,7 @@ local Horses = require(script.Parent.Horses)
 
 local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD blocks)
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle's top (cavalry step 3)
-local PISTOL_MUZZLE = CFrame.new(0.5, 0.9, -3) -- a rider's levelled pistol, from his root
+local PISTOL_MUZZLE = CFrame.new(1.15, 1.05, -4.4) -- the muzzle of a rider's levelled pistol, from his root
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local SkirmishClips = require(script.Parent.Anim.SkirmishClips)

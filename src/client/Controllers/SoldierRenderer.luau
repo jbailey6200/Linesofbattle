@@ -327,6 +327,12 @@ function SoldierRenderer.shotArrives(regimentId: number, slot: number, seconds: 
 	end
 end
 
+-- Whether a regiment rides (its pistols go off, and smoke, higher than muskets).
+function SoldierRenderer.mounted(regimentId: number): boolean
+	local v = byId[regimentId]
+	return v ~= nil and v.role == "Cavalry"
+end
+
 -- Where a regiment's man stands as drawn (world), or nil.
 function SoldierRenderer.slotWorld(regimentId: number, slot: number): Vector3?
 	local v = byId[regimentId]

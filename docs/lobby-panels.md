@@ -83,7 +83,7 @@ holder" for new ones not seen yet. The "!" is remembered until the player leaves
   Trained, the lances, three pistols, a finish each at Veteran and Elite). Sold for gold: the rest. Prices are guesses.
 - The tab (`UI/Lobby/ArmsView`) shows the holders; a tap opens that holder's list, all of it at once, the regiment's own
   first. Your soldier holds what you tap. The pictures are the meshes the men carry (`Render/ArmsKit`).
-- In battle every man of the regiment carries them (`SoldierFactory.custom`), a rider his pistol across his back. Riders
+- In battle every man of the regiment carries them (`SoldierFactory.custom`), a rider his pistol on his right thigh. Riders
   don't draw it in a normal battle: they fire only where the battle hands pistols out (`Sim/Fire`, the unit testing
   ground's "Riders carry"). A regiment with lances uses the lance clips and hits exactly as one with sabres.
 - `tools/armstest` and `tools/pistoltest` still measure what a weapon with other numbers would do. Nothing uses them now.

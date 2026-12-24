@@ -180,7 +180,8 @@ local function onEvents(b: buffer)
 					p.z + meta.originZ,
 					p.facing,
 					files * Formations.FILE_SPACING * (p.spacing or 1) * Formations.DRAW_SPREAD, -- as drawn
-					files
+					files,
+					controllers.SoldierRenderer.mounted(rec.from)
 				)
 			end
 		elseif rec.kind == "RoundShot" then

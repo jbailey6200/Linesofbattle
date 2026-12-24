@@ -42,6 +42,6 @@ CL={
  'ride_pistol_draw':[(0,'holster'),(.15,'holster'),(.70,'mready')],
  'ride_pistol_ready':[(0,'mready'),(1.2,'mready')],
  'ride_pistol_aim':[(0,'mready'),(.55,'mlevel')],
- 'ride_pistol_fire':[(0,'mlevel'),(.09,'mkick'),(.45,'mlevel'),(.7,'mlevel')],
+ 'ride_pistol_fire':[(0,'mlevel'),(.09,'mkick'),(.30,'mkick'),(.7,'mready')],   # ends muzzle up, where it can be seen, and where the stow begins
  'ride_pistol_stow':[(0,'mready'),(.55,'holster'),(.70,'holster')],
 }

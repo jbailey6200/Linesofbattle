@@ -114,7 +114,8 @@ local function strip(parent: Instance, order: number, cols: number, n: number): 
 	f.Size = UDim2.new(1, 0, 0, row * math.ceil(n / cols) + 4 * (math.ceil(n / cols) - 1))
 	local grid = Instance.new("UIGridLayout")
 	grid.CellPadding = UDim2.fromOffset(4, 4)
-	grid.CellSize = UDim2.new(1 / cols, -4 + 4 / cols, 0, row)
+	-- A pixel to spare: with the exact width, rounding pushed the third of three onto a line nobody sees.
+	grid.CellSize = UDim2.new(1 / cols, math.floor(-4 + 4 / cols) - 1, 0, row)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = f
 	f.Parent = parent
