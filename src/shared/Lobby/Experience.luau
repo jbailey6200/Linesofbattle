@@ -2,8 +2,8 @@
 --[[
 	Experience (docs/lobby-panels.md "Experience"): each unit type a player owns is a regiment that gains
 	experience in battle. Experience earns stars; the player places each star on one of the
-	regiment's five skills (Config/StatTiers: tier 1 to 5, which the panel shows as 1 to 5 stars).
-	Every skill starts at one star, so 20 more can be earned. Pure (Lune and Roblox): the server
+	regiment's six skills: Size (Config/Experience.men) and five of Config/StatTiers, tier 1 to 5,
+	which the panel shows as 1 to 5 stars. Every skill starts at one star, so 24 more can be earned. Pure (Lune and Roblox): the server
 	checks and changes it (ProgressionService), the designer only shows it.
 ]]
 
@@ -17,8 +17,8 @@ local Experience = {}
 Experience.MAX_TIER = 5
 
 -- The skills of a unit type, in the order the panel lists them.
-local FOOT = table.freeze({ "Aim", "Reload", "Bayonet", "Discipline", "Stamina" })
-local HORSE = table.freeze({ "Charge", "Aim", "Reload", "Discipline", "Stamina" })
+local FOOT = table.freeze({ "Size", "Aim", "Reload", "Bayonet", "Discipline", "Stamina" })
+local HORSE = table.freeze({ "Size", "Charge", "Aim", "Reload", "Discipline", "Stamina" })
 
 function Experience.stats(unit: string): { string }
 	return if unit == "Cavalry" then HORSE else FOOT
@@ -34,6 +34,12 @@ end
 
 function Experience.maxStars(unit: string): number
 	return #Experience.stats(unit) * (Experience.MAX_TIER - 1)
+end
+
+-- Men in the regiment with this many Size stars.
+function Experience.men(unit: string, size: number?): number
+	local men = (Config.men :: any)[unit]
+	return men[math.clamp(size or 1, 1, #men)]
 end
 
 -- What star number n costs.
@@ -130,6 +136,7 @@ function Experience.repair(raw: any, unit: string): Regiment
 end
 
 local WORDS: { [string]: { does: string, gain: string } } = {
+	Size = { does = "More men in the ranks.", gain = " men" },
 	Aim = { does = "Shots land closer together.", gain = "% tighter" },
 	Reload = { does = "The next volley comes sooner.", gain = "% faster" },
 	Bayonet = { does = "Hits harder in melee.", gain = "% harder" },
@@ -148,6 +155,10 @@ end
 
 -- The panel's words for a skill at a tier: what it does, what it gives now, and with one more star.
 function Experience.describe(unit: string, stat: string, tier: number): (string, string, string?)
+	if stat == "Size" then
+		local more = if tier < Experience.MAX_TIER then `Next star: {Experience.men(unit, tier + 1)} men.` else nil
+		return WORDS.Size.does, `Now {Experience.men(unit, tier)} men.`, more
+	end
 	local now = if tier <= 1 then "No bonus yet." else `Now {gain(unit, stat, tier)}.`
 	local next_ = if tier < Experience.MAX_TIER then `Next star: {gain(unit, stat, tier + 1)}.` else nil
 	return WORDS[stat].does, now, next_

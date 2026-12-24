@@ -2,6 +2,7 @@
 --[[
 	tiertest (Jeremy Dec 22): how much experience tiers decide a standing firefight.
 	  lune run tools/tiertest [seeds = 200] [only = all]
+	  lune run tools/tiertest 100 men 44   (44 new men v 40 new men: what a bigger regiment is worth)
 	Two 40-man lines 80 studs apart on open flat ground, both standing and firing; the first to
 	break (Broken or Spent) loses; after 5 minutes the side with more men left wins (a tie is half).
 	Each matchup runs every seed twice with the sides swapped. Prints the win rate of the first
@@ -19,14 +20,22 @@ local SEEDS = tonumber(process.args[1]) or 200
 local ONLY = process.args[2]
 local MAX_TICKS = math.floor(300 / B.tickSeconds)
 
-type Side = { tier: number?, tiers: { [string]: number }?, x: number?, z: number?, facing: number?, extra: { any }? }
+type Side = {
+	men: number?,
+	tier: number?,
+	tiers: { [string]: number }?,
+	x: number?,
+	z: number?,
+	facing: number?,
+	extra: { any }?,
+}
 
 local function fight(a: Side, b: Side, seed: number, swap: boolean, setup: ((any) -> ())?): number
 	local function spec(id: number, side: number, s: Side, z: number, facing: number): any
 		return {
 			id = id,
 			side = side,
-			strength = 40,
+			strength = s.men or 40,
 			x = s.x or 0,
 			z = s.z or z,
 			facing = s.facing or facing,
@@ -102,6 +111,12 @@ local function show(name: string, r: number | () -> number)
 		local v = if type(r) == "function" then r() else r
 		print(string.format("%-46s %5.1f%%", name, v * 100))
 	end
+end
+
+if ONLY == "men" then
+	local men = tonumber(process.args[3]) or 50
+	print(string.format("%d men v 40, all tier 1: %5.1f%%", men, rate({ men = men, tier = 1 }, { tier = 1 }) * 100))
+	return
 end
 
 print(`tiertest: 40 v 40 at 80 studs, {SEEDS} seeds x2 (sides swapped); win rate of the first named`)

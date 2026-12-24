@@ -7,7 +7,7 @@
 	  24 dyes. One look at a time, nothing scrolls but the pieces.
 	- Middle, your soldier, as big as the window allows, wearing what you pick (DesignerStage: the
 	  battle's own soldier, standing in the camp). Drag to turn him. Flag shows the bearer.
-	- Right, experience (Lobby/Experience): the regiment's name, the way to its next star, and its five
+	- Right, experience (Lobby/Experience): the regiment's name, the way to its next star, and its six
 	  skills in stars. A star that is earned is placed on the skill picked.
 	The unit types are along the top. Tapping one takes it to battle (SetUnit); a locked one shows its price.
 	Tapping a locked piece puts it on and shows its price; the big button then says "Buy ...", and only
@@ -273,7 +273,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	progress.TextXAlignment = Enum.TextXAlignment.Left
 	type Row = { button: TextButton, name: TextLabel, stars: { ImageLabel | TextLabel } }
 	local rows: { Row } = {}
-	for i = 1, 5 do
+	for i = 1, #Experience.stats("Line") do
 		local b = Instance.new("TextButton")
 		b.Name = `Skill{i}`
 		b.Text = ""
@@ -756,7 +756,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local def = Catalog.UNITS[unit]
 		local item, n = missing()
 		name.Text = def.name
-		under.Text = `{def.men} men, {string.lower(Experience.title(regiment().xp, unit))}`
+		local reg = regiment()
+		under.Text = `{Experience.men(unit, reg.stars.Size)} men, {string.lower(Experience.title(reg.xp, unit))}`
 		undo.Visible = #history > 0
 		local text, press, kind = "", "Save", "red"
 		if LobbyState.view() == nil then
@@ -856,10 +857,10 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(bar, 16, 48, cw, 12)
 		place(progress, 16, 62, cw, 22)
 		for i, row in rows do
-			place(row.button, 10, 90 + (i - 1) * (34 + taller / 10), rw - 20, 32)
-			place(row.name, 6, 4, cw - 108, 24)
+			place(row.button, 10, 90 + (i - 1) * (29 + taller / 10), rw - 20, 28)
+			place(row.name, 6, 2, cw - 108, 24)
 			for k, star in row.stars do
-				place(star, rw - 20 - 108 + (k - 1) * 21, 5, 21, 21)
+				place(star, rw - 20 - 108 + (k - 1) * 21, 3, 21, 21)
 			end
 		end
 		place(detail, 16, 266 + taller / 2, cw, 66 + taller / 2)

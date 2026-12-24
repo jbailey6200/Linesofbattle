@@ -55,11 +55,13 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
 `Lobby/Experience`, numbers in `Config/Experience`. First guesses.
 - Each unit type gains its own: 100 for a whole battle (by the share commanded), 1 a kill up to 100, 50 for
   a win. Paid once with the battle's gold.
-- It earns stars: 100 for the first, 50 more for each after, 20 in all (about 57 battles). The
-  player places each on a skill: Aim, Reload, Bayonet (cavalry: Charge), Discipline, Stamina.
+- It earns stars: 100 for the first, 35 more for each after, 24 in all (about 60 battles). The
+  player places each on a skill: Size, Aim, Reload, Bayonet (cavalry: Charge), Discipline, Stamina.
 - Stars are `Config/StatTiers` tiers 1 to 5 and count in battle from the next march out. Taking over a
   bot's regiment halfway keeps the bot's skills. Bots have one star in everything.
-- Names by stars earned: Raw, Trained (4), Seasoned (9), Veteran (14), Elite (20).
+- Size adds men (`Config/Experience.men`): foot 40, 42, 44, 46, 48; cavalry 30, 32, 33, 35, 36. Bots keep 40
+  and 30. Not more: 60 new men beat 40 new men 99% of the time (`tools/tiertest 90 men 60`), 48 beat them 85%.
+- Names by stars earned: Raw, Trained (5), Seasoned (10), Veteran (17), Elite (24).
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
