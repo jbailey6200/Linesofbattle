@@ -56,3 +56,14 @@ pictures (maple, ivory): the first 13 models look the same with either version.
 | side_sabre_officer | American infantry officer's sabre, 1805 to 1815 | 36.6 in | Smithsonian AF*33676 | 626 |
 | lance_french | French ball lance, model 1807 | 2.51 m | Bertrand Malvaux | 444 |
 | lance_british | British lance, 1821 | 2.75 m | National Army Museum | 628 |
+
+## Clips for the arms (Dec 24)
+
+Made in `tools/anim` (`export.py`, `export_fight.py`, `export_ride.py`), played by `Render/Anim/KeyClips.luau`:
+
+- `KneelKeys`: light infantry in loose order wait, aim and fire from one knee (`SkirmishClips` says who and when).
+- `RideKeys`: sabre. The level cuts now land edge first, and the left cuts clear the horse's head and his own chest.
+- `LanceKeys`: every sabre clip's twin with a lance, same length and moment of contact. A rider whose blade is a
+  `lance_` item plays them (`SoldierFactory.riderClip`). No lance is in Config/Arms yet.
+- `PistolKeys`: draw, ready, aim, fire, reload, stow on foot; all but reload mounted. `SoldierFactory.sidearm(rig, id)`
+  puts the pistol in his hand. Nothing in the game draws a pistol yet.

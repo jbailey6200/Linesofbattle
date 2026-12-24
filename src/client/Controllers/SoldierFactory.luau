@@ -110,7 +110,9 @@ export type Rig = {
 	elbows: { Motor6D }, -- R15: right elbow, right wrist, left elbow, left wrist
 	tracks: { [string]: AnimationTrack }, -- R15: Roblox's own idle, walk and run
 	mounted: boolean?, -- cavalry: on a horse (musket stowed, sabre out)
-	sabreGrip: Motor6D?, -- cavalry: the sabre's joint from the right hand
+	sabreGrip: Motor6D?, -- cavalry: the sabre's (or lance's) joint from the right hand
+	pistolGrip: Motor6D?, -- a pistol's joint from the right hand (SoldierFactory.sidearm)
+	sidearm: string?, -- the pistol in his hand (Config/ArmsKit id), his other weapon stowed
 	oldGrip: CFrame, -- the grip on the old musket, which the clips were made for (ArmsKit)
 	rodBase: CFrame?, -- turns a place on the old musket into one on the musket he carries now
 	carried: ArmsKit.Carried?,
@@ -631,6 +633,20 @@ local function clipMotors(rig: Rig): { Motor6D? }
 	return motors
 end
 
+-- What a rider plays for one of the sabre's clips: the same with a lance, if that is what he carries.
+function SoldierFactory.riderClip(rig: Rig, name: string): string
+	local blade = rig.carried and rig.carried.blade
+	if blade and string.sub(blade, 1, 6) == "lance_" and string.sub(name, 1, 5) == "ride_" then
+		return "lance_" .. string.sub(name, 6)
+	end
+	return name
+end
+
+-- The joint a one-handed clip moves.
+local function handGrip(rig: Rig, name: string): Motor6D?
+	return if KeyClips.isPistol(name) then rig.pistolGrip else rig.sabreGrip
+end
+
 function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number, upperOnly: boolean)
 	local state = rig.clip
 	if state == nil then
@@ -652,7 +668,8 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		for j, m in state.motors do
 			state.from[j] = if m then m.Transform else CFrame.identity
 		end
-		state.sabreFrom = if rig.sabreGrip then rig.sabreGrip.Transform else CFrame.identity
+		local held = handGrip(rig, name)
+		state.sabreFrom = if held then held.Transform else CFrame.identity
 		state.name = name
 		state.changedAt = now
 	end
@@ -669,18 +686,18 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		end
 	end
 	local k = math.clamp((now - state.changedAt) / AnimConfig.BLEND, 0, 1)
-	local ride = KeyClips.isRide(name)
+	local oneHanded = KeyClips.isOneHanded(name)
 	local last = #KeyClips.JOINTS
 	for j, jointName in KeyClips.JOINTS do
-		if ride and j == last then
-			-- The mounted clips' last slot is the sabre's grip (the musket is stowed while he rides).
-			local sabre = rig.sabreGrip
+		if oneHanded and j == last then
+			-- These clips' last slot is the sabre's, lance's or pistol's grip (the musket is stowed).
+			local sabre = handGrip(rig, name)
 			if sabre then
 				sabre.Transform = if k >= 1 then sampled[j] else state.sabreFrom:Lerp(sampled[j], k)
 			end
 			state.out[j] = nil
 		elseif
-			(j == last and rig.sabreGrip)
+			(j == last and rig.mounted)
 			or (upperOnly and (LEG_JOINTS[jointName] or (name == "shoulder" and FREE_ON_MARCH[jointName])))
 		then
 			state.out[j] = nil
@@ -2208,7 +2225,53 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 	end
 end
 
+--[[
+	A pistol in his right hand (Dec 24), for the pistol clips (PistolKeys), or nil to put it away: his
+	musket or sabre is hidden meanwhile. False if the pistol's mesh isn't there yet.
+]]
+function SoldierFactory.sidearm(rig: Rig, id: string?): boolean
+	if rig.sidearm == id then
+		return true
+	end
+	local grip = rig.pistolGrip
+	if id then
+		if grip == nil then
+			local hand = rig.model:FindFirstChild("RightHand", true)
+			if not (hand and hand:IsA("BasePart")) then
+				return false
+			end
+			local made = Instance.new("Motor6D")
+			made.Name = "Pistol Grip"
+			made.Part0 = hand
+			made.Parent = hand
+			rig.pistolGrip = made
+			grip = made
+		end
+		if not ArmsKit.pistol(rig.model, grip :: Motor6D, id, rig.carried and rig.carried.finish) then
+			return false
+		end
+	else
+		local held = rig.model:FindFirstChild("Pistol")
+		if held then
+			held:Destroy()
+		end
+	end
+	rig.sidearm = id
+	for _, p in rig.model:GetChildren() do
+		if p:IsA("BasePart") then
+			local n = p.Name
+			local foot = n == "Musket" or n == "MusketMetal" or n == "Bayonet"
+			local horse = n == "Sabre" or n == "SabreGuard" or string.sub(n, 1, 6) == "Sabre_"
+			if foot or horse then
+				p.Transparency = if id == nil and foot == not rig.mounted then 0 else 1
+			end
+		end
+	end
+	return true
+end
+
 function SoldierFactory.release(rig: Rig)
+	SoldierFactory.sidearm(rig, nil)
 	SoldierFactory.mount(rig, false)
 	SoldierFactory.gait(rig, "", 1)
 	rig.root.CFrame = CFrame.new(0, -500, 0)

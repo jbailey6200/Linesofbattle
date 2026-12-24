@@ -1,14 +1,20 @@
 --!strict
 --[[
 	KeyClips: plays the soldier clips made in tools/anim (DrillKeys: port, aim, fire, reload;
-	FightKeys: charge, guard, thrust, parry, butt, hit). sample() returns one CFrame per joint, in
+	FightKeys: charge, guard, thrust, parry, butt, hit; KneelKeys: light infantry on one knee; RideKeys:
+	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted). sample() returns one CFrame per joint, in
 	KeyClips.JOINTS order, to write to each Motor6D.Transform, plus the ramrod and cartridge.
 
 	Frames are turned into CFrames once per clip, on first use.
 ]]
 local DrillKeys = require("./DrillKeys")
 local FightKeys = require("./FightKeys")
+local KneelKeys = require("./KneelKeys")
+local LanceKeys = require("./LanceKeys")
+local PistolKeys = require("./PistolKeys")
 local RideKeys = require("./RideKeys")
+
+local SOURCES = { DrillKeys, FightKeys, KneelKeys, RideKeys, LanceKeys, PistolKeys }
 
 local KeyClips = {}
 
@@ -27,7 +33,10 @@ local function load(name: string): Clip
 	if done then
 		return done
 	end
-	local raw = DrillKeys.clips[name] or FightKeys.clips[name] or RideKeys.clips[name]
+	local raw = nil
+	for _, keys in SOURCES do
+		raw = raw or keys.clips[name]
+	end
 	assert(raw, "no clip called " .. name)
 	local frames: { Frame } = {}
 	for i, row in raw.frames do
@@ -47,9 +56,18 @@ local function load(name: string): Clip
 	return clip
 end
 
--- The mounted clips (RideKeys) drive the sabre on its own joint in the last slot, not the musket.
+-- A rider's clip (he sits: SoldierFactory sets his legs).
 function KeyClips.isRide(name: string): boolean
-	return string.sub(name, 1, 5) == "ride_"
+	return string.sub(name, 1, 5) == "ride_" or string.sub(name, 1, 6) == "lance_"
+end
+
+function KeyClips.isPistol(name: string): boolean
+	return string.find(name, "pistol_", 1, true) ~= nil
+end
+
+-- These drive a sabre, lance or pistol on its own joint in the last slot, not the musket.
+function KeyClips.isOneHanded(name: string): boolean
+	return KeyClips.isRide(name) or KeyClips.isPistol(name)
 end
 
 function KeyClips.seconds(name: string): number

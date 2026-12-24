@@ -29,6 +29,8 @@ R={ # stance, right hand, blade dir, edge-up, left hand
  'hackL': (s(root=(-.14,-.08,-.12),waist=(-40,46,34),head=(0,18)),(-1.25,-.45,-1.62),(-.66,-.58,-.48),(0,.7,-.7),(-.62,-.66,-.60)),
  'sinkL': (s(root=(-.14,-.10,-.12),waist=(-41,48,36),head=(0,18)),(-1.32,-.58,-1.56),(-.62,-.68,-.40),(0,.7,-.7),(-.62,-.66,-.58)),
  'lowL':  (s(root=(-.10,-.06,-.08),waist=(-30,54,17),head=(-6,10)),(-1.42,-.66,-1.0),(-.55,-.60,.58),(0,.75,.6),(-.66,-.62,-.42)),
+ 'crossL':(s(waist=(-14,10,0),head=(-4,4)),(.62,1.15,-1.45),(.25,.85,-.45),(0,.4,.9),REIN),   # up over the horse's neck, clear of his own chest
+ 'liftL': (s(waist=(-14,20,0),head=(8,-6)),(.60,1.20,-1.45),(-.30,.62,-.72),(0,1,.4),REIN),
  'hit':   (s(root=(.05,-.05,.10),waist=(14,-14,-10),head=(20,10)),(1.35,-.10,-.30),(.55,.70,.30),(0,0,1),(-.30,-.30,-.90)),
 }
 CL={
@@ -36,16 +38,25 @@ CL={
  'ride_trot':[(0,'carry'),(.25,'bob'),(.5,'carry')],
  'ride_charge':[(0,'point'),(.3,'pointb'),(.6,'point')],
  'ride_cut_right':[(0,'point'),(.30,'windR'),(.46,'cutR'),(.60,'endR'),(1.0,'carry')],
- 'ride_cut_left':[(0,'point'),(.32,'windL'),(.50,'cutL'),(.64,'cutL'),(1.05,'carry')],
+ 'ride_cut_left':[(0,'point'),(.12,'liftL'),(.32,'windL'),(.50,'cutL'),(.64,'cutL'),(1.05,'carry')],
  'ride_raise':[(0,'upR'),(.3,'upRb'),(.6,'upR')],
  'ride_hack_right':[(0,'point'),(.28,'upR'),(.35,'upR'),(.41,'ovR'),(.48,'hackR'),(.58,'sinkR'),(.72,'lowR'),(1.10,'upR')],
- 'ride_hack_left':[(0,'point'),(.28,'upL'),(.35,'upL'),(.41,'ovL'),(.48,'hackL'),(.58,'sinkL'),(.72,'lowL'),(1.10,'upR')],
+ 'ride_hack_left':[(0,'point'),(.28,'upL'),(.35,'upL'),(.41,'ovL'),(.48,'hackL'),(.58,'sinkL'),(.72,'lowL'),(.90,'crossL'),(1.10,'upR')],
  'ride_hit':[(0,'carry'),(.12,'hit'),(.32,'hit'),(.75,'carry')],
 }
+# A cut lands edge first: the blade's back (its up) is turned away from the way its point is moving.
+def lead(names):
+    tips=[np.array(R[n][1],float)+2.6*nrm(np.array(R[n][2],float)) for n in names]
+    for i,n in enumerate(names):
+        v=tips[max(i,1)]-tips[max(i,1)-1]
+        R[n]=(*R[n][:3],tuple(-nrm(v)),R[n][4])
+lead(['windR','cutR','endR']); lead(['windL','cutL'])
+import lance, pistol   # the same riders with a lance, and pistols on foot and mounted
+for m in (lance,pistol): R.update(m.poses(s,st,REIN)); CL.update(m.CL)
 cur=['ride_sit']
 def frame(t):
     K=CL[cur[0]]; i=max(j for j in range(len(K)) if K[j][0]<=t+1e-9); a=K[i]; b=K[min(i+1,len(K)-1)]
-    u=0 if a[0]==b[0] else (t-a[0])/(b[0]-a[0]); e=smooth(u) if not b[1].startswith(('cut','hack')) else u*u
+    u=0 if a[0]==b[0] else (t-a[0])/(b[0]-a[0]); e=smooth(u) if not b[1].startswith(('cut','hack','jab')) else u*u
     A,B=R[a[1]],R[b[1]]; p=lerpS(A[0],B[0],e); SA,SB=sab(A[1],A[2],A[3]),sab(B[1],B[2],B[3])
     h=np.array(A[1])*(1-e)+np.array(B[1])*e; S=T(slerp(SA.R,SB.R,e),h)
     p['rh']=h; p['lh']=np.array(A[4])*(1-e)+np.array(B[4])*e; p['M']=S; W=solve(p)

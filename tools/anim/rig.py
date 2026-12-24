@@ -54,7 +54,7 @@ def solve(p):
         a0=np.degrees(np.arccos(np.clip((a1*a1+L*L-b1*b1)/(2*a1*L),-1,1)))
         fy=p['footYaw'+n[0]]; Rl=rot(Y,fy); vl=Rl.T@v; pitch=np.degrees(np.arctan2(-vl[2],-vl[1])); roll=np.degrees(np.arctan2(vl[0],np.hypot(vl[1],vl[2])))
         # thigh forward (toward -Z) is +pitch about X
-        Rth=Rl@rot(Z,roll)@rot(X,pitch+a0); joint(n+'Hip',W[a].R.T@Rth); joint(n+'Knee',rot(X,-k)); joint(n+'Ankle',W[n+'LowerLeg'].R.T@Rl)
+        Rth=Rl@rot(Z,roll)@rot(X,pitch+a0); joint(n+'Hip',W[a].R.T@Rth); joint(n+'Knee',rot(X,-k)); joint(n+'Ankle',W[n+'LowerLeg'].R.T@Rl@rot(X,p.get('footPitch'+n[0],0)))  # footPitch: toes down when kneeling
         S=(UT*MOT[n+'Shoulder'][2]).p; tgt=p['rh' if s>0 else 'lh']
         R,th,miss=arm(S,UT.R,s,tgt,p['pole'+n[0]]); joint(n+'Shoulder',UT.R.T@R); joint(n+'Elbow',rot(X,th)); joint(n+'Wrist',np.eye(3))
         p['miss'+n[0]]=miss

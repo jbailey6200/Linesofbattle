@@ -19,6 +19,7 @@ local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD bloc
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle's top (cavalry step 3)
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
+local SkirmishClips = require(script.Parent.Anim.SkirmishClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
 local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
@@ -74,6 +75,8 @@ export type View = {
 	spacing: number, -- open order drawn (item 10)
 	angles: { Poses.Angles }, -- each man's last drawn arm, leg and musket angles (eased toward the pose)
 	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
+	skirmish: { [number]: SkirmishClips.Man }, -- light infantry in loose order: each man's own shots, and his knee
+	turn: number?, -- seconds between two shots of the same skirmisher
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
@@ -145,6 +148,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		spacing = 1,
 		angles = {},
 		aimSince = {},
+		skirmish = {},
 		smokeFade = 0,
 		dieAt = {},
 		lastNow = 0,
@@ -374,6 +378,10 @@ function RegimentView.update(
 	-- about a second; each man levels his musket, fires at his own moment, then reloads.
 	local volleyAt = firedAt or -math.huge
 	if volleyAt ~= view.volleyAt then
+		local gap = volleyAt - view.volleyAt
+		if gap > 0.5 and gap < 15 then
+			view.turn = math.clamp(gap * RegimentView.LOOSE_EVERY, 12, 60)
+		end
 		view.volleyAt = volleyAt
 		view.volleys = (view.volleys or 0) + 1
 		table.clear(view.shot)
@@ -513,6 +521,21 @@ function RegimentView.update(
 			-- Loose order fires aimed shots a few men at a time (Sim Fire.skirmishers): each time the
 			-- regiment fires, only every LOOSE_EVERY-th man, a different few each time.
 			local inThisShot = view.formation ~= "Loose" or (i + (view.volleys or 0)) % RegimentView.LOOSE_EVERY == 0
+			-- Light infantry in loose order (Dec 24): each man loads after his own shot, not all of them
+			-- again at every few shots of the regiment, and some wait and fire from one knee.
+			local man: SkirmishClips.Man? = nil
+			if
+				view.role == "Light"
+				and view.formation == "Loose"
+				and not fighter
+				and i <= view.slots - Formations.BEARERS
+			then
+				man = view.skirmish[i] or SkirmishClips.new()
+				view.skirmish[i] = man :: SkirmishClips.Man
+			else
+				view.skirmish[i] = nil
+			end
+			local manSpan, shooting = span, false
 			if since < 2.5 and inThisShot then
 				local nearest = math.huge
 				for _, s in view.starts do
@@ -521,9 +544,13 @@ function RegimentView.update(
 				local fireAt = nearest * 0.6 + u * 0.25
 				if since < fireAt then
 					manPose, manTime = "present", now -- levelled, waiting for his moment
+					shooting = true
 				else
 					if not view.shot[i] then
 						view.shot[i] = true
+						if man then
+							SkirmishClips.shot(man, now)
+						end
 						if Locomotion.offSpot(st) > 3 then
 							-- Still walking to his spot: no flash from a man visibly off it.
 							view.offSpotShots += 1
@@ -532,14 +559,27 @@ function RegimentView.update(
 							view.walledShots += 1
 						elseif onShot then
 							local look = cf.LookVector -- his musket's way (turned toward the target)
-							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, math.atan2(look.X, look.Z))
+							local high = if man and man.down then 1.3 - SkirmishClips.DROP else 1.3
+							onShot((cf * CFrame.new(0.6, high, -3.2)).Position, math.atan2(look.X, look.Z))
 						end
 					end
 					if since - fireAt < 0.6 then
 						manPose, manTime = "fire", since - fireAt
+						shooting = true
 					elseif pose == "reload" then
 						manTime = (poseTime or now) - fireAt
 					end
+				end
+			end
+			if man and not shooting then
+				if Locomotion.gait(speed) ~= "idle" and man.shotAt then
+					man.shotAt += dt -- he loads on the halt
+				end
+				if pose == "stand" or pose == "reload" or pose == "present" or pose == "makeReady" then
+					local next = pose ~= "stand"
+						and pose ~= "reload"
+						and (i + (view.volleys or 0) + 1) % RegimentView.LOOSE_EVERY == 0
+					manPose, manTime, manSpan = SkirmishClips.pose(man, now, view.turn or 20, next)
 				end
 			end
 			if pose ~= nil and nearLeft > 0 then
@@ -557,7 +597,12 @@ function RegimentView.update(
 						manTime = st.phase * Poses.period("march") - Poses.offset(i)
 					end
 				end
-				local target = Poses.sample(manPose or pose, manTime, i, if manPose == pose then span else nil)
+				local target = Poses.sample(
+					manPose or pose,
+					manTime,
+					i,
+					if man then manSpan elseif manPose == pose then span else nil
+				)
 				-- Ease toward the pose (about 0.3 s to settle) so muskets swing up and down
 				-- instead of snapping.
 				local prevA = view.angles[i]
@@ -584,6 +629,7 @@ function RegimentView.update(
 							name, cu = fname, fu
 						end
 					end
+					name = SoldierFactory.riderClip(rig, name)
 					SoldierFactory.playClip(rig, name, math.clamp(cu, 0, 1), now, false)
 				elseif rig.r15 then
 					-- Legs and body from Roblox's own walk / run at his speed; the musket arms over
@@ -619,7 +665,7 @@ function RegimentView.update(
 							if marching then
 								clipName, clipU = "port", 0 -- port arms while he marches; resumes on the halt
 							else
-								local share = manTime / math.max(span or 20, 1)
+								local share = manTime / math.max(manSpan or 20, 1)
 								clipName, clipU = "reload", share + (u - 0.5) * 2 * AnimConfig.OFFSET
 							end
 						else
@@ -629,6 +675,17 @@ function RegimentView.update(
 						end
 						if clipName ~= "aim" then
 							view.aimSince[i] = nil
+						end
+						if man then
+							if marching then
+								SkirmishClips.stand(man)
+							else
+								local knee, kneeU =
+									SkirmishClips.clip(man, i, manPose or "stand", now, view.aimSince[i], manTime)
+								if knee then
+									clipName, clipU = knee, kneeU
+								end
+							end
 						end
 						if clipName then
 							SoldierFactory.playClip(rig, clipName, math.clamp(clipU, 0, 1), now, marching)
@@ -656,7 +713,7 @@ function RegimentView.update(
 			elseif rig.r15 and horse then
 				-- A rider past the near budget still sits (never standing on the saddle).
 				SoldierFactory.gait(rig, "", 1)
-				SoldierFactory.playClip(rig, "ride_sit", 0, now, false)
+				SoldierFactory.playClip(rig, SoldierFactory.riderClip(rig, "ride_sit"), 0, now, false)
 			elseif rig.r15 then
 				SoldierFactory.gait(rig, "", 1) -- not posed this frame (too many near): no animation cost
 				SoldierFactory.clipOff(rig)

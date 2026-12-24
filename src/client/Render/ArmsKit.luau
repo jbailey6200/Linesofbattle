@@ -197,7 +197,7 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 	end
 end
 
--- A rider's sword on his "Sabre Grip" joint, blade along -Z, edge down, as the mounted clips expect.
+-- A rider's sword or lance on his "Sabre Grip" joint, its point along -Z, edge down, as the mounted clips expect.
 function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
 	local id = carried.blade or "side_sabre"
 	local item = Config.items[id]
@@ -227,6 +227,30 @@ function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
 	grip.C0 = CFrame.identity
 	grip.C1 = CFrame.new(-item.middle * ArmsKit.SIZE * model:GetScale())
 	sword.Parent = model
+end
+
+-- A pistol on the "Pistol Grip" joint, muzzle along -Z, as the pistol clips expect. False until its mesh is there.
+function ArmsKit.pistol(model: Model, grip: Motor6D, id: string, finish: string?): boolean
+	local item = Config.items[id]
+	if item == nil then
+		return false
+	end
+	local held = model:FindFirstChild("Pistol")
+	if already(held, id, finish) then
+		return true
+	end
+	local pistol = make(id, "Pistol", finish, ArmsKit.SIZE * model:GetScale(), nil)
+	if pistol == nil then
+		return false
+	end
+	if held then
+		held:Destroy()
+	end
+	grip.Part1 = pistol
+	grip.C0 = CFrame.identity
+	grip.C1 = CFrame.new(-item.middle * ArmsKit.SIZE * model:GetScale())
+	pistol.Parent = model
+	return true
 end
 
 return ArmsKit
