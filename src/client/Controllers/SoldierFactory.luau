@@ -13,6 +13,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArmsKit = require(script.Parent.Parent.Render.ArmsKit)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
@@ -95,6 +96,7 @@ export type Custom = {
 	cut: string?,
 	kit: { string },
 	colours: { [string]: Color3 },
+	arms: ArmsKit.Carried?, -- what his regiment carries (Config/Arms ids); nil: his unit's first of each
 }
 export type Rig = {
 	model: Model,
@@ -109,6 +111,9 @@ export type Rig = {
 	tracks: { [string]: AnimationTrack }, -- R15: Roblox's own idle, walk and run
 	mounted: boolean?, -- cavalry: on a horse (musket stowed, sabre out)
 	sabreGrip: Motor6D?, -- cavalry: the sabre's joint from the right hand
+	oldGrip: CFrame, -- the grip on the old musket, which the clips were made for (ArmsKit)
+	rodBase: CFrame?, -- turns a place on the old musket into one on the musket he carries now
+	carried: ArmsKit.Carried?,
 	gait: string, -- the track playing ("" none)
 	arms: { rs: number, ls: number, m: number, busy: boolean }?, -- this frame's arm pose (R15)
 	rest: number?, -- frames left to put his joints back to standing after his tracks stop (R15)
@@ -517,6 +522,7 @@ local function build(): Rig
 		tracks = tracks,
 		gait = "",
 		arms = nil,
+		oldGrip = gripC1,
 	}
 end
 
@@ -687,7 +693,7 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 	if rodPart then
 		local weld = rodPart:FindFirstChild("RamrodWeld") :: Weld?
 		if rod and weld then
-			weld.C0 = CFrame.lookAt(rod.centre, rod.centre + rod.axis)
+			weld.C0 = (rig.rodBase or CFrame.identity) * CFrame.lookAt(rod.centre, rod.centre + rod.axis)
 			rodPart.Transparency = 0
 		else
 			rodPart.Transparency = 1
@@ -1997,6 +2003,22 @@ function SoldierFactory.dress(
 			)
 		end
 	end
+	rig.carried = custom and custom.arms
+	if rig.r15 then
+		local grip = rig.model:FindFirstChild("Musket Grip", true)
+		if grip and grip:IsA("Motor6D") and flat then
+			local carried: ArmsKit.Carried = rig.carried
+				or { musket = if light then "wpn_rifle" else "wpn_musket_line" }
+			ArmsKit.musket(rig.model, grip, rig.oldGrip, carried, function(base: CFrame)
+				rig.rodBase = base
+				for i = #rig.parts, 1, -1 do -- (the old musket is gone)
+					if rig.parts[i].Parent == nil then
+						table.remove(rig.parts, i)
+					end
+				end
+			end)
+		end
+	end
 	-- A bearer carries the colours and no musket (Jeremy Dec 21).
 	rig.model:SetAttribute("Bearer", bearer)
 	for _, name in { "Musket", "MusketMetal", "Bayonet" } do
@@ -2173,6 +2195,10 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 			rig.sabreGrip = grip
 		end
 	end
+	local sabreGrip = rig.sabreGrip
+	if on and sabreGrip and rig.r15 then
+		ArmsKit.sabre(rig.model, sabreGrip :: Motor6D, rig.carried or {})
+	end
 	for _, p in rig.model:GetChildren() do
 		if
 			p:IsA("BasePart") and (p.Name == "Sabre" or p.Name == "SabreGuard" or string.sub(p.Name, 1, 6) == "Sabre_")
@@ -2211,6 +2237,7 @@ function SoldierFactory.start()
 	if SoldierFactory.NEW then
 		UniformKit.preload()
 	end
+	ArmsKit.preload()
 	game:GetService("RunService").PreSimulation:Connect(applyArms)
 end
 
