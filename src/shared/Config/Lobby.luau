@@ -14,12 +14,15 @@ local Lobby = {
 	regimentsPerSide = 5, -- always 5 v 5: bots fill what players don't take
 	maxPerSide = 4, -- 8 players at most, so every side keeps at least one bot
 	maxPlayers = 8,
+	maxLead = 2, -- players one side may have over the other so that friends fight together
+	marchSeconds = 5, -- the countdown once everyone in camp has pressed "march now"
+	warnSeconds = 15, -- a player with a panel open is warned this long before the march out
 	-- The camp clearing's middle: far off the battlefield (Millfield is +-600), so neither shows
 	-- from the other; its ground is at y = 0.
 	originX = 5200,
 	originZ = 0,
 	half = 110, -- the clearing is about 220 x 220 studs
-	requests = { maxRequests = 3, windowSeconds = 2 }, -- Play, Leave and Vote, per player
+	requests = { maxRequests = 3, windowSeconds = 2 }, -- Play, Leave, Vote and March now, per player
 	voteClosesAt = 10, -- seconds left in the countdown when the vote closes
 	-- The vote's choices (docs/lobby-panels.md: each mode with each map in the build). One map is
 	-- in the build (the server builds its ground once), so: its two modes.

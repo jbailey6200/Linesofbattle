@@ -35,6 +35,10 @@ local RULES: { Rule } = {
 	{ why = "blue saltire on red", pattern = "pat_saltire", fields = { "red", "blue" }, emblem = "*" },
 	-- The black-white-red imperial tricolour, used as a stand-in for banned flags.
 	{ why = "black, white, red bands", pattern = "pat_bands", fields = { "black", "white", "red" }, emblem = "*" },
+	-- Real countries' flags stay out (the ruling "no real nations"): blue, white and red thirds side by
+	-- side, and the same flag seen from its other side. An emblem on top doesn't hide it.
+	{ why = "blue, white, red thirds", pattern = "pat_pales", fields = { "blue", "white", "red" }, emblem = "*" },
+	{ why = "red, white, blue thirds", pattern = "pat_pales", fields = { "red", "white", "blue" }, emblem = "*" },
 	-- A black cross on red: the colours and cross of the Nazi-era war ensign.
 	{ why = "black cross on red", pattern = "pat_cross", fields = { "red", "black" }, emblem = "*" },
 }

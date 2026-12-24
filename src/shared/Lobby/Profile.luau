@@ -3,9 +3,9 @@
 	Profile (docs/schema.md): the saved data of one player, its version and its migrations. Pure
 	(Lune and Roblox). DataService stores it; only the server's services change it.
 
-	Version 4 (Dec 24, experience): as version 3, with each unit type's experience and stars:
+	Version 5 (Dec 24, the audit's changes): as version 4, with trials, firstWin, settings, onboarding:
 	{
-		dataVersion = 4,
+		dataVersion = 5,
 		gold = 0,                               -- whole number, never negative (EconomyService)
 		owned = { [itemId] = true },            -- bought or earned items (Config/Catalog ids)
 		unit = "Line",                          -- chosen unit type
@@ -15,16 +15,22 @@
 		kills = { total = 0, week = 0, weekId = 0 }, -- enemy soldiers killed by my regiment
 		purchases = { recent = { [purchaseId] = unixTime }, count = 0 }, -- Robux receipts granted
 		battles = { [battleKey] = unixTime },   -- battles already paid (idempotent pay)
+		trials = { unit_light = 3, unit_cavalry = 3 }, -- free battles left with a locked unit type
+		firstWin = -1,                          -- UTC day of the last first-win-of-the-day bonus
+		settings = { [key] = value },           -- Config/Settings, only what he changed
+		onboarding = 0,                         -- last step of the first-session funnel logged (Util/Funnel)
 		createdAt = 0, lastSeen = 0,
 	}
-	Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
+	Version 4 (Dec 24) gave each unit type its experience and stars. Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
 	(Dec 23, the lobby) had foot looks of a hat and five dyes only. Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
 	= "YYYY-MM-DD" }, stats = { kills }, purchases.
 ]]
 
 local Catalog = require("../Config/Catalog")
 local Experience = require("./Experience")
+local Lobby = require("../Config/Economy")
 local LookRules = require("../Looks/LookRules")
+local Settings = require("../Config/Settings")
 
 export type Data = {
 	dataVersion: number,
@@ -37,19 +43,47 @@ export type Data = {
 	kills: { total: number, week: number, weekId: number },
 	purchases: { recent: { [string]: number }, count: number },
 	battles: { [string]: number },
+	trials: { [string]: number },
+	firstWin: number,
+	settings: { [string]: number | boolean },
+	onboarding: number,
 	createdAt: number,
 	lastSeen: number,
 }
 
 local Profile = {}
 
-Profile.VERSION = 4
+Profile.VERSION = 5
+Profile.ONBOARDING_DONE = 7 -- Util/Funnel's last step
+
+-- The unit types that must be unlocked, by item id.
+local function lockedUnits(): { string }
+	local out = {}
+	for _, unit in Catalog.UNIT_TYPES do
+		local id = Catalog.UNITS[unit].item
+		if id then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+-- A brand new player's profile: the defaults and the starter gold (once: only when nothing is stored).
+function Profile.fresh(now: number?): Data
+	local data = Profile.default(now)
+	data.gold = Lobby.STARTER_GOLD
+	return data
+end
 
 function Profile.default(now: number?): Data
 	local looks, regiments = {}, {}
 	for _, unit in Catalog.UNIT_TYPES do
 		looks[unit] = LookRules.default(unit)
 		regiments[unit] = Experience.new(unit)
+	end
+	local trials = {}
+	for _, id in lockedUnits() do
+		trials[id] = Lobby.TRIALS
 	end
 	return {
 		dataVersion = Profile.VERSION,
@@ -62,6 +96,10 @@ function Profile.default(now: number?): Data
 		kills = { total = 0, week = 0, weekId = 0 },
 		purchases = { recent = {}, count = 0 },
 		battles = {},
+		trials = trials,
+		firstWin = -1,
+		settings = {},
+		onboarding = 0,
 		createdAt = now or 0,
 		lastSeen = now or 0,
 	}
@@ -137,6 +175,20 @@ local migrations: { [number]: (any) -> any } = {
 		old.dataVersion = 4
 		return old
 	end,
+	-- 4 -> 5: the new fields get their defaults in the repair below. Stars a player had put on
+	-- cavalry's Aim or Reload come back to place again (nothing a rider does reads them). Someone who
+	-- has already fought is past the first-session funnel.
+	[4] = function(old: any): any
+		local horse = if type(old.regiments) == "table" then old.regiments.Cavalry else nil
+		if type(horse) == "table" and type(horse.stars) == "table" then
+			horse.stars.Aim, horse.stars.Reload = 1, 1
+		end
+		if type(old.battles) == "table" and next(old.battles) ~= nil then
+			old.onboarding = Profile.ONBOARDING_DONE
+		end
+		old.dataVersion = 5
+		return old
+	end,
 }
 
 local function whole(v: any, fallback: number): number
@@ -154,7 +206,7 @@ end
 ]]
 function Profile.migrate(raw: any, now: number?): (Data, boolean)
 	if type(raw) ~= "table" then
-		return Profile.default(now), true
+		return Profile.fresh(now), true
 	end
 	local version = if type(raw.dataVersion) == "number" then raw.dataVersion else 1
 	if version > Profile.VERSION then
@@ -212,6 +264,19 @@ function Profile.migrate(raw: any, now: number?): (Data, boolean)
 			end
 		end
 	end
+	if type(data.trials) == "table" then
+		for id, max in out.trials do
+			out.trials[id] = math.min(max, whole(data.trials[id], max))
+		end
+	end
+	local win = data.firstWin
+	out.firstWin = if type(win) == "number" and win == win and math.abs(win) < math.huge then math.floor(win) else -1
+	if type(data.settings) == "table" then
+		for _, def in Settings.LIST do
+			out.settings[def.key] = Settings.clean(def.key, data.settings[def.key])
+		end
+	end
+	out.onboarding = math.min(Profile.ONBOARDING_DONE, whole(data.onboarding, 0))
 	out.createdAt = whole(data.createdAt, now or 0)
 	out.lastSeen = whole(data.lastSeen, now or 0)
 	out.dataVersion = Profile.VERSION

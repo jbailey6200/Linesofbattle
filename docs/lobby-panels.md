@@ -10,17 +10,38 @@ build. Fewer than three possible choices means fewer cards.
 ## Saving
 Per player: gold, owned items, look per unit type, chosen unit type, login day and last claim (UTC day),
 kills this week and all time. Session locked, saved on leave, on shutdown and every few minutes.
-A local file has no data store: fall back to memory, say so in the log, never throw. If a load fails in a
-live server, the player can play but nothing is overwritten. No uploads or publishing to test this.
+A local file has no data store: fall back to memory, say so in the log, never throw. No uploads or publishing
+to test this.
+
+If a load fails in a live server (another server still holds the save, or the DataStore is down), he plays on an
+empty stand-in that is never saved and can't buy, claim or change anything. The server tries again every 10 s in
+camp and every 30 s in a battle, and swaps his real save in when it comes. A crashed server's lock runs out
+after 400 s.
+
+The settings panel's choices (`Config/Settings`) are saved here too.
 
 ## Gold
-About 200 a battle: finishing, kills, points held, winning. Paid on the server at the end, shown in camp
-with the result. Test builds only: a "+10,000 gold" and "next login day" button in the Reward panel.
+A new profile starts with 4,000, enough for one hat or coat. About 200 a battle: finishing, kills, points
+held, winning, each scaled by the share of the battle he commanded. Under 2 minutes commanded pays nothing. The
+first win of a UTC day pays 100 more. A private server pays half and writes nothing to the leaderboard. Paid on
+the server at the end, shown in camp with the result. Test builds only: a "+10,000 gold" and "next login day" button in the Reward panel.
 
 ## Login reward (`reward-phone.jpg`)
 Day 1 to 7: 100, 150, 200 gold, a flag emblem, 300, 400 gold, a coat dye. Then again from day 1. One claim per
 UTC day. A missed day waits; it does not reset. An item already owned becomes 500 gold. Opens by itself
 once when a reward is waiting, only in camp.
+
+## Idle players
+No order and no step from his officer for 60 s: a bot takes the regiment, he is back in camp with a message, and
+he can press Play. The idle time doesn't count as commanded. From 15 s before, the attribute `IdleAt` says when.
+Time spent wiped out doesn't count. In Studio, Workspace `DevNoIdle` = true turns it off.
+
+## Testing with everything open
+Jeremy, Dec 24: everything in the designer "should be free to me for testing". `Economy.TESTER_FREE` gives every
+catalog item to anyone in Studio and, in a live server, to the place's owner only (a group's place: rank 255).
+Nobody else gets anything, and nothing is written to the owner's saved items. A look saved that way stays saved;
+if he stops being a tester it is worn with free pieces in place of the ones he doesn't own. In Studio, Workspace
+`DevOrdinary` = true shows the game as an ordinary player gets it. Turn the switch off before launch.
 
 ## Leaderboard
 Enemy soldiers killed by your regiment while you command it. Two lists: this week (starts Monday UTC) and all
@@ -49,7 +70,8 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   Switches: `UIConfig.NEW_UNIFORMS`, `UIConfig.BOTS_LIGHTER` (Workspace attributes `NewUniforms`,
   `BotsLighter` override them; `build/lobby-uniforms.project.json`).
 - Server checks every save: known ids, owned or free, allowed for that unit, in camp, rate limited.
-- Block flag combinations that look like hate symbols or real extremist flags.
+- Block flag combinations that look like hate symbols or real extremist flags, and blue, white and red upright
+  thirds (a real country's flag, from either side). Other countries' colours are not checked.
 
 ## Experience
 `Lobby/Experience`, numbers in `Config/Experience`. First guesses.
@@ -57,6 +79,9 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   a win. Paid once with the battle's gold.
 - It earns stars: 100 for the first, 50 more for each after, 20 in all (about 57 battles). The
   player places each on a skill: Aim, Reload, Bayonet (cavalry: Charge), Discipline, Stamina.
+- Cavalry places its stars on Charge, Discipline and Stamina only: nothing a rider does reads Aim or Reload. It can
+  place 12 of its 20.
+- Under 2 minutes commanded gives none. The win's 50 is by the share commanded too.
 - Stars are `Config/StatTiers` tiers 1 to 5 and count in battle from the next march out. Taking over a
   bot's regiment halfway keeps the bot's skills. Bots have one star in everything.
 - Every line infantry regiment has 40 men, light infantry and cavalry 20 (`Config/Catalog` men, Jeremy Dec 23).
@@ -89,12 +114,23 @@ guesses for Jeremy to rule on; `robux` in the config is only for the pictures (t
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
-- Gold: light infantry 8,000, cavalry 20,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
+- Gold: light infantry 4,000, cavalry 10,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
   Free: lapelled coat, flared shako, field cap, cross-belts, knapsack (`Config/Economy`, `Config/Catalog`).
+- Three free battles with each locked unit type; one is used when he marches out with it, and the type stays his
+  until that battle ends. He can dress it and place its stars while any are left.
+- Bundles (`Economy.BUNDLES`, `Lobby/Shop.bundlePrice`): four regiment sets, a dye pack, an emblem pack and a starter
+  pack at the price of a new player's gold, each about a quarter under the sum of its items. Owning part of one
+  lowers its price by that part's share. Gold only until a product id is set.
+- Paying Robux for something already owned gives its gold price instead.
 - Robux: write the purchase code (receipt handled on the server, receipt id saved, never granted twice,
   prices read live), with every product id empty. An item with no product id shows only its gold price.
   Do NOT create products or passes on Roblox: Jeremy does that or says yes first.
 - No random boxes, nothing sold during a battle, no pop-up offers.
+
+## Charts (`TelemetryService`)
+Off in Studio. Roblox's Creator Dashboard gets: the first session step by step (joined, camp ready, marched out, first
+order, first volley, battle finished, second battle), every gold source and sink with its reason, the shop (opened a
+panel, pressed buy, bought), and custom events (unit used, mode voted, load failed, idle, Robux purchase).
 
 ## Specs
 Vote count and ties, save and load, claim once a day and missed days, weekly reset, gold can't go negative, buying

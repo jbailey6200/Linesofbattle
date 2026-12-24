@@ -86,3 +86,20 @@ No longer true above: D2 (ProfileStore: we use our own `Util/SessionStore`), D26
 ## Audit fixes, Dec 24 (feature/audit-fixes)
 
 A voted deathmatch plays on the village's own grid (houses stop men and balls) and runs 15:00. Play after Leave waits the 20 s respawn time in the same battle. The Fire countdown uses the unit's own weapon (rifle 40 s). Horse no longer plays the foot's drum and footsteps. A session whose data didn't load no longer writes the kills board.
+
+## The audit's server changes (2026-12-24)
+
+Jeremy: "Implement everything you recommend except the new weapon profiles etc. for now". The lobby's rules are in
+[lobby-panels.md](lobby-panels.md); these are the choices made on the way.
+
+| # | Decision | Why |
+|---|---|---|
+| S1 | A tester's items are added when ownership is asked, and never stored. | "Free to me for testing" must not leave a profile that owns everything when testing ends. |
+| S2 | Kill gold is scaled by the share commanded, though the kills are already only his own. | The approved rule is that every line scales. |
+| S3 | Friends: most players with a friend beside them first, then most pairs, then even sides. | Four friends go two and two, not three against one. |
+| S4 | The stand-in for a save that won't load refuses to buy, claim or change anything. | Anything done on it would be thrown away when the real save arrives. |
+| S5 | A cavalry regiment still earns up to 20 stars, of which 12 can be placed. | Its rank names (Elite at 20) stay the same, and Aim and Reload can open again with pistols. |
+| S6 | A funnel step counts only straight after the one before it. | Men fire by themselves, so "first volley" would hide players who never gave an order. |
+| S7 | Leaving the server and coming back keeps the wait before Play, and his side. | Otherwise rejoining was a way round both. |
+| S8 | The starter pack is "once" because its items are then owned. No separate mark is saved. | One truth about what a player has. |
+| S9 | The two empty stubs ModerationService and OrdersBoardService are gone. TutorialService stays. | Nothing used them. Nothing in the game takes typed text, so there is nothing to moderate yet. |

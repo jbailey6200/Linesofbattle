@@ -80,6 +80,7 @@ local function fetch(player: Player)
 	local c = cache
 	local data = services.DataService.get(player)
 	if c == nil or data == nil then
+		LobbyRequests.reply(player, "board", false, "loading")
 		return
 	end
 	local week = if data.kills.weekId == Calendar.weekId(os.time()) then data.kills.week else 0

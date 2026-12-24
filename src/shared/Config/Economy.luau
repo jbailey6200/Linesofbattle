@@ -112,7 +112,7 @@ export type Bundle = {
 }
 local function bundle(b: Bundle): Bundle
 	table.freeze(b.items)
-	return table.freeze(b)
+	return table.freeze(b) :: any
 end
 Lobby.BUNDLES = table.freeze({
 	bundle({ -- (Robux target: 99)

@@ -14,6 +14,17 @@ local LookRules = require("../Looks/LookRules")
 
 local Shop = {}
 
+-- How a player may take a unit type to battle: "open" (free, owned, or open to all), "trial" (a free
+-- battle left), or nil (locked).
+function Shop.unitWay(owned: any, trials: any, unit: string): ("open" | "trial")?
+	if LookRules.unitOpen(owned, unit) then
+		return "open"
+	end
+	local def = Catalog.UNITS[unit]
+	local n = if def and def.item and type(trials) == "table" then trials[def.item] else nil
+	return if type(n) == "number" and n > 0 then "trial" else nil
+end
+
 function Shop.bundle(id: any): Lobby.Bundle?
 	for _, b in Lobby.BUNDLES do
 		if b.id == id then

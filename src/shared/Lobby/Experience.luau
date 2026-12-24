@@ -3,7 +3,8 @@
 	Experience (docs/lobby-panels.md "Experience"): each unit type a player owns is a regiment that gains
 	experience in battle. Experience earns stars; the player places each star on one of the
 	regiment's five skills (Config/StatTiers: tier 1 to 5, which the panel shows as 1 to 5 stars).
-	Every skill starts at one star, so 20 more can be earned. Pure (Lune and Roblox): the server
+	Every skill starts at one star, so 20 more can be earned. Cavalry's Aim and Reload take none for now
+	(nothing a rider does in a battle reads them): 12 of its 20 stars can be placed. Pure (Lune and Roblox): the server
 	checks and changes it (ProgressionService), the designer only shows it.
 ]]
 
@@ -22,6 +23,12 @@ local HORSE = table.freeze({ "Charge", "Aim", "Reload", "Discipline", "Stamina" 
 
 function Experience.stats(unit: string): { string }
 	return if unit == "Cavalry" then HORSE else FOOT
+end
+
+-- The skills that take stars.
+local HORSE_PLACEABLE = table.freeze({ "Charge", "Discipline", "Stamina" })
+function Experience.placeable(unit: string): { string }
+	return if unit == "Cavalry" then HORSE_PLACEABLE else FOOT
 end
 
 function Experience.new(unit: string): Regiment
@@ -65,14 +72,18 @@ function Experience.placed(reg: Regiment, unit: string): number
 	return n
 end
 
--- Stars earned and not placed yet.
+-- Stars earned and not placed yet, and no more than the skills still have room for.
 function Experience.free(reg: Regiment, unit: string): number
-	return math.max(0, Experience.earned(reg.xp, unit) - Experience.placed(reg, unit))
+	local room = 0
+	for _, stat in Experience.placeable(unit) do
+		room += Experience.MAX_TIER - (reg.stars[stat] or 1)
+	end
+	return math.clamp(Experience.earned(reg.xp, unit) - Experience.placed(reg, unit), 0, room)
 end
 
 -- Places one star on a skill, or says why not ("stat", "noStar", "maxed").
 function Experience.place(reg: Regiment, unit: string, stat: any): (boolean, string?)
-	if type(stat) ~= "string" or table.find(Experience.stats(unit), stat) == nil then
+	if type(stat) ~= "string" or table.find(Experience.placeable(unit), stat) == nil then
 		return false, "stat"
 	end
 	if reg.stars[stat] >= Experience.MAX_TIER then
@@ -96,12 +107,12 @@ function Experience.title(xp: number, unit: string): string
 	return name
 end
 
--- Experience for one battle.
+-- Experience for one battle: finishing and winning by the share of it commanded, and the kills.
 function Experience.battle(share: number, kills: number, won: boolean): number
 	local s = math.clamp(if share == share then share else 0, 0, 1)
 	return math.floor(Config.finish * s + 0.5)
 		+ math.min(Config.killCap, math.max(0, math.floor(kills)) * Config.perKill)
-		+ (if won and s > 0 then Config.win else 0)
+		+ (if won then math.floor(Config.win * s + 0.5) else 0)
 end
 
 -- A saved regiment repaired: a missing or broken field gets its default, and never more stars placed
@@ -116,7 +127,7 @@ function Experience.repair(raw: any, unit: string): Regiment
 		out.xp = math.floor(xp)
 	end
 	if type(raw.stars) == "table" then
-		for _, stat in Experience.stats(unit) do
+		for _, stat in Experience.placeable(unit) do
 			local n = raw.stars[stat]
 			if type(n) == "number" and n == math.floor(n) and n >= 1 and n <= Experience.MAX_TIER then
 				out.stars[stat] = n
