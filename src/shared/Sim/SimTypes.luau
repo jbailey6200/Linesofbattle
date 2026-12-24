@@ -302,6 +302,7 @@ export type Balance = {
 		columnHalfDeg: number,
 		looseHalfDeg: number,
 		manHalfDeg: number,
+		looseManHalfDeg: number,
 		gunHalfDeg: number,
 		frontBandDeg: number,
 		flankBandDeg: number,

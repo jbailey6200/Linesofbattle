@@ -67,10 +67,13 @@ function Arcs.enfilade(band: SimTypes.Band, balance: Balance): number
 	return 1
 end
 
--- How far off the front a firing man may turn to aim (Dec 24): ±45° in every formation (a
--- Square's face, a skirmisher too: Loose keeps its wide regiment arc for picking a target, but
--- with ±90° a man each skirmisher doubled the screen's fire and outshot a line).
-function Arcs.manHalfAngle(_regiment: Regiment, balance: Balance): number
+-- How far off the front a firing man may turn to aim (Dec 24): ±45° in Line, Column and a
+-- Square's face; a skirmisher ±looseManHalfDeg (Loose keeps its wide regiment arc for picking a
+-- target, but its men bear on a narrower cone: a screen is wide).
+function Arcs.manHalfAngle(regiment: Regiment, balance: Balance): number
+	if regiment.formation == "Loose" then
+		return rad(balance.arcs.looseManHalfDeg)
+	end
 	return rad(balance.arcs.manHalfDeg)
 end
 

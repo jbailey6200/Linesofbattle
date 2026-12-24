@@ -98,7 +98,7 @@ local Balance = {
 		-- Light infantry (Jeremy Dec 23: "a further range"): outranges the musket, slower to load, and
 		-- aimed: its balls spread 0.6 as wide (Ballistics).
 		-- reload 40 (was 25; tools/duel Dec 23): at 25 the screen out-shot a line even at 100 studs.
-		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6 },
+		rifle = { maxRange = 260, effectiveRange = 220, reload = 60, spread = 0.6 }, -- reload 40 until Dec 24 (men aim at the centre: a screen outshot a line close up)
 	},
 
 	volley = {
@@ -143,6 +143,9 @@ local Balance = {
 		columnHalfDeg = 45,
 		looseHalfDeg = 90,
 		manHalfDeg = 45,
+		-- A skirmisher's own cone (Dec 24): a Loose screen is ~200 studs wide, and with 45° a man
+		-- nearly all of it bore at 100 studs and outshot a line (Line v Light went 14-3 to 3-10).
+		looseManHalfDeg = 28,
 		gunHalfDeg = 30,
 		frontBandDeg = 60,
 		flankBandDeg = 135,

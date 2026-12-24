@@ -157,10 +157,11 @@ return function(t: TestKit.Kit)
 					end
 				end
 			end
-			-- 30 s at 190+ studs (beyond the musket's 150): a group about every 4 s, 4 men at most.
-			t.expect(groups).toBeGreaterThan(5)
+			-- 30 s at 190+ studs (beyond the musket's 150): a group about every 6 s (a 60 s rifle
+			-- reload since Dec 24), 4 men at most.
+			t.expect(groups).toBeGreaterThan(3)
 			t.expect(maxGroup <= B.volley.skirmishGroup).toBe(true)
-			t.expect(shots).toBeGreaterThan(20)
+			t.expect(shots).toBeGreaterThan(14)
 			t.expect(losses(Battle.regiment(s, 2))).toBeGreaterThan(0)
 		end)
 
