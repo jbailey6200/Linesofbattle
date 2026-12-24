@@ -32,10 +32,18 @@ export type Layout = {
 	cards: { Rect }, -- the camp, then ROW's order
 }
 
--- The badges from left to right: the farm of the south, the mill, the square, the church, the farm
--- of the north (Millfield.NODES).
-HoldModel.ROW = { 4, 3, 1, 2, 5 }
-HoldModel.ICON = { "star", "church", "mill", "house", "house" }
+-- The map's badges from left to right, their signs, and which are primary (drawn bigger), by node id.
+HoldModel.ROW = {} :: { number }
+HoldModel.ICON = {} :: { string }
+HoldModel.PRIMARY = {} :: { [number]: boolean }
+
+-- Takes them from the map that is played (Maps/Millfield's ROW, ICONS and NODES).
+function HoldModel.use(map: any)
+	HoldModel.ROW, HoldModel.ICON, HoldModel.PRIMARY = map.ROW, map.ICONS, {}
+	for _, n in map.NODES do
+		HoldModel.PRIMARY[n.id] = n.primary == true
+	end
+end
 
 function HoldModel.parse(raw: any): Node?
 	if type(raw) ~= "string" then
@@ -120,9 +128,13 @@ function HoldModel.layout(l: BrassLayout.Layout, w: number, h: number): Layout
 	-- Under the count plates; on touch my own men's count hangs there first.
 	local top = if l.touch then l.men.y + l.men.h + 3 else l.counts[1].y + l.counts[1].h + 5 * l.unit
 	local badges: { Rect } = {}
-	local x = cx - (4 * small + big + 4 * gap) / 2
+	local wide = (#HoldModel.ROW - 1) * gap
 	for _, id in HoldModel.ROW do
-		local d = if id == 1 then big else small
+		wide += if HoldModel.PRIMARY[id] then big else small
+	end
+	local x = cx - wide / 2
+	for _, id in HoldModel.ROW do
+		local d = if HoldModel.PRIMARY[id] then big else small
 		table.insert(badges, { x = x, y = top + (big - d) / 2, w = d, h = d })
 		x += d + gap
 	end
@@ -135,14 +147,16 @@ function HoldModel.layout(l: BrassLayout.Layout, w: number, h: number): Layout
 	local pw = math.min(lane.right - lane.left - (if l.touch then 0 else 24), if l.touch then 620 else 480 * l.unit)
 	local pad = pw * 0.035
 	local cg = pw * 0.012
-	local cw = (pw - 2 * pad - 5 * cg) / 6
+	local count = #HoldModel.ROW + 1
+	local cw = math.min((pw - 2 * pad - (count - 1) * cg) / count, (pw - 2 * pad - 5 * cg) / 5)
 	local ch = cw * (if l.touch then 0.95 else 1.08)
 	local th, sh = text * 1.7, text * 1.4
 	local ph = pad * 0.9 + th + sh + 6 + ch + pad
 	local px, py = (lane.left + lane.right) / 2 - pw / 2, h - ph - (if l.touch then 8 else 12 * l.unit)
 	local cards: { Rect } = {}
-	for k = 0, 5 do
-		table.insert(cards, { x = px + pad + k * (cw + cg), y = py + ph - pad - ch, w = cw, h = ch })
+	local first = px + (pw - count * cw - (count - 1) * cg) / 2
+	for k = 0, count - 1 do
+		table.insert(cards, { x = first + k * (cw + cg), y = py + ph - pad - ch, w = cw, h = ch })
 	end
 	return {
 		badges = badges,

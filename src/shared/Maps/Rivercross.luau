@@ -46,6 +46,8 @@ Rivercross.CROSSINGS = table.freeze({
 	{ kind = "ford", x1 = -450, x2 = -430 },
 	{ kind = "plank", x1 = 430, x2 = 450 },
 } :: { Crossing })
+Rivercross.DECK = DECK
+Rivercross.BED = BED
 
 -- Half the river's width at x: it narrows at its crossings.
 local function halfWidth(x: number): number
@@ -75,6 +77,11 @@ local function toWater(x: number, z: number): number
 		near = math.min(near, math.max(c.x1 - x, x - c.x2, 0))
 	end
 	return math.abs(z) - 20 - 10 * smooth((near - 15) / 45)
+end
+
+-- Where the water is laid (MapService); the banks stand out of it.
+function Rivercross.inRiver(x: number, z: number): boolean
+	return toWater(x, z) < 8
 end
 
 local function inFord(x: number, slack: number): number
@@ -184,6 +191,11 @@ local function land(x: number, z: number): number
 	return BANK + (h - BANK) * smooth((toWater(x, z) - 14) / 90)
 end
 
+-- The way up to a bridge: its roadway's height to 6 studs from the water, the ground's from 30.
+local function ramp(h: number, out: number): number
+	return h + (DECK - h) * (1 - smooth((out - 6) / 24))
+end
+
 -- The ground without the bridges, as the terrain is made: the river's bed runs under them.
 function Rivercross.ground(x: number, z: number): number
 	local out = toWater(x, z)
@@ -192,7 +204,12 @@ function Rivercross.ground(x: number, z: number): number
 	-- A ford's banks go down gently, over 26 studs; elsewhere the bank is steep.
 	local slope = 8 + 18 * ford
 	local bed = BED + (FORD_BED - BED) * ford
-	return bed + (h - bed) * smooth((out + 4) / slope)
+	h = bed + (h - bed) * smooth((out + 4) / slope)
+	local c = crossingAt(x)
+	if c and c.kind ~= "ford" and out > 4 then
+		h = math.max(h, ramp(h, out)) -- the banked up earth at its ends
+	end
+	return h
 end
 
 -- Ground height (studs) men stand on at (x, z), the same on both halves: Rivercross.ground, and a bridge's
@@ -202,8 +219,8 @@ function Rivercross.height(x: number, z: number): number
 	local c = crossingAt(x)
 	if c and c.kind ~= "ford" then
 		local out = toWater(x, z)
-		if out < 30 then
-			return h + (DECK - h) * (1 - smooth((out - 6) / 24))
+		if out <= 4 then
+			return DECK
 		end
 	end
 	return h

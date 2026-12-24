@@ -1,7 +1,8 @@
 --!strict
 --[[
 	MapService (Jeremy Dec 21, the one-scene build): builds the ground of the place's map
-	(Maps/Current: HillField, or Take and Hold's village) once at server start.
+	(Maps/Current: HillField, or Take and Hold's village) at server start, and another when the camp's vote
+	changes the map (MapService.use).
 	- Terrain from its height with WriteVoxels in 64 × 64-cell chunks (a yield between chunks),
 	  grass with worn-earth patches and a track; grass blades on (Terrain.Decoration).
 	- A few simple trees (trunk and leaf balls, built from parts: no store assets).
@@ -15,13 +16,14 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local ServerScriptService = game:GetService("ServerScriptService")
-local Map = require(ReplicatedStorage.Shared.Maps.Current)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local Map = Current
 local MapBuilder = require(ServerScriptService.Server.Util.MapBuilder)
 
 local MapService = {}
 
 local RES = 4
-local Y_MIN, Y_MAX = -12, Map.Y_MAX or 24 -- terrain cells from here to here (heights stay inside)
+local Y_MIN = -12 -- terrain cells from here to the map's Y_MAX, or 24 (heights stay inside)
 local CHUNK = 64
 local SURFACE_LIFT = 2
 
@@ -33,25 +35,36 @@ local function buildTerrain()
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 128, 62))
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(104, 84, 62))
 	local cells = math.floor(Map.HALF * 2 / RES)
-	local ny = (Y_MAX - Y_MIN) // RES
+	local ny = ((Map.Y_MAX or 24) - Y_MIN) // RES
+	-- (men stand on Map.height: a bridge's roadway; the terrain is the bed under it)
+	local groundAt: (number, number) -> number = Map.ground or Map.height
+	local water: number? = Map.WATER
+	if water then
+		terrain.WaterColor = Color3.fromRGB(62, 92, 98)
+		terrain.WaterTransparency = 0.35
+		terrain.WaterReflectance = 0.15
+		terrain.WaterWaveSize = 0.05
+		terrain.WaterWaveSpeed = 6
+	end
 	for ci = 0, cells - 1, CHUNK do
 		for ck = 0, cells - 1, CHUNK do
 			local nx = math.min(CHUNK, cells - ci)
 			local nz = math.min(CHUNK, cells - ck)
-			local materials, occupancy = {}, {}
+			local materials, occupancy, liquid = {}, {}, {}
 			for i = 1, nx do
-				local mx, ox = {}, {}
-				materials[i], occupancy[i] = mx, ox
+				local mx, ox, lx = {}, {}, {}
+				materials[i], occupancy[i], liquid[i] = mx, ox, lx
 				local x = -Map.HALF + (ci + i - 0.5) * RES
 				for j = 1, ny do
-					mx[j], ox[j] = {}, {}
+					mx[j], ox[j], lx[j] = {}, {}, {}
 				end
 				for k = 1, nz do
 					local z = -Map.HALF + (ck + k - 0.5) * RES
 					-- Smooth terrain draws its surface 2 studs above the written fill (measured with
 					-- raycasts), so write 2 lower: the surface then sits on Map.height, where the
 					-- soldiers, preview, smoke and officer are placed.
-					local h = Map.height(x, z) - SURFACE_LIFT
+					local h = groundAt(x, z) - SURFACE_LIFT
+					local wet = if water and Map.inRiver(x, z) then water - SURFACE_LIFT else Y_MIN
 					local top = if Map.dirt(x, z) > 0.5 then Enum.Material.Ground else Enum.Material.Grass
 					for j = 1, ny do
 						local bottom = Y_MIN + (j - 1) * RES
@@ -60,12 +73,18 @@ local function buildTerrain()
 							then (if h - bottom < RES * 1.5 then top else Enum.Material.Ground)
 							else Enum.Material.Air
 						ox[j][k] = occ
+						lx[j][k] = math.clamp((wet - bottom) / RES, 0, 1)
 					end
 				end
 			end
 			local lo = Vector3.new(-Map.HALF + ci * RES, Y_MIN, -Map.HALF + ck * RES)
 			local region = Region3.new(lo, lo + Vector3.new(nx * RES, ny * RES, nz * RES)):ExpandToGrid(RES)
-			terrain:WriteVoxels(region, RES, materials, occupancy)
+			-- (solid and liquid apart: a ford's bed and the water over it share a cell)
+			terrain:WriteVoxelChannels(region, RES, {
+				SolidMaterial = materials,
+				SolidOccupancy = occupancy,
+				LiquidOccupancy = liquid,
+			})
 			task.wait()
 		end
 	end
@@ -235,16 +254,42 @@ local function collisionGroups()
 	end
 end
 
-function MapService.start()
-	collisionGroups()
-	task.spawn(buildSoldierTemplate)
-	setLighting()
+-- The map's trees, houses and ground. Yields; TerrainReady says when it is done.
+local building = false
+local function buildMap()
+	building = true
+	Workspace:SetAttribute("TerrainReady", false)
+	MapBuilder.clear()
 	if Map.FOLIAGE then
 		task.spawn(MapBuilder.plants, Map) -- trees of three kinds, bushes, grass (a pack's models or parts)
 	else
 		buildTrees()
 	end
-	MapBuilder.build(Map) -- its houses, hedges and flagpoles, if it has any
+	MapBuilder.build(Map) -- its houses, hedges, bridges and flagpoles, if it has any
+	buildTerrain()
+	building = false
+	Workspace:SetAttribute("TerrainReady", true) -- OfficerService waits for this to spawn officers
+end
+
+-- Changes the battlefield to the map of this name, between battles. Yields until its ground is there;
+-- returns at once if it is already.
+function MapService.use(name: string)
+	while building do
+		task.wait()
+	end
+	if Current.use(name) then
+		for id = 1, 5 do
+			Workspace:SetAttribute(`Node{id}`, nil) -- the other map's
+		end
+		Workspace:SetAttribute("BattleMap", name) -- the clients change with it
+		buildMap()
+	end
+end
+
+function MapService.start()
+	collisionGroups()
+	task.spawn(buildSoldierTemplate)
+	setLighting()
 	-- The flat Ground part becomes a solid floor well below the terrain (never removed, so nobody
 	-- can fall out of the world), and invisible walls stop walkers at the map's edge.
 	local floor = Workspace:FindFirstChild("Ground")
@@ -253,10 +298,7 @@ function MapService.start()
 		floor.Size = Vector3.new(Map.HALF * 2 + 40, 4, Map.HALF * 2 + 40)
 	end
 	buildEdgeWalls()
-	task.spawn(function()
-		buildTerrain()
-		Workspace:SetAttribute("TerrainReady", true) -- OfficerService waits for this to spawn officers
-	end)
+	task.spawn(buildMap)
 end
 
 return MapService

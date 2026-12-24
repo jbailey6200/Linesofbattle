@@ -264,11 +264,18 @@ local function creditKills(state: any)
 	end
 end
 
-local function marchOut()
-	local l = loop :: LobbyRules.Loop
-	local choice = LobbyRules.winner(votes, Lobby.choices :: any, function(n: number): number
+local decided: any = nil -- the vote's winner, from its close to the march out
+local function decide(): any
+	return LobbyRules.winner(votes, Lobby.choices :: any, function(n: number): number
 		return rng:NextInteger(1, n)
 	end)
+end
+
+local function marchOut()
+	local l = loop :: LobbyRules.Loop
+	local choice = decided or decide()
+	decided = nil
+	services.MapService.use(choice.map) -- built already, unless everyone marched at once
 	for p, id in votes do
 		for _, c in Lobby.choices :: any do
 			if c.id == id then
@@ -428,6 +435,11 @@ local function startLobby()
 				if ev == "marchOut" then
 					marchOut()
 				elseif ev == "changed" or dropped or open ~= voteOpen then
+					if voteOpen and not open and l.endsAt > now() then
+						-- The vote is closed: its map is built while the last seconds run.
+						decided = decide()
+						task.spawn(services.MapService.use, decided.map)
+					end
 					voteOpen = open
 					endsAt = l.endsAt
 					publishLobby()

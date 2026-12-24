@@ -35,6 +35,7 @@ local HoldController = {}
 local on = Workspace:GetAttribute("GameMode") == "TakeAndHold"
 local nodes: { [number]: HoldModel.Node } = {}
 local readAt: { [number]: number } = {}
+local following: { RBXScriptConnection } = {} -- the Node<id> attributes of this map
 local hud: HoldHud.Handles? = nil
 local controllers: { [string]: any } = {}
 
@@ -196,17 +197,28 @@ function HoldController.init(c: { [string]: any })
 	controllers = c
 end
 
-function HoldController.start()
-	if not on then
-		return
+-- What hangs on the map's nodes: the cloths, the badges and the node attributes; again when the map
+-- changes.
+local function mapUp()
+	for _, c in following do
+		c:Disconnect()
 	end
+	table.clear(following)
+	table.clear(nodes)
+	table.clear(readAt)
+	HoldModel.use(Current)
 	NodeBanners.build()
-	PlaceLine.LABEL = (Strings :: any).Hold.YourPlace
 	for _, n in Current.NODES do
 		read(n.id)
-		Workspace:GetAttributeChangedSignal(`Node{n.id}`):Connect(function()
-			read(n.id)
-		end)
+		table.insert(
+			following,
+			Workspace:GetAttributeChangedSignal(`Node{n.id}`):Connect(function()
+				read(n.id)
+			end)
+		)
+	end
+	if hud then
+		HoldHud.destroy(hud)
 	end
 	hud = HoldHud.build(
 		Players.LocalPlayer:WaitForChild("PlayerGui", 10) :: Instance,
@@ -218,6 +230,15 @@ function HoldController.start()
 			Remotes.event("RespawnAt"):FireServer(id)
 		end
 	)
+end
+
+function HoldController.start()
+	if not on then
+		return
+	end
+	PlaceLine.LABEL = (Strings :: any).Hold.YourPlace
+	mapUp()
+	Current.changed(mapUp)
 	local list: { Instance } = { Workspace.Terrain }
 	local ground = Workspace:FindFirstChild("Ground")
 	if ground then

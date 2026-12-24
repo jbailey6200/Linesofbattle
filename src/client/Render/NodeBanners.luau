@@ -41,9 +41,17 @@ local banners: { [number]: Banner } = {}
 local folder: Folder? = nil
 local orange = false -- the player's SideColors setting
 
+-- The map's cloths, one a node; called again when the map changes.
 function NodeBanners.build()
 	if folder then
-		return
+		folder:Destroy()
+		table.clear(banners)
+	else
+		local function follow()
+			orange = SoundPlayer.setting("SideColors") == true
+		end
+		Players.LocalPlayer:GetAttributeChangedSignal("SettingSideColors"):Connect(follow)
+		follow()
 	end
 	local f = Instance.new("Folder")
 	f.Name = "NodeBanners"
@@ -65,11 +73,6 @@ function NodeBanners.build()
 	end
 	f.Parent = Workspace
 	folder = f
-	local function follow()
-		orange = SoundPlayer.setting("SideColors") == true
-	end
-	Players.LocalPlayer:GetAttributeChangedSignal("SettingSideColors"):Connect(follow)
-	follow()
 end
 
 -- Every frame: whose cloth hangs at node `id` and how high (0..1).

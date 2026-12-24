@@ -569,6 +569,84 @@ function BuildingKit.plant(p: { kind: string, x: number, z: number, s: number, t
 	return parts
 end
 
+--[[
+	A bridge over a river that runs along x (Maps/Rivercross.CROSSINGS): c.x1..c.x2 wide, from bank to
+	bank, its roadway's top at `deck`, its feet in the bed. Men stand on the roadway; the rails stop
+	an officer walking off it.
+]]
+function BuildingKit.bridge(c: any, deck: number, bed: number): { Part }
+	local parts: { Part } = {}
+	local m = maker(parts, (c.x1 + c.x2) / 2, 0, 0, 0)
+	local w, reach = c.x2 - c.x1, 27 -- half its length: a little on to each bank
+	local tall = deck - bed
+	if c.kind == "stone" then
+		add(m, "Roadway", "Block", { w, 1.6, reach * 2 }, { 0, deck - 0.8, 0 }, PALE_STONE, "Cobblestone", nil, true)
+		for _, z in { -8, 8 } do
+			-- Piers, with a cutwater up and down the stream.
+			add(m, "Pier", "Block", { w - 1, tall - 1.6, 5 }, { 0, bed + (tall - 1.6) / 2, z }, STONE, "Slate")
+			for _, side in { -1, 1 } do
+				add(
+					m,
+					"Cutwater",
+					"Block",
+					{ 3.5, tall - 3, 3.5 },
+					{ side * (w / 2 - 0.5), bed + (tall - 3) / 2, z },
+					STONE,
+					"Slate",
+					turnY(math.pi / 4)
+				)
+			end
+		end
+		for _, z in { -reach + 2, reach - 2 } do
+			add(m, "Abutment", "Block", { w + 2, tall - 1.6, 8 }, { 0, bed + (tall - 1.6) / 2, z }, STONE, "Slate")
+		end
+		for _, side in { -1, 1 } do
+			local x = side * (w / 2 - 0.6)
+			-- The arches' haunches, on the outside under the roadway.
+			for _, z in { -16, 0, 16 } do
+				for _, to in { -1, 1 } do
+					add(
+						m,
+						"Arch",
+						"Wedge",
+						{ 1.2, 4, 4 },
+						{ x, deck - 3.6, z + to * 3.5 },
+						STONE,
+						"Slate",
+						times(turnY(if to == 1 then 0 else math.pi), turnZ(math.pi))
+					)
+				end
+			end
+			add(m, "Parapet", "Block", { 1.2, 3, reach * 2 }, { x, deck + 1.5, 0 }, STONE, "Slate", nil, true)
+			add(m, "Coping", "Block", { 1.8, 0.5, reach * 2 + 0.6 }, { x, deck + 3.2, 0 }, PALE_STONE, "Slate")
+			for _, z in { -reach, reach } do
+				add(m, "Pillar", "Block", { 2.4, 4.6, 2.4 }, { x, deck + 2.3, z }, PALE_STONE, "Slate")
+			end
+		end
+	else
+		add(m, "Roadway", "Block", { w, 0.8, reach * 2 }, { 0, deck - 0.4, 0 }, WOOD, "WoodPlanks", nil, true)
+		for _, side in { -1, 1 } do
+			local x = side * (w / 2 - 0.5)
+			add(m, "Beam", "Block", { 1, 1.2, reach * 2 }, { x, deck - 1.4, 0 }, TIMBER, "Wood")
+			add(m, "Rail", "Block", { 0.5, 0.5, reach * 2 }, { x, deck + 3, 0 }, TIMBER, "Wood", nil, true)
+			add(m, "Rail", "Block", { 0.4, 0.4, reach * 2 }, { x, deck + 1.6, 0 }, TIMBER, "Wood", nil, true)
+			for z = -24, 24, 12 do
+				local down = if math.abs(z) < 20 then tall else 3
+				add(
+					m,
+					"Post",
+					"Block",
+					{ 0.9, down + 3.2, 0.9 },
+					{ x, deck + 3.2 - (down + 3.2) / 2, z },
+					TIMBER,
+					"Wood"
+				)
+			end
+		end
+	end
+	return parts
+end
+
 -- What stands on a map's ground besides its buildings and trees, by group.
 function BuildingKit.rest(map: any): { [string]: { Part } }
 	local groups: { [string]: { Part } } = {}
@@ -584,6 +662,11 @@ function BuildingKit.rest(map: any): { [string]: { Part } }
 	end
 	for _, n in map.NODES do
 		put(`Node{n.id}`, BuildingKit.flagpole(n.id, n.x, n.z, map.height(n.x, n.z)))
+	end
+	for _, c in map.CROSSINGS or {} do
+		if c.kind ~= "ford" then
+			put("Bridges", BuildingKit.bridge(c, map.DECK, map.BED))
+		end
 	end
 	if map.WELL then
 		put("Well", well(map.WELL.x, map.WELL.z, map.height(map.WELL.x, map.WELL.z)))

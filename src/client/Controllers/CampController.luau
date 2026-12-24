@@ -340,7 +340,7 @@ local function build(root: Frame, w: number, h: number)
 	underLimit.MaxTextSize = math.round(16 * k)
 	underLimit.Parent = under
 	edge(under)
-	-- The vote cards: the mode, its rule in one line, the votes.
+	-- The vote cards: the mode, the map, the votes.
 	local cards = {}
 	for i, c in Lobby.choices do
 		local r = at.cards[i]
@@ -365,7 +365,7 @@ local function build(root: Frame, w: number, h: number)
 		sub.TextXAlignment = Enum.TextXAlignment.Left
 		sub.TextYAlignment = Enum.TextYAlignment.Top
 		sub.TextWrapped = true
-		sub.Text = L.Rules[c.mode] or L.Maps[c.map] or c.map
+		sub.Text = L.Maps[c.map] or c.map
 		local count = label(b, 22 * k)
 		box(count, r.w - 38 * k, 0, 30 * k, r.h)
 		b.Activated:Connect(function()

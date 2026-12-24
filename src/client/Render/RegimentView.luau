@@ -33,6 +33,10 @@ local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 local TREES = Current.obstacles()
 local MAP_GRID = if Current.grid ~= nil then (Current :: any).grid() else nil
 local WORLD = Steer.world(table.clone(TREES), MAP_GRID)
+Current.changed(function()
+	TREES, MAP_GRID = Current.obstacles(), Current.grid()
+	WORLD = Steer.world(table.clone(TREES), MAP_GRID)
+end)
 
 local RegimentView = {}
 

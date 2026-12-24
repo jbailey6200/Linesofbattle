@@ -1,8 +1,9 @@
 --!strict
 --[[
 	camptest (Dec 24): whole battles exactly as the field camp runs them with nobody but bots, 5 v 5
-	SimpleBots on Millfield (BattleService, HoldMode, MatchService), without a server.
+	SimpleBots on Millfield or another map (BattleService, HoldMode, MatchService), without a server.
 	  lune run tools/camptest [hold | standard] [seeds = 3] [first seed = 1]
+	  CAMP_MAP=Rivercross for the other map.
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
@@ -21,7 +22,10 @@ local Lobby = require("../src/shared/Config/Lobby")
 local LobbyRules = require("../src/shared/Sim/LobbyRules")
 local MatchRules = require("../src/shared/Sim/MatchRules")
 local Melee = require("../src/shared/Sim/Melee")
-local Millfield = require("../src/shared/Maps/Millfield")
+local Maps = {
+	Millfield = require("../src/shared/Maps/Millfield") :: any,
+	Rivercross = require("../src/shared/Maps/Rivercross") :: any,
+}
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local SimpleBots = require("../src/shared/Sim/SimpleBots")
 local StatTiers = require("../src/shared/Config/StatTiers")
@@ -53,6 +57,7 @@ for path, value in string.gmatch(process.env.CAMP_TUNE or "", "([%w%.]+)=([^,]+)
 	end
 end
 
+local Map = Maps[process.env.CAMP_MAP or "Millfield"]
 local HOLD = (process.args[1] or "hold") ~= "standard"
 local SEEDS = tonumber(process.args[2]) or 3
 local FIRST = tonumber(process.args[3]) or 1
@@ -71,7 +76,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	local clock = os.clock()
 	local bots: any = SimpleBots
 	local roles = if bots.campRoles then bots.campRoles(nil, Lobby.regimentsPerSide) else nil
-	local specs = LobbyRules.roster(Millfield.STARTS :: any, 40, { 1, 1 }, Lobby :: any, roles, 20)
+	local specs = LobbyRules.roster(Map.STARTS, 40, { 1, 1 }, Lobby :: any, roles, 20)
 	for _, spec in specs do
 		spec.strength = Catalog.UNITS[spec.role].men
 	end
@@ -82,10 +87,10 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		regiments = specs,
 		ai = SimpleBots.hook(SimpleBots.new(nobody)),
 		isHuman = nobody,
-		obstacles = Millfield.obstacles(),
+		obstacles = Map.obstacles(),
 		statTiers = StatTiers,
 		tickets = if match.campLosses then match.campLosses(Lobby.regimentsPerSide, Catalog.UNITS.Line.men) else 1000,
-		camps = Millfield.CAMPS,
+		camps = Map.CAMPS,
 		respawnAs = if bots.respawnRole
 			then function(state: any, r: any): any
 				local as = bots.respawnRole(state, r, nobody)
@@ -93,7 +98,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			end
 			else nil,
 	}
-	BattleMode.apply(config, Millfield, rules, HOLD)
+	BattleMode.apply(config, Map, rules, HOLD)
 	local s = Battle.new(config)
 	local watch = MatchRules.newWatch()
 	watch.battleSeconds = BattleMode.seconds(if HOLD then "TakeAndHold" else "Standard", TakeAndHold.battleSeconds)

@@ -180,7 +180,7 @@ local Strings = {
 			TakeAndHold = "Hold the village to score",
 			Standard = "Bring down more men",
 		},
-		Maps = { Millfield = "Millfield", HillField = "Hill Field" },
+		Maps = { Millfield = "Millfield", Rivercross = "Rivercross", HillField = "Hill Field" },
 		ModeAt = "{mode} at {map}",
 		Vote = "Vote for the next battle",
 		NextBattle = "Next battle",

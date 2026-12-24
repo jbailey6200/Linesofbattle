@@ -151,6 +151,16 @@ function MapBuilder.plants(map: any)
 	end
 end
 
+-- Takes down what plants and build put up, before another map's.
+function MapBuilder.clear()
+	for _, name in { "Trees", "Foliage", "Village" } do
+		local folder = Workspace:FindFirstChild(name)
+		if folder then
+			folder:Destroy()
+		end
+	end
+end
+
 function MapBuilder.build(map: any)
 	if map.BUILDINGS == nil then
 		return
@@ -185,6 +195,26 @@ function MapBuilder.build(map: any)
 	end
 	for name, specs in BuildingKit.rest(map) do
 		put(name, specs)
+	end
+	-- The deep water's edge stops an officer, as it stops his men.
+	if map.BARRIERS then
+		local function wall(x: number, z: number, w: number, d: number)
+			local p = Instance.new("Part")
+			p.Name = "WaterEdge"
+			p.Anchored = true
+			p.Transparency = 1
+			p.CanQuery, p.CanTouch, p.CastShadow = false, false, false
+			p.Size = Vector3.new(w, 40, d)
+			p.CFrame = CFrame.new(x, 8, z)
+			p.Parent = village
+		end
+		for _, b in map.BARRIERS.along do
+			wall((b.x1 + b.x2) / 2, b.z, b.x2 - b.x1, 1)
+			wall((b.x1 + b.x2) / 2, -b.z, b.x2 - b.x1, 1)
+		end
+		for _, b in map.BARRIERS.cross do
+			wall(b.x, 0, 1, b.z * 2)
+		end
 	end
 end
 

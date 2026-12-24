@@ -353,12 +353,13 @@ function MapTools.finish(map: any, spec: Spec)
 	-- Heights, terrain and cover on 10-stud cells. A new one each call: the battle owns it.
 	function map.grid(): Grid.Grid
 		local n = HALF * 2 / CELL
+		local terrain = spec.terrain
 		local grid = Grid.new(n, n, CELL, -HALF, -HALF)
 		Grid.setHeights(grid, map.height)
 		for j = 0, n - 1 do
 			for i = 0, n - 1 do
 				local x, z = Grid.cellCenter(grid, i, j)
-				local ground = if spec.terrain then spec.terrain(x, z) else nil
+				local ground = if terrain then terrain(x, z) else nil
 				if ground then
 					Grid.setCell(grid, i, j, ground)
 				elseif toRoad(x, z) < 0 then

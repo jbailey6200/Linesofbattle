@@ -84,6 +84,11 @@ end))
 
 -- ── Nodes, camps, starts ─────────────────────────────────────────────────────────────────────
 
+-- The HUD's badges from left to right (the farm of the south, the mill, the square, the church, the
+-- farm of the north), and each node's sign, by its id (UI/HoldModel).
+Millfield.ROW = table.freeze({ 4, 3, 1, 2, 5 })
+Millfield.ICONS = table.freeze({ "star", "church", "mill", "house", "house" })
+
 local FARM_OWN: Spot = { x = 100, z = -365, facing = NORTH } -- behind its buildings
 local FARM_TAKEN: Spot = { x = 100, z = -205, facing = SOUTH } -- outside the yard, for the other side
 
