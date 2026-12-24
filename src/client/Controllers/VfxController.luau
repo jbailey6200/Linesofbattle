@@ -387,6 +387,8 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	cloud.endsAt = clock + CLOUD_LIFE * VfxRules.smokeLife(thin)
 end
 
+local MUZZLE, GUN_HEIGHT = 5, 3 -- studs: a muzzle before its axle, and above the ground
+
 -- A gun or howitzer fired from (gx, gz) at (tx, tz).
 function VfxController.cannon(gx: number, gz: number, tx: number, tz: number)
 	if burst == nil then
@@ -394,12 +396,16 @@ function VfxController.cannon(gx: number, gz: number, tx: number, tz: number)
 	end
 	local scale = particleScale()
 	burst.part.Size = Vector3.new(2, 1, 2)
-	burst.part.CFrame = CFrame.new(gx, 2, gz)
+	-- At the muzzle: a few studs before the axle, on whatever ground the gun stands.
+	local d = math.max(math.sqrt((tx - gx) ^ 2 + (tz - gz) ^ 2), 1)
+	local mx, mz = gx + (tx - gx) / d * MUZZLE, gz + (tz - gz) / d * MUZZLE
+	local muzzle = Vector3.new(mx, Current.height(gx, gz) + GUN_HEIGHT, mz)
+	burst.part.CFrame = CFrame.new(muzzle)
 	burst.flash:Emit(math.ceil(6 * scale))
 	burst.smoke:Emit(math.ceil(8 * scale))
-	burst.part.CFrame = CFrame.new(tx, 0.5, tz)
+	burst.part.CFrame = CFrame.new(tx, Current.height(tx, tz) + 0.5, tz)
 	burst.smoke:Emit(math.ceil(4 * scale)) -- dust kick at the target
-	BattleSound.shot("cannon", Vector3.new(gx, 2, gz))
+	BattleSound.shot("cannon", muzzle)
 end
 
 local function dust(at: Vector3, amount: number)
@@ -515,8 +521,8 @@ function VfxController.ball(gx: number, gz: number, sx: number, sz: number, head
 	nextBall = nextBall % BALL_POOL + 1
 	b.active = true
 	b.t = 0
-	b.gun = Vector3.new(gx, 2.5, gz)
-	b.graze = Vector3.new(sx, 0.6, sz)
+	b.gun = Vector3.new(gx, Current.height(gx, gz) + GUN_HEIGHT, gz)
+	b.graze = Vector3.new(sx, Current.height(sx, sz) + 0.6, sz)
 	b.dir = Vector3.new(math.sin(heading), 0, math.cos(heading))
 	b.toGraze = (b.graze - b.gun).Magnitude / VfxController.BALL_SPEED
 	b.dusted = 0
@@ -556,7 +562,7 @@ local function stepBalls(dt: number)
 					continue
 				end
 				local ground = b.graze + b.dir * d
-				pos = Vector3.new(ground.X, heightAlong(d), ground.Z)
+				pos = Vector3.new(ground.X, Current.height(ground.X, ground.Z) + heightAlong(d), ground.Z)
 			end
 			b.part.CFrame = CFrame.new(pos)
 		end

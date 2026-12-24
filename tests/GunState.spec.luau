@@ -1,0 +1,40 @@
+--!strict
+-- What each battery is doing, as it is drawn (Render/GunState).
+local Battery = require("../src/shared/Sim/Battery")
+local GunState = require("../src/client/Render/GunState")
+local TestKit = require("./lib/TestKit")
+
+return function(t: TestKit.Kit)
+	t.describe("GunState", function()
+		t.it("follows the change and turns back half way", function()
+			GunState.reset()
+			GunState.update(1, "Limbered", false, 100)
+			GunState.update(1, "Unlimbered", true, 110)
+			local s: any = GunState.of(1, 1, -8, 1, 112)
+			t.expect(s.phase).toBe("Unlimbering")
+			t.expect(s.t).toBeNear(2, 1e-6)
+			GunState.update(1, "Limbered", true, 112) -- 2 s done: 2 s to undo
+			t.expect((GunState.of(1, 1, -8, 1, 112) :: any).t).toBeNear(4, 1e-6)
+			GunState.update(1, "Limbered", false, 114)
+			s = GunState.of(1, 1, -8, 1, 114)
+			t.expect(s.phase).toBe("Limbered")
+			t.expect(s.t).toBeNear(0, 1e-6)
+			t.expect(s.side).toBe(-1)
+		end)
+
+		t.it("knows which gun fired and how long it loads", function()
+			GunState.reset()
+			GunState.update(1, "Unlimbered", false, 100)
+			-- Facing east (+x), its right is -z: the second gun stands south of the first.
+			local gun = Battery.gunAt(50, 50, math.pi / 2, 2, 50, 50 - Battery.gunX(2, 2))
+			t.expect(gun).toBe(2)
+			GunState.fired(1, gun, 101)
+			t.expect((GunState.of(1, 1, -8, 1, 103) :: any).since).toBe(nil)
+			local s: any = GunState.of(1, 2, 8, 0.6, 103)
+			t.expect(s.since).toBeNear(2, 1e-6)
+			t.expect(s.reload).toBeNear(25, 1e-6)
+			GunState.update(1, "Line", false, 104)
+			t.expect(GunState.of(1, 1, -8, 1, 104)).toBe(nil)
+		end)
+	end)
+end

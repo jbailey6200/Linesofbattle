@@ -18,7 +18,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local EventCodec = require(ReplicatedStorage.Shared.Net.EventCodec)
+local Battery = require(ReplicatedStorage.Shared.Sim.Battery)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local GunClips = require(script.Parent.Parent.Render.Anim.GunClips)
+local GunState = require(script.Parent.Parent.Render.GunState)
 local Interpolation = require(ReplicatedStorage.Shared.Net.Interpolation)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local OfficerPose = require(script.Parent.Parent.Render.OfficerPose)
@@ -114,6 +117,24 @@ local function onSnapshot(b: buffer, full: boolean)
 		table.remove(history, 1)
 	end
 	mirror(snap)
+	for _, r in snap.regiments do
+		GunState.update(
+			r.id,
+			SnapshotCodec.FORMATIONS[r.formation] or "Line",
+			bit32.btest(r.flags, SnapshotCodec.FLAGS.changingFormation),
+			os.clock()
+		)
+	end
+end
+
+-- A gun fired: its crew's clip starts now, and the match comes down first, so what is seen and heard of
+-- the shot comes GunClips.SHOT later (`show`).
+local function gunFired(id: number, gx: number, gz: number, show: () -> ())
+	local p = lastPoses[id]
+	if p then
+		GunState.fired(id, Battery.gunAt(p.x, p.z, p.facing, p.files or 2, gx, gz), os.clock())
+	end
+	task.delay(GunClips.SHOT, show)
 end
 
 local function onEvents(b: buffer)
@@ -125,6 +146,7 @@ local function onEvents(b: buffer)
 	stats.events += 1
 	-- Ball deaths come before their RoundShot record in a batch; collect them per target regiment.
 	local ballDeaths: { [number]: { number } } = {}
+	local canisterDeaths: { [number]: { number } } = {}
 	local volleyDeaths: { [number]: { number } } = {} -- item 9: each falls as his ball reaches him
 	for _, rec in batch.records do
 		if rec.kind == "Death" then
@@ -142,6 +164,10 @@ local function onEvents(b: buffer)
 				local list = ballDeaths[rec.regiment] or {}
 				table.insert(list, rec.slot)
 				ballDeaths[rec.regiment] = list
+			elseif rec.cause == "canister" then
+				local list = canisterDeaths[rec.regiment] or {}
+				table.insert(list, rec.slot)
+				canisterDeaths[rec.regiment] = list
 			elseif rec.cause == "volley" then
 				local list = volleyDeaths[rec.regiment] or {}
 				table.insert(list, rec.slot)
@@ -187,8 +213,11 @@ local function onEvents(b: buffer)
 		elseif rec.kind == "RoundShot" then
 			controllers.LabelController.fire(rec.from, rec.to, nil, nil, rec.raking)
 			local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
-			controllers.VfxController.cannon(gx, gz, rec.sx + meta.originX, rec.sz + meta.originZ)
-			controllers.VfxController.ball(gx, gz, rec.sx + meta.originX, rec.sz + meta.originZ, rec.heading)
+			local sx, sz, heading = rec.sx + meta.originX, rec.sz + meta.originZ, rec.heading
+			gunFired(rec.from, rec.gx, rec.gz, function()
+				controllers.VfxController.cannon(gx, gz, sx, sz)
+				controllers.VfxController.ball(gx, gz, sx, sz, heading)
+			end)
 			local victims = ballDeaths[rec.to]
 			if victims then
 				ballDeaths[rec.to] = nil
@@ -198,7 +227,8 @@ local function onEvents(b: buffer)
 					gx,
 					gz,
 					rec.heading,
-					controllers.VfxController.BALL_SPEED
+					controllers.VfxController.BALL_SPEED,
+					GunClips.SHOT
 				)
 			end
 		elseif rec.kind == "Shell" then
@@ -215,12 +245,14 @@ local function onEvents(b: buffer)
 			local t = lastPoses[rec.to]
 			if t then
 				-- A flash and a cone of smoke toward the target; canister kills fall, no ragdoll.
-				controllers.VfxController.cannon(
-					rec.gx + meta.originX,
-					rec.gz + meta.originZ,
-					t.x + meta.originX,
-					t.z + meta.originZ
-				)
+				local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
+				local tx, tz = t.x + meta.originX, t.z + meta.originZ
+				gunFired(rec.from, rec.gx, rec.gz, function()
+					controllers.VfxController.cannon(gx, gz, tx, tz)
+				end)
+				local flight = math.sqrt((tx - gx) ^ 2 + (tz - gz) ^ 2) / controllers.VfxController.BALL_SPEED
+				controllers.SoldierRenderer.holdShots(rec.to, canisterDeaths[rec.to] or {}, GunClips.SHOT + flight)
+				canisterDeaths[rec.to] = nil
 			end
 		elseif rec.kind == "Charge" then
 			controllers.LabelController.charge(rec)
@@ -267,6 +299,7 @@ function SnapshotController.start()
 		end
 		info = payload
 		table.clear(history)
+		GunState.reset()
 		clockOffset = nil
 		table.clear(masks)
 		mirror(nil)
