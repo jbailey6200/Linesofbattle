@@ -1,0 +1,26 @@
+{
+  "meshes": {
+    "wpn_musket_line": "rbxassetid://86174822960360",
+    "wpn_musket_light": "rbxassetid://70528963383356",
+    "wpn_musket_long": "rbxassetid://115275104007950",
+    "wpn_musket_short": "rbxassetid://121181806457432",
+    "wpn_rifle": "rbxassetid://104624865678211",
+    "wpn_rifle_long": "rbxassetid://131785368290718",
+    "side_bayonet": "rbxassetid://78321192156131",
+    "side_heavy_sword": "rbxassetid://139814906473506",
+    "side_sabre": "rbxassetid://82921620719308",
+    "side_sword_bayonet": "rbxassetid://107649126435902",
+    "eq_boots": "rbxassetid://112226394880372",
+    "eq_cartridge_box": "rbxassetid://134387620681899",
+    "eq_drill_book": "rbxassetid://86247276918508"
+  },
+  "finishes": {
+    "fin_black": "rbxassetid://121670581898076",
+    "fin_elite": "rbxassetid://111499436769175",
+    "fin_gilt": "rbxassetid://97509999919020",
+    "fin_plain": "rbxassetid://134370354764277",
+    "fin_red": "rbxassetid://86150059088808",
+    "fin_veteran": "rbxassetid://94164438904309",
+    "fin_white": "rbxassetid://126580757420031"
+  }
+}
