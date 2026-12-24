@@ -127,3 +127,15 @@ Free packs chosen for those models, both published by Roblox in the Creator Stor
 - When a regiment comes back more than 60 studs from its officer, he is moved behind it (both modes).
 - Not measured on a real phone yet: how the trees (about 1,280 parts) and plants (about 1,670) run on a phone.
 - The 250 points were tuned for 4 v 4 with the shelved planner. In 5 v 5 with `SimpleBots`, 12 computer matches on Dec 24 ran 10:42 to 25:00, average about 19 minutes; Jeremy's aim is about 15.
+
+## Rivercross, and more than one map
+
+`Maps/Rivercross` (Jeremy, Dec 24): a river across the middle with four crossings. The stone bridge and the broad ford are the primary nodes, a hamlet on each bank a secondary one; a plank bridge and a narrow ford near the edges hold no node. The river is `river` cells (nobody crosses), the fords `ford` (half speed), the bridges `bridge`. `Rivercross.ground` is the bed the terrain is built from, `height` what men stand on (a bridge's roadway); `BARRIERS` are unseen walls that keep officers out of deep water. Picture: `docs/pics/maps/rivercross.png`.
+
+What both maps share is in `Maps/MapTools`. The camp votes for a mode on a map (`Config/Lobby.choices`). When the vote closes, `MapService.use` changes `Maps/Current`, builds the new ground and sets the workspace attribute `BattleMap`, which clients follow. Read `Current.NODES` and the rest when needed, or work them out again in `Current.changed`.
+
+Bots, 20 matches (`CAMP_MAP=Rivercross lune run tools/camptest`): 10 wins each side, about 15 minutes, but 12 of the 20 losers scored under 25 points: whoever takes both large crossings runs away with it.
+
+## Ridge, Pinewood, Frozen Lake
+
+Jeremy approved the sketches (`docs/pics/maps`) on Dec 24. The Ridge is line infantry's: one long hill, its three nodes on the crest. Pinewood is light infantry's: lanes a line fits, woods and footpaths between them. The Frozen Lake is cavalry's: open snow, the ice slow (`ford` cells) and bare. A map's `THEME` holds its ground colours and its light; the client puts the light on when he takes the field, for the camp has its own. Tree looks 4 to 8 (firs, autumn oaks, a bare tree) are always built from parts.

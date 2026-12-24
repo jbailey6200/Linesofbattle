@@ -9,11 +9,13 @@
 	- Follow (8.7): the regiment follows its officer's checked position, which the server feeds each
 	  tick with Battle.setFollowPoint; it re-plans at most once a second. Any other movement order
 	  ends it.
+	- Guns (Battery): a move limbers them up first; one of a few studs with a facing only turns them.
 	- Halt also recalls a charge or a pursuit and clears the waypoints.
 	- Locked into a charge (item 19): orders wait (the last is given when the lock ends); a move
 	  away from the fight goes ahead after 3 s of fighting.
 ]]
 
+local Battery = require("./Battery")
 local BrawlSim = require("./BrawlSim")
 local Charge = require("./Charge")
 local Cover = require("./Cover")
@@ -56,6 +58,7 @@ export type Order =
 	| { kind: "Target", targetId: number? }
 	| { kind: "Formation", formation: SimTypes.SimFormation }
 	| { kind: "HoldFacing", on: boolean }
+	| { kind: "Shot", shot: SimTypes.Shot? } -- guns: what to load (nil: they choose by range)
 	| { kind: "Charge", targetId: number? }
 	| { kind: "Follow", on: boolean? }
 	| { kind: "AutoCountercharge", on: boolean }
@@ -88,7 +91,7 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 		end
 		local near = state.balance.movement.shortMove + (if r.role == "Cavalry" then depth else 0)
 		local far = RegimentSim.distance(r.x, r.z, x, z) > near
-		if r.formation ~= "Column" and not far then
+		if r.formation ~= "Column" and r.formation ~= "Limbered" and not far then
 			-- No wheeling (Jeremy Dec 21): each man turns where he stands.
 			if reversed then
 				local fx, fz = RegimentSim.forward(r.facing)
@@ -196,6 +199,30 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			-- back toward the nearest enemy (Jeremy Dec 21, like Bannerlord). AI orders don't set it.
 			r.facingKept = true
 		end
+		if Battery.is(r.formation) then
+			local studs = RegimentSim.distance(r.x, r.z, order.x, order.z)
+			if
+				r.formation == "Unlimbered"
+				and order.facing ~= nil
+				and not order.append
+				and studs <= state.balance.artillery.turnOnly
+			then
+				r.turnTo = order.facing -- the guns are turned where they stand (Artillery)
+				return
+			end
+			r.turnTo = nil
+			Battery.change(state, r, "Limbered")
+			if r.formingTo ~= nil then
+				-- It goes when it is limbered up (afterMovement takes up the waypoints).
+				if not order.append then
+					table.clear(r.waypoints)
+				end
+				if #r.waypoints < Orders.MAX_WAYPOINTS then
+					table.insert(r.waypoints, { x = order.x, z = order.z, facing = order.facing })
+				end
+				return
+			end
+		end
 		if order.files and not Formations.fixedShape(r.formation) and r.formingTo == nil then
 			-- The dragged-out width: a line of that many files (2 = a column of twos), taken up on
 			-- the move rather than as a standing 6 s change (Jeremy Dec 21).
@@ -236,6 +263,10 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		r.following = if order.on == nil then not r.following else order.on
 		if r.following then
 			table.clear(r.waypoints)
+			if r.formation == "Unlimbered" then
+				r.turnTo = nil
+				Battery.change(state, r, "Limbered") -- and then it follows
+			end
 		else
 			Movement.halt(r)
 		end
@@ -259,12 +290,35 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		end
 	elseif order.kind == "AutoCountercharge" then
 		r.autoCountercharge = order.on
+	elseif order.kind == "Shot" then
+		if r.role == "Artillery" and r.shot ~= order.shot then
+			r.shot = order.shot
+			-- A gun already loaded (or nearly) has its charge drawn first.
+			for k, left in r.gunReload do
+				r.gunReload[k] = math.max(left, state.balance.artillery.swapSeconds)
+			end
+		end
 	elseif order.kind == "Target" then
+		if order.targetId == nil and r.assignedTargetId ~= nil then
+			-- Clearing a pick (Dec 24) goes back to the nearest now, not to the pick kept as "current".
+			r.targetId = nil
+			r.outOfArcSince = nil
+		end
 		r.assignedTargetId = order.targetId
 	elseif order.kind == "Formation" then
 		-- 7B.19: a change takes time, standing still, and into or out of Square disordered; the
 		-- new formation counts only once it is formed. Not while charging.
 		local to = order.formation
+		if Battery.is(to) or r.role == "Artillery" then
+			if Battery.is(to) and r.role == "Artillery" then
+				Movement.halt(r)
+				table.clear(r.waypoints)
+				r.following = false
+				r.turnTo = nil
+				Battery.change(state, r, to)
+			end
+			return
+		end
 		if r.charge ~= nil or to == (r.formingTo or r.formation) then
 			return
 		end
@@ -302,7 +356,9 @@ function Orders.updateFormation(state: BattleState, r: Regiment)
 	local to = r.formingTo
 	if to ~= nil and state.time >= (r.formingUntil or 0) then
 		r.formation = to
-		r.files = Formations.defaultFiles(to, r.startingStrength)
+		if not Battery.is(to) then -- (a battery's files are its guns)
+			r.files = Formations.defaultFiles(to, r.startingStrength)
+		end
 		r.ranks = nil
 		r.formingTo, r.formingUntil = nil, nil
 	end
@@ -363,7 +419,7 @@ function Orders.afterMovement(state: BattleState, r: Regiment)
 			r.followPlannedAt = state.time
 			Movement.order(r, tx, tz, nil, state.grid, state.balance)
 			if r.move then
-				if r.followMarching then
+				if r.followMarching or r.formation == "Limbered" then
 					r.move.marchForward = true
 					r.move.facing = nil -- keeps facing the way it marched after him
 				else

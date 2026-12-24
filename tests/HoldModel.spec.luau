@@ -4,6 +4,7 @@
 local BrassLayout = require("../src/client/UI/BrassLayout")
 local HoldModel = require("../src/client/UI/HoldModel")
 local Millfield = require("../src/shared/Maps/Millfield")
+local Rivercross = require("../src/shared/Maps/Rivercross")
 local Strings = require("../src/shared/Strings")
 local TestKit = require("./lib/TestKit")
 
@@ -18,6 +19,7 @@ local function node(raw: string): HoldModel.Node
 end
 
 return function(t: TestKit.Kit)
+	HoldModel.use(Millfield)
 	t.describe("Take and Hold on the client", function()
 		t.it("reads a node, and turns down what isn't one", function()
 			local n = node("1,2,0.50,-0.100,0,1")
@@ -80,10 +82,13 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it("has a badge and an icon for every node of the map", function()
-			t.expect(#HoldModel.ROW).toBe(#Millfield.NODES)
-			for _, n in Millfield.NODES do
-				t.expect(table.find(HoldModel.ROW, n.id) ~= nil).toBe(true)
-				t.expect(HoldModel.ICON[n.id] ~= nil).toBe(true)
+			for _, map in { Rivercross, Millfield } :: { any } do
+				HoldModel.use(map)
+				t.expect(#HoldModel.ROW).toBe(#map.NODES)
+				for _, n in map.NODES do
+					t.expect(table.find(HoldModel.ROW, n.id) ~= nil).toBe(true)
+					t.expect(HoldModel.ICON[n.id] ~= nil).toBe(true)
+				end
 			end
 		end)
 
@@ -97,33 +102,36 @@ return function(t: TestKit.Kit)
 				{ 1920, 1080, false },
 				{ 2560, 1440, false },
 			}
-			for _, s in screens do
-				local l = BrassLayout.new(s[1], s[2], s[3], 7)
-				local at = HoldModel.layout(l, s[1], s[2])
-				local fixed = { l.clock, l.counts[1], l.counts[2], l.men, l.map }
-				for _, b in at.badges do
-					t.expect(b.w >= 22).toBe(true)
-					for _, f in fixed do
-						t.expect(overlap(b, f)).toBe(false)
+			for _, map in { Rivercross, Millfield } :: { any } do
+				HoldModel.use(map)
+				for _, s in screens do
+					local l = BrassLayout.new(s[1], s[2], s[3], 7)
+					local at = HoldModel.layout(l, s[1], s[2])
+					local fixed = { l.clock, l.counts[1], l.counts[2], l.men, l.map }
+					for _, b in at.badges do
+						t.expect(b.w >= 22).toBe(true)
+						for _, f in fixed do
+							t.expect(overlap(b, f)).toBe(false)
+						end
+						t.expect(overlap(b, at.status)).toBe(false)
 					end
-					t.expect(overlap(b, at.status)).toBe(false)
-				end
-				t.expect(at.panel.x >= 0 and at.panel.y > at.status.y + at.status.h).toBe(true)
-				t.expect(at.panel.y + at.panel.h <= s[2]).toBe(true)
-				if s[3] then
-					-- Roblox's thumbstick and jump button: the panel keeps clear of them, as the plates do.
-					local tablet = math.min(s[1], s[2]) >= 600
-					local stick = { x = 0, y = s[2] - 160, w = if tablet then 200 else 150, h = 160 }
-					local jump = { x = s[1] - (if tablet then 184 else 106), y = s[2] - 160, w = 184, h = 160 }
-					t.expect(overlap(at.panel, stick)).toBe(false)
-					t.expect(overlap(at.panel, jump)).toBe(false)
-				end
-				for k, c in at.cards do
-					t.expect(c.w >= 44 and c.h >= 44).toBe(true)
-					t.expect(c.x >= at.panel.x and c.x + c.w <= at.panel.x + at.panel.w).toBe(true)
-					t.expect(overlap(c, at.sub)).toBe(false)
-					if k > 1 then
-						t.expect(overlap(c, at.cards[k - 1])).toBe(false)
+					t.expect(at.panel.x >= 0 and at.panel.y > at.status.y + at.status.h).toBe(true)
+					t.expect(at.panel.y + at.panel.h <= s[2]).toBe(true)
+					if s[3] then
+						-- Roblox's thumbstick and jump button: the panel keeps clear of them, as the plates do.
+						local tablet = math.min(s[1], s[2]) >= 600
+						local stick = { x = 0, y = s[2] - 160, w = if tablet then 200 else 150, h = 160 }
+						local jump = { x = s[1] - (if tablet then 184 else 106), y = s[2] - 160, w = 184, h = 160 }
+						t.expect(overlap(at.panel, stick)).toBe(false)
+						t.expect(overlap(at.panel, jump)).toBe(false)
+					end
+					for k, c in at.cards do
+						t.expect(c.w >= 44 and c.h >= 44).toBe(true)
+						t.expect(c.x >= at.panel.x and c.x + c.w <= at.panel.x + at.panel.w).toBe(true)
+						t.expect(overlap(c, at.sub)).toBe(false)
+						if k > 1 then
+							t.expect(overlap(c, at.cards[k - 1])).toBe(false)
+						end
 					end
 				end
 			end

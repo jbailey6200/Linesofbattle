@@ -64,6 +64,7 @@ export type Handles = {
 	onChoose: (id: number) -> (),
 	again: () -> (),
 	touch: boolean,
+	gone: boolean, -- destroyed: another map has its own
 }
 export type State = {
 	nodes: { [number]: HoldModel.Node }, -- `up` as of now
@@ -364,6 +365,9 @@ local function buildPanel(h: Handles, at: HoldModel.Layout, size: number)
 end
 
 local function rebuild(h: Handles)
+	if h.gone then
+		return
+	end
 	local size = h.root.AbsoluteSize
 	if size.X < 10 or size.Y < 10 then
 		return
@@ -425,6 +429,7 @@ function HoldHud.build(
 		onChoose = onChoose,
 		again = function() end,
 		touch = false,
+		gone = false,
 	}
 	for _, n in nodes do
 		local anchor = Instance.new("Attachment")
@@ -463,6 +468,18 @@ function HoldHud.build(
 	gui.Parent = parent
 	task.defer(again)
 	return h
+end
+
+-- Takes it all down (the map changes: HoldController builds another).
+function HoldHud.destroy(h: Handles)
+	h.gone = true
+	for _, m in h.markers do
+		if m.gui.Adornee then
+			m.gui.Adornee:Destroy()
+		end
+		m.gui:Destroy()
+	end
+	h.gui:Destroy()
 end
 
 -- Rings the badge of my brigade's objective (in the row and over its pole), or none with nil.

@@ -7,7 +7,8 @@
 ]]
 
 export type Role = "Line" | "Light" | "Cavalry" | "Artillery"
-export type SimFormation = "Line" | "Column" | "Square" | "Wedge" | "Loose"
+export type Shot = "round" | "canister"
+export type SimFormation = "Line" | "Column" | "Square" | "Wedge" | "Loose" | "Limbered" | "Unlimbered"
 export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
 export type Weapon = "musket" | "rifle" | "pistol"
@@ -62,6 +63,8 @@ export type Regiment = {
 	breaks: number,
 	reload: number, -- seconds until loaded
 	gunReload: { number }, -- artillery: seconds until each gun fires
+	shot: Shot?, -- artillery: the load ordered (nil: a bot's guns choose by range)
+	turnTo: number?, -- artillery in action: the facing its guns are being turned to
 	targetId: number?,
 	assignedTargetId: number?, -- the player's Target order (7B.2 priority 1)
 	outOfArcSince: number?, -- target stickiness: dropped after 3 s out of the arc
@@ -326,6 +329,7 @@ export type Balance = {
 		enfiladeLoose: number,
 	},
 	clamps: { offenseMax: number, defenseMin: number, pMin: number, pMax: number, volleyMoraleMax: number },
+	artillery: { limberSeconds: number, swapSeconds: number, turnOnly: number },
 	roundShot: {
 		range: number,
 		traverseDegPerSec: number,

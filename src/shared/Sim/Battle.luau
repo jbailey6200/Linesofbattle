@@ -11,6 +11,7 @@
 ]]
 
 local Artillery = require("./Artillery")
+local Battery = require("./Battery")
 local BrawlSim = require("./BrawlSim")
 local Charge = require("./Charge")
 local Clash = require("./Clash")
@@ -178,6 +179,10 @@ local function updateMorale(state: BattleState, dt: number)
 			if changed == "Broken" or changed == "Spent" then
 				r.commandFireAt = nil -- a fire command doesn't outlast a rout
 				r.formingTo, r.formingUntil = nil, nil -- nor a formation change
+				if changed == "Broken" and Battery.is(r.formation) then
+					r.formation = "Limbered" -- the gunners run with their teams
+					r.turnTo = nil
+				end
 			end
 			if changed == "Broken" or changed == "Spent" then
 				Movement.halt(r)

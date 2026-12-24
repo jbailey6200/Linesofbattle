@@ -23,6 +23,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Battery = require("./Battery")
 
 local Ballistics = require("./Ballistics")
 local Combat = require("./Combat")
@@ -383,6 +384,29 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 						if land then
 							table.insert(landing, land)
 						end
+					end
+				end
+			end
+		end
+	end
+	-- A battery's guards (Jeremy Dec 24) fire their muskets at what comes near while the guns are in action.
+	for _, r in state.regiments do
+		if
+			r.role == "Artillery"
+			and canFire(r)
+			and Battery.inAction(r)
+			and not state.inMelee[r.id]
+			and not Fire.onTheMove(r)
+		then
+			r.reload = math.max(0, r.reload - dt)
+			if r.reload <= 0 and not r.holdFire then
+				local weapon = balance.weapons[r.weapon]
+				local found, inArc = Targeting.update(state, r, weapon.maxRange)
+				local guards = Battery.guards(r)
+				if found and inArc and #guards > 0 and Targeting.reach(r, found) <= weapon.effectiveRange then
+					local land = volley(state, r, found, false, hooks, guards)
+					if land then
+						table.insert(landing, land)
 					end
 				end
 			end

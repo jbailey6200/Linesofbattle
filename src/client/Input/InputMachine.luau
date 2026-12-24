@@ -18,6 +18,12 @@
 	the line there as it is. Release sends the Move with x, z, facing and files.
 	Taps closer than 150 ms to the last one are dropped (6.3). Orders go out once, on release.
 
+	Picking a target (Jeremy Dec 24: "select which unit to focus fire on or charge instead of it
+	being closer all the time"): a tap or click on an enemy regiment that doesn't move past 12 px
+	sends a Target order for it, with or without the own regiment selected, finger or mouse. A tap on
+	the enemy already picked clears it (Target with no id: back to the nearest). A press that moves
+	is a camera turn as before and picks nothing.
+
 	Touch (Jeremy Dec 21): a finger on the ground turns the camera and never draws a line. The
 	"Position" button arms placing (intent "Armed"); the next one-finger press on the ground is the
 	Placing press above (drag lays out the line, a tap places it as it stands), and its release sends
@@ -72,6 +78,8 @@ export type Machine = {
 	positionArmed: boolean, -- Position pressed, the next drag lays out the line
 	hold: boolean?, -- with Position: stay armed after the drag, so it can be drawn again until Place
 	touchPress: boolean, -- the current press is a finger
+	enemyTap: number?, -- the press began on this enemy regiment and hasn't moved: on release, pick it
+	focus: number?, -- the enemy this regiment was told to fire on (InputController keeps it current)
 }
 
 export type Vector2Like = { x: number, y: number }
@@ -127,6 +135,8 @@ function InputMachine.new(ownRegimentId: number): Machine
 		lastTapAt = -math.huge,
 		positionArmed = false,
 		touchPress = false,
+		enemyTap = nil,
+		focus = nil,
 	}
 end
 
@@ -192,7 +202,10 @@ function InputMachine.pointerDown(
 	m.touchPress = touch == true
 	if touch then
 		if not m.positionArmed then
-			-- A finger on the ground turns the camera (Roblox's own touch camera); nothing drawn.
+			-- A finger on the ground turns the camera (Roblox's own touch camera); nothing drawn. On an
+			-- enemy it may be a tap that picks him (on release, if it didn't move).
+			m.enemyTap = if hit.kind == "enemy" then hit.regimentId else nil
+			m.downAt = at
 			m.state = "Camera"
 			return { { kind = "Camera", active = true } }
 		end
@@ -227,11 +240,15 @@ function InputMachine.pointerDown(
 		local facing = keptFacing(m, ground)
 		return { { kind = "Ghost", from = ground, to = ground, facing = facing, place = true } }
 	end
+	m.enemyTap = if hit.kind == "enemy" then hit.regimentId else nil
 	m.state = "Camera"
 	return { { kind = "Camera", active = true } }
 end
 
 function InputMachine.pointerMove(m: Machine, at: Vector2Like, ground: Ground): { Intent }
+	if m.enemyTap ~= nil and m.downAt and dist(at, m.downAt) > InputMachine.DRAG_PIXELS then
+		m.enemyTap = nil -- it was a camera turn, not a tap
+	end
 	if m.state == "PendingDrag" and m.downAt and dist(at, m.downAt) > InputMachine.DRAG_PIXELS then
 		m.state = "Dragging"
 	end
@@ -372,15 +389,28 @@ function InputMachine.pointerUp(m: Machine, ground: Ground, hit: Hit, shift: boo
 			m.chargeArmed = false
 			table.insert(out, { kind = "Order", order = { kind = "Charge", targetId = hit.regimentId } })
 		else
-			table.insert(out, { kind = "Order", order = { kind = "Target", targetId = hit.regimentId } })
+			table.insert(out, InputMachine.pick(m, hit.regimentId :: number))
 		end
 	elseif state == "Camera" then
 		table.insert(out, { kind = "Camera", active = false })
 		m.state = if m.selected then "Selected" else "Idle"
+		local tapped = m.enemyTap
+		if tapped ~= nil and hit.kind == "enemy" and hit.regimentId == tapped then
+			table.insert(out, InputMachine.pick(m, tapped))
+		end
 	end
+	m.enemyTap = nil
 	m.downAt = nil
 	m.lastTapAt = now
 	return out
+end
+
+-- The Target order for a tap on enemy `id`: pick him, or clear the pick when he is the one picked.
+function InputMachine.pick(m: Machine, id: number): Intent
+	if m.focus == id then
+		return { kind = "Order", order = { kind = "Target", targetId = nil } }
+	end
+	return { kind = "Order", order = { kind = "Target", targetId = id } }
 end
 
 --[[
@@ -404,6 +434,8 @@ function InputMachine.button(m: Machine, name: string, arg: any?, now: number): 
 		return {}
 	elseif name == "FireNow" then
 		return { { kind = "Order", order = { kind = "FireNow" } } }
+	elseif name == "Round" or name == "Canister" then
+		return { { kind = "Order", order = { kind = "Shot", canister = name == "Canister" } } }
 	elseif name == "HoldFire" then
 		return { { kind = "Order", order = { kind = "FireMode", holdFire = arg ~= false } } }
 	elseif name == "Run" then

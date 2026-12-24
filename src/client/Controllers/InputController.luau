@@ -38,6 +38,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
+local TargetMark = require(script.Parent.Parent.Render.TargetMark)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local InputController = {}
@@ -55,6 +56,7 @@ local sent = 0
 local cardAt = 0
 local fullStrength: { [number]: number } = {}
 local orderHooks: { (order: { [string]: any }) -> () } = {}
+local focusId: number? = nil -- the enemy regiment I told mine to fire on (Target order), if any
 local padTurn = 0 -- gamepad placing: the line's turn from the way the camera looks (radians)
 local padAt = 0
 
@@ -149,6 +151,51 @@ local function hitAt(ground: InputMachine.Ground): InputMachine.Hit
 		ground.x - info.originX,
 		ground.z - info.originZ
 	) :: any
+end
+
+-- The enemy regiment drawn under a screen point, from its men as drawn (HitTest.pickOnScreen): the
+-- ground test misses an enemy seen from the officer's low camera, whose chests stand over ground
+-- far behind them.
+local function enemyOnScreen(screen: Vector2): number?
+	local info = battleInfo()
+	local camera = Workspace.CurrentCamera
+	local own = rosterEntry(ownId())
+	if info == nil or camera == nil or own == nil then
+		return nil
+	end
+	local list: { HitTest.ScreenRegiment } = {}
+	local poses = controllers.SnapshotController.poses()
+	for _, r in info.regiments do
+		local pose = poses[r.id]
+		if r.side ~= own.side and pose and pose.strength > 0 then
+			local men: { HitTest.ScreenMan } = {}
+			for _, p in controllers.SoldierRenderer.menOf(r.id) do
+				local v = camera:WorldToScreenPoint(p)
+				table.insert(men, { x = v.X, y = v.Y, depth = v.Z })
+			end
+			table.insert(list, { id = r.id, men = men })
+		end
+	end
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	return HitTest.pickOnScreen(
+		list,
+		screen.X,
+		screen.Y,
+		if touch then HitTest.SCREEN_PAD_PHONE else HitTest.SCREEN_PAD_PC
+	)
+end
+
+-- What a press at `screen` (on `ground`) is on: my regiment, an enemy (on screen first), the ground.
+local function hitAtScreen(screen: Vector2, ground: InputMachine.Ground): InputMachine.Hit
+	local hit = hitAt(ground)
+	if hit.kind == "own" then
+		return hit
+	end
+	local id = enemyOnScreen(screen)
+	if id then
+		return { kind = "enemy", regimentId = id }
+	end
+	return hit
 end
 
 -- Order preview (Jeremy Dec 21): while dragging, a pale gold footprint lies on the grass, one dash
@@ -465,9 +512,23 @@ local function send(order: { [string]: any })
 		wire.arg = order.targetId or 0
 		if kind == "Charge" then
 			following = false
+		else
+			-- The pick (Dec 24): marked over the enemy until he is gone or the pick is cleared.
+			focusId = order.targetId
+			if machine then
+				(machine :: InputMachine.Machine).focus = focusId
+			end
+			local belt = Strings.Belt :: any
+			local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			hint(
+				if focusId == nil then belt.TargetCleared elseif touch then belt.TargetPicked else belt.TargetPickedMouse,
+				2.5
+			)
 		end
 	elseif kind == "FireMode" then
 		wire.arg = if order.holdFire then 1 else 0
+	elseif kind == "Shot" then
+		wire.arg = if order.canister then 1 else 0
 	elseif kind == "Pace" then
 		wire.arg = if order.run then 1 else 0
 	elseif kind == "Follow" then
@@ -663,6 +724,16 @@ local function nearestByGap(): (number?, number)
 	return best, bestGap
 end
 
+-- The gap from my front to the picked enemy's nearest man (math.huge with no pick).
+local function focusGap(): number
+	local info = battleInfo()
+	local own = ownPose()
+	if focusId == nil or info == nil or own == nil then
+		return math.huge
+	end
+	return controllers.SoldierRenderer.gapTo(focusId, own.x + info.originX, own.z + info.originZ)
+end
+
 -- The ground in the middle of the screen now, and the way the camera looks.
 local function lookedAt(): (InputMachine.Ground?, number)
 	local camera = Workspace.CurrentCamera
@@ -754,18 +825,32 @@ local function press(id: string, arg: any?)
 	local pose = ownPose()
 	if id == "Charge" then
 		-- One press charges at once: the enemy under the mouse, else the nearest (Jeremy Dec 21).
+		-- Dec 24: then the picked target (Target order), and only with neither the nearest.
 		local target: number? = nil
-		local mouse = UserInputService:GetMouseLocation()
-		local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-		local ground: InputMachine.Ground? = if pad then (lookedAt()) else groundAt(mouse)
-		if ground then
-			local hit = hitAt(ground)
-			if hit.kind == "enemy" then
-				target = hit.regimentId
+		local preferred = UserInputService.PreferredInput
+		local pad = preferred == Enum.PreferredInput.Gamepad
+		if preferred ~= Enum.PreferredInput.Touch then -- a finger is on the button, not on an enemy
+			local camera = Workspace.CurrentCamera
+			local screen = if pad and camera
+				then camera.ViewportSize / 2 - GuiService:GetGuiInset()
+				else UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+			local ground: InputMachine.Ground? = if pad then (lookedAt()) else groundAt(screen)
+			if ground then
+				local hit = hitAtScreen(screen, ground)
+				if hit.kind == "enemy" then
+					target = hit.regimentId
+				end
 			end
 		end
 		local nearest, gap = nearestByGap()
 		local reach = chargeDistances()
+		if target == nil and focusId ~= nil then
+			if focusGap() > reach then
+				hint((Strings.Belt :: any).TooFarChargePick, 2)
+				return
+			end
+			target = focusId
+		end
 		if target == nil then
 			if nearest == nil then
 				hint((Strings.Belt :: any).NoEnemy, 2)
@@ -805,6 +890,9 @@ local function pressBar(id: string)
 	if view == nil then
 		return
 	end
+	if view.role == "Artillery" then -- the same keys pick the guns' load
+		id = if id == "FireNow" then "Round" elseif id == "Charge" then "Canister" else id
+	end
 	for _, b in ContextBar.buttons(view, Strings) do
 		if b.id == id and b.enabled then
 			press(id, b.arg)
@@ -842,7 +930,8 @@ local function updateCharge(now: number)
 	end
 	local reach, lockAt = chargeDistances()
 	local _, gap = nearestByGap()
-	chargeReady = gap <= reach
+	-- With a pick, Charge goes at the pick: lit only when he is within reach (Dec 24).
+	chargeReady = (if focusId ~= nil then focusGap() else gap) <= reach
 	lastGap = gap
 	local charging = bit32.band(own.flags, SnapshotCodec.FLAGS.charging) ~= 0
 	local locked = bit32.band(own.flags, SnapshotCodec.FLAGS.locked) ~= 0
@@ -870,6 +959,30 @@ local function updateCharge(now: number)
 		lock = Theme.Belt.Brass,
 		locked = Theme.Belt.Red,
 	}, groundY)
+end
+
+-- The pick ends when that regiment is gone (the server drops it too); the marker follows its men.
+local function updateFocus()
+	local id = focusId
+	if id == nil then
+		TargetMark.show(nil)
+		return
+	end
+	local pose = controllers.SnapshotController.poses()[id]
+	local men = if pose and pose.strength > 0 then controllers.SoldierRenderer.menOf(id) else {}
+	if #men == 0 or ownPose() == nil then
+		focusId = nil
+		if machine then
+			(machine :: InputMachine.Machine).focus = nil
+		end
+		TargetMark.show(nil)
+		return
+	end
+	local sum = Vector3.zero
+	for _, p in men do
+		sum += p
+	end
+	TargetMark.show(sum / #men)
 end
 
 -- The bar's view of my regiment, or nil when I have none.
@@ -901,6 +1014,8 @@ function InputController.view(): ContextBar.View?
 		fallBack = engagedSince ~= nil and os.clock() - engagedSince >= 3,
 		running = bit32.band(pose.flags, SnapshotCodec.FLAGS.running) ~= 0,
 		stamina = pose.stamina or 100,
+		canister = bit32.band(pose.flags, SnapshotCodec.FLAGS.canister) ~= 0,
+		changing = bit32.band(pose.flags, SnapshotCodec.FLAGS.changingFormation) ~= 0,
 	}
 end
 
@@ -945,7 +1060,16 @@ local function onBegan(input: InputObject, processed: boolean)
 	pointer = input
 	lastPointerPos = screen
 	local touch = input.UserInputType == Enum.UserInputType.Touch
-	run(InputMachine.pointerDown(m, { x = screen.X, y = screen.Y }, ground, hitAt(ground), os.clock(), touch))
+	run(
+		InputMachine.pointerDown(
+			m,
+			{ x = screen.X, y = screen.Y },
+			ground,
+			hitAtScreen(screen, ground),
+			os.clock(),
+			touch
+		)
+	)
 end
 
 catcherBegan = function(input: InputObject)
@@ -1005,7 +1129,7 @@ local function onEnded(input: InputObject, _processed: boolean)
 		m.state = if m.selected then "Selected" else "Idle"
 		return
 	end
-	run(InputMachine.pointerUp(m, ground, hitAt(ground), appendDown(), os.clock()))
+	run(InputMachine.pointerUp(m, ground, hitAtScreen(screen, ground), appendDown(), os.clock()))
 end
 
 -- Keys and buttons belong to a panel while one is open, and to the selected button of a gamepad.
@@ -1154,6 +1278,8 @@ local function resetMachine()
 	end
 	following = false
 	holdFacing = false
+	focusId = nil
+	TargetMark.show(nil)
 	dialHold, heldMove, heldGhost = false, nil, nil
 	clearGhost()
 	lockWheel(false)
@@ -1185,6 +1311,7 @@ function InputController.update(_dt: number)
 		end
 	end
 	local now = os.clock()
+	updateFocus()
 	updateCharge(now)
 	aimLine(now)
 	local view = InputController.view()
@@ -1217,7 +1344,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{ContextBar.tired(
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{view.canister}{view.changing}{ContextBar.tired(
 			view
 		)}`
 	if key ~= barKey then

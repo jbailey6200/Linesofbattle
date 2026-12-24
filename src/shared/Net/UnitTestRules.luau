@@ -7,7 +7,7 @@
 	- battle: the one switch that turns every AI decision off (no planner, pairs, Odds plans, horse
 	  plan, nodes, camps). A regiment without orders stands, keeps its facing and fires at what is in
 	  range and arc (the Sim's own standing fire).
-	- setup / roster: what a Start request may ask for (Line, Light or Cavalry, 1 or 2 of each) and
+	- setup / roster: what a Start request may ask for (Line, Light, Cavalry or Artillery, 1 or 2 of each) and
 	  where they stand: GAP studs apart on the middle line, facing each other.
 	- enemyOrders: the panel's enemy buttons as Sim orders.
 	- limits: Start/Reset and the buttons, per player.
@@ -17,11 +17,12 @@ local Formations = require("../Sim/Formations")
 
 local UnitTest = {}
 
-UnitTest.KINDS = table.freeze({ "Line", "Light", "Cavalry" })
+UnitTest.KINDS = table.freeze({ "Line", "Light", "Cavalry", "Artillery" })
 UnitTest.ORDERS = table.freeze({ "stand", "hold", "walk", "run", "charge", "square", "column", "line" })
 UnitTest.GAP = 250 -- studs between the two fronts at the start
 UnitTest.SIDE_ROOM = 30 -- studs between two regiments of one side, flank to flank
 UnitTest.HORSE = 30 -- men in a regiment of cavalry (as HoldMode)
+UnitTest.GUNNERS = 20 -- men in a battery (two guns)
 UnitTest.MAX_COUNT = 2
 
 -- Rate limits (RateLimiter configs): Start/Reset once in 2 s; the other buttons 8 in 2 s.
@@ -34,6 +35,7 @@ local FORMATIONS: { [string]: { string } } = {
 	Line = { "Line", "Column", "Square" },
 	Light = { "Loose", "Column" }, -- skirmishers: no square
 	Cavalry = { "Line", "Column", "Wedge" },
+	Artillery = { "Limbered", "Unlimbered" }, -- the Column button limbers up, Line unlimbers
 }
 
 -- What the test's riders carry, both sides (Dec 24): Config/Arms slot -> item. Sabre: nothing special.
@@ -90,7 +92,10 @@ function UnitTest.roster(s: Setup, footStrength: number, tiers: { number }?): { 
 	local specs = {}
 	local half = UnitTest.GAP / 2
 	local function strengthOf(kind: string): number
-		return if kind == "Cavalry" then UnitTest.HORSE else footStrength
+		return if kind == "Cavalry"
+			then UnitTest.HORSE
+			elseif kind == "Artillery" then UnitTest.GUNNERS
+			else footStrength
 	end
 	-- Two of a side stand this far apart, middle to middle: the wider kind's front and some room,
 	-- the same on both sides so the 1st faces the 2nd and the 3rd the 4th.
@@ -206,6 +211,7 @@ function UnitTest.enemyOrders(state: any, name: string, ids: { number }): ({ Iss
 			else
 				local formation = if name == "square"
 					then "Square"
+					elseif r.role == "Artillery" then (if name == "column" then "Limbered" else "Unlimbered")
 					elseif name == "column" then "Column"
 					elseif r.role == "Light" then "Loose"
 					else "Line"

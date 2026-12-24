@@ -86,7 +86,8 @@ local function comeBack(
 		weapon = if changed then nil else r.weapon, -- (a new type takes its own weapon)
 		arms = if changed then nil else r.arms,
 		gunType = r.gunType,
-		guns = #r.gunReload,
+		guns = if not changed and #r.gunReload > 0 then #r.gunReload else nil,
+		formation = if (if as then as.role else r.role) == "Artillery" then "Limbered" else nil, -- (on the road)
 		strength = if as then as.strength else r.startingStrength,
 		x = camp.x,
 		z = camp.z,

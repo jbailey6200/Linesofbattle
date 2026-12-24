@@ -2,6 +2,7 @@
 --[[
 	Movement (bible 7.3)
 	- Speeds: line 8, light 10, cavalry walk 12, artillery limbered 6 studs/s; Column ×1.3.
+	  (Guns move only limbered up, Battery; a limbered battery steers and turns as a Column does.)
 	  Terrain: woods ×0.5, ford ×0.5, road in Column ×1.25, uphill over 10° ×0.8.
 	- Paths: with a grid, a move follows an A* path (Path.luau); without one it goes straight.
 	- Wheeling: a Line that must turn more than 30° swings about one end at 15°/s (the end on the
@@ -73,7 +74,7 @@ function Movement.terrainMult(grid: Grid.Grid?, regiment: Regiment, heading: num
 		mult = t.wood
 	elseif kind == "ford" then
 		mult = t.ford
-	elseif kind == "road" and regiment.formation == "Column" then
+	elseif kind == "road" and (regiment.formation == "Column" or regiment.formation == "Limbered") then
 		mult = t.roadColumn
 	end
 	local fx, fz = RegimentSim.forward(heading)
@@ -85,8 +86,13 @@ function Movement.terrainMult(grid: Grid.Grid?, regiment: Regiment, heading: num
 	return mult
 end
 
+-- Marches in depth, following its head round the bends: a column, or guns behind their teams.
+local function inColumn(regiment: Regiment): boolean
+	return regiment.formation == "Column" or regiment.formation == "Limbered"
+end
+
 local function turnRate(regiment: Regiment, balance: Balance): number
-	local deg = if regiment.formation == "Column"
+	local deg = if inColumn(regiment)
 		then balance.movement.columnTurnDegPerSec
 		elseif regiment.role == "Cavalry" then balance.movement.horseTurnDegPerSec
 		else balance.movement.wheelDegPerSec
@@ -410,7 +416,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 	-- way: no wheel to face the march, no wheel back at the end (Jeremy Dec 21: stepping back or
 	-- sideways cost two long turns). Follow (8.7) drifts the same way, keeping its facing, a little
 	-- slower. A narrow gap still makes it form column (autoColumn) and march the old way.
-	local straight = move.slide or (regiment.formation ~= "Column" and not regiment.autoColumn)
+	local straight = move.slide or (not inColumn(regiment) and not regiment.autoColumn)
 	if straight and (dist > balance.movement.arriveDistance or not finalLeg) then
 		local heading = RegimentSim.headingTo(regiment.x, regiment.z, wx, wz)
 		if not move.slide then
@@ -447,7 +453,7 @@ function Movement.step(regiment: Regiment, dt: number, balance: Balance, grid: G
 		local remaining = RegimentSim.distance(regiment.x, regiment.z, move.x, move.z)
 		local event = autoColumn(regiment, heading, remaining, grid, balance, nil, dt)
 		local offDeg = math.abs(RegimentSim.angleDiff(heading, regiment.facing)) * 180 / math.pi
-		if regiment.formation ~= "Column" and offDeg > balance.movement.wheelThresholdDeg then
+		if not inColumn(regiment) and offDeg > balance.movement.wheelThresholdDeg then
 			-- A point nearer than the frontage can't be reached by wheeling (the front center would
 			-- orbit it): turn about the center instead.
 			local width = Formations.width(RegimentSim.layout(regiment), #regiment.alive)

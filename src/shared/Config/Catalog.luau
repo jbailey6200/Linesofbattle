@@ -449,7 +449,7 @@ end
 -- Seconds to load, for the HUD's countdown (display copy of Balance.weapons; Lobby.spec checks they
 -- agree). Cavalry has nothing to load.
 function Catalog.reloadSeconds(role: string?): number
-	return if role == "Light" then 40 else 20
+	return if role == "Light" then 40 elseif role == "Artillery" then 15 else 20
 end
 
 return table.freeze(Catalog)

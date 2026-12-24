@@ -280,6 +280,22 @@ function SoldierRenderer.gapTo(regimentId: number, x: number, z: number): number
 	return math.huge
 end
 
+-- Where a regiment's standing men are now, at chest height, as drawn (picking a target on screen
+-- and the target marker, Dec 24). Empty when it isn't drawn.
+function SoldierRenderer.menOf(regimentId: number): { Vector3 }
+	local out: { Vector3 } = {}
+	local v = byId[regimentId]
+	if v == nil then
+		return out
+	end
+	for slot, alive in v.mask do
+		if alive and not v.fallen[slot] then
+			table.insert(out, RegimentView.slotPosition(v, slot))
+		end
+	end
+	return out
+end
+
 -- Item 9: these men of a regiment were killed by a volley; each stays up until his ball arrives
 -- (`seconds` from now unless a trail times it with shotArrives).
 function SoldierRenderer.holdShots(regimentId: number, slots: { number }, seconds: number)

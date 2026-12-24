@@ -52,6 +52,9 @@ local function flagsOf(r: Regiment, firedThisTick: boolean, now: number, inMelee
 	if r.holdFacing then
 		flags = bit32.bor(flags, F.holdFacing)
 	end
+	if r.shot == "canister" then
+		flags = bit32.bor(flags, F.canister)
+	end
 	if r.formingTo ~= nil then
 		flags = bit32.bor(flags, F.changingFormation)
 	end
@@ -82,7 +85,11 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 	local regiments: { SnapshotCodec.RegimentSnap } = {}
 	local masks: { { boolean } } = {}
 	for _, r in state.regiments do
-		local reloadTotal = balance.weapons[r.weapon].reload
+		local reload, reloadTotal = r.reload, balance.weapons[r.weapon].reload
+		if #r.gunReload > 0 then -- guns: the one nearest to firing
+			reload = math.min(table.unpack(r.gunReload))
+			reloadTotal = if r.gunType == "howitzer" then balance.shell.reload else balance.roundShot.interval
+		end
 		table.insert(regiments, {
 			id = r.id,
 			x = r.x - opts.originX,
@@ -94,7 +101,7 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			morale = r.morale,
 			orderKind = if r.move then ORDER_KIND_MOVE else 0,
 			flags = flagsOf(r, fired[r.id] == true, state.time, state.inMelee[r.id] == true),
-			reloadPhase = 255 * (1 - math.clamp(r.reload / reloadTotal, 0, 1)),
+			reloadPhase = 255 * (1 - math.clamp(reload / reloadTotal, 0, 1)),
 			speed = if r.marching then (r.pace or Movement.speed(r, balance)) else 0,
 			targetId = r.targetId or 0,
 			files = RegimentSim.liveFiles(r :: any), -- the width it shows now (gaps closed)

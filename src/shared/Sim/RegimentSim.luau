@@ -9,6 +9,7 @@
 	front rank; slot positions come from Formations.layout (x along the front, z toward the rear).
 ]]
 
+local Battery = require("./Battery")
 local Formations = require("./Formations")
 local Stats = require("./Stats")
 local SimTypes = require("./SimTypes")
@@ -49,7 +50,8 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 	-- Light infantry skirmishes in Loose with rifles unless told otherwise (Jeremy Dec 23).
 	local formation = spec.formation or Formations.openFor(spec.role)
 	local gunReload: { number } = {}
-	for i = 1, spec.guns or 0 do
+	local guns = if spec.role == "Artillery" then spec.guns or Battery.guns(spec.strength) else 0
+	for i = 1, guns do
 		gunReload[i] = 0
 	end
 	return {
@@ -60,7 +62,7 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		arms = spec.arms,
 		gunType = spec.gunType or "gun",
 		formation = formation,
-		files = Formations.defaultFiles(formation, spec.strength),
+		files = if guns > 0 then guns else Formations.defaultFiles(formation, spec.strength),
 		ranks = nil,
 		spacing = 1,
 		x = spec.x,

@@ -344,6 +344,40 @@ end
 
 export type Choice = { id: number, mode: string, map: string }
 
+--[[
+	What this camp may vote for: `count` of the choices, each on another map and none on `last` (the
+	map just fought on) while there are others, with one Take and Hold at least. pick(n) gives 1..n.
+]]
+function LobbyRules.offer(choices: { Choice }, count: number, last: string?, pick: (n: number) -> number): { Choice }
+	local maps: { string } = {}
+	for _, c in choices do
+		if c.map ~= last and not table.find(maps, c.map) then
+			table.insert(maps, c.map)
+		end
+	end
+	if #maps == 0 and last then
+		maps = { last }
+	end
+	local out: { Choice } = {}
+	local hold = false
+	while #out < count and #maps > 0 do
+		local map = table.remove(maps, math.clamp(pick(#maps), 1, #maps)) :: string
+		local its: { Choice } = {}
+		local mustHold = not hold and (#out == count - 1 or #maps == 0)
+		for _, c in choices do
+			if c.map == map and (not mustHold or c.mode == "TakeAndHold") then
+				table.insert(its, c)
+			end
+		end
+		local c = its[math.clamp(pick(#its), 1, #its)]
+		if c then
+			hold = hold or c.mode == "TakeAndHold"
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
 -- Is the vote open (Camp, more than voteClosesAt seconds left, someone there)?
 function LobbyRules.voteOpen(loop: Loop, now: number, closesAt: number): boolean
 	return loop.state == "Camp" and not loop.waiting and loop.endsAt - now > closesAt

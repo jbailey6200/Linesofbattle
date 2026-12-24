@@ -26,12 +26,13 @@
 
 -- Sim modules require siblings by relative string path; this works the same in Lune and Roblox
 -- (docs/decisions.md D7).
+local Battery = require("./Battery")
 local Vec2 = require("./Vec2")
 
 local Formations = {}
 
 export type Vec2 = Vec2.Vec2
-export type FormationName = "Line" | "Column" | "Square" | "Wedge" | "Loose"
+export type FormationName = "Line" | "Column" | "Square" | "Wedge" | "Loose" | "Limbered" | "Unlimbered"
 
 --[[
 	Real spacing (stage 2 item 8, R7): the Sim's men stand where they are seen. Files 5 studs apart
@@ -72,8 +73,11 @@ function Formations.rankStep(formation: string, spacing: number?): number
 	return if formation == "Loose" then Formations.LOOSE_RANK else Formations.RANK_SPACING * (spacing or 1)
 end
 
--- The formation a role opens into: light infantry skirmishes in Loose, the rest forms Line.
+-- The formation a role opens into: light infantry skirmishes in Loose, guns unlimber, the rest forms Line.
 function Formations.openFor(role: string?): FormationName
+	if role == "Artillery" then
+		return "Unlimbered"
+	end
 	return if role == "Light" then "Loose" else "Line"
 end
 
@@ -84,7 +88,15 @@ function Formations.looseJitter(slot: number): (number, number)
 	return (a * 2 - 1) * Formations.LOOSE_JITTER, (b * 2 - 1) * Formations.LOOSE_JITTER
 end
 
-local SUPPORTED: { [string]: boolean } = { Line = true, Column = true, Square = true, Wedge = true, Loose = true }
+local SUPPORTED: { [string]: boolean } = {
+	Line = true,
+	Column = true,
+	Square = true,
+	Wedge = true,
+	Loose = true,
+	Limbered = true,
+	Unlimbered = true,
+}
 
 --[[
 	Files a formation starts with for a given strength (bible 7.2):
@@ -99,6 +111,9 @@ function Formations.defaultFiles(formation: FormationName, strength: number): nu
 	end
 	if formation == "Wedge" then
 		return 2 * math.ceil(math.sqrt(strength + Formations.BEARERS)) - 1 -- the widest rank
+	end
+	if Battery.is(formation) then
+		return Battery.guns(strength) -- a battery's "files" are its guns
 	end
 	if formation == "Line" or formation == "Loose" then
 		return math.ceil(strength / 2)
@@ -187,6 +202,9 @@ function Formations.layout(
 	end
 	if formation == "Wedge" then
 		return Formations.wedgeLayout(aliveMask, rankScale)
+	end
+	if Battery.is(formation) then
+		return Battery.layout(formation, aliveMask, Formations.BEARERS, files) :: any
 	end
 	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
 
@@ -464,7 +482,7 @@ end
 
 -- A shape of its own, which a dragged-out width or open order doesn't change.
 function Formations.fixedShape(formation: string): boolean
-	return formation == "Square" or formation == "Wedge"
+	return formation == "Square" or formation == "Wedge" or Battery.is(formation)
 end
 
 -- Front width in studs of a layout (0 when one file or fewer is left).

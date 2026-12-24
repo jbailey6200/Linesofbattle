@@ -33,6 +33,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -76,7 +77,7 @@ type Parts = {
 	clockBack: GuiObject,
 	bars: { { frame: Frame, fill: Frame, words: TextLabel } },
 	under: TextLabel,
-	cards: { { button: ImageButton, title: TextLabel, sub: TextLabel, count: TextLabel, stroke: UIStroke, id: number } },
+	cards: { { button: ImageButton, title: TextLabel, sub: TextLabel, count: TextLabel, stroke: UIStroke } },
 	play: ImageButton,
 	playWords: TextLabel,
 	march: ImageButton,
@@ -94,7 +95,7 @@ type Parts = {
 local parts: Parts? = nil
 local leave: { button: ImageButton, words: TextLabel, sureUntil: number }? = nil
 local board: TextLabel? = nil
-local tableCards: { { button: TextButton, id: number } } = {}
+local tableCards: { TextButton } = {}
 local gatePrompt: ProximityPrompt? = nil
 local shape = ""
 local canInvite = false -- Roblox lets this player invite friends (asked once)
@@ -273,6 +274,18 @@ local function invite()
 	end)
 end
 
+-- The i-th choice this camp may vote for (the server's VoteOffer: ids of Config/Lobby.choices).
+local function offered(i: number): any
+	local list = Workspace:GetAttribute("VoteOffer")
+	local id = if type(list) == "string" then tonumber(string.split(list, ",")[i]) else nil
+	for _, c in Lobby.choices do
+		if c.id == id then
+			return c
+		end
+	end
+	return nil
+end
+
 local function build(root: Frame, w: number, h: number)
 	root:ClearAllChildren()
 	local t = touch()
@@ -282,7 +295,7 @@ local function build(root: Frame, w: number, h: number)
 			table.insert(shown, name)
 		end
 	end
-	local at = CampLayout.new(w, h, t, #Lobby.choices, #shown, canInvite)
+	local at = CampLayout.new(w, h, t, Lobby.offers, #shown, canInvite)
 	local k = at.k
 	-- The time plate.
 	local clockBack = Instance.new("ImageLabel")
@@ -340,12 +353,12 @@ local function build(root: Frame, w: number, h: number)
 	underLimit.MaxTextSize = math.round(16 * k)
 	underLimit.Parent = under
 	edge(under)
-	-- The vote cards: the mode, its rule in one line, the votes.
+	-- The vote cards: the mode, the map, the votes.
 	local cards = {}
-	for i, c in Lobby.choices do
+	for i = 1, Lobby.offers do
 		local r = at.cards[i]
 		local b = Instance.new("ImageButton")
-		b.Name = `Vote{c.id}`
+		b.Name = `Vote{i}`
 		b.AutoButtonColor = true
 		skin(b, "panelNavy", 10 * k, NAVY)
 		put(b, r)
@@ -359,20 +372,21 @@ local function build(root: Frame, w: number, h: number)
 		box(title, 11 * k, r.h / 2 - 20 * k, r.w - 46 * k, 20 * k)
 		title.TextXAlignment = Enum.TextXAlignment.Left
 		title.TextTruncate = Enum.TextTruncate.AtEnd
-		title.Text = L.Modes[c.mode] or c.mode
 		local sub = label(b, math.max(12 * k, 12), Color3.fromHex("CFC7B5"))
 		box(sub, 11 * k, r.h / 2, r.w - 46 * k, r.h / 2 - 5 * k)
 		sub.TextXAlignment = Enum.TextXAlignment.Left
 		sub.TextYAlignment = Enum.TextYAlignment.Top
 		sub.TextWrapped = true
-		sub.Text = L.Rules[c.mode] or L.Maps[c.map] or c.map
 		local count = label(b, 22 * k)
 		box(count, r.w - 38 * k, 0, 30 * k, r.h)
 		b.Activated:Connect(function()
-			UiSound.play("click")
-			send("vote", c.id)
+			local c = offered(i)
+			if c then
+				UiSound.play("click")
+				send("vote", c.id)
+			end
 		end)
-		table.insert(cards, { button = b, title = title, sub = sub, count = count, stroke = stroke, id = c.id })
+		table.insert(cards, { button = b, title = title, sub = sub, count = count, stroke = stroke })
 	end
 	-- Play.
 	local play, playWords = wordButton(root, "Play", "buttonRed", at.play, 30 * k, L.Play, function()
@@ -622,6 +636,7 @@ local function update()
 	if campSky ~= not onField then
 		campSky = not onField
 		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds")
 		if fieldLight == nil then
 			fieldLight = {
 				ClockTime = Lighting.ClockTime,
@@ -631,6 +646,8 @@ local function update()
 				atmoColor = atmo and atmo.Color,
 				atmoDecay = atmo and atmo.Decay,
 				atmoHaze = atmo and atmo.Haze,
+				atmoDensity = atmo and atmo.Density,
+				clouds = clouds and clouds.Cover,
 			}
 		end
 		local f = fieldLight :: any
@@ -643,14 +660,27 @@ local function update()
 				atmo.Color = Color3.fromRGB(236, 196, 150)
 				atmo.Decay = Color3.fromRGB(214, 150, 96)
 				atmo.Haze = 1.6
+				atmo.Density = f.atmoDensity
+			end
+			if clouds and f.clouds then
+				clouds.Cover = f.clouds
 			end
 		else
-			Lighting.ClockTime = f.ClockTime
+			-- The battlefield's own light and weather (its THEME), or the plain day.
+			local theme: any = Current.THEME or {}
+			local haze: any = theme.haze or {}
+			Lighting.ClockTime = theme.clock or f.ClockTime
 			Lighting.Ambient = f.Ambient
 			Lighting.OutdoorAmbient = f.OutdoorAmbient
 			Lighting.ColorShift_Top = f.ColorShift_Top
 			if atmo and f.atmoColor then
-				atmo.Color, atmo.Decay, atmo.Haze = f.atmoColor, f.atmoDecay, f.atmoHaze
+				local c = haze.color
+				atmo.Color = if c then Color3.fromRGB(c[1], c[2], c[3]) else f.atmoColor
+				atmo.Decay, atmo.Haze, atmo.Density =
+					f.atmoDecay, haze.haze or f.atmoHaze, haze.density or f.atmoDensity
+			end
+			if clouds and f.clouds then
+				clouds.Cover = theme.clouds or f.clouds
 			end
 		end
 	end
@@ -701,11 +731,16 @@ local function update()
 	-- The vote cards, or Play.
 	local mine = me:GetAttribute("Vote")
 	local voting = state == "Camp" and attr("MatchWaiting") ~= true
-	for _, c in p.cards do
-		c.button.Visible = voting
+	for i, c in p.cards do
+		local offer = offered(i)
+		c.button.Visible = voting and offer ~= nil
 		c.button.Active = attr("VoteOpen") == true
-		c.count.Text = tostring(num(`Vote{c.id}`))
-		c.stroke.Enabled = mine == c.id
+		if offer then
+			c.title.Text = L.Maps[offer.map] or offer.map
+			c.sub.Text = L.Modes[offer.mode] or offer.mode
+			c.count.Text = tostring(num(`Vote{offer.id}`))
+			c.stroke.Enabled = mine == offer.id
+		end
 	end
 	p.play.Visible = playOpen and room
 	-- March now, and who else wants to.
@@ -762,15 +797,13 @@ local function update()
 			})
 		end
 	end
-	for _, c in tableCards do
-		local choice: any = nil
-		for _, ch in Lobby.choices do
-			if ch.id == c.id then
-				choice = ch
-			end
+	for i, card in tableCards do
+		local choice = offered(i)
+		card.Visible = choice ~= nil
+		if choice then
+			card.Text = `{L.Maps[choice.map]} · {L.Modes[choice.mode]}   {num(`Vote{choice.id}`)}`
+			card.BackgroundColor3 = if mine == choice.id then Color3.fromHex("2B4476") else NAVY
 		end
-		c.button.Text = `{L.Modes[choice.mode]} · {L.Maps[choice.map]}   {num(`Vote{c.id}`)}`
-		c.button.BackgroundColor3 = if mine == c.id then Color3.fromHex("2B4476") else NAVY
 	end
 end
 
@@ -884,7 +917,7 @@ local function dressCamp(camp: Instance)
 		local heading = label(root, 34, INK)
 		heading.Size = UDim2.new(1, 0, 0, 40)
 		heading.Text = L.VoteBoard
-		for _, c in Lobby.choices do
+		for i = 1, Lobby.offers do
 			local b = Instance.new("TextButton")
 			b.Size = UDim2.new(0.9, 0, 0, 44)
 			b.BackgroundColor3 = NAVY
@@ -893,9 +926,12 @@ local function dressCamp(camp: Instance)
 			b.TextSize = 26
 			b.Parent = root
 			b.Activated:Connect(function()
-				send("vote", c.id)
+				local c = offered(i)
+				if c then
+					send("vote", c.id)
+				end
 			end)
-			table.insert(tableCards, { button = b, id = c.id })
+			table.insert(tableCards, b)
 		end
 	end
 	-- Prompts: the gate, and the panels' places when the panels exist.
