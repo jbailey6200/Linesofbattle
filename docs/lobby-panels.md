@@ -61,6 +61,9 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   bot's regiment halfway keeps the bot's skills. Bots have one star in everything.
 - Size adds men (`Config/Experience.men`, Jeremy's numbers) and has 3 stars: line infantry 25, 40, 60; light
   infantry and cavalry 10, 20, 30. Bots take the marching players' average Size. A late joiner gets his own.
+- The men Size adds are levies (Jeremy): every man in a bigger regiment shoots wider, loads slower and fights
+  worse (`Config/StatTiers` Levies). Tested with `tools/levytest`, new against new: 40 beat 25 about 60% of the
+  time shooting, 60 beat 25 about 77%; bayonet to bayonet it is about even.
 - Names by stars earned: Raw, Trained (5), Seasoned (10), Veteran (16), Elite (22).
 
 ## Shop (`shop-*.jpg`)

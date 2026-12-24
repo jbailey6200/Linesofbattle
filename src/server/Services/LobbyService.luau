@@ -26,11 +26,13 @@ local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local Camp = require(ReplicatedStorage.Shared.Maps.Camp)
 local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Stats = require(ReplicatedStorage.Shared.Sim.Stats)
 local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
 local LobbyMode = require(ServerScriptService.Server.Util.LobbyMode)
 local MapBuilder = require(ServerScriptService.Server.Util.MapBuilder)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 
 local LobbyService = {}
@@ -190,7 +192,8 @@ local function play(player: Player)
 	local progress: any = services.ProgressionService
 	local stars = if progress then progress.starsOf(player, role) else nil
 	local men = Experience.men(role, if stars then stars.Size else nil)
-	Respawn.fresh(state, r, { role = role, strength = men })
+	local stats = Stats.freeze(StatTiers, role, 1, stars)
+	Respawn.fresh(state, r, { role = role, strength = men, stats = stats })
 	services.ReplicationService.setRole(r.id, r.role, #r.alive)
 	services.OrderService.command(player, id)
 	services.MatchService.joined(player, side)

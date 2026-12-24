@@ -79,7 +79,7 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 		local botSize = Experience.botSize(players)
 		for _, spec in specs :: { any } do
 			local stars = HoldMode.lobbyTiers and HoldMode.lobbyTiers[spec.id]
-			spec.tiers = stars
+			spec.tiers = stars or { Size = botSize } -- (the bots' other skills stay at spec.tier)
 			spec.strength = Experience.men(spec.role or "Line", if stars then stars.Size else botSize)
 		end
 		return specs

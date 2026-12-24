@@ -154,7 +154,7 @@ function Experience.repair(raw: any, unit: string): Regiment
 end
 
 local WORDS: { [string]: { does: string, gain: string } } = {
-	Size = { does = "More men in the ranks.", gain = " men" },
+	Size = { does = "More men, but raw levies: each one shoots and fights worse.", gain = " men" },
 	Aim = { does = "Shots land closer together.", gain = "% tighter" },
 	Reload = { does = "The next volley comes sooner.", gain = "% faster" },
 	Bayonet = { does = "Hits harder in melee.", gain = "% harder" },
@@ -174,10 +174,9 @@ end
 -- The panel's words for a skill at a tier: what it does, what it gives now, and with one more star.
 function Experience.describe(unit: string, stat: string, tier: number): (string, string, string?)
 	if stat == "Size" then
-		local more = if tier < Experience.top(unit, stat)
-			then `Next star: {Experience.men(unit, tier + 1)} men.`
-			else nil
-		return WORDS.Size.does, `Now {Experience.men(unit, tier)} men.`, more
+		local men = Experience.men(unit, tier)
+		local more = if tier < Experience.top(unit, stat) then `, {Experience.men(unit, tier + 1)} with a star` else ""
+		return WORDS.Size.does, `{men} men now{more}.`, nil
 	end
 	local now = if tier <= 1 then "No bonus yet." else `Now {gain(unit, stat, tier)}.`
 	local next_ = if tier < Experience.MAX_TIER then `Next star: {gain(unit, stat, tier + 1)}.` else nil

@@ -4,6 +4,7 @@
 	counting every regiment within Balance.ai.odds.radius (260) of the pair. Pure Luau.
 
 	A regiment's power = men alive x skill x command x state:
+	- worth: r.stats.worth, under 1 for the levies of a regiment grown by Size stars.
 	- skill: 1 + tierStep x (average stat tier - 1), from r.stats.tiers (Config/StatTiers' tiers,
 	  not their multipliers); tier 5 counts x1.4.
 	- command: x person (1.2) if a person commands it (state.isHuman(id), set from
@@ -105,7 +106,7 @@ end
 
 function Odds.power(r: Regiment, state: BattleState, against: { Regiment }?): number
 	local o = rules(state)
-	local p = r.strength * (1 + o.tierStep * (averageTier(r) - 1))
+	local p = r.strength * (r.stats and r.stats.worth or 1) * (1 + o.tierStep * (averageTier(r) - 1))
 	local isHuman = state.isHuman
 	if isHuman and isHuman(r.id) then
 		local kills, losses = Odds.recent(r, state)
