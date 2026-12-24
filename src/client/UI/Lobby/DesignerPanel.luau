@@ -227,6 +227,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	overWorld(under)
 	local hint = Kit.label(stage, "Drag to turn", 17, Kit.TEXT)
 	overWorld(hint)
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	local turned = false -- he has been dragged round once: the hint has done its work
 	local foot = box(stage, "Foot", DARK)
 	foot.BackgroundTransparency = 0.2
 	local caption = Kit.label(foot, "", Kit.SMALL, Kit.TEXT)
@@ -262,6 +264,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				DesignerStage.turn((input.Position.X - lastX) / size * math.pi * 1.5)
 			end
 			lastX = input.Position.X
+			turned = true
 			hint.Visible = false
 		end
 	end)
@@ -937,10 +940,11 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local try = forSale ~= nil and forSale.slot ~= "finish"
 		local tall = if try then 124 else 86
 		place(foot, 2, stage.Size.Y.Offset - tall - 2, fw, tall)
+		place(opening, 6, 64, fw - 8, stage.Size.Y.Offset - 64 - tall - 8) -- his feet stay above it
 		place(action, 12, tall - 54, if forSale then (fw - 30) / 2 else fw - 24, 48)
 		place(robux, 18 + (fw - 30) / 2, tall - 54, (fw - 30) / 2, 48)
 		place(trial, 12, 32, fw - 24, 34)
-		robux.Visible, trial.Visible, hint.Visible = forSale ~= nil, try, not try
+		robux.Visible, trial.Visible, hint.Visible = forSale ~= nil, try, not try and not turned
 		if forSale then
 			robux.Text = ArmsView.robux(forSale)
 		end
@@ -1019,7 +1023,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(under, 8, 40, sw - 16, 22)
 		place(opening, 6, 64, sw - 12, body - 64 - 94)
 		place(drag, 0, 0, sw, body - 88)
-		place(hint, 8, body - 114, sw - 16, 22)
+		place(hint, 8, body - 114, 96, 22) -- in the corner, clear of his feet
 		place(foot, 2, body - 88, sw - 4, 86)
 		place(caption, 8, 4, sw - 20, 26)
 		place(action, 12, 32, sw - 28, 48)
@@ -1147,7 +1151,6 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	return {
 		show = function(arg: any?)
 			open = true
-			hint.Visible = true
 			local view = LobbyState.view()
 			DesignerStage.open(opening)
 			load(if Catalog.isUnit(arg) then arg elseif view and Catalog.isUnit(view.unit) then view.unit else unit)

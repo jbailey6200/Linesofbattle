@@ -7,7 +7,7 @@
 	- dress(look, unit, flag): the look being tried; flag shows the bearer with the colours.
 	- turn(radians): the player drags him round.
 	- close(): puts the camera, his horse and everyone hidden back.
-	While it is open, players standing in the way are hidden (you usually opened it from this tent).
+	While it is open, your own two men by the tent and players standing in the way are hidden (you usually opened it from this tent).
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Camp = require(ReplicatedStorage.Shared.Maps.Camp)
+local CampPeople = require(script.Parent.Parent.Parent.Controllers.CampPeople)
 local Horses = require(script.Parent.Parent.Parent.Render.Horses)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
 
@@ -30,14 +31,16 @@ local ROOT_UP = 3 -- a standing man's root above the ground (CampPeople)
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle (RegimentView)
 local HIDE_NEAR = 26 -- players this close to him are hidden
 local START_TURN = math.rad(20)
+local BACK = 23 -- studs: the camera backs off no further, or it stands in the fire. The lens widens instead
 
 -- What to fit in the opening: how tall and wide, its middle above the ground, and how far to his
 -- right the middle is (a bearer's flag flies on his right).
 -- The lens widens for the tall ones, so the camera never backs into the fire.
 type Fit = { tall: number, wide: number, middle: number, right: number, lens: number }
 local FOOT: Fit = { tall = 7.4, wide = 5.2, middle = 3.6, right = 0, lens = 34 }
-local HORSE: Fit = { tall = 11, wide = 8.5, middle = 5, right = 0, lens = 46 }
-local FLAG: Fit = { tall = 12.4, wide = 7.4, middle = 5.9, right = 1.6, lens = 50 }
+local HORSE: Fit = { tall = 13.6, wide = 8.5, middle = 6.2, right = 0, lens = 46 }
+-- From his knees to the top of the pole, so the colours are large.
+local FLAG: Fit = { tall = 9.4, wide = 7.4, middle = 6.55, right = 1.6, lens = 44 }
 
 local opening: GuiObject? = nil
 local rig: SoldierFactory.Rig? = nil
@@ -78,6 +81,10 @@ local function frameHim()
 	local size, at = o.AbsoluteSize, o.AbsolutePosition
 	local wanted = math.min(size.Y / fit.tall, size.X / fit.wide)
 	local distance = try * perStud / wanted
+	if distance > BACK then -- (a phone's opening is a small share of its screen)
+		camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(fit.lens / 2)) * distance / BACK))
+		distance = BACK
+	end
 	local dx = (at.X + size.X / 2 - middle.X) / wanted
 	local dy = (at.Y + size.Y / 2 - middle.Y) / wanted
 	look(distance, camera.CFrame.RightVector * -dx + Vector3.new(0, dy, 0))
@@ -180,6 +187,7 @@ function DesignerStage.open(frame: GuiObject)
 	savedCamera = { cf = camera.CFrame, kind = camera.CameraType, fov = camera.FieldOfView }
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera:SetAttribute("HeldBy", STEP) -- the officer's own follow camera keeps off it (CameraController)
+	CampPeople.standAside(true)
 	promptsWere = ProximityPromptService.Enabled
 	ProximityPromptService.Enabled = false
 	GuiService.SelectedObject = nil
@@ -189,7 +197,7 @@ function DesignerStage.open(frame: GuiObject)
 	blur.FocusDistance = 24
 	blur.InFocusRadius = 14
 	blur.NearIntensity = 0
-	blur.FarIntensity = 0.55
+	blur.FarIntensity = 0.3 -- (more, and the bright tent bleeds over his hat)
 	blur.Parent = Lighting
 	local lamp = Instance.new("Part")
 	lamp.Name = "DesignerLamp"
@@ -200,7 +208,7 @@ function DesignerStage.open(frame: GuiObject)
 	lamp.CFrame = CFrame.new(SPOT + toCamera * 9 + Vector3.new(0, 8, 0))
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 238, 214)
-	light.Brightness = 1.1
+	light.Brightness = 0.7
 	light.Range = 24
 	light.Parent = lamp
 	lamp.Parent = Workspace
@@ -237,6 +245,7 @@ function DesignerStage.close()
 		humanoid.DisplayDistanceType = kind
 	end
 	table.clear(names)
+	CampPeople.standAside(false)
 	ProximityPromptService.Enabled = promptsWere
 	local camera = Workspace.CurrentCamera
 	camera.FieldOfView = s.fov

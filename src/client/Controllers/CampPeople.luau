@@ -25,6 +25,7 @@ local FAR = 400 -- past this the camp is out of sight: nobody is posed
 
 type Man = { person: Camp.Person, rig: SoldierFactory.Rig }
 local men: { Man } = {}
+local aside = false -- your own two men are out of the way (the regiment window is open)
 
 -- The saved look and the unit type, or the default line look until the profile is here.
 local function myLook(): (any, string)
@@ -39,6 +40,13 @@ local function myLook(): (any, string)
 		end
 	end
 	return nil, u
+end
+
+-- Puts him at his post, or out of sight under the camp while your own two men stand aside.
+local function stand(man: Man)
+	local p = man.person
+	local at = Vector3.new(p.x, if aside and p.mine then -500 else p.y + ROOT_Y, p.z)
+	man.rig.root.CFrame = CFrame.lookAt(at, at + Vector3.new(math.sin(p.facing), 0, math.cos(p.facing)))
 end
 
 local function dress(man: Man)
@@ -61,8 +69,17 @@ local function dress(man: Man)
 			end
 		end
 	end
-	local at = Vector3.new(p.x, p.y + ROOT_Y, p.z)
-	rig.root.CFrame = CFrame.lookAt(at, at + Vector3.new(math.sin(p.facing), 0, math.cos(p.facing)))
+	stand(man)
+end
+
+-- The regiment window shows its own man between your two: they would stand beside him, dressed alike.
+function CampPeople.standAside(on: boolean)
+	aside = on
+	for _, man in men do
+		if man.person.mine then
+			stand(man)
+		end
+	end
 end
 
 local function dressMine()
