@@ -48,6 +48,13 @@ end
 local SEEDS = tonumber(process.args[1]) or 20
 local ONLY = process.args[2]
 local STRENGTH: { [string]: number } = { Line = 40, Light = 40, Cavalry = 30 }
+-- DUEL_STRENGTH="Light=20,Line=40" sets the sizes (regiment sizes differ by unit type).
+local envStrength = process.env.DUEL_STRENGTH
+if envStrength then
+	for name, n in string.gmatch(envStrength, "(%a+)=(%d+)") do
+		STRENGTH[name] = tonumber(n) :: number
+	end
+end
 local ROLES = { "Line", "Light", "Cavalry" }
 
 type Scene = "fire 180" | "fire 100" | "charge front" | "charge flank" | "horse on square"

@@ -98,7 +98,7 @@ local Balance = {
 		-- Light infantry (Jeremy Dec 23: "a further range"): outranges the musket, slower to load, and
 		-- aimed: its balls spread 0.6 as wide (Ballistics).
 		-- reload 40 (was 25; tools/duel Dec 23): at 25 the screen out-shot a line even at 100 studs.
-		rifle = { maxRange = 260, effectiveRange = 220, reload = 60, spread = 0.6 }, -- reload 40 until Dec 24 (men aim at the centre: a screen outshot a line close up)
+		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6 }, -- 40 (Dec 24: 60 tried; kept 40, the ±28° Loose cone does the work)
 	},
 
 	volley = {
