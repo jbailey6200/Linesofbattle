@@ -95,6 +95,12 @@ function Targeting.nearest(
 	return best
 end
 
+-- Does the player's pick still stand? Only while that enemy regiment is on the field: a Broken one
+-- keeps the pick (it may rally), a dead or Spent one ends it.
+function Targeting.stillPicked(r: Regiment, e: Regiment?): boolean
+	return e ~= nil and e.side ~= r.side and RegimentSim.isAlive(e) and e.moraleState ~= "Spent"
+end
+
 local function byId(state: BattleState, id: number?): Regiment?
 	if id == nil then
 		return nil
@@ -140,7 +146,7 @@ end
 
 --[[
 	Keeps or picks the infantry target for this tick (sets r.targetId). Priority (7B.2):
-	  1 the assigned target (Target order), while reachable
+	  1 the assigned target (Target order), while reachable; kept, not dropped, while it is not
 	  2 an enemy charging this regiment within 80 studs
 	  3 the current target, kept until it leaves range or sight, breaks, dies, or stays out of the
 	    arc for 3 s, or is beyond effective range while another in the arc is within it
@@ -168,16 +174,20 @@ function Targeting.update(state: BattleState, r: Regiment, maxRange: number): (R
 		return e, inside
 	end
 
-	-- 1 Assigned.
+	-- 1 Assigned (the player's pick, Dec 24: "select which unit to focus fire on ... instead of it
+	-- being closer all the time"). The pick stays until that regiment is gone (dead, spent or
+	-- replaced) or the player picks again; while it is out of range or sight the men shoot whoever
+	-- the rules below choose, and go back to the pick as soon as they can reach it.
 	local assigned = byId(state, r.assignedTargetId)
+	if r.assignedTargetId ~= nil and not Targeting.stillPicked(r, assigned) then
+		r.assignedTargetId = nil
+		assigned = nil
+	end
 	if assigned and Targeting.inFriendlyMelee(state, r.side, assigned) then
 		return settle(nil) -- keep the order, but hold while friends are fighting it
 	end
-	if r.assignedTargetId ~= nil then
-		if reachable(state, r, assigned, maxRange) then
-			return settle(assigned)
-		end
-		r.assignedTargetId = nil
+	if assigned and reachable(state, r, assigned, maxRange) then
+		return settle(assigned)
 	end
 
 	-- 2 Charging us.

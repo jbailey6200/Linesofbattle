@@ -124,6 +124,11 @@ local Strings = {
 		ReloadingHalt = "They only reload standing still",
 		TooFar = "Too far",
 		TooFarCharge = "Too far to charge",
+		-- Picking a target (Dec 24): a tap or click on an enemy regiment.
+		TargetPicked = "Your men will fire on them. Charge goes at them too. Tap them again to clear.",
+		TargetPickedMouse = "Your men will fire on them. Charge goes at them too. Click them again to clear.",
+		TargetCleared = "Target cleared: your men pick the nearest",
+		TooFarChargePick = "Too far to charge your target",
 		Locked = "Locked in: orders wait until the fight is decided",
 		FallBack = "Drag back to fall back",
 		NoEnemy = "No enemy in front",
