@@ -86,3 +86,19 @@ No longer true above: D2 (ProfileStore: we use our own `Util/SessionStore`), D26
 ## Audit fixes, Dec 24 (feature/audit-fixes)
 
 A voted deathmatch plays on the village's own grid (houses stop men and balls) and runs 15:00. Play after Leave waits the 20 s respawn time in the same battle. The Fire countdown uses the unit's own weapon (rifle 40 s). Horse no longer plays the foot's drum and footsteps. A session whose data didn't load no longer writes the kills board.
+
+## The fun audit's battle rules, Dec 24 (feature/rec-sim)
+
+Jeremy: "Implement everything you recommend". Numbers are ours unless it says otherwise; men per regiment (40, 20, 20), 250 points and 25:00 are his and unchanged.
+
+| What | Why and measured |
+|---|---|
+| Two enemy regiments touching for 3 s fight hand to hand with no charge ordered; the Charge order is taken in contact, without impact. A long move out of a hand to hand fight is allowed after 3 s whichever way it goes. | 5 v 5 bots, 12 matches before, 24 after: spells of two regiments touching without a fight for over 10 s went from 18 a match (longest 482 s) to none (longest 8 s). |
+| Bots run to goals over 120 studs off (from 60 stamina down to 25, as the shelved AI did, so they don't switch pace every second); a line bot charges an opening within 50 studs at most once in 120 s a side; one bot a side is light infantry. | First shot at 56 s, was 87. About 7 charges a match, both sides together, and volleys still make 62% of the dead (was 77%): Jeremy's "everyone charges a ton" stays out. |
+| A horseman's blow x2.25 (was 1.4, tuned at 30 horse). | 40 duels each: on a line's flank it wins 36 (was 5 of 20), on its front 6, on a square 0 and on light 40 (both at 2.4); a line charging horse wins 36. At 2.4 the front came to 9. |
+| Light infantry: a rifle ball strikes x1.7 as often, and Loose takes 0.5 (was 0.88). The rifle still loads in 40 s. | 20 light against a line of 40, 40 duels each: standing at 160 and 180 studs they win all; at 100 they win 17, lose 19, 4 even (was 0 of 20); charged by a line or horse they lose all. A script that only keeps its distance kills 18 a match, was 5 (4 matches each). |
+| Open order stops at spacing 1.05 (was 2.5). | Volleys missed an open line at no cost: at 2.5 it won 60 of 60 fire fights at 120 studs. At 1.1 it still won 65 of 100, at 1.05 60, closed 50. |
+| Deathmatch loss limit 400 men a side (was 5 x the side's strength). | 12 bot matches lost 337 to 367 men a side in 15:00; 3 ended on losses. At the old limit none could. |
+| Officer within 25 studs: loads in 0.9 of the time. A volley held for his word aims x1.25 to 100 studs (was 50). A mounted officer rides at his regiment's pace, up to its charge. | Gives him a job during the reload. Not measured in matches: bots have no officer. |
+| The reaction volley at a charge stops at walls, and with nobody facing the charge the muskets stay loaded. Under 4 men can't contest a point. | Audit B9. |
+| Scoring tick 4.5 s (was 3.5). | 24 bot matches averaged 13:48, 8:24 to 23:19, none to the clock |

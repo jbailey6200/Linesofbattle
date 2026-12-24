@@ -53,9 +53,25 @@ Every request (play, leave, vote, claim, buy) is checked and rate limited on the
 
 ## Loop and bot details
 
-- **Simple bots, not the shelved AI tree.** Line infantry only: walk in line to the nearest point their
+- **Simple bots, not the shelved AI tree.** March in line to the nearest point their
   side doesn't hold, spread over the points, halt at musket range of an enemy, face it, fire until it is
-  gone, move on. Morale is off: they stay until every man is down. No charges, pairs or roles.
+  gone, move on. Morale is off: they stay until every man is down. No pairs or roles. Since Dec 24
+  (approved with the fun audit; numbers in `Balance.bots`):
+  - They run to a goal over 120 studs off once they have 60 stamina, down to 25, and walk the rest.
+  - One bot a side is light infantry, the last regiment no player has; the others are line. It shoots from
+    about 185 studs, steps back from foot nearer than 125 and runs from horse within 160, toward its own
+    line. A bot regiment a player left as something else comes back as line after its next wipe-out
+    (or light, if its side has no other light bot).
+  - A line bot may charge foot within 50 studs that is loading, worn to 40% or caught from the flank, once
+    in 120 s for each side. That came to about 7 charges a match, both sides together.
+- **Touching regiments fight** (Dec 24, `Sim/Clash`): two enemy regiments in contact for 3 s go hand to hand
+  with no charge ordered, and Charge works in contact at once (no impact: nobody ran in). Horse that
+  stands against a square is thrown back.
+- **Deathmatch:** a side that has lost 400 men (2 lives x 5 regiments x 40, whatever unit types it has) loses;
+  the clock is 15:00.
+- **The officer** (Dec 24, `Balance.officer`, `Balance.command`): within 25 studs of his regiment it loads in 9
+  tenths of the time (snapshot flag `officerNear`), and a volley held 5 s and fired on his word aims
+  x1.25 out to 100 studs. Mounted, he is as fast as his regiment is at that moment.
 - **No dead buttons:** anything that can't work yet is left out, not shown greyed or with a placeholder.
 - **The unit test panel** is its own place: `build/units.project.json`.
 - **Specs:** loop states and times, empty server waiting, side balance, always 5 v 5, late join replaces a

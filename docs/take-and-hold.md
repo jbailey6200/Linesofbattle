@@ -15,16 +15,16 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 | Both sides in the circle: the banner stands still and the node scores for neither | Jeremy |
 | A regiment comes back only when every man is down, at a camp or at a held node with no enemy near | Jeremy |
 | 250 points to win; 25:00 limit, then more points wins | Jeremy, Dec 22 |
-| Points every 3.5 s (Dec 23, after the slower walk made matches 20 minutes); 200 studs clear to come back at a node | not confirmed by Jeremy |
+| Points every 4.5 s (Dec 24, tuned to the camp's bots: 24 bot matches averaged 13:48, 8:24 to 23:19, none to the clock); 200 studs clear to come back at a node | not confirmed by Jeremy |
 | 20 s to come back | Jeremy, Dec 22 (said for deathmatch) |
-| Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one | implementation plan 7.6, 7B.17 |
+| Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one, and (Dec 24) one of fewer than 4 men can't contest either | implementation plan 7.6, 7B.17 |
 | A banner left half way goes back to how it was, slowly: 30 s for a whole pole | ours |
 
 Every number is in `src/shared/Config/TakeAndHold.luau`. The rules are `Sim/Objectives.luau`, the computer sides `Sim/HoldPlanner.luau`, the map `Maps/Millfield.luau`, its buildings `Maps/BuildingKit.luau` and `server/Util/MapBuilder.luau`, the server's side `server/Util/HoldMode.luau`.
 
 ## How the computer sides play
 
-**Shelved Dec 23.** In the camp the bots are `Sim/SimpleBots`: line infantry only, no pairs, no charges. This section describes the older planner, used only with the camp off.
+**Shelved Dec 23.** In the camp the bots are `Sim/SimpleBots` (docs/lobby-design.md, "Loop and bot details"). This section describes the older planner, used only with the camp off.
 
 `Sim/HoldPlanner`, since Dec 22 (Jeremy: "you and the AI didn't work together, didn't make lines you could follow", "they just move erratically around doing whatever"; then "minimum 2 ai regiments move and act together. one can charge while the other fires, etc. but it almost splits the map into zones", "well it could be AI + human"). Each general thinks in **pairs**:
 
