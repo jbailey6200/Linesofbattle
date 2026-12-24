@@ -1,10 +1,10 @@
 --!strict
 --[[
-	levytest (Jeremy Dec 23: a big regiment is "a bunch of levies"): two lines 80 studs apart, standing and
+	sizetest (Dec 23: what a bigger regiment is worth): two lines 80 studs apart, standing and
 	firing, or fought hand to hand; how often the first wins with these multipliers on its men.
-	  lune run tools/levytest <seeds> <men a> <aim> <reload> <bayonet> <men b> <aim> <reload> <bayonet> [melee|fire] [Light|Cavalry]
-	Or by the real stars (Config/StatTiers, Config/Experience): "s" then Size and the five others' stars:
-	  lune run tools/levytest <seeds> s <size a> <skills a> <size b> <skills b> [melee|fire] [Light|Cavalry]
+	  lune run tools/sizetest <seeds> <men a> <aim> <reload> <bayonet> <men b> <aim> <reload> <bayonet> [melee|fire] [Light|Cavalry]
+	Or by the real stars (Config/StatTiers, Config/Experience): "s" then Size and the other five' stars:
+	  lune run tools/sizetest <seeds> s <size a> <skills a> <size b> <skills b> [melee|fire] [Light|Cavalry]
 ]]
 
 local process = require("@lune/process")

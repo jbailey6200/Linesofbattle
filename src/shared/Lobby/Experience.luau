@@ -154,7 +154,7 @@ function Experience.repair(raw: any, unit: string): Regiment
 end
 
 local WORDS: { [string]: { does: string, gain: string } } = {
-	Size = { does = "More men, but raw levies: each one shoots and fights worse.", gain = " men" },
+	Size = { does = "More men in the ranks.", gain = " men" },
 	Aim = { does = "Shots land closer together.", gain = "% tighter" },
 	Reload = { does = "The next volley comes sooner.", gain = "% faster" },
 	Bayonet = { does = "Hits harder in melee.", gain = "% harder" },

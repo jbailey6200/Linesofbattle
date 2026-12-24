@@ -18,9 +18,9 @@ return table.freeze({
 
 	-- Men in the regiment by its Size stars (Jeremy Dec 23). Three stars, the first one given.
 	men = table.freeze({
-		Line = table.freeze({ 25, 40, 60 }),
-		Light = table.freeze({ 10, 20, 30 }),
-		Cavalry = table.freeze({ 10, 20, 30 }),
+		Line = table.freeze({ 40, 45, 50 }),
+		Light = table.freeze({ 20, 22, 25 }),
+		Cavalry = table.freeze({ 20, 22, 25 }),
 	}),
 
 	-- A regiment's name by the stars it has earned: the last one reached.

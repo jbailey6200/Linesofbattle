@@ -83,7 +83,7 @@ Catalog.UNITS = table.freeze({
 		hats = FOOT_HATS,
 		coats = FOOT_COATS,
 		extras = FOOT_EXTRAS,
-		men = 25,
+		men = 40,
 	}),
 	Light = table.freeze({
 		name = "Light infantry",
@@ -92,7 +92,7 @@ Catalog.UNITS = table.freeze({
 		hats = FOOT_HATS,
 		coats = FOOT_COATS,
 		extras = FOOT_EXTRAS,
-		men = 10,
+		men = 20,
 	}),
 	Cavalry = table.freeze({
 		name = "Cavalry",
@@ -101,7 +101,7 @@ Catalog.UNITS = table.freeze({
 		hats = table.freeze({ "hat_cav_shako", "hat_cav_bearskin" }),
 		coats = table.freeze({}),
 		extras = table.freeze({}),
-		men = 10,
+		men = 20,
 	}),
 }) :: { [string]: UnitDef }
 

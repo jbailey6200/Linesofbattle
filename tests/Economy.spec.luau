@@ -254,22 +254,6 @@ return function(t: TestKit.Kit)
 				t.expect(Experience.repair({ xp = 99999, stars = { Size = 4 } }, unit).stars.Size).toBe(1)
 			end
 		end)
-		t.it("Size stars make levies: worse man for man, never better", function()
-			for _, unit in { "Line", "Light", "Cavalry" } do
-				local last = Stats.freeze(StatTiers, unit, 1, { Size = 1 })
-				t.expect(last.aim).toBe(1)
-				t.expect(last.worth).toBe(1)
-				for size = 2, 3 do
-					local s = Stats.freeze(StatTiers, unit, 1, { Size = size })
-					t.expect(s.aim < last.aim and s.bayonet < last.bayonet and s.worth < last.worth).toBe(true)
-					t.expect(s.reload > last.reload).toBe(true)
-					-- ... but all of them together still count for more in the AI's eyes.
-					t.expect(Experience.men(unit, size) * s.worth > Experience.men(unit, 1)).toBe(true)
-					t.expect(s.tiers.Size).toBe(nil)
-					last = s
-				end
-			end
-		end)
 		t.it("bots take the players' average size", function()
 			t.expect(Experience.botSize({})).toBe(1)
 			t.expect(Experience.botSize({ { Size = 3 } })).toBe(3)

@@ -17,7 +17,6 @@ export type Frozen = {
 	discipline: number, -- multiplies formation and disorder time
 	stamina: number, -- multiplies fatigue gained
 	bayonet: number, -- multiplies melee and charge hits dealt
-	worth: number, -- what a man counts for in Sim/Odds: under 1 in a regiment grown by Size stars
 }
 
 local function at(t: { number }?, tier: number): number
@@ -35,18 +34,13 @@ function Stats.freeze(all: any?, role: string?, tier: number?, tiers: { [string]
 	end
 	local bayonet = table_.Bayonet or table_.Charge
 	local bayonetTier = chosen.Bayonet or chosen.Charge or 1
-	-- tiers.Size: a bigger regiment's men are levies (Config/StatTiers).
-	local levies = all and all.Levies and (all.Levies[role or "Line"] or all.Levies.Line)
-	local levy = levies and levies[math.clamp((tiers and tiers.Size) or 1, 1, #levies)]
-		or { aim = 1, reload = 1, bayonet = 1, worth = 1 }
 	local frozen: Frozen = {
 		tiers = table.freeze(chosen),
-		aim = at(table_.Aim, chosen.Aim or 1) * levy.aim,
-		reload = at(table_.Reload, chosen.Reload or 1) * levy.reload,
+		aim = at(table_.Aim, chosen.Aim or 1),
+		reload = at(table_.Reload, chosen.Reload or 1),
 		discipline = at(table_.Discipline, chosen.Discipline or 1),
 		stamina = at(table_.Stamina, chosen.Stamina or 1),
-		bayonet = at(bayonet, bayonetTier) * levy.bayonet,
-		worth = levy.worth,
+		bayonet = at(bayonet, bayonetTier),
 	}
 	return frozen
 end

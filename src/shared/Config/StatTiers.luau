@@ -26,31 +26,7 @@ local LINE = {
 	Bayonet = { 1, 1.1, 1.2, 1.3, 1.4 },
 }
 
--- Size stars (Jeremy Dec 23): a bigger regiment is "a bunch of levies". What every man's stats are
--- multiplied by at 1, 2 and 3 Size stars (Config/Experience.men). `worth` is what one man counts for when
--- the AI weighs a fight (Sim/Odds). Tuned with tools/levytest, new regiments of the same kind:
--- the bigger one wins somewhat more than half, never always.
-local NONE = { aim = 1, reload = 1, bayonet = 1, worth = 1 }
-local LEVIES = {
-	Line = {
-		NONE,
-		{ aim = 0.67, reload = 1.15, bayonet = 0.6, worth = 0.68 },
-		{ aim = 0.42, reload = 1.3, bayonet = 0.47, worth = 0.5 },
-	},
-	Light = {
-		NONE,
-		{ aim = 0.46, reload = 1.2, bayonet = 0.54, worth = 0.55 },
-		{ aim = 0.3, reload = 1.3, bayonet = 0.41, worth = 0.4 },
-	},
-	Cavalry = {
-		NONE,
-		{ aim = 0.43, reload = 1.2, bayonet = 0.6, worth = 0.55 },
-		{ aim = 0.3, reload = 1.3, bayonet = 0.46, worth = 0.4 },
-	},
-}
-
 local StatTiers = {
-	Levies = LEVIES,
 	-- 11B.2 names per role.
 	Line = LINE,
 	-- Light infantry (Dec 23): picked shots who load a rifle; Aim climbs faster than the line's (aimed
