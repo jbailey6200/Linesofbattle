@@ -59,7 +59,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "ProfileView", class = "RemoteEvent" }, -- S→one: my gold, owned items, unit, looks, calendar, kills
 	{ name = "LobbyReply", class = "RemoteEvent" }, -- S→one: (action, ok, reason, extra) for a request below
 	{ name = "ClaimReward", class = "RemoteEvent" }, -- C→S, none: today's login reward
-	{ name = "ShopBuy", class = "RemoteEvent" }, -- C→S, item id: buy with gold (camp only)
+	{ name = "ShopBuy", class = "RemoteEvent" }, -- C→S, item or bundle id: buy with gold (camp only)
 	{ name = "SetLook", class = "RemoteEvent" }, -- C→S, (unit type, look table): save a look (camp only)
 	{ name = "SetUnit", class = "RemoteEvent" }, -- C→S, unit type: the unit I take to battle
 	{ name = "PlaceStar", class = "RemoteEvent" }, -- C→S, (unit type, skill): place an earned star (camp only)
@@ -68,7 +68,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle
 	{ name = "LobbyTest", class = "RemoteEvent" }, -- C→S, "gold" | "day": test tools (Studio or TEST_TOOLS only)
 	{ name = "RegimentLook", class = "RemoteEvent" }, -- S→all, (regimentId, look?): a regiment changed hands mid-battle
-	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote", "march" (LobbyService); 3 per 2 s
+	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote", "march", "busy" (LobbyService)
 	{ name = "SetSetting", class = "RemoteEvent" }, -- C→S, (key, value): save one of Config/Settings (DataService); 5 per 2 s
 }
 

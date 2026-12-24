@@ -389,7 +389,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("units are open (not sold) while ALL_UNITS_OPEN, and sold at their price when it's off", function()
 			local d = data(0)
-			d.gold = 20000
+			d.gold = Lobby.PRICES.unit_cavalry
 			t.expect(select(2, Shop.buy(d, "unit_cavalry", true))).toBe("open")
 			local ok = Shop.buy(d, "unit_cavalry", false)
 			t.expect(ok).toBe(true)

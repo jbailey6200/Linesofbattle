@@ -6,21 +6,88 @@ Part 6 of [implementation-plan.md](implementation-plan.md).
 ## Lobby (the camp's panels)
 
 Every request is checked and rate limited on the server (`Util/LobbyRequests`, limits in
-`Config/Economy` LIMITS; five bursts in five minutes kick). Each handled request gets one `LobbyReply`.
+`Config/Economy` LIMITS). Every request gets one `LobbyReply`, refused or not. Requests over the limit are
+dropped, never kicked for; the first one dropped in a burst is answered with the reason `slow`.
 
 | Remote | Direction | Payload | Server checks |
 |---|---|---|---|
-| `ProfileView` | S→one | gold, owned ids, unit, looks, calendar {day, canClaim, next}, kills {total, week}, readOnly, memory, allOpen, testTools | own data only |
+| `ProfileView` | S→one | gold, owned ids, unit, looks, regiments, calendar {day, canClaim, next}, kills {total, week}, readOnly, loading, tester, trials, settings, firstWinToday, memory, allOpen, testTools (below) | own data only |
 | `LobbyReply` | S→one | action, ok, reason, extra | |
 | `ClaimReward` | C→S | none | loaded; not claimed this UTC day |
-| `ShopBuy` | C→S | item id | known, for sale, not owned (units: not open), gold enough, in camp |
+| `ShopBuy` | C→S | item id or bundle id (`Economy.BUNDLES`) | known, for sale, not owned (units: not open), gold enough, in camp |
 | `SetLook` | C→S | unit type, look | in camp; Looks/LookRules.validate: known ids, the hat fits the unit, palette range, owned or free, unit open, flag not blocked |
 | `SetUnit` | C→S | unit type | known, open, in camp |
 | `PlaceStar` | C→S | unit type, skill | known, open, in camp, a star earned and not placed, skill below 5 |
 | `FetchBoard` | C→S | none | |
 | `BoardView` | S→one | week and allTime {top (10 rows: userId, name, kills), rank, kills}, weekEnds, empty | |
-| `BattlePay` | S→one | gold, kills, lines {reason, amount} | |
+| `BattlePay` | S→one | gold, kills, lines {reason, amount}, xp, unit, result (below) | |
+| `SetSetting` | C→S | key, value | `Config/Settings.clean`; anywhere, also in battle |
+| `Lobby` | C→S | action, arg (below) | |
 | `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Economy TEST_TOOLS |
+
+**ProfileView, the newer fields**
+
+| Field | Meaning |
+|---|---|
+| `tester` | Everything is his for testing (`Economy.TESTER_FREE`, `Util/Tester`). `owned` then lists every catalog item. |
+| `readOnly` | Nothing he does is saved. Hide the Robux buttons: a receipt would be refused until his real save loads. |
+| `loading` | `readOnly`, and the server is still trying to load his save. A new view with both false comes when it does. |
+| `trials` | `{ unit_light = 3, ... }`: free battles left with each unit type he doesn't own. An owned one is left out. |
+| `settings` | Every key of `Config/Settings` with his value or the default. The live values are the `Setting<Key>` attributes. |
+| `firstWinToday` | True while today's first win still pays its extra gold (`Economy.PAY.firstWin`). |
+
+While `readOnly`, buying, looks, unit, stars and the reward are refused with `loading` (or `readOnly` when no
+retry will help), so nothing is spent on a copy that is thrown away.
+
+**BattlePay.result**
+
+| Field | Meaning |
+|---|---|
+| `won`, `draw` | His side won; nobody won. `won` is false in a draw. |
+| `mode` | `TakeAndHold` or `Standard` |
+| `seconds` | How long the battle lasted |
+| `reason` | How it ended: `points`, `tickets`, `time`, `routed` |
+| `kills`, `lost` | Enemy soldiers his regiment killed, and his own men who fell, while he commanded it |
+| `bestVolley` | Most enemies one volley of his killed. Left out if none did. |
+| `pointsTaken` | Banners raised with his regiment in the circle. Take and Hold only. |
+| `starsEarned` | Stars this battle's experience earned |
+| `xp`, `xpNext` | Experience from this battle; what the next star still needs after it (left out with all 20) |
+| `unit` | Line, Light or Cavalry |
+| `lines` | `{ { name = "Victory", gold = 60 }, ... }`, in words for the screen. Empty when he commanded under 2 minutes. |
+
+**The `Lobby` remote** (3 per 2 s). Its replies are `LobbyReply(action, ok, reason, extra)` too, and the reason of a
+refusal is also the Player attribute `LobbyRefused`.
+
+| Action | Arg | Reasons for a refusal |
+|---|---|---|
+| `play` | | `notBattle`, `inBattle`, `late`, `full`, `wait` (he left this battle: attribute `PlayAgainAt`) |
+| `leave` | | `notInBattle` |
+| `vote` | choice id | `vote` |
+| `march` | true or nothing: march now. false: take it back | `notCamp` |
+| `busy` | true or false: a panel is open | (no reply) |
+
+When everyone in camp has pressed `march`, the countdown drops to 5 s.
+
+**LobbyReply words.** `buy`, `look`, `unit`, `star`, `claim`: `loading`, `readOnly`, `battle`, `unknown`, `notForSale`,
+`owned`, `open`, `gold`, `unit`, `unitLocked`, `notOwned`, `flagBlocked`, `hat`, `coat`, `extra`, `combo`, `colour`, `pattern`,
+`emblem`, `shape`, `stat`, `noStar`, `maxed`, `claimed`. `setting`: `setting` (extra: the key). Any: `slow`. The server also sends
+two nobody asked for, with the action `camp`: `idle` (his regiment had no orders for a minute, a bot has it, he can
+press Play) and `busy` (the regiments marched while he had a panel open).
+
+**Attributes**
+
+| Attribute | On | Meaning |
+|---|---|---|
+| `MarchVotes`, `MarchNeeded` | Workspace | Who has pressed "march now", of how many in camp. Nil in a battle. |
+| `WantsMarch` | Player | He has pressed it |
+| `MarchSoon` | Player | True in the last 15 s for a player with a panel open: close it or miss the march |
+| `Side` | Player | 1 or 2 while he commands a regiment |
+| `IdleAt` | Player | Server time at which he is sent to camp, from 15 s before; nil again once he does something |
+| `Setting<Key>` | Player | `Config/Settings`, set at load and on every change |
+
+**Bundles.** `Economy.BUNDLES = { { id, name, blurb, items, price, productId, once? } }`.
+`Shop.bundlePrice(data, id)` gives `price, reason, missing`: a price with no reason can be bought, with `gold` he is short
+of gold, and no price means `owned` or `unknown`. `data` is `{ gold, owned }`. Buy with `ShopBuy(bundle id)`.
 
 ## Hooks for the round loop and the camp
 
