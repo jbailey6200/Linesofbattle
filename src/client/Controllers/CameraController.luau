@@ -358,6 +358,14 @@ local function ownFollow(dt: number)
 	local at = root.Position + Vector3.new(0, 2, 0)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
+	-- Through the spyglass he looks level from his own eye, the way he faces (Dec 24 Studio check: from
+	-- the chase spot, tilted down at him, the glass showed only the grass at his feet).
+	local glass = script.Parent:FindFirstChild("SpyglassController")
+	if glass and (require(glass) :: any).isUp() then
+		local eye = root.Position + Vector3.new(0, 2.5, 0)
+		camera.CFrame = CFrame.lookAt(eye, eye + back)
+		return
+	end
 	camera.CFrame = CFrame.lookAt(at - back + Vector3.new(0, 5, 0), at)
 end
 
