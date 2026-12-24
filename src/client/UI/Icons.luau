@@ -158,6 +158,32 @@ Icons.ICONS.Run = function(p) -- three chevrons: at the double
 		stroke(p, x, 0.62, 0.4, 0.13, -45, GOLD)
 	end
 end
+local function ball(p: Instance, x: number, y: number, size: number)
+	stroke(p, x, y, size, size, 0, GOLD) -- (as wide as high, a stroke is round)
+end
+Icons.ICONS.Round = function(p) -- one ball
+	ball(p, 0.5, 0.5, 0.52)
+end
+Icons.ICONS.Canister = function(p) -- a spray of small ones
+	for _, at in
+		{ { 0.5, 0.2 }, { 0.3, 0.36 }, { 0.7, 0.36 }, { 0.5, 0.5 }, { 0.22, 0.64 }, { 0.78, 0.64 }, { 0.5, 0.8 } }
+	do
+		ball(p, at[1], at[2], 0.18)
+	end
+end
+local function gun(p: Instance) -- a barrel on its wheel
+	stroke(p, 0.52, 0.4, 0.62, 0.14, -8, GOLD)
+	ball(p, 0.42, 0.62, 0.34)
+end
+Icons.ICONS.Limber = function(p) -- the gun and an arrow: on the move
+	gun(p)
+	stroke(p, 0.76, 0.72, 0.22, 0.08, 45, GOLD)
+	stroke(p, 0.76, 0.86, 0.22, 0.08, -45, GOLD)
+end
+Icons.ICONS.Unlimber = function(p) -- the gun on the ground
+	gun(p)
+	stroke(p, 0.5, 0.86, 0.72, 0.07, 0, GOLD)
+end
 Icons.ICONS.Settings = function(p) -- a cog: teeth round a ring
 	for k = 0, 3 do
 		stroke(p, 0.5, 0.5, 0.86, 0.17, k * 45, GOLD)

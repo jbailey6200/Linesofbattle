@@ -2,7 +2,7 @@
 --[[
 	UnitTestController: the unit testing ground's panel (workspace GameMode "UnitTest", Jeremy
 	Dec 23). Nothing at all in the other modes.
-	- Pick your unit and the enemy's (Line, Light, Cavalry) and how many of each (1 or 2); Start /
+	- Pick your unit and the enemy's (Line, Light, Cavalry, Artillery) and how many of each (1 or 2); Start /
 	  Reset puts them down 250 studs apart facing each other.
 	- Enemy orders as buttons, for every enemy regiment nobody commands.
 	- "Command the enemy": then the Command row also lists the enemy's regiments; picking one hands
@@ -27,7 +27,7 @@ local UnitTestController = {}
 
 local on = Workspace:GetAttribute("GameMode") == "UnitTest"
 local S: any = (Strings :: any).UnitTest
-local KINDS = { "Line", "Light", "Cavalry" }
+local KINDS = { "Line", "Light", "Cavalry", "Artillery" }
 local RIDERS = { "Sabre", "Lance", "Pistols" } -- what the horse carries
 local ORDERS = { "stand", "hold", "walk", "run", "charge", "square", "column", "line" }
 
@@ -272,7 +272,7 @@ local function build()
 	label(panel, S.Title, nextOrder())
 	for _, side in { "mine", "enemy" } do
 		label(panel, if side == "mine" then S.Yours else S.Enemy, nextOrder())
-		local kinds = strip(panel, nextOrder(), 3, 3)
+		local kinds = strip(panel, nextOrder(), 2, #KINDS)
 		p.pickButtons[side] = {}
 		for k, kind in KINDS do
 			local b = button(kinds, S[kind], k)

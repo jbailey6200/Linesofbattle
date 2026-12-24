@@ -53,7 +53,22 @@ return function(t: TestKit.Kit)
 			t.expect(formation({ role = "Cavalry" }).label).toBe("Form Wedge")
 			t.expect(formation({ role = "Light" }).label).toBe("Deploy Stakes")
 			t.expect(formation({ role = "Light", stakes = true }).label).toBe("Take Up Stakes")
-			t.expect(formation({ role = "Artillery" }).dim).toBe(true)
+			t.expect(formation({ role = "Artillery", formation = "Limbered" }).label).toBe("Unlimber")
+			t.expect(formation({ role = "Artillery", formation = "Unlimbered" }).arg).toBe("Limbered")
+			t.expect(formation({ role = "Artillery", formation = "Unlimbered", changing = true }).label)
+				.toBe("Unlimbering")
+		end)
+
+		t.it("gives guns round shot and canister in place of Fire and Charge, the ordered one lit", function()
+			for _, touch in { false, true } do
+				local list = BrassLayout.items(view({ role = "Artillery", formation = "Limbered" }), touch, 1, Strings)
+				t.expect(ids(list)).toBe("Position Follow Run Halt Round HoldFire Canister Formation")
+				t.expect(list[5].on).toBe(true)
+				t.expect(list[7].on).toBe(false)
+			end
+			local told = BrassLayout.items(view({ role = "Artillery", canister = true }), false, 1, Strings)
+			t.expect(told[5].on).toBe(false)
+			t.expect(told[7].on).toBe(true)
 		end)
 
 		t.it("dims muskets for cavalry, Fire while loading, and everything while locked", function()

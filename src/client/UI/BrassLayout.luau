@@ -229,6 +229,11 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 		elseif v.role == "Light" then (if v.stakes then "NoStakes" else "Stakes")
 		elseif v.formation == f.formation then "Line"
 		else f.formation
+	-- Guns (Jeremy Dec 24): round shot or canister, the one ordered lit, and limber up or unlimber.
+	local changing = v.changing == true
+	if guns then
+		target = if v.formation == "Limbered" then "Unlimbered" else "Limbered"
+	end
 	local rest: { Item } = {
 		{
 			id = "Follow",
@@ -290,17 +295,38 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			id = "Formation",
 			arg = target,
 			-- On a phone eight plates are narrow: "Form Square" came to 8 px, so the short name.
-			label = if touch
-				then s["Short" .. (target or "Line")]
+			label = if guns and changing
+				then (if target == "Unlimbered" then s.LimberingUp else s.Unlimbering)
+				elseif touch then s["Short" .. (target or "Line")]
 				else (if target then s["Form" .. target] else s.FormLine),
-			on = v.staking == true,
-			icon = if target == nil or target == "Line" then "line" else (f :: any).icon,
+			on = v.staking == true or (guns and changing),
+			icon = if guns
+				then (if target == "Limbered" then "limber" else "unlimber")
+				elseif target == nil or target == "Line" then "line"
+				else (f :: any).icon,
 			key = "G",
 			pad = "ButtonX",
 			dim = not can or target == nil,
 			tip = if target then s["Form" .. target .. "Tip"] else nil,
 		},
 	}
+	if guns then
+		for i, it in rest do
+			if it.id == "FireNow" or it.id == "Charge" then
+				local round = it.id == "FireNow"
+				rest[i] = {
+					id = if round then "Round" else "Canister",
+					label = if round then (if touch then s.ShortRound else s.Round) else s.Canister,
+					icon = if round then "round" else "canister",
+					key = it.key,
+					pad = it.pad,
+					on = (v.canister == true) ~= round,
+					dim = not can,
+					tip = if round then s.RoundTip else s.CanisterTip,
+				}
+			end
+		end
+	end
 	for _, it in rest do
 		if not (cavalry and (it.id == "FireNow" or it.id == "HoldFire")) then
 			table.insert(out, it)

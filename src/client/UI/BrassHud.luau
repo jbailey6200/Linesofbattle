@@ -48,6 +48,10 @@ local GLYPHS: { [string]: string } = {
 	column = "Column",
 	cancel = "Cancel",
 	run = "Run",
+	round = "Round",
+	canister = "Canister",
+	limber = "Limber",
+	unlimber = "Unlimber",
 	square = "Square",
 	wedge = "Wedge",
 	stakes = "Stakes",
@@ -375,7 +379,8 @@ local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSe
 	end
 	p.name.Text = it.label
 	-- Loading: Fire counts its seconds down over a faint icon.
-	local loading = it.id == "FireNow" and loaded < 1
+	local guns = it.id == "Round" or it.id == "Canister" -- (on the one being loaded)
+	local loading = (it.id == "FireNow" or (guns and it.on == true)) and loaded < 1
 	p.wait.Text = if loading then tostring(math.max(1, math.ceil((1 - loaded) * reloadSeconds))) else ""
 	local fade = if it.dim then 0.5 else 0
 	p.icon.ImageTransparency = if loading then 0.8 else fade

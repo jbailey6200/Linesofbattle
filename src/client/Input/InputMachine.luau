@@ -434,6 +434,8 @@ function InputMachine.button(m: Machine, name: string, arg: any?, now: number): 
 		return {}
 	elseif name == "FireNow" then
 		return { { kind = "Order", order = { kind = "FireNow" } } }
+	elseif name == "Round" or name == "Canister" then
+		return { { kind = "Order", order = { kind = "Shot", canister = name == "Canister" } } }
 	elseif name == "HoldFire" then
 		return { { kind = "Order", order = { kind = "FireMode", holdFire = arg ~= false } } }
 	elseif name == "Run" then

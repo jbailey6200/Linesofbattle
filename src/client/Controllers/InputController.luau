@@ -527,6 +527,8 @@ local function send(order: { [string]: any })
 		end
 	elseif kind == "FireMode" then
 		wire.arg = if order.holdFire then 1 else 0
+	elseif kind == "Shot" then
+		wire.arg = if order.canister then 1 else 0
 	elseif kind == "Pace" then
 		wire.arg = if order.run then 1 else 0
 	elseif kind == "Follow" then
@@ -888,6 +890,9 @@ local function pressBar(id: string)
 	if view == nil then
 		return
 	end
+	if view.role == "Artillery" then -- the same keys pick the guns' load
+		id = if id == "FireNow" then "Round" elseif id == "Charge" then "Canister" else id
+	end
 	for _, b in ContextBar.buttons(view, Strings) do
 		if b.id == id and b.enabled then
 			press(id, b.arg)
@@ -1009,6 +1014,8 @@ function InputController.view(): ContextBar.View?
 		fallBack = engagedSince ~= nil and os.clock() - engagedSince >= 3,
 		running = bit32.band(pose.flags, SnapshotCodec.FLAGS.running) ~= 0,
 		stamina = pose.stamina or 100,
+		canister = bit32.band(pose.flags, SnapshotCodec.FLAGS.canister) ~= 0,
+		changing = bit32.band(pose.flags, SnapshotCodec.FLAGS.changingFormation) ~= 0,
 	}
 end
 
@@ -1337,7 +1344,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{ContextBar.tired(
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{view.canister}{view.changing}{ContextBar.tired(
 			view
 		)}`
 	if key ~= barKey then

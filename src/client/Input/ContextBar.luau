@@ -34,6 +34,8 @@ export type View = {
 	staking: boolean?, -- ... or being planted or taken up
 	fallBack: boolean?, -- locked and 3 s into the fight: falling back works
 	running: boolean?, -- ordered to run (Pace, Dec 22); else they walk
+	canister: boolean?, -- guns: canister is ordered, else round shot
+	changing: boolean?, -- changing formation (guns: limbering up or unlimbering)
 	stamina: number?, -- 0..100; under STAMINA_MIN they can't run or charge
 }
 
@@ -52,7 +54,7 @@ local CYCLE: { [string]: { string } } = {
 	Line = { "Line", "Square" },
 	Light = {}, -- its plate is the stakes
 	Cavalry = { "Line", "Wedge" },
-	Artillery = {},
+	Artillery = { "Limbered", "Unlimbered" },
 }
 
 -- The formation Tab / the Formation button moves to next.
@@ -85,7 +87,7 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 			id = "Charge",
 			label = if v.chargeArmed then s.ChargePick else s.Charge,
 			on = v.chargeArmed,
-			enabled = v.canOrder and not guns and v.formation ~= "Square" and not ContextBar.tired(v),
+			enabled = v.canOrder and v.formation ~= "Square" and not ContextBar.tired(v),
 		},
 		{
 			id = "Formation",
@@ -108,6 +110,19 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 			arg = not v.running,
 		},
 	}
+	if guns then
+		for i, b in list do
+			if b.id == "FireNow" or b.id == "Charge" then -- their keys pick the load
+				local round = b.id == "FireNow"
+				list[i] = {
+					id = if round then "Round" else "Canister",
+					label = if round then strings.Hud.Round else strings.Hud.Canister,
+					on = (v.canister == true) ~= round,
+					enabled = v.canOrder,
+				}
+			end
+		end
+	end
 	return list
 end
 
