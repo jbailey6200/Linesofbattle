@@ -10,7 +10,7 @@
 	the smaller share of its men lost (within 5 points of each other: even).
 
 	Scenes (side 1 = the attacker, side 2 = the defender):
-	  fire 180 / fire 100: both stand and fire at that gap (horse doesn't fire)
+	  fire 180 / 160 / 100: both stand and fire at that gap (horse doesn't fire)
 	  charge front: the attacker charges from 100 studs ahead of the defender (the defender fires)
 	  charge flank: from 100 studs off the defender's left flank, the defender facing ahead
 	  horse on square: horse charges foot standing in square
@@ -47,7 +47,7 @@ end
 
 local SEEDS = tonumber(process.args[1]) or 20
 local ONLY = process.args[2]
-local STRENGTH: { [string]: number } = { Line = 40, Light = 40, Cavalry = 30 }
+local STRENGTH: { [string]: number } = { Line = 40, Light = 20, Cavalry = 20 } -- the camp's (Catalog.UNITS)
 -- DUEL_STRENGTH="Light=20,Line=40" sets the sizes (regiment sizes differ by unit type).
 local envStrength = process.env.DUEL_STRENGTH
 if envStrength then
@@ -57,11 +57,11 @@ if envStrength then
 end
 local ROLES = { "Line", "Light", "Cavalry" }
 
-type Scene = "fire 180" | "fire 100" | "charge front" | "charge flank" | "horse on square"
+type Scene = "fire 180" | "fire 160" | "fire 100" | "charge front" | "charge flank" | "horse on square"
 type Row = { scene: Scene, a: string, b: string, seconds: number }
 
 local rows: { Row } = {}
-for _, scene in { "fire 180", "fire 100" } :: { Scene } do
+for _, scene in { "fire 180", "fire 160", "fire 100" } :: { Scene } do
 	for _, a in { "Line", "Light" } do
 		for _, b in { "Line", "Light" } do
 			table.insert(rows, { scene = scene, a = a, b = b, seconds = 180 })
@@ -89,7 +89,9 @@ end
 local function duel(row: Row, seed: number, causes: { [string]: number }): (number, number, number, number)
 	local a: any = { id = 1, side = 1, role = row.a, strength = STRENGTH[row.a], x = 0, z = 0, facing = 0 }
 	local b: any = { id = 2, side = 2, role = row.b, strength = STRENGTH[row.b], x = 0, z = 100, facing = math.pi }
-	if row.scene == "fire 180" then
+	if row.scene == "fire 160" then
+		b.z = 160
+	elseif row.scene == "fire 180" then
 		b.z = 180
 	elseif row.scene == "charge flank" then
 		-- The defender faces +z; the attacker stands 100 studs off its left (-x... its left is +x
