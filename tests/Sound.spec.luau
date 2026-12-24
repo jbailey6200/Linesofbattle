@@ -42,7 +42,8 @@ return function(t: TestKit.Kit)
 				t.expect((SoundBank.get(SoundRules.hoof(speed) :: string) :: any).loop).toBe(true)
 			end
 			for r = 0, 9 do
-				t.expect(SoundBank.has(SoundRules.blow(r % 2 == 0, r / 10))).toBe(true)
+				-- A slot may be empty (Dec 24: store clips held back until "lines" grants them): named, silent.
+				t.expect(SoundBank.get(SoundRules.blow(r % 2 == 0, r / 10)) ~= nil).toBe(true)
 			end
 		end)
 

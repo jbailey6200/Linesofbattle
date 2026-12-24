@@ -149,7 +149,7 @@ local SOUNDS: { [string]: Def } = {
 
 	-- ── Hand to hand ──
 	steel = sound({
-		ids = { "rbxassetid://9119072660", "rbxassetid://9119072674" }, -- sword on metal (Pro Sound Effects); not heard yet
+		ids = {}, -- was 9119072660 / 9119072674 (store; needs a permission grant in "lines", Dec 24)
 		volume = 0.35,
 		pitch = { 0.85, 1.2 },
 		reach = { 16, 170 },
@@ -190,7 +190,7 @@ local SOUNDS: { [string]: Def } = {
 
 	-- ── Charges ──
 	chargeHorse = sound({
-		ids = { "rbxassetid://1838998408" },
+		ids = {}, -- was 1838998408 (store; needs a permission grant in "lines", Dec 24)
 		volume = 0.7,
 		reach = { 40, 500 },
 		gap = 6,
@@ -248,7 +248,13 @@ local SOUNDS: { [string]: Def } = {
 		seconds = 1,
 	}),
 	-- The battle begins: a drum roll (APM), its first 5 s; not heard yet.
-	battleStart = sound({ ids = { "rbxassetid://1842251033" }, volume = 0.6, rank = 3, gap = 2, seconds = 5 }),
+	battleStart = sound({
+		ids = {} --[[ was 1842251033 (store; permission grant needed) ]],
+		volume = 0.6,
+		rank = 3,
+		gap = 2,
+		seconds = 5,
+	}),
 	victory = sound({
 		ids = { BUILT_IN .. "victory.wav" }, -- check in Studio; better: a fife or bugle fanfare
 		volume = 0.6,
@@ -257,7 +263,7 @@ local SOUNDS: { [string]: Def } = {
 		seconds = 8,
 	}),
 	defeat = sound({
-		ids = { "rbxassetid://9045918379" }, -- "Seconds Til Defeat (sting)" (APM); not heard yet
+		ids = {}, -- was 9045918379 (store; needs a permission grant in "lines", Dec 24)
 		volume = 0.5,
 		rank = 3,
 		gap = 3,
