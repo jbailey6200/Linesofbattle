@@ -2,6 +2,7 @@
 -- Dec 24 (Jeremy): "the enemy was shooting and it was trying to enfilade but it was too far away
 -- from me to hit anything". A bot closes to about 100 studs by man, facing its enemy, and only
 -- opens fire once half its firing men can reach it; a player's own regiment keeps its range.
+local AIPlanner = require("../src/shared/Sim/AIPlanner")
 local Battle = require("../src/shared/Sim/Battle")
 local Fire = require("../src/shared/Sim/Fire")
 local Fixtures = require("./lib/Fixtures")
@@ -9,6 +10,7 @@ local Lobby = require("../src/shared/Config/Lobby")
 local LobbyRules = require("../src/shared/Sim/LobbyRules")
 local Millfield = require("../src/shared/Maps/Millfield")
 local Objectives = require("../src/shared/Sim/Objectives")
+local StatTiers = require("../src/shared/Config/StatTiers")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local SimpleBots = require("../src/shared/Sim/SimpleBots")
@@ -132,5 +134,105 @@ return function(t: TestKit.Kit)
 				t.expect(worst <= 10).toBe(true)
 			end)
 		end
+
+		-- The AI generals' foot (Take and Hold's HoldPlanner, Standard): the same rule.
+		local function aiArmy(): { any }
+			local out = {}
+			local R = TakeAndHold.roster
+			for side = 1, 2 do
+				local lineUp = TakeAndHold.lineUp((Millfield.STARTS :: any)[side], R.foot, R.horse, R.light)
+				for k = 1, R.foot + R.horse do
+					local at = lineUp[k]
+					table.insert(out, {
+						id = (k - 1) * 2 + side,
+						side = side,
+						role = at.role,
+						strength = if k > R.foot then 30 else 40,
+						x = at.x,
+						z = at.z,
+						facing = at.facing,
+					})
+				end
+			end
+			return out
+		end
+		for _, mode in { "TakeAndHold", "Standard" } do
+			t.it(`AI {mode}: no foot stands loaded with a target over 10 s without firing or moving`, function()
+				local s = Battle.new({
+					seed = 1,
+					balance = B,
+					regiments = aiArmy(),
+					statTiers = StatTiers,
+					grid = Millfield.grid(),
+					obstacles = Millfield.obstacles(),
+					camps = Millfield.CAMPS :: any,
+					hold = if mode == "TakeAndHold" then Objectives.new(Millfield.NODES :: any, TakeAndHold) else nil,
+					ai = AIPlanner.hook({ AIPlanner.new(1, 1), AIPlanner.new(2, 1) }),
+				} :: any)
+				local since: { [number]: number } = {}
+				local worst, fired = 0, 0
+				for _ = 1, math.floor(200 / B.tickSeconds) do
+					for _, e in Battle.step(s) do
+						if e.kind == "Volley" then
+							fired += 1
+						end
+					end
+					for _, r in s.regiments do
+						local busy = r.role == "Cavalry"
+							or r.role == "Artillery"
+							or r.reload > 0
+							or r.move ~= nil
+							or r.targetId == nil
+							or not RegimentSim.isAlive(r)
+							or r.goneAt ~= nil
+							or r.moraleState == "Broken"
+							or r.moraleState == "Spent"
+							or s.inMelee[r.id] ~= nil
+							or r.charge ~= nil
+						if busy then
+							since[r.id] = s.time
+						end
+						worst = math.max(worst, s.time - (since[r.id] or 0))
+					end
+				end
+				t.expect(fired > 0).toBe(true)
+				t.expect(worst <= 10).toBe(true)
+			end)
+		end
+
+		t.it("AI foot off on a flank steps in and fires only once half its men can reach", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, strength = 40, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 200, z = 10, facing = -math.pi / 2 },
+				},
+				ai = AIPlanner.hook({ AIPlanner.new(1, 1) }),
+			} :: any)
+			s.regiments[2].holdFire = true
+			local volleys = run(s, 60)
+			t.expect(#volleys > 0).toBe(true)
+			for _, v in volleys do
+				t.expect(v.share >= 0.5 or v.reach <= Fire.CLOSE_ANYWAY).toBe(true)
+			end
+		end)
+
+		t.it("a sticky target out of effective range gives way to one in the arc within it", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = {
+					{ id = 1, side = 1, strength = 40, x = 0, z = 0, facing = 0 },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 190, facing = math.pi },
+					{ id = 3, side = 2, strength = 40, x = 30, z = 100, facing = math.pi },
+				},
+			} :: any)
+			s.regiments[1].targetId = 2
+			s.regiments[2].holdFire = true
+			s.regiments[3].holdFire = true
+			Battle.step(s)
+			t.expect(s.regiments[1].targetId).toBe(3)
+		end)
 	end)
 end

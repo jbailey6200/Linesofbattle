@@ -82,17 +82,36 @@ end
 -- Closes on `enemy` (d studs off by man) to about CLOSE studs, straight at its centre and facing
 -- it, so a bot off on its flank comes round in front of it; at least STEP studs a time, so a bot
 -- near enough but facing badly still turns and steps in.
-local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number)
+-- Where r steps to, closing on `enemy` (d studs off by man), and the facing (toward its centre).
+function SimpleBots.stepToward(r: Regiment, enemy: Regiment, d: number): (number, number, number)
 	local cx, cz = RegimentSim.center(enemy)
 	local away = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1)
 	local step = math.min(math.max(d - SimpleBots.CLOSE * 0.95, SimpleBots.STEP), math.max(away - 40, 0))
-	local x, z = r.x + (cx - r.x) * step / away, r.z + (cz - r.z) * step / away
+	return r.x + (cx - r.x) * step / away, r.z + (cz - r.z) * step / away, math.atan2(cx - r.x, cz - r.z)
+end
+
+--[[
+	Is r, standing loaded, waiting on a target it can't yet hit (Dec 24)? The target within ENGAGE
+	studs by man, beyond CLOSE_ANYWAY, and beyond effective range or with under half its firing men
+	able to reach it. The AI generals (AIPlanner) step their foot in on this too.
+]]
+function SimpleBots.outOfReach(state: BattleState, r: Regiment, t: Regiment): (boolean, number)
+	local d = Targeting.reach(r, t)
+	local weapon = state.balance.weapons[r.weapon]
+	local waiting = d <= SimpleBots.ENGAGE
+		and d > Fire.CLOSE_ANYWAY
+		and (d > weapon.effectiveRange or Fire.reachShare(state, r, t) < 0.5)
+	return waiting, d
+end
+
+local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number)
+	local x, z, facing = SimpleBots.stepToward(r, enemy, d)
 	local goal = bots.goals[r.id]
 	if goal and RegimentSim.distance(goal.x, goal.z, x, z) <= SimpleBots.AGAIN and r.move ~= nil then
 		return -- on its way
 	end
 	bots.goals[r.id] = { x = x, z = z, at = state.time }
-	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = math.atan2(cx - r.x, cz - r.z) })
+	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 end
 
 -- One side's bots: who goes to which point.

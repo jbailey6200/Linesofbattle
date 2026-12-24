@@ -143,7 +143,7 @@ end
 	  1 the assigned target (Target order), while reachable
 	  2 an enemy charging this regiment within 80 studs
 	  3 the current target, kept until it leaves range or sight, breaks, dies, or stays out of the
-	    arc for 3 s
+	    arc for 3 s, or is beyond effective range while another in the arc is within it
 	  4 the nearest enemy inside the arc; near-ties go to the one most files can reach, then the weakest
 	Returns the target and whether it is inside the arc (only then may the regiment fire).
 ]]
@@ -203,7 +203,19 @@ function Targeting.update(state: BattleState, r: Regiment, maxRange: number): (R
 		local graceOver = r.outOfArcSince ~= nil
 			and not arc(cur)
 			and state.time - (r.outOfArcSince :: number) >= balance.targeting.arcGrace
-		if not graceOver then
+		-- Dec 24: a sticky target beyond effective range gives way to an enemy in the arc within it
+		-- (a regiment stood loaded, aiming at one 190 studs off, with another at 100).
+		local effective = balance.weapons[r.weapon].effectiveRange
+		local outranged = false
+		if Targeting.reach(r, cur) > effective then
+			for _, e in state.regiments do
+				if e ~= cur and reachable(state, r, e, effective) and arc(e) then
+					outranged = true
+					break
+				end
+			end
+		end
+		if not graceOver and not outranged then
 			return settle(cur)
 		end
 	end

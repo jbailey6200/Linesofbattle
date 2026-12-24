@@ -24,6 +24,7 @@ local Odds = require("./Odds")
 local Rng = require("./Rng")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local SimpleBots = require("./SimpleBots")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -46,6 +47,8 @@ type Memory = {
 	band: AIPolicy.Band?, -- its pair's Odds band at its last think
 	retargetAt: number?, -- when it last took another target (steadiness)
 	issuedFor: string?, -- what its last move was sent for (HoldPlanner.issued)
+	waitSince: number?, -- standing loaded on a target out of its reach since (Dec 24)
+	stepInAt: number?, -- when it last stepped in for it
 	issuedNear: number?, -- ... and how near the enemy foot was then
 }
 
@@ -567,6 +570,45 @@ local function pace(p: Planner, state: BattleState, r: Regiment, slot: AIPolicy.
 	end
 end
 
+AIPlanner.STEP_IN_AFTER = 3 -- s standing loaded on a target out of reach before it steps in
+AIPlanner.STEP_IN_EVERY = 5 -- s between steps
+
+--[[
+	Dec 24 (Studio: two pairs stood 100-118 studs apart for minutes without firing): AI foot fires
+	only once half its firing men can reach its target (r.cautiousFire, as the bots), and one that
+	stands loaded on a target out of its reach for STEP_IN_AFTER seconds steps in toward it,
+	facing it (SimpleBots.stepToward), until it can. Horse and guns are left to the planner.
+]]
+local function stepIn(state: BattleState, r: Regiment, mem: Memory)
+	if r.role == "Cavalry" or r.role == "Artillery" then
+		return
+	end
+	r.cautiousFire = true
+	local t: Regiment? = nil
+	for _, e in state.regiments do
+		if e.id == r.targetId then
+			t = e
+		end
+	end
+	local waiting, d = false, 0
+	if t and r.move == nil and r.reload <= 0 and r.charge == nil and not state.inMelee[r.id] then
+		waiting, d = SimpleBots.outOfReach(state, r, t)
+	end
+	if not waiting or t == nil then
+		mem.waitSince = nil
+		return
+	end
+	mem.waitSince = mem.waitSince or state.time
+	if
+		state.time - (mem.waitSince :: number) >= AIPlanner.STEP_IN_AFTER
+		and state.time - (mem.stepInAt or -math.huge) >= AIPlanner.STEP_IN_EVERY
+	then
+		mem.stepInAt = state.time
+		local x, z, facing = SimpleBots.stepToward(r, t, d)
+		Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
+	end
+end
+
 -- Called every tick (Battle's ai hook).
 function AIPlanner.step(p: Planner, state: BattleState)
 	local ai = state.balance.ai
@@ -583,6 +625,9 @@ function AIPlanner.step(p: Planner, state: BattleState)
 	local k = 0
 	for _, r in state.regiments do
 		local skip = p.skip
+		if r.side == p.side and skip and skip(r.id) then
+			r.cautiousFire = nil -- a player's: his own range and Fire now
+		end
 		if r.side == p.side and active(r) and r.moraleState ~= "Broken" and not (skip and skip(r.id)) then
 			k += 1
 			if r.holdFire then
@@ -618,6 +663,7 @@ function AIPlanner.step(p: Planner, state: BattleState)
 				local run = p.run
 				pace(p, state, r, p.slots[r.id], if run then run[r.id] == true else nil)
 			end
+			stepIn(state, r, mem)
 		end
 	end
 end
