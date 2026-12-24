@@ -33,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local BattleEnd = require(ReplicatedStorage.Shared.Lobby.BattleEnd)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
@@ -40,8 +41,6 @@ local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local KillTally = require(ReplicatedStorage.Shared.Lobby.KillTally)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
-local Pay = require(ReplicatedStorage.Shared.Lobby.Pay)
-local Profile = require(ReplicatedStorage.Shared.Lobby.Profile)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local LobbyRequests = require(ServerScriptService.Server.Util.LobbyRequests)
 
@@ -126,26 +125,27 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 		local userId = player.UserId
 		local side = tally.side[userId] or listed[userId]
 		local data = services.DataService.get(player)
-		if side and data and data.battles[key] == nil then
+		if side and data then
 			local kills = tally.kills[userId] or 0
-			local lines = Pay.lines({
-				share = KillTally.share(tally, userId),
-				kills = kills,
-				pointsHeld = if type(held[side]) == "number" then held[side] else 0,
-				won = winner == side,
-			})
-			local gold = Pay.total(lines)
-			local xp = Experience.battle(KillTally.share(tally, userId), kills, winner == side)
-			local commanded = unitOf[userId]
-			local unit = if Catalog.isUnit(commanded) then commanded else data.unit
+			local result: BattleEnd.Result? = nil
 			services.DataService.update(player, function(d: any)
-				d.battles[key] = now
-				Profile.trim(d.battles, Lobby.SAVE.keepBattles)
-				Profile.addKills(d, kills, weekId)
-				d.regiments[unit].xp += xp
+				result = BattleEnd.settle(d, {
+					key = key,
+					now = now,
+					weekId = weekId,
+					share = KillTally.share(tally, userId),
+					kills = kills,
+					pointsHeld = if type(held[side]) == "number" then held[side] else 0,
+					won = winner == side,
+					commanded = unitOf[userId],
+				})
 			end)
-			if gold > 0 then
-				services.EconomyService.grant(player, gold, "battle_pay")
+			local paid = result
+			if paid == nil then
+				continue -- this battle is already in his profile
+			end
+			if paid.gold > 0 then
+				services.EconomyService.grant(player, paid.gold, "battle_pay")
 			end
 			local session = services.DataService.session(player)
 			if session then
@@ -155,9 +155,8 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 			if fresh and kills > 0 then
 				task.spawn(services.LeaderboardService.submit, userId, fresh.kills.total, fresh.kills.week, weekId)
 			end
-			local result = { gold = gold, kills = kills, lines = lines, xp = xp, unit = unit }
-			out[player] = result
-			Remotes.event("BattlePay"):FireClient(player, result)
+			out[player] = paid :: any
+			Remotes.event("BattlePay"):FireClient(player, paid)
 		end
 	end
 	return out
