@@ -331,11 +331,39 @@ local function reportHeight()
 	end
 end
 
+-- With no PlayerModule in PlayerScripts there is no Roblox follow camera (Dec 24 Studio check: after
+-- the march out the view stayed at the camp fire): follow the officer ourselves, behind and above him.
+local followYaw: number? = nil
+local function ownFollow(dt: number)
+	local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
+	if scripts and scripts:FindFirstChild("PlayerModule") then
+		return -- Roblox's camera follows him
+	end
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return
+	end
+	local ahead = root.CFrame.LookVector
+	local want = math.atan2(ahead.X, ahead.Z)
+	local turn = followYaw or want
+	local d = (want - turn + math.pi) % (2 * math.pi) - math.pi
+	turn += d * math.min(1, dt * 4)
+	followYaw = turn
+	local back = Vector3.new(math.sin(turn), 0, math.cos(turn)) * 14
+	local at = root.Position + Vector3.new(0, 2, 0)
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = CFrame.lookAt(at - back + Vector3.new(0, 5, 0), at)
+end
+
 function CameraController.update(dt: number)
 	if chase() then
+		ownFollow(dt)
 		reportHeight()
 		return
 	end
+	followYaw = nil
 	if pan then
 		local p = pan:GetState() :: Vector2
 		local speed = PAN_PER_HEIGHT * height * dt
