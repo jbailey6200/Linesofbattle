@@ -50,6 +50,13 @@ function KillQueue.timed(q: Queue, key: string, fallAt: number)
 	end
 end
 
+-- Is the queue being drained? false when its oldest mark is well past LATE (whoever should call
+-- `due` every frame isn't): a guard for "marks filled, never drained" (Studio, Dec 24).
+function KillQueue.draining(q: Queue, now: number): boolean
+	local oldest = q.marks[1]
+	return oldest == nil or now - oldest.at <= KillQueue.LATE + 1
+end
+
 -- The marks due now, in the order they were made (each returned once, then forgotten).
 function KillQueue.due(q: Queue, now: number): { Mark }
 	local out: { Mark } = {}

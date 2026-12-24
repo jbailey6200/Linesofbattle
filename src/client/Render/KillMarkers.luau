@@ -12,8 +12,10 @@
 ]]
 
 local ContentProvider = game:GetService("ContentProvider")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local KillQueue = require(script.Parent.KillQueue)
 local SkullShape = require(script.Parent.SkullShape)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 
@@ -195,7 +197,57 @@ function KillMarkers.pop(at: Vector3)
 	m.gui.Enabled = true
 end
 
--- Every frame (SoldierRenderer.update).
+--[[
+	The queue of men to pop (Render/KillQueue), on os.clock(). It drains itself every frame on its
+	own RenderStepped connection, made at the first mark: Studio, Dec 24, with the drain inside
+	SoldierRenderer.update the queue filled and no skull ever popped.
+]]
+local queue = KillQueue.new()
+KillMarkers.queue = queue
+-- Where a marked man stands now ("regiment:slot" -> world), set by SoldierRenderer.
+KillMarkers.where = nil :: ((string) -> Vector3?)?
+local loop: RBXScriptConnection? = nil
+local warned = false
+
+local function drain()
+	local now = os.clock()
+	for _, m in KillQueue.due(queue, now) do
+		local where = KillMarkers.where
+		local at = if where then where(m.key) else nil
+		if at == nil and m.x and m.y and m.z then
+			at = Vector3.new(m.x, m.y, m.z)
+		end
+		if at then
+			KillMarkers.pop(at)
+		end
+	end
+	if not warned and not KillQueue.draining(queue, now) then
+		warned = true
+		warn("KillMarkers: marks are waiting and not being drained")
+	end
+end
+
+local function ensureLoop()
+	if loop == nil then
+		loop = RunService.RenderStepped:Connect(function(dt: number)
+			drain()
+			KillMarkers.step(dt)
+		end)
+	end
+end
+
+-- A man killed by my regiment: `key` is "regiment:slot", `at` where he stands (if known).
+function KillMarkers.mark(key: string, at: Vector3?)
+	KillQueue.mark(queue, key, os.clock(), at and at.X, at and at.Y, at and at.Z)
+	ensureLoop()
+end
+
+-- His ball reaches him in `seconds`.
+function KillMarkers.timed(key: string, seconds: number)
+	KillQueue.timed(queue, key, os.clock() + seconds)
+end
+
+-- Every frame (the loop above).
 function KillMarkers.step(dt: number)
 	clock += dt
 	for _, m in pool do

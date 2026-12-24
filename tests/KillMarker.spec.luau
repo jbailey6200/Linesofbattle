@@ -106,5 +106,25 @@ return function(t: TestKit.Kit)
 			t.expect(q.popped).toBe(11)
 			t.expect(#q.marks).toBe(0)
 		end)
+
+		-- Studio, Dec 24: marks were made but nothing drained the queue, and no skull showed.
+		t.it("the guard tells a queue that fills but is never drained", function()
+			local q = KillQueue.new()
+			t.expect(KillQueue.draining(q, 100)).toBe(true) -- empty
+			KillQueue.mark(q, "2:5", 100)
+			t.expect(KillQueue.draining(q, 101)).toBe(true)
+			t.expect(KillQueue.draining(q, 100 + KillQueue.LATE + 2)).toBe(false) -- nobody called due
+			t.expect(#KillQueue.due(q, 100 + KillQueue.LATE + 2)).toBe(1) -- drained: pops, and is fine
+			t.expect(KillQueue.draining(q, 200)).toBe(true)
+		end)
+
+		t.it("KillMarkers drains its own queue every frame, not inside the men's renderer", function()
+			local fs = require("@lune/fs")
+			local markers = fs.readFile("src/client/Render/KillMarkers.luau")
+			local renderer = fs.readFile("src/client/Controllers/SoldierRenderer.luau")
+			t.expect(string.find(markers, "RenderStepped:Connect", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(markers, "KillQueue.due(queue", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(renderer, "KillQueue.due", 1, true)).toBe(nil)
+		end)
 	end)
 end

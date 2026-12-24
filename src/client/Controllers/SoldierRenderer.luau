@@ -26,7 +26,6 @@ local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local KillMarkers = require(script.Parent.Parent.Render.KillMarkers)
-local KillQueue = require(script.Parent.Parent.Render.KillQueue)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 
 local SoldierRenderer = {}
@@ -62,8 +61,6 @@ type Active = { rig: any, endsAt: number }
 local pendingBalls: { Pending } = {}
 -- Item 9: men killed by a volley stand until their ball reaches them (ShotTrails / VfxController).
 local pendingShots: { [string]: { view: RegimentView.View, slot: number, at: number } } = {}
--- Men killed by the player's own regiment (Dec 24): a skull pops over each as he falls (KillQueue).
-local kills = KillQueue.new()
 local activeRagdolls: { Active } = {}
 local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
@@ -290,7 +287,7 @@ function SoldierRenderer.holdShots(regimentId: number, slots: { number }, second
 	for _, slot in slots do
 		v.pending[slot] = true
 		pendingShots[`{regimentId}:{slot}`] = { view = v, slot = slot, at = clock + seconds }
-		KillQueue.timed(kills, `{regimentId}:{slot}`, clock + seconds)
+		KillMarkers.timed(`{regimentId}:{slot}`, seconds)
 	end
 end
 
@@ -301,13 +298,23 @@ end
 ]]
 function SoldierRenderer.markKill(regimentId: number, slot: number, _cause: string)
 	local v = byId[regimentId]
-	local at = if v then RegimentView.slotPosition(v, slot) else nil
-	KillQueue.mark(kills, `{regimentId}:{slot}`, clock, at and at.X, at and at.Y, at and at.Z)
+	KillMarkers.mark(`{regimentId}:{slot}`, if v then RegimentView.slotPosition(v, slot) else nil)
 end
 
 -- Kill markers so far (for a Studio check): men marked, skulls popped, waiting.
 function SoldierRenderer.killStats(): (number, number, number)
-	return kills.marked, kills.popped, #kills.marks
+	local q = KillMarkers.queue
+	return q.marked, q.popped, #q.marks
+end
+
+-- Where a marked man stands as drawn (he falls from there).
+KillMarkers.where = function(key: string): Vector3?
+	local id, slot = string.match(key, "^(%d+):(%d+)$")
+	local v = if id then byId[tonumber(id) :: number] else nil
+	if v and slot then
+		return RegimentView.slotPosition(v, tonumber(slot) :: number)
+	end
+	return nil
 end
 
 -- The ball that killed this man reaches him in `seconds`.
@@ -315,7 +322,7 @@ function SoldierRenderer.shotArrives(regimentId: number, slot: number, seconds: 
 	local p = pendingShots[`{regimentId}:{slot}`]
 	if p then
 		p.at = clock + seconds
-		KillQueue.timed(kills, `{regimentId}:{slot}`, clock + seconds)
+		KillMarkers.timed(`{regimentId}:{slot}`, seconds)
 	end
 end
 
@@ -640,17 +647,6 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			pendingShots[key] = nil
 		end
 	end
-	for _, m in KillQueue.due(kills, clock) do
-		-- Where he stands as drawn (he falls from there), else where he stood when marked.
-		local id, slot = string.match(m.key, "^(%d+):(%d+)$")
-		local v = if id then byId[tonumber(id) :: number] else nil
-		if v and slot then
-			KillMarkers.pop(RegimentView.slotPosition(v, tonumber(slot) :: number))
-		elseif m.x and m.y and m.z then
-			KillMarkers.pop(Vector3.new(m.x, m.y, m.z))
-		end
-	end
-	KillMarkers.step(dt)
 	if #partsList > 0 then
 		workspace:BulkMoveTo(partsList, cframeList, Enum.BulkMoveMode.FireCFrameChanged)
 	end
