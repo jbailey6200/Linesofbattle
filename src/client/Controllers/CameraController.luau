@@ -335,6 +335,10 @@ end
 -- the march out the view stayed at the camp fire): follow the officer ourselves, behind and above him.
 local followYaw: number? = nil
 local function ownFollow(dt: number)
+	if workspace.CurrentCamera:GetAttribute("HeldBy") ~= nil then
+		followYaw = nil
+		return -- another view has the camera (the regiment designer's stage)
+	end
 	local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
 	if scripts and scripts:FindFirstChild("PlayerModule") then
 		return -- Roblox's camera follows him

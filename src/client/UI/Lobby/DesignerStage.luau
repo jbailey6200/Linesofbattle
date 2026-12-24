@@ -179,6 +179,7 @@ function DesignerStage.open(frame: GuiObject)
 	local camera = Workspace.CurrentCamera
 	savedCamera = { cf = camera.CFrame, kind = camera.CameraType, fov = camera.FieldOfView }
 	camera.CameraType = Enum.CameraType.Scriptable
+	camera:SetAttribute("HeldBy", STEP) -- the officer's own follow camera keeps off it (CameraController)
 	promptsWere = ProximityPromptService.Enabled
 	ProximityPromptService.Enabled = false
 	GuiService.SelectedObject = nil
@@ -241,6 +242,7 @@ function DesignerStage.close()
 	camera.FieldOfView = s.fov
 	camera.CFrame = s.cf
 	camera.CameraType = if s.kind == Enum.CameraType.Scriptable then Enum.CameraType.Custom else s.kind
+	camera:SetAttribute("HeldBy", nil)
 end
 
 return DesignerStage
