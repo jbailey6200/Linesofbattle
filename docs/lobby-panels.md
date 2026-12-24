@@ -64,6 +64,20 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   the time and 50 beat 40 about 94%.
 - Names by stars earned: Raw, Trained (4), Seasoned (9), Veteran (14), Elite (20).
 
+## Arms (a draft, hidden: `Config/Arms.ON` = false)
+Jeremy, Dec 23: yes to the screens, with "a little exclamation point in that specific equipment holder" for new
+ones not seen yet. The items, numbers, ranks and prices are first guesses for Jeremy to rule on.
+- The Arms tab (`UI/Lobby/ArmsView`) shows three holders: Musket, Blade, Extra (cavalry: no Musket). A tap opens that
+  holder's list, the regiment's own first. A tap on any item tries it on: what it changes shows in green and red.
+- Items open free at a rank of that unit type (Trained, Seasoned, Veteran); gold gets one sooner. The first
+  item of each slot is everyone's. Every other musket and blade gives something up for what it gains.
+- Win rates of new regiments against the first item (`tools/armstest`, line at 60 / 100 / 140 studs): short musket 56% / 54% /
+  out of range; long 31% / 44% / 46%, and it fires first from 170. Light musket 65% at 100, 56% at 140;
+  long rifle 37% at 100, 51% at 180. Sword bayonet 75% hand to hand, 37% in a fire fight at 80. Heavy sword 60%, without its cost
+  in stamina. The extras are not tested.
+- Still to do: the server (saving, buying, what has been seen), the battle's numbers, the models
+  (`tools/arms/build_arms.py`, to `Assets/Arms`) in the men's hands, and the three icons on a tapped regiment.
+
 ## Shop (`shop-*.jpg`)
 - Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
 - Gold: light infantry 8,000, cavalry 20,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.

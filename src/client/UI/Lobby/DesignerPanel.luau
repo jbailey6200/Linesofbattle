@@ -20,9 +20,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local DesignerStage = require(script.Parent.DesignerStage)
+local Arms = require(ReplicatedStorage.Shared.Config.Arms)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local FlagRules = require(ReplicatedStorage.Shared.Looks.FlagRules)
 local FlagView = require(script.Parent.FlagView)
+local ArmsView = require(script.Parent.ArmsView)
 local Kit = require(script.Parent.Kit)
 local LobbyIcons = require(script.Parent.LobbyIcons)
 local LobbyState = require(script.Parent.LobbyState)
@@ -52,6 +54,11 @@ local HORSE_GROUPS: { Group } = {
 	{ id = "hat", name = "Uniform", slots = {} },
 	{ id = "flag", name = "Flag", slots = {} },
 }
+if Arms.ON then
+	local group: Group = { id = "arms", name = "Arms", slots = {} }
+	table.insert(FOOT_GROUPS, group)
+	table.insert(HORSE_GROUPS, group)
+end
 local FLAG_SLOT_NAMES = { field = "Field", second = "Second", third = "Third", emblem = "Emblem" }
 local FLAG_COLOUR = { field = 1, second = 2, third = 3 }
 
@@ -206,6 +213,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local flags = Kit.scroller(left, UDim2.fromOffset(100, 150)) -- patterns, then emblems
 	local chips = box(left, "Parts")
 	local dyes = box(left, "Dyes")
+	local arms = box(left, "Arms")
 	local undo = Kit.button(left, "Undo", "navy", UDim2.fromOffset(90, 44))
 	local randomise = Kit.button(left, "Randomise", "navy", UDim2.fromOffset(130, 44))
 
@@ -305,6 +313,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local detail = Kit.label(right, "", 16, Kit.INK)
 	detail.TextXAlignment = Enum.TextXAlignment.Left
 	detail.TextYAlignment = Enum.TextYAlignment.Top
+	local effect = box(right, "Effect") -- in its place while an arms list is open
 	local placeStar = Kit.button(right, "", "red", UDim2.fromOffset(100, 44))
 	local earn = Kit.label(right, "Battles earn stars.", Kit.SMALL, Kit.INK)
 	local test = Kit.button(right, "Test: +1,000", "navy", UDim2.fromOffset(100, 30))
@@ -643,12 +652,108 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 	end
 
+	-- ── Arms (Config/Arms, hidden until Arms.ON) ────────────────────────────────────────────
+	-- Unit type -> slot -> item carried, tried on or not; the open slot; what has been looked at.
+	local carried: { [string]: { [string]: string } } = {}
+	local armsOpen: string? = nil
+	local seenArms: { [string]: boolean } = {}
+
+	local function earnedStars(): number
+		local view = LobbyState.view()
+		local all: any = if view and type(view.regiments) == "table" then view.regiments else {}
+		return (Experience.earned(Experience.repair(all[unit], unit).xp, unit))
+	end
+
+	-- (Until the server keeps them, what is saved is each slot's first item.)
+	local function savedArms(): { [string]: string }
+		local out = {}
+		for _, s in Arms.slots(unit) do
+			out[s] = Arms.list(unit, s)[1].id
+		end
+		return out
+	end
+
+	local function armsState(): ArmsView.State
+		local worn = carried[unit]
+		if worn == nil then
+			worn = savedArms()
+			carried[unit] = worn
+		end
+		return {
+			unit = unit,
+			open = armsOpen,
+			worn = worn,
+			saved = savedArms(),
+			stars = earnedStars(),
+			owned = LobbyState.owned(),
+			seen = seenArms,
+			pickSlot = function(s: string?)
+				-- Leaving a list: everything in it has been seen.
+				if armsOpen then
+					for _, item in Arms.list(unit, armsOpen) do
+						if Arms.has(item, earnedStars(), LobbyState.owned()) then
+							seenArms[item.id] = true
+						end
+					end
+				end
+				armsOpen = s
+				refresh()
+			end,
+			pickItem = function(item: Arms.Item)
+				worn[item.slot] = item.id
+				if Arms.has(item, earnedStars(), LobbyState.owned()) then
+					seenArms[item.id] = true
+				end
+				note = nil
+				refresh()
+			end,
+		}
+	end
+
+	local function armsChanged(): boolean
+		local was = savedArms()
+		for s, id in armsState().worn do
+			if id ~= was[s] then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- The first item carried that isn't his yet.
+	local function armsMissing(): Arms.Item?
+		local s = armsState()
+		for _, id in s.worn do
+			local item = Arms.get(id)
+			if item and not Arms.has(item, s.stars, s.owned) then
+				return item
+			end
+		end
+		return nil
+	end
+
 	-- ── Rail and unit types ─────────────────────────────────────────────────────────────────
 	local function railIcon(b: TextButton, id: string)
 		if id == "flag" then
 			local f = box(b, "Icon")
 			place(f, 3, 0, 42, 28)
 			FlagView.draw(f, working.flag)
+		elseif id == "arms" then
+			-- Two crossed blades: a white bar and a brass hilt each.
+			local f = box(b, "Icon")
+			place(f, 8, 0, 32, 32)
+			for _, turn in { -45, 45 } do
+				local blade = box(f, "Blade", Color3.fromRGB(214, 220, 230))
+				blade.AnchorPoint = Vector2.new(0.5, 0.5)
+				blade.Position = UDim2.fromScale(0.5, 0.5)
+				blade.Size = UDim2.fromOffset(4, 38)
+				blade.Rotation = turn
+				local hilt = box(f, "Hilt", Kit.GOLD_ICON)
+				hilt.AnchorPoint = Vector2.new(0.5, 0.5)
+				hilt.Position = UDim2.fromOffset(16 - 9 * math.sign(turn), 25)
+				hilt.Size = UDim2.fromOffset(11, 4)
+				hilt.Rotation = turn
+			end
 		elseif id == "kit" then
 			-- Cross-belts and their plate: the icon sheet has no kit.
 			local f = box(b, "Icon")
@@ -698,6 +803,9 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				words.Position = UDim2.new(0, 0, 1, -20)
 			end
 			railIcon(b, g.id)
+			if g.id == "arms" and ArmsView.anyNew(armsState()) then
+				ArmsView.badge(b, 20)
+			end
 			b.Activated:Connect(function()
 				if group ~= g.id then
 					group = g.id
@@ -757,6 +865,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			end
 		end
 		local does, now, next_ = Experience.describe(unit, picked, reg.stars[picked])
+		local item = if group == "arms" and armsOpen then Arms.get(armsState().worn[armsOpen]) else nil
+		effect.Visible = item ~= nil
+		detail.Visible = item == nil
+		if item then
+			ArmsView.effect(effect, item, detail.Size.X.Offset, detail.Size.Y.Offset)
+		end
 		detail.Text = `{does}\n{now}{if next_ then "\n" .. next_ else ""}`
 		local canPlace = free > 0 and reg.stars[picked] < Experience.MAX_TIER
 		placeStar.Visible = canPlace
@@ -784,6 +898,17 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			local unlock = Catalog.get(def.item or "")
 			text = `{def.name} is locked.`
 			press = if unlock then `Unlock for {Kit.comma(unlock.price)}` else "Locked"
+		elseif group == "arms" and armsMissing() then
+			local a = armsMissing() :: Arms.Item
+			text = `Yours free at {ArmsView.rankName(a.stars or 0)} ({a.stars or 0} stars).`
+			press = `Get it now for {Kit.comma(a.price or 0)}`
+		elseif group == "arms" then
+			if armsChanged() then
+				text = "Not saved yet."
+			else
+				text = "Your regiment carries this."
+				press, kind = "Saved", "navy"
+			end
 		elseif item then
 			text = if n > 1 then `Trying on {n} pieces you don't own yet.` else `Trying on: {item.name}. Not yours yet.`
 			press = `Buy {item.name} for {Kit.comma(item.price)}`
@@ -807,9 +932,15 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local isFlag = group == "flag"
 		paintUnits()
 		paintRail()
-		pieces.Visible = not isFlag
+		local isArms = group == "arms"
+		pieces.Visible = not isFlag and not isArms
 		flags.Visible = isFlag
-		if isFlag then
+		arms.Visible = isArms
+		chips.Visible, dyes.Visible, randomise.Visible = not isArms, not isArms, not isArms
+		if isArms then
+			clearCards()
+			ArmsView.paint(arms, armsState(), w, arms.Size.Y.Offset)
+		elseif isFlag then
 			clearCards()
 			paintFlags(w)
 		else
@@ -858,6 +989,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(chips, px, 169 + taller, pw, 36)
 		place(dyes, px, 211 + taller, pw, 112)
 		place(undo, px, body - 54, 96, 42)
+		place(arms, px, 12, pw, body - 24)
 		place(randomise, px + pw - 140, body - 54, 140, 42)
 		-- Middle.
 		place(name, 8, 8, sw - 16, 32)
@@ -882,6 +1014,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			end
 		end
 		place(detail, 16, 266 + taller / 2, cw, 66 + taller / 2)
+		effect.Position, effect.Size = detail.Position, detail.Size
 		place(placeStar, 14, body - 54, rw - 28, 42)
 		place(earn, 14, body - 50, rw - 28, 34)
 		place(test, 14, body - 54, rw - 28, 42)
@@ -941,6 +1074,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				LobbyState.buy(def.item)
 				caption.Text = "..."
 			end
+		elseif group == "arms" then
+			return -- (buying and saving arms come with Arms.ON)
 		elseif item then
 			LobbyState.buy(item.id) -- the second tap: this is the buy
 			caption.Text = "..."
