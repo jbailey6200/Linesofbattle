@@ -1,7 +1,7 @@
 --!strict
 --[[
 	pistoltest (Dec 24): what a cavalry regiment's pistols do (Balance weapons.pistol, Fire.luau).
-	  lune run tools/pistoltest [seeds = 100]
+	  lune run tools/pistoltest [seeds = 20] [Line | Square | Light | Cavalry]
 	20 riders against a new regiment, with sabres only and with pistols:
 	- halt: they stop 35 studs in front and stay for 60 s; men lost on each side
 	- charge: they stop there until they have fired (or 3 s), then charge; how often they win
@@ -14,7 +14,8 @@ local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
 local StatTiers = require("../src/shared/Config/StatTiers")
 
-local seeds = tonumber(process.args[1]) or 100
+local seeds = tonumber(process.args[1]) or 20
+local only = process.args[2]
 
 local function run(foe: string, pistols: boolean, plan: string, seed: number): (number, number)
 	local role = if foe == "Square" then "Line" else foe
@@ -61,6 +62,9 @@ local function run(foe: string, pistols: boolean, plan: string, seed: number): (
 end
 
 for _, foe in { "Line", "Square", "Light", "Cavalry" } do
+	if only and only ~= foe then
+		continue
+	end
 	for _, plan in { "halt", "charge", "plain" } do
 		for _, pistols in { false, true } do
 			local mine, theirs, wins = 0, 0, 0
