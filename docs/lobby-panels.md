@@ -66,16 +66,20 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
 
 ## Arms (a draft, hidden: `Config/Arms.ON` = false)
 Jeremy, Dec 23: yes to the screens, with "a little exclamation point in that specific equipment holder" for new
-ones not seen yet. The items, numbers, ranks and prices are first guesses for Jeremy to rule on.
-- The Arms tab (`UI/Lobby/ArmsView`) shows three holders: Musket, Blade, Extra (cavalry: no Musket). A tap opens that
+ones not seen yet; then "I think equipment will be some of my primary monetization". Items, numbers and prices are
+guesses for Jeremy to rule on; `robux` in the config is only for the pictures (the game reads the product's price).
+- The Arms tab (`UI/Lobby/ArmsView`) shows holders: Musket, Blade, Extra and Finish (cavalry: no Musket). A tap opens that
   holder's list, the regiment's own first. A tap on any item tries it on: what it changes shows in green and red.
-- Items open free at a rank of that unit type (Trained, Seasoned, Veteran); gold gets one sooner. The first
-  item of each slot is everyone's. Every other musket and blade gives something up for what it gains.
+- Earned, never sold: the starting items, one more musket at Trained, the extras (pure bonuses), and a finish each at
+  Veteran and Elite. Sold for gold or Robux: a longer musket or rifle, a heavier blade, and the other finishes.
+- Nothing sold is only better: it gives something up for what it gains, or it is only a look. A sold weapon can be
+  tried free in one battle. Gold bought to pay for an item always costs more than the item. No random boxes.
+- A finish recolours the musket and the blade of every man: one small palette picture, no new model.
 - Win rates of new regiments against the first item (`tools/armstest`, line at 60 / 100 / 140 studs): short musket 56% / 54% /
   out of range; long 31% / 44% / 46%, and it fires first from 170. Light musket 65% at 100, 56% at 140;
   long rifle 37% at 100, 51% at 180. Sword bayonet 75% hand to hand, 37% in a fire fight at 80. Heavy sword 60%, without its cost
   in stamina. The extras are not tested.
-- Still to do: the server (saving, buying, what has been seen), the battle's numbers, the models
+- Still to do: the server (saving, buying, products, the free try, what has been seen), the battle's numbers, the models
   (`tools/arms/build_arms.py`, to `Assets/Arms`) in the men's hands, and the three icons on a tapped regiment.
 
 ## Shop (`shop-*.jpg`)

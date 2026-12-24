@@ -10,16 +10,21 @@ return function(t: TestKit.Kit)
 				for _, slot in Arms.slots(unit) do
 					local list = Arms.list(unit, slot)
 					t.expect(#list >= 2).toBe(true)
-					t.expect(list[1].stars == nil).toBe(true)
+					t.expect(Arms.has(list[1], 0, {})).toBe(true)
 					for i = 2, #list do
-						t.expect(list[i].stars ~= nil and list[i].price ~= nil).toBe(true)
+						-- Earned or sold, never both; sold for both gold and Robux.
+						t.expect((list[i].stars ~= nil) ~= (list[i].price ~= nil)).toBe(true)
+						t.expect((list[i].price ~= nil) == (list[i].robux ~= nil)).toBe(true)
 					end
 				end
 			end
 		end)
-		t.it("every other musket and blade gives something up", function()
+		t.it("everything sold gives something up, or is only a look; gold bought for it costs more", function()
 			for _, item in Arms.ITEMS do
-				if item.slot ~= "extra" and item.stars then
+				if item.price then
+					t.expect(item.price / 15 > (item.robux or 0)).toBe(true)
+				end
+				if item.slot ~= "finish" and (item.price or (item.slot ~= "extra" and item.stars)) then
 					local good, bad = 0, 0
 					for _, c in item.changes do
 						if c.good then
@@ -35,11 +40,13 @@ return function(t: TestKit.Kit)
 		t.it("cavalry has no musket", function()
 			t.expect(table.find(Arms.slots("Cavalry"), "musket") == nil).toBe(true)
 		end)
-		t.it("opens by stars or by gold, and is new until it has been looked at", function()
+		t.it("opens by stars, or bought, and an earned one is new until it has been looked at", function()
 			local short = Arms.get("wpn_musket_short") :: Arms.Item
 			t.expect(Arms.has(short, 3, {})).toBe(false)
 			t.expect(Arms.has(short, 4, {})).toBe(true)
-			t.expect(Arms.has(short, 0, { wpn_musket_short = true })).toBe(true)
+			local long = Arms.get("wpn_musket_long") :: Arms.Item
+			t.expect(Arms.has(long, 20, {})).toBe(false)
+			t.expect(Arms.has(long, 0, { wpn_musket_long = true })).toBe(true)
 			t.expect(Arms.isNew(short, 3, {}, {})).toBe(false)
 			t.expect(Arms.isNew(short, 4, {}, {})).toBe(true)
 			t.expect(Arms.isNew(short, 4, {}, { wpn_musket_short = true })).toBe(false)

@@ -231,6 +231,9 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	foot.BackgroundTransparency = 0.2
 	local caption = Kit.label(foot, "", Kit.SMALL, Kit.TEXT)
 	local action = Kit.button(foot, "Save", "red", UDim2.fromOffset(100, 50))
+	local robux = Kit.button(foot, "", "red", UDim2.fromOffset(100, 50)) -- arms for sale: Robux beside the gold
+	local trial = Kit.button(foot, "Try it free for one battle", "navy", UDim2.fromOffset(100, 34))
+	robux.Visible, trial.Visible = false, false
 	local drag = Instance.new("TextButton") -- swallows the drag, over him and under the button
 	drag.Name = "Drag"
 	drag.Text = ""
@@ -892,6 +895,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		under.Text = `{def.men} men, {string.lower(Experience.title(regiment().xp, unit))}`
 		undo.Visible = #history > 0
 		local text, press, kind = "", "Save", "red"
+		local forSale: Arms.Item? = nil
 		if LobbyState.view() == nil then
 			text = LobbyState.REASONS.loading
 		elseif not LookRules.unitOpen(LobbyState.owned(), unit, LobbyState.allOpen()) then
@@ -900,8 +904,15 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			press = if unlock then `Unlock for {Kit.comma(unlock.price)}` else "Locked"
 		elseif group == "arms" and armsMissing() then
 			local a = armsMissing() :: Arms.Item
-			text = `Yours free at {ArmsView.rankName(a.stars or 0)} ({a.stars or 0} stars).`
-			press = `Get it now for {Kit.comma(a.price or 0)}`
+			kind = "navy"
+			if a.stars then
+				text = "Earned in battle, never sold."
+				press = `Yours at {ArmsView.rankName(a.stars)} ({a.stars} stars)`
+			else
+				text = `{a.name}. Not yours yet.`
+				press = `{Kit.comma(a.price or 0)} gold`
+				forSale = a
+			end
 		elseif group == "arms" then
 			if armsChanged() then
 				text = "Not saved yet."
@@ -920,6 +931,18 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			press, kind = "Saved", "navy"
 		else
 			text = "Not saved yet."
+		end
+		-- For sale: gold and Robux side by side, and over them the free try (a finish is seen on him already).
+		local fw = foot.Size.X.Offset
+		local try = forSale ~= nil and forSale.slot ~= "finish"
+		local tall = if try then 124 else 86
+		place(foot, 2, stage.Size.Y.Offset - tall - 2, fw, tall)
+		place(action, 12, tall - 54, if forSale then (fw - 30) / 2 else fw - 24, 48)
+		place(robux, 18 + (fw - 30) / 2, tall - 54, (fw - 30) / 2, 48)
+		place(trial, 12, 32, fw - 24, 34)
+		robux.Visible, trial.Visible, hint.Visible = forSale ~= nil, try, not try
+		if forSale then
+			robux.Text = ArmsView.robux(forSale)
 		end
 		caption.Text = note or text
 		action.Text = press

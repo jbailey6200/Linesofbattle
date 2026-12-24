@@ -5,7 +5,7 @@ game's own musket scale (KeyClips.MUSKET_SCALE). Muzzle or point at -Y (Roblox -
 
     python tools/arms/build_arms.py <out_dir> [pictures]
 
-Writes <out_dir>/<id>.fbx and palette.png; with "pictures" also <id>.png, rendered from those same meshes.
+Writes <out_dir>/<id>.fbx and a palette picture per finish, fin_*.png; with "pictures" also <id>.png, rendered from those same meshes.
 """
 
 import math
@@ -20,6 +20,16 @@ OUT = Path(sys.argv[1])
 PALETTE = {"wood": (104, 62, 36), "dark": (66, 40, 26), "steel": (176, 182, 190), "iron": (92, 96, 104), "brass": (206, 160, 70),
            "leather": (52, 42, 38), "paper": (226, 214, 186), "red": (150, 34, 36), "white": (232, 228, 214), "black": (30, 30, 34)}
 KEYS = list(PALETTE)
+# A finish is the same mesh with another palette picture.
+FINISHES = {
+    "fin_plain": {},
+    "fin_black": {"wood": (40, 34, 32), "dark": (34, 30, 30), "steel": (64, 68, 76), "iron": (46, 50, 58), "brass": (88, 92, 100)},
+    "fin_white": {"wood": (222, 216, 202), "dark": (222, 216, 202), "steel": (196, 202, 210), "iron": (150, 156, 166), "brass": (206, 160, 70)},
+    "fin_red": {"wood": (132, 22, 28), "dark": (132, 22, 28), "steel": (186, 192, 200), "iron": (92, 96, 104), "brass": (214, 170, 78)},
+    "fin_gilt": {"wood": (196, 138, 40), "dark": (196, 138, 40), "steel": (240, 200, 104), "iron": (150, 100, 34), "brass": (252, 232, 170)},
+    "fin_veteran": {"wood": (74, 46, 30), "dark": (74, 46, 30), "steel": (176, 128, 62), "iron": (112, 84, 50), "brass": (206, 160, 80)},
+    "fin_elite": {"wood": (28, 48, 104), "dark": (28, 48, 104), "steel": (200, 208, 220), "iron": (120, 128, 146), "brass": (232, 188, 88)},
+}
 
 
 class Mesh:
@@ -198,15 +208,16 @@ ITEMS = {
 }
 
 
-def palette():
-    img = bpy.data.images.new("palette", 16 * 4, 4)
+def palette(finish="fin_plain"):
+    colours = PALETTE | FINISHES[finish]
+    img = bpy.data.images.new(finish, 16 * 4, 4)
     px = []
     for _ in range(4):
         for k in range(16):
-            c = PALETTE[KEYS[k]] if k < len(KEYS) else (255, 0, 255)
+            c = colours[KEYS[k]] if k < len(KEYS) else (255, 0, 255)
             px += [c[0] / 255, c[1] / 255, c[2] / 255, 1] * 4
     img.pixels = px
-    img.filepath_raw, img.file_format = str(OUT / "palette.png"), "PNG"
+    img.filepath_raw, img.file_format = str(OUT / f"{finish}.png"), "PNG"
     img.save()
     mat = bpy.data.materials.new("arms")
     mat.use_nodes = True
@@ -222,7 +233,7 @@ def build(name, material):
     return ITEMS[name]().object(name, material)
 
 
-def picture(ob):
+def picture(ob, finish="fin_plain"):
     s = bpy.context.scene
     s.render.engine, s.cycles.samples, s.cycles.use_denoising = "CYCLES", 24, True
     s.view_settings.view_transform = "Standard"
@@ -253,7 +264,7 @@ def picture(ob):
     sun.data.energy, sun.data.angle = 3, 0.1
     sun.rotation_euler = Vector((-0.8, -0.5, 1.0)).to_track_quat("Z", "Y").to_euler()
     s.collection.objects.link(sun)
-    s.render.filepath = str(OUT / f"{ob.name}.png")
+    s.render.filepath = str(OUT / (f"{ob.name}.png" if finish == "fin_plain" else f"{ob.name}@{finish}.png"))
     bpy.ops.render.render(write_still=True)
 
 
@@ -266,3 +277,7 @@ if __name__ == "__main__":
         bpy.ops.export_scene.fbx(filepath=str(OUT / f"{name}.fbx"), object_types={"MESH"}, add_leaf_bones=False)
         if "pictures" in sys.argv[2:]:
             picture(ob)
+            for finish in FINISHES:
+                if finish != "fin_plain" and not name.startswith("eq_"):
+                    bpy.ops.wm.read_factory_settings(use_empty=True)
+                    picture(build(name, palette(finish)), finish)

@@ -57,7 +57,7 @@ end
 
 -- The item itself, from Assets/Arms, side on. Nothing if the asset isn't there. beside: the list it stands
 -- in, all drawn to one scale so that a long musket looks long; without it the item fills its frame.
-local function picture(parent: GuiObject, id: string, beside: { Arms.Item }?)
+local function picture(parent: GuiObject, id: string, finish: string?, beside: { Arms.Item }?)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Arms")
 	local source = folder and folder:FindFirstChild(id)
@@ -68,12 +68,18 @@ local function picture(parent: GuiObject, id: string, beside: { Arms.Item }?)
 	view.Ambient = Color3.fromRGB(176, 172, 166)
 	view.LightColor = Color3.fromRGB(255, 246, 232)
 	view.LightDirection = Vector3.new(-1, -1, 0.5)
+	view:SetAttribute("Finish", finish)
 	view.Parent = parent
 	if source == nil or not source:IsA("BasePart") then
 		return
 	end
 	local part = source:Clone()
 	part.CFrame = CFrame.new()
+	local paint = folder and folder:FindFirstChild(finish or "") -- its palette, a SurfaceAppearance
+	if paint and part:IsA("MeshPart") then
+		part:ClearAllChildren()
+		paint:Clone().Parent = part
+	end
 	part.Parent = view
 	local size = part.Size
 	local from = if Arms.get(id) and (Arms.get(id) :: any).slot == "extra"
@@ -93,6 +99,11 @@ local function picture(parent: GuiObject, id: string, beside: { Arms.Item }?)
 	camera.CFrame = CFrame.lookAt(from.Unit * wide * 6.2, Vector3.zero)
 	camera.Parent = view
 	view.CurrentCamera = camera
+end
+
+-- (The draft price; the shop's own live price takes its place once there is a product.)
+function ArmsView.robux(item: Arms.Item): string
+	return `R$ {Kit.comma(item.robux or 0)}`
 end
 
 function ArmsView.rankName(stars: number): string
@@ -122,6 +133,11 @@ local function words(parent: Instance, text: string, px: number, colour: Color3,
 	return l
 end
 
+-- The finish shows on the musket and the blade, not on the extra.
+local function finishFor(s: State, item: Arms.Item): string?
+	return if item.slot == "extra" then nil else s.worn.finish
+end
+
 local function slotIsNew(s: State, slot: string): boolean
 	for _, item in Arms.list(s.unit, slot) do
 		if Arms.isNew(item, s.stars, s.owned, s.seen) then
@@ -142,18 +158,24 @@ function ArmsView.anyNew(s: State): boolean
 end
 
 local function paintSlots(into: GuiObject, s: State, w: number, h: number)
+	-- One row each; the extra and the finish share the last.
 	local slots = Arms.slots(s.unit)
 	local gap = 10
-	local each = math.min(150, math.floor((h - gap * (#slots - 1)) / #slots))
+	local rows = #slots - 1
+	local each = math.min(150, math.floor((h - gap * (rows - 1)) / rows))
+	local full = w
 	for i, slot in slots do
+		local half = i >= rows
+		w = if half then math.floor((full - gap) / 2) + 4 else full
 		local item = Arms.get(s.worn[slot])
 		local b = button(into, "Slot_" .. slot)
-		place(b, 3, (i - 1) * (each + gap) + 3, w - 8, each - 4)
+		place(b, if i > rows then w + gap - 5 else 3, (math.min(i, rows) - 1) * (each + gap) + 3, w - 8, each - 4)
 		Kit.stroke(b, Kit.BRASS, 2)
 		local head = words(b, string.upper(Arms.SLOT_NAMES[slot]), Kit.SMALL, Kit.GOLD_ICON, true)
-		place(head, 10, 5, 110, 18)
+		place(head, 10, 5, if half then w - 40 else 110, 18)
 		local change = Kit.label(b, "Change", Kit.SMALL, Kit.DIM)
 		change.TextXAlignment = Enum.TextXAlignment.Right
+		change.Visible = not half
 		place(change, w - 8 - 118, 5, if slotIsNew(s, slot) then 84 else 108, 18)
 		if item then
 			local p = Instance.new("Frame")
@@ -161,7 +183,11 @@ local function paintSlots(into: GuiObject, s: State, w: number, h: number)
 			p.BackgroundTransparency = 1
 			place(p, 10, 24, w - 28, each - 4 - 24 - 42)
 			p.Parent = b
-			picture(p, item.id)
+			if slot == "finish" then
+				picture(p, s.worn.musket or s.worn.blade, item.id)
+			else
+				picture(p, item.id, finishFor(s, item))
+			end
 			place(words(b, item.name, 17, Kit.TEXT, true), 10, each - 45, w - 28, 20)
 			place(words(b, item.does, Kit.SMALL, Kit.DIM), 10, each - 25, w - 28, 18)
 		end
@@ -170,6 +196,46 @@ local function paintSlots(into: GuiObject, s: State, w: number, h: number)
 		end
 		b.Activated:Connect(function()
 			s.pickSlot(slot)
+		end)
+	end
+end
+
+-- The finishes: the same weapon in each, two across.
+local function paintFinishes(into: GuiObject, s: State, list: { Arms.Item }, w: number, h: number)
+	local gap = 7
+	local cw = math.floor((w - 10 - gap) / 2)
+	local rows = math.ceil(#list / 2)
+	local ch = math.min(110, math.floor((h - 42 - gap * (rows - 1)) / rows))
+	for i, item in list do
+		local mine = Arms.has(item, s.stars, s.owned)
+		local worn = s.worn.finish == item.id
+		local b = button(into, "Item_" .. item.id)
+		place(b, 4 + ((i - 1) % 2) * (cw + gap), 42 + math.floor((i - 1) / 2) * (ch + gap), cw, ch - 2)
+		Kit.stroke(b, if worn then Kit.GOLD_ICON else Kit.BRASS, if worn then 4 else 1)
+		place(words(b, item.name, 16, Kit.TEXT, true), 8, 3, cw - 14, 20)
+		local p = Instance.new("Frame")
+		p.Name = "Picture"
+		p.BackgroundTransparency = 1
+		place(p, 7, 23, cw - 14, ch - 2 - 23 - 21)
+		p.Parent = b
+		picture(p, s.worn.musket or s.worn.blade, item.id)
+		local fresh = Arms.isNew(item, s.stars, s.owned, s.seen)
+		local state = words(b, "", Kit.SMALL, if worn then Kit.GOLD_ICON else Kit.DIM)
+		place(state, 8, ch - 22, cw - 34, 18)
+		state.Text = if worn
+			then (if s.saved.finish == item.id then "In use" else "Trying")
+			elseif fresh then "New"
+			elseif mine then "Yours"
+			elseif item.stars then `At {ArmsView.rankName(item.stars)}`
+			else ArmsView.robux(item)
+		if not mine then
+			Kit.lock(b, 16)
+		end
+		if fresh then
+			ArmsView.badge(b, 22)
+		end
+		b.Activated:Connect(function()
+			s.pickItem(item)
 		end)
 	end
 end
@@ -188,8 +254,16 @@ local function paintList(into: GuiObject, s: State, slot: string, w: number, h: 
 		if mine ~= yours then
 			return mine
 		end
-		return (a.stars or 0) < (b.stars or 0)
+		local x, y = (a.stars or 0) * 1000 + (a.price or 0), (b.stars or 0) * 1000 + (b.price or 0)
+		if x ~= y then
+			return x < y
+		end
+		return a.id < b.id
 	end)
+	if slot == "finish" then
+		paintFinishes(into, s, list, w, h)
+		return
+	end
 	local gap = 7
 	local each = math.min(132, math.floor((h - 42 - gap * (#list - 1)) / #list))
 	for i, item in list do
@@ -203,7 +277,7 @@ local function paintList(into: GuiObject, s: State, slot: string, w: number, h: 
 		p.BackgroundTransparency = 1
 		place(p, 8, 24, math.floor(w * 0.42), each - 32)
 		p.Parent = b
-		picture(p, item.id, list)
+		picture(p, item.id, finishFor(s, item), list)
 		place(words(b, item.name, 16, Kit.TEXT, true), 9, 4, w - 120, 20)
 		local x = math.floor(w * 0.42) + 16
 		local lines = if #item.changes > 0 then item.changes else { { text = item.does, good = nil :: boolean? } }
@@ -226,7 +300,7 @@ local function paintList(into: GuiObject, s: State, slot: string, w: number, h: 
 		elseif mine then
 			state.Text = "Yours"
 		else
-			state.Text = `At {ArmsView.rankName(item.stars or 0)}`
+			state.Text = if item.stars then `At {ArmsView.rankName(item.stars)}` else ArmsView.robux(item)
 			Kit.lock(b, 16)
 		end
 		if fresh then
