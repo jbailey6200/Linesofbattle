@@ -157,6 +157,23 @@ function BrawlSim.join(state: BattleState, r: Regiment, id: number, charging: bo
 	table.clear(r.waypoints)
 end
 
+-- Two regiments already touching go at each other man to man, with no run-up and so no impact (Clash,
+-- and a charge ordered in contact). False when they can't (already in two different brawls).
+function BrawlSim.clash(state: BattleState, a: Regiment, b: Regiment): boolean
+	if a.men == nil or b.men == nil or (a.brawl ~= nil and b.brawl ~= nil) then
+		return false
+	end
+	local id = a.brawl or b.brawl or a.id
+	for _, r in { a, b } do
+		if r.brawl == nil then
+			r.disorderedUntil = math.max(r.disorderedUntil, state.time + state.balance.charge.contactDisorder)
+		end
+		r.following = false
+		BrawlSim.join(state, r, id, false, nil)
+	end
+	return true
+end
+
 -- Out of the brawl: the block stands where the men are (or the colours), facing the enemy.
 function BrawlSim.leave(r: Regiment, atColours: boolean)
 	local men = r.men

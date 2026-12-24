@@ -43,7 +43,9 @@ Formations.FILE_SPACING = 5
 Formations.RANK_SPACING = 4
 Formations.CAVALRY_RANKS = 2.75 -- horse: ranks this many times further apart (a horse's length, 11 studs)
 -- Open order (item 10): the drag's wheel spreads files and ranks alike, from 1 (normal) to this.
-Formations.MAX_SPACING = 2.5
+-- (2.5 until Dec 24: volleys simply missed an open line, which won every fire fight against a closed one
+-- at no cost, 60 of 60. At 1.1 it wins about as often as it loses; tools/spacingtest.)
+Formations.MAX_SPACING = 1.1
 Formations.BEARERS = 2
 -- Kept for the drawing code: the drawn spot is the Sim's spot.
 Formations.DRAW_SPREAD = 1

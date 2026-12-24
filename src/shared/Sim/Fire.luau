@@ -9,7 +9,7 @@
 	  (150 musket); "Fire now" allows max range. A bot (r.cautiousFire, SimpleBots) also waits
 	  until half its firing men can reach the target (Fire.reachShare, Dec 24). Hold fire keeps the target and stops auto volleys.
 	- Fire by command (7B.21): holding, loaded for 5 s and with a target, "Fire now" starts "Make
-	  ready" (0.8 s) and "Present" (0.6 s), then a full volley; within 50 studs it aims ×1.2 and costs
+	  ready" (0.8 s) and "Present" (0.6 s), then a full volley; within command.closeRange studs (100) it aims ×1.25 and costs
 	  the target an extra -5 morale.
 	- Every volley uses cover (7B.4), partial sight ×0.75 (7B.23) and smoke on the line (7B.6), and
 	  leaves its own smoke cloud.
@@ -327,7 +327,8 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 			-- They only load standing still (Jeremy Dec 22: "run and shoot, run and shoot" was the best
 			-- way to fight). On the move the reload waits where it was and goes on at the halt.
 			if not Fire.onTheMove(r) then
-				r.reload = math.max(0, r.reload - dt)
+				-- Their officer beside them: they load faster (Dec 24, Balance.officer).
+				r.reload = math.max(0, r.reload - (if r.officerNear then dt / balance.officer.reload else dt))
 			end
 			if r.reload <= 0 and r.holdFire then
 				r.loadedSince = r.loadedSince or state.time

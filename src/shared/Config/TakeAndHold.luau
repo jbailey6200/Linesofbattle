@@ -10,8 +10,10 @@
 ]]
 
 local TakeAndHold = {
-	tickSeconds = 3.5, -- points are counted this often (was 5; with the human walk matches ran 20 min. 48 matches Dec 23: 4 s 17:09, 3.5 s 15:36 average, 1 to the clock, wins 24-24)
-	pointsToWin = 250, -- Jeremy, Dec 22; computer matches average a little under 15 minutes (tools/holdtest)
+	-- 3.8 (Dec 24): the camp's bots now run, clash and charge, and at 3.5 their matches averaged 13:45 (24
+	-- matches, tools/camptest).
+	tickSeconds = 3.8, -- points are counted this often (was 5; with the human walk matches ran 20 min. 48 matches Dec 23: 4 s 17:09, 3.5 s 15:36 average, 1 to the clock, wins 24-24)
+	pointsToWin = 250, -- Jeremy, Dec 22; bot matches average about 15 minutes (tools/camptest)
 	battleSeconds = 25 * 60, -- then the side with more points wins
 
 	primaryWorth = 2,
@@ -24,6 +26,7 @@ local TakeAndHold = {
 	rates = { Line = 1, Light = 1, Cavalry = 0.5, Artillery = 0 }, -- by role, of one regiment
 	maxCounting = 3, -- regiments that add up
 	minStrength = 0.25, -- under this share of its men a regiment can't move a banner (it still contests)
+	minContest = 4, -- men: fewer than this can't contest a node either (Dec 24)
 
 	-- Regiments a side until players bring their own; `light` of the foot are light infantry (Jeremy
 	-- Dec 23: "it'll give cav a Job"): the foot that pairs with the horse, so 2 Line, 1 Light, 1 horse.

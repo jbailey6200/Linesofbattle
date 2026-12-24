@@ -148,7 +148,7 @@ function Respawn.step(state: BattleState)
 		elseif state.time >= (r.goneAt :: number) + seconds(state) then
 			local camp = Objectives.respawnSpot(state, r, Respawn.CAMP_ROOM) or Respawn.camp(state, r)
 			if camp then
-				comeBack(state, r, camp)
+				comeBack(state, r, camp, if state.respawnAs then state.respawnAs(state, r) else nil)
 			end
 		end
 	end

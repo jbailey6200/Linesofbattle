@@ -124,6 +124,7 @@ export type Regiment = {
 	cadence: { [string]: number }, -- "<kind>:<attackerId>" -> time of the last morale event
 	recentFire: { { from: number, dirX: number, dirZ: number, at: number } }, -- for crossfire
 	tally: Tally, -- kills made and men lost in the last 2 minutes (Odds: the streak)
+	officerNear: boolean?, -- its human officer stands within balance.officer.near studs: it loads faster
 	killed: number?, -- enemy soldiers this regiment has killed this battle (the kills board)
 }
 
@@ -213,10 +214,13 @@ export type BattleState = {
 	spawns: { [number]: { x: number, z: number } }?, -- per side; routers run there (7B.12)
 	inMelee: { [number]: boolean }, -- regiments in contact with an enemy this tick
 	meleeSides: { [number]: { [number]: boolean } }, -- regiment id -> the sides it is in contact with
+	contacts: { [number]: { since: number, last: number } }, -- enemy pairs touching without a fight (Clash)
 	deploying: boolean, -- Deploy (10.4): orders and marching only; no AI, fire, melee or morale
 	losCache: { [string]: { result: string, at: number, reason: string?, crest: number? } },
 	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
 	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds); nil: none do
+	-- What a wiped-out regiment comes back as (Respawn; the camp's bots). nil, or nil from it: as it was.
+	respawnAs: ((state: any, r: Regiment) -> { role: string, strength: number, stats: any? }?)?,
 }
 
 export type Balance = {
@@ -273,7 +277,16 @@ export type Balance = {
 		autoColumnStand: number,
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
-	weapons: { [Weapon]: { maxRange: number, effectiveRange: number, reload: number, spread: number?, draw: number? } },
+	weapons: {
+		[Weapon]: {
+			maxRange: number,
+			effectiveRange: number,
+			reload: number,
+			spread: number?,
+			hit: number?,
+			draw: number?,
+		},
+	},
 	volley: {
 		nearRange: number,
 		nearHit: number,
@@ -461,11 +474,37 @@ export type Balance = {
 		loose: number?, -- Loose men's blows and impact ×
 		looseTaken: number?, -- blows on Loose men ×
 		brawlAt: number,
+		clashAfter: number,
+		clashLate: number,
+		clashReach: number,
 		brawlKill: number,
 		brawlBehind: number,
 		partingBlow: number,
 		withdrawMorale: number,
 		withdrawDisorder: number,
+	},
+	officer: { near: number, reload: number },
+	bots: {
+		runBeyond: number,
+		runAbove: number,
+		runUntil: number,
+		charge: {
+			within: number,
+			reloading: number,
+			worn: number,
+			own: number,
+			every: number,
+			sideEvery: number,
+		},
+		light: {
+			engage: number,
+			close: number,
+			tooNear: number,
+			back: number,
+			horse: number,
+			horseBack: number,
+			again: number,
+		},
 	},
 	disorder: { defense: number, fire: number, morale: number },
 	routing: { infantrySpeed: number, cavalrySpeed: number },

@@ -38,6 +38,7 @@ SnapshotCodec.FLAGS = table.freeze({
 	limbered = 0x0020,
 	tired = 0x0040,
 	exhausted = 0x0080,
+	officerNear = 0x0080, -- its officer stands by it, it loads faster (Dec 24; no fatigue levels were built)
 	disordered = 0x0100,
 	braced = 0x0200,
 	garrisoned = 0x0400,

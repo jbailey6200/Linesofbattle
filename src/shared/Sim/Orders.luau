@@ -5,7 +5,7 @@
 	- Move: with append (Ctrl / "+ waypoint") it joins the queue, up to 3 waypoints, which run one
 	  after another; without it, it replaces the queue. A move with a facing near a hedge or wall lines
 	  up on it (7B.4). Any new move or a charge ends Follow.
-	- Charge (7B.10): at the given target, or the nearest enemy in the arc.
+	- Charge (7B.10): at the given target, or the nearest enemy in the arc; touching an enemy, at him.
 	- Follow (8.7): the regiment follows its officer's checked position, which the server feeds each
 	  tick with Battle.setFollowPoint; it re-plans at most once a second. Any other movement order
 	  ends it.
@@ -36,6 +36,7 @@ type BattleState = SimTypes.BattleState
 local Orders = {}
 
 Orders.MAX_WAYPOINTS = 3
+Orders.CLEAR = 60 -- studs: a move this long out of a brawl is pulling out, whichever way it goes
 
 export type Order =
 	{
@@ -148,7 +149,11 @@ function Orders.allowedWhileLocked(state: BattleState, r: Regiment, order: Order
 		local fighting = r.fightingSince
 		return fighting ~= nil
 			and state.time - fighting >= state.balance.charge.pullBackAfter
-			and Orders.awayFromContact(state, r, order.x, order.z)
+			-- (Man to man both sides are mixed up and there is no "away": any place well clear of it.)
+			and (
+				Orders.awayFromContact(state, r, order.x, order.z)
+				or (r.brawl ~= nil and RegimentSim.distance(r.x, r.z, order.x, order.z) >= Orders.CLEAR)
+			)
 	end
 	return false
 end

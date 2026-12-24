@@ -13,6 +13,7 @@
 local Artillery = require("./Artillery")
 local BrawlSim = require("./BrawlSim")
 local Charge = require("./Charge")
+local Clash = require("./Clash")
 local Collisions = require("./Collisions")
 local Fire = require("./Fire")
 local Morale = require("./Morale")
@@ -31,6 +32,7 @@ local SimTypes = require("./SimTypes")
 local Stakes = require("./Stakes")
 local Stamina = require("./Stamina")
 local Smoke = require("./Smoke")
+local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -51,6 +53,7 @@ export type Config = {
 	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds)
 	tickets: number?, -- each side's tickets (default: Balance.tickets)
 	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
+	respawnAs: ((state: BattleState, r: Regiment) -> { role: string, strength: number, stats: any? }?)?, -- (Respawn)
 	hold: SimTypes.Hold?, -- Take and Hold: Objectives.new(map.NODES, Config/TakeAndHold)
 }
 
@@ -86,10 +89,12 @@ function Battle.new(config: Config): BattleState
 		losCache = {},
 		inMelee = {},
 		meleeSides = {},
+		contacts = {},
 		deploying = false,
 		spawns = config.spawns,
 		ai = config.ai,
 		isHuman = config.isHuman,
+		respawnAs = config.respawnAs,
 		steer = Steer.world(config.obstacles, config.grid),
 	}
 	return state
@@ -260,6 +265,26 @@ function Battle.setFollowPoint(state: BattleState, regimentId: number, x: number
 	end
 end
 
+-- Where a regiment's human officer stands, as the server checked it (nil: he is gone). Within
+-- balance.officer.near studs of it, it loads faster (Fire).
+function Battle.setOfficer(state: BattleState, regimentId: number, x: number?, z: number?)
+	local r = Battle.regiment(state, regimentId)
+	if r == nil then
+		return
+	end
+	local near = false
+	if x and z and r.goneAt == nil and RegimentSim.isAlive(r) then
+		local box = Targeting.footprint(r)
+		local rx, rz = RegimentSim.right(box.facing)
+		local fx, fz = RegimentSim.forward(box.facing)
+		local dx, dz = x - box.cx, z - box.cz
+		local u = math.max(math.abs(dx * rx + dz * rz) - box.halfWidth, 0)
+		local v = math.max(math.abs(dx * fx + dz * fz) - box.halfDepth, 0)
+		near = u * u + v * v <= state.balance.officer.near ^ 2
+	end
+	r.officerNear = near or nil
+end
+
 local function stepMen(state: BattleState, dt: number)
 	if not Men.enabled then
 		return
@@ -333,6 +358,7 @@ local function step(state: BattleState): { SimTypes.Event }
 	Collisions.resolve(state, dt)
 	stepMen(state, dt) -- item 11: each man walks to his spot; balls and melee use where he is
 	markContacts(state) -- 4
+	Clash.step(state) -- ... and those who have touched long enough go at it (Dec 24)
 	Fire.infantry(state, dt, HOOKS) -- 5
 	Artillery.step(state, dt, applyHits) -- 6
 	Melee.step(state, applyHits) -- 7

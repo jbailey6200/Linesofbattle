@@ -16,6 +16,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
+local Stats = require(ReplicatedStorage.Shared.Sim.Stats)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
@@ -53,14 +57,27 @@ function BattleService.applyOrder(regimentId: number, order: any)
 	end
 end
 
--- Standard mode's loss limit: LIVES times the larger side's soldiers.
+-- Standard mode's loss limit: LIVES times the larger side's soldiers (the camp's: MatchRules.campLosses).
 local LIVES = 5
 local function lossLimit(regiments: { Spec }): number
+	if LobbyMode.on() then
+		return MatchRules.campLosses(Lobby.regimentsPerSide, Catalog.UNITS.Line.men)
+	end
 	local men = { 0, 0 }
 	for _, r in regiments do
 		men[r.side] += r.strength
 	end
 	return LIVES * math.max(men[1], men[2])
+end
+
+-- The camp: what a wiped-out bot comes back as. One bot a side is light infantry, the rest line,
+-- whatever a player left behind; nil: as it was.
+local function respawnAs(st: any, r: any): any?
+	local role = SimpleBots.respawnRole(st, r, services.OrderService.isOwned)
+	if role == nil or role == r.role then
+		return nil
+	end
+	return { role = role, strength = Catalog.UNITS[role].men, stats = Stats.freeze(StatTiers, role, 1) }
 end
 
 -- Starts a battle with these regiments. Stops any running one first.
@@ -100,6 +117,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		statTiers = StatTiers, -- stat x tier (Jeremy Dec 22)
 		tickets = lossLimit(regiments),
 		camps = Map.CAMPS :: any, -- Standard mode: the wiped out come back (Respawn)
+		respawnAs = if LobbyMode.on() then respawnAs else nil,
 	}
 	HoldMode.battle(config) -- Take and Hold: its nodes and the village's grid
 	UnitTestMode.battle(config) -- the unit testing ground: every AI decision off, no camps
@@ -118,7 +136,15 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 		while accumulator >= dt and ticks < 3 do
 			accumulator -= dt
 			ticks += 1
-			Battle.step(state)
+			for _, e in Battle.step(state) :: { any } do
+				if e.kind == "Respawn" then
+					-- A bot may come back as another unit type: every client rebuilds its men (else a no-op).
+					local r = Battle.regiment(state, e.regiment)
+					if r then
+						services.ReplicationService.setRole(r.id, r.role, #r.alive)
+					end
+				end
+			end
 			services.ReplicationService.publish(state, battleId)
 			for _, hook in tickHooks do
 				hook(state)

@@ -23,6 +23,7 @@ local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
+local SimpleBots = require(ReplicatedStorage.Shared.Sim.SimpleBots)
 local LobbyMode = require(script.Parent.LobbyMode)
 
 local HoldMode = {}
@@ -71,8 +72,10 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 		return nil
 	end
 	if LobbyMode.on() then
-		-- The camp's 5 v 5: line bots, and each marching player's own unit type (HoldMode.lobbyRoles).
-		local specs = LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any, HoldMode.lobbyRoles, HORSE)
+		-- The camp's 5 v 5: each marching player's own unit type (HoldMode.lobbyRoles), line bots, and one
+		-- light infantry bot a side (SimpleBots.campRoles, Dec 24).
+		local roles = SimpleBots.campRoles(HoldMode.lobbyRoles, Lobby.regimentsPerSide)
+		local specs = LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any, roles, HORSE)
 		for _, spec in specs :: { any } do
 			spec.tiers = HoldMode.lobbyTiers and HoldMode.lobbyTiers[spec.id]
 			spec.strength = Catalog.UNITS[spec.role].men

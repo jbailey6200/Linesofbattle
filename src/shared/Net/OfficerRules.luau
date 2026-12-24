@@ -10,6 +10,7 @@
 ]]
 
 local Grid = require("../Sim/Grid")
+local Movement = require("../Sim/Movement")
 local RegimentSim = require("../Sim/RegimentSim")
 local Visibility = require("../Sim/Visibility")
 
@@ -18,6 +19,7 @@ local OfficerRules = {}
 OfficerRules.CHECK_SECONDS = 0.5
 OfficerRules.WALK_SPEED = 16 -- an officer on foot walks like any Roblox character
 OfficerRules.SPEED_SLACK = 1.3
+OfficerRules.SPEED_GRACE = 1.5 -- seconds a higher top speed still counts in the check after it drops
 OfficerRules.REAR_GAP = 4 -- studs behind the rear rank, in Command mode
 OfficerRules.HORSE_SCALE = 0.75 -- horse_basic is 6.8 studs at the withers next to a 5-stud man
 
@@ -51,6 +53,18 @@ end
 -- Mounted for cavalry and artillery, on foot for line and light (8.7).
 function OfficerRules.mounted(role: string): boolean
 	return role == "Cavalry" or role == "Artillery"
+end
+
+-- His top speed (Dec 24): on foot the walk; mounted, his regiment's pace now if that is faster, so he
+-- keeps up with a run and rides in with a charge (he was left behind by both).
+function OfficerRules.topSpeed(mounted: boolean, r: any, balance: any): number
+	if not mounted then
+		return OfficerRules.WALK_SPEED
+	end
+	local pace = if r.charge ~= nil and r.role == "Cavalry"
+		then balance.charge.cavalrySpeed
+		else Movement.speed(r, balance)
+	return math.max(OfficerRules.WALK_SPEED, pace)
 end
 
 -- R6 HipHeight that puts the rider's seat (the bottom of the torso) at the saddle's height.

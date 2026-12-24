@@ -76,7 +76,8 @@ local function presence(state: BattleState, hold: Hold, n: HoldNode): ({ boolean
 	local there, rate, counting = { false, false }, { 0, 0 }, { 0, 0 }
 	for _, r in state.regiments do
 		if r.strength > 0 and r.moraleState ~= "Spent" and Objectives.inside(hold, n, r) then
-			there[r.side] = true
+			-- A last handful (rules.minContest) can't stand in the way of a banner (Dec 24).
+			there[r.side] = there[r.side] or r.strength >= (rules.minContest or 1)
 			local share = rules.rates[r.role] or 0
 			local counts = share > 0
 				and r.moraleState ~= "Broken"

@@ -1,7 +1,8 @@
 --!strict
 --[[
 	SimpleBots (docs/lobby-design.md, step 1): the bots of the field camp's 5 v 5, not the shelved AI
-	tree. Line infantry only. Once a second each bot (a regiment no player commands):
+	tree: line infantry, one light infantry regiment a side (campRoles, respawnRole; Dec 24, so horse has
+	someone to hunt). Once a second each bot (a regiment no player commands):
 	- an enemy within ENGAGE studs by man (Targeting.reach): targets it (a Target order), closes to about CLOSE studs of it by
 	  man, facing it, and halts once half its firing men can reach it (Fire.reachShare); the Sim's
 	  own targeting then faces it and fires until it is gone. Its auto-fire waits for the same half
@@ -9,13 +10,19 @@
 	- else walks in line to the nearest point its side doesn't hold, the bots of a side spread over
 	  those points (each point taken costs the next bot `spread` studs), and stands in its circle;
 	- every point held: walks at the nearest enemy and closes in the same way.
-	No charges, pairs or roles. Morale is the Sim's own (a broken bot runs as anyone's does).
+	- Dec 24: it runs to a goal over bots.runBeyond studs off while it has the wind (pace), and now and
+	  then charges an opening close by (opening): foot caught loading, worn down or from the flank.
+	- Light infantry keeps its distance (light): shoots from its own longer range, steps back from foot
+	  that comes near and runs from horse, toward its friends.
+	The numbers are Balance.bots. No pairs. Morale is the Sim's own (a broken bot runs as anyone's does).
 ]]
 
+local Arcs = require("./Arcs")
 local Battle = require("./Battle")
 local Charge = require("./Charge")
 local Fire = require("./Fire")
 local Formations = require("./Formations")
+local Grid = require("./Grid")
 local Objectives = require("./Objectives")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -37,29 +44,63 @@ SimpleBots.ARRIVED = 30 -- studs from its goal: there
 
 export type Bots = {
 	isHuman: (number) -> boolean,
-	goals: { [number]: { x: number, z: number, at: number } }, -- last move sent, by regiment
+	goals: { [number]: { x: number, z: number, at: number, back: boolean? } }, -- last move sent, by regiment (back: falling back)
+	charged: { [number]: number }, -- when each regiment last charged an opening (it outlives a wipe-out)
 }
 
 function SimpleBots.new(isHuman: (number) -> boolean): Bots
-	return { isHuman = isHuman, goals = {} }
+	return { isHuman = isHuman, goals = {}, charged = {} }
+end
+
+-- The camp's unit types: each player's own pick (roles, by regiment id), and on each side one bot, the
+-- last regiment no player has, light infantry. The rest have no entry: line.
+function SimpleBots.campRoles(roles: { [number]: string }?, regimentsPerSide: number): { [number]: string }
+	local out: { [number]: string } = if roles then table.clone(roles) else {}
+	for side = 1, 2 do
+		for k = regimentsPerSide, 1, -1 do
+			local id = (k - 1) * 2 + side
+			if out[id] == nil then
+				out[id] = "Light"
+				break
+			end
+		end
+	end
+	return out
+end
+
+-- What a wiped-out regiment comes back as: a player's as it was (nil); a bot's line, or light when no
+-- other bot of its side is (a player may have left his horse, or taken the light bot's place).
+function SimpleBots.respawnRole(state: BattleState, r: Regiment, isHuman: (number) -> boolean): string?
+	if isHuman(r.id) then
+		return nil
+	end
+	for _, o in state.regiments do
+		if o ~= r and o.side == r.side and o.role == "Light" and not isHuman(o.id) then
+			return "Line"
+		end
+	end
+	return "Light"
 end
 
 local function able(r: Regiment): boolean
 	return RegimentSim.isAlive(r) and r.goneAt == nil and r.moraleState ~= "Broken" and r.moraleState ~= "Spent"
 end
 
-local function nearestEnemy(state: BattleState, r: Regiment): (Regiment?, number)
+-- The nearest enemy (horseOnly: horse only) and how far off by man. One within `engage`
+-- studs counts only in sight.
+local function nearestEnemy(state: BattleState, r: Regiment, engage: number, horseOnly: boolean?): (Regiment?, number)
 	local best: Regiment? = nil
 	local bestD = math.huge
 	for _, e in state.regiments do
 		if
 			e.side ~= r.side
+			and (not horseOnly or e.role == "Cavalry")
 			and able(e)
 			and Targeting.canBeTargeted(e)
 			and not Targeting.inFriendlyMelee(state, r.side, e)
 		then
 			local d = Targeting.reach(r, e)
-			if d < bestD and (d > SimpleBots.ENGAGE or Targeting.sight(state, r, e) ~= "blocked") then
+			if d < bestD and (d > engage or Targeting.sight(state, r, e) ~= "blocked") then
 				best, bestD = e, d
 			end
 		end
@@ -85,10 +126,10 @@ end
 -- it, so a bot off on its flank comes round in front of it; at least STEP studs a time, so a bot
 -- near enough but facing badly still turns and steps in.
 -- Where r steps to, closing on `enemy` (d studs off by man), and the facing (toward its centre).
-function SimpleBots.stepToward(r: Regiment, enemy: Regiment, d: number): (number, number, number)
+function SimpleBots.stepToward(r: Regiment, enemy: Regiment, d: number, close: number?): (number, number, number)
 	local cx, cz = RegimentSim.center(enemy)
 	local away = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1)
-	local step = math.min(math.max(d - SimpleBots.CLOSE * 0.95, SimpleBots.STEP), math.max(away - 40, 0))
+	local step = math.min(math.max(d - (close or SimpleBots.CLOSE) * 0.95, SimpleBots.STEP), math.max(away - 40, 0))
 	return r.x + (cx - r.x) * step / away, r.z + (cz - r.z) * step / away, math.atan2(cx - r.x, cz - r.z)
 end
 
@@ -106,14 +147,139 @@ function SimpleBots.outOfReach(state: BattleState, r: Regiment, t: Regiment): (b
 	return waiting, d
 end
 
-local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number)
-	local x, z, facing = SimpleBots.stepToward(r, enemy, d)
+local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number, close: number?)
+	local x, z, facing = SimpleBots.stepToward(r, enemy, d, close)
 	local goal = bots.goals[r.id]
 	if goal and RegimentSim.distance(goal.x, goal.z, x, z) <= SimpleBots.AGAIN and r.move ~= nil then
 		return -- on its way
 	end
 	bots.goals[r.id] = { x = x, z = z, at = state.time }
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
+end
+
+--[[
+	Walk or run (Dec 24: they walked everywhere, 90 s to the first shot and again after each wipe-out).
+	With the wind for it a bot runs to a goal a good way off, as the older AI's foot did, and drops to
+	the walk near it, so it arrives with some left.
+]]
+local function pace(bots: Bots, state: BattleState, r: Regiment)
+	local b = state.balance.bots
+	local goal = bots.goals[r.id]
+	local run = false
+	if goal and r.move ~= nil then
+		local far = RegimentSim.distance(r.x, r.z, goal.x, goal.z)
+		local wind = if r.running then r.stamina > b.runUntil else r.stamina > b.runAbove
+		run = wind and (goal.back == true or far > b.runBeyond)
+	end
+	if run ~= r.running then
+		Battle.order(state, r.id, { kind = "Pace", run = run })
+	end
+end
+
+-- Is `enemy` an opening for a bayonet charge by bot r now (Balance.bots.charge)? Rare on purpose.
+function SimpleBots.opening(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number): boolean
+	local c = state.balance.bots.charge
+	if
+		r.role ~= "Line"
+		or enemy.role == "Cavalry"
+		or enemy.formation == "Square"
+		or d > c.within
+		or state.time - (bots.charged[r.id] or -math.huge) < c.every
+		or r.strength < c.own * enemy.strength
+	then
+		return false
+	end
+	for _, o in state.regiments do
+		if o.side == r.side and state.time - (bots.charged[o.id] or -math.huge) < c.sideEvery then
+			return false
+		end
+	end
+	local loading = enemy.reload >= c.reloading
+	local worn = enemy.strength <= c.worn * enemy.startingStrength
+	local flank = Arcs.band(enemy, r.x, r.z, state.balance) ~= "Front"
+	return (loading or worn or flank) and (Charge.check(state, r, enemy))
+end
+
+-- Falls back `far` studs from `threat`: of eight ways, the one that ends farthest from every enemy and
+-- nearest a friend's line, on open ground inside the field.
+local function fallBack(bots: Bots, state: BattleState, r: Regiment, threat: Regiment, far: number)
+	local goal = bots.goals[r.id]
+	if goal and goal.back and r.move ~= nil and state.time - goal.at < state.balance.bots.light.again then
+		return -- on its way
+	end
+	local grid = state.grid
+	local tx, tz = RegimentSim.center(threat)
+	local ux, uz = RegimentSim.forward(RegimentSim.headingTo(r.x, r.z, tx, tz))
+	local bx, bz, best = r.x, r.z, -math.huge
+	for k = 0, 7 do
+		local fx, fz = RegimentSim.forward(k * math.pi / 4)
+		if fx * ux + fz * uz > 0.1 then
+			continue -- not toward it
+		end
+		local x, z = r.x + fx * far, r.z + fz * far
+		if grid then
+			local i = Grid.cellAt(grid, x + fx * 30, z + fz * 30)
+			local ground = Grid.terrainAt(grid, x, z)
+			if i == nil or ground == "building" or ground == "river" then
+				continue
+			end
+		end
+		local enemy, friend = 400, 400
+		for _, o in state.regiments do
+			if o ~= r and able(o) then
+				local d = RegimentSim.distance(x, z, o.x, o.z)
+				if o.side ~= r.side then
+					enemy = math.min(enemy, d)
+				elseif o.role == "Line" then
+					friend = math.min(friend, d)
+				end
+			end
+		end
+		local score = enemy - 0.4 * friend
+		if score > best then
+			bx, bz, best = x, z, score
+		end
+	end
+	if best == -math.huge then
+		return
+	end
+	bots.goals[r.id] = { x = bx, z = bz, at = state.time, back = true }
+	Battle.order(state, r.id, { kind = "Move", x = bx, z = bz, facing = math.atan2(tx - bx, tz - bz) })
+end
+
+-- Light infantry with an enemy about: runs from horse, steps back from foot that comes near, else shoots
+-- from its own range. Returns whether that is what it does this look.
+local function light(bots: Bots, state: BattleState, r: Regiment): boolean
+	local l = state.balance.bots.light
+	local horse, hd = nearestEnemy(state, r, l.horse, true)
+	if horse and hd <= l.horse then
+		fallBack(bots, state, r, horse, l.horseBack)
+		return true
+	end
+	local enemy, d = nearestEnemy(state, r, l.engage)
+	if enemy == nil or d > l.engage then
+		return false
+	end
+	if d < l.tooNear then
+		fallBack(bots, state, r, enemy, l.back)
+		return true
+	end
+	local goal = bots.goals[r.id]
+	if goal and goal.back and r.move ~= nil then
+		return true -- still falling back
+	end
+	if r.assignedTargetId ~= enemy.id then
+		Battle.order(state, r.id, { kind = "Target", targetId = enemy.id })
+	end
+	if d <= l.close + SimpleBots.AGAIN / 2 and Fire.reachShare(state, r, enemy) >= 0.5 then
+		if r.move ~= nil then
+			Battle.order(state, r.id, { kind = "Halt" })
+		end
+		bots.goals[r.id] = nil
+	else
+		approach(bots, state, r, enemy, d, l.close)
+	end
+	return true
 end
 
 -- What a player left it with that a bot never uses: hold fire, Square, Follow, a kept facing
@@ -134,8 +300,17 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 	local hold = state.hold
 	local sent: { [number]: number } = {} -- node id -> bots sent there this look
 	for _, r in list do
-		local enemy, d = nearestEnemy(state, r)
+		if r.role == "Light" and light(bots, state, r) then
+			continue
+		end
+		local enemy, d = nearestEnemy(state, r, SimpleBots.ENGAGE)
 		if enemy and d <= SimpleBots.ENGAGE then
+			if SimpleBots.opening(bots, state, r, enemy, d) then
+				bots.goals[r.id] = nil
+				bots.charged[r.id] = state.time
+				Battle.order(state, r.id, { kind = "Charge", targetId = enemy.id })
+				continue
+			end
 			-- It shoots at the one it closes on (Dec 24, the stare: a bot halted for its nearest
 			-- enemy while its sticky target stood 190 studs off, out of range, and never fired).
 			if r.assignedTargetId ~= enemy.id then
@@ -196,6 +371,9 @@ function SimpleBots.step(bots: Bots, state: BattleState)
 	end
 	for side = 1, 2 do
 		plan(bots, state, side, sides[side])
+		for _, r in sides[side] do
+			pace(bots, state, r)
+		end
 	end
 end
 

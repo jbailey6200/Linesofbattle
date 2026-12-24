@@ -93,12 +93,18 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 	if r.formation == "Square" or r.formingTo ~= nil then
 		return false, "busy"
 	end
-	if
-		r.charge ~= nil
-		or r.lockedSince ~= nil
-		or state.inMelee[r.id]
-		or state.time - (r.chargeStartedAt or -math.huge) < c.cooldown
-	then
+	if r.charge ~= nil or r.lockedSince ~= nil or r.brawl ~= nil then
+		return false, "busy"
+	end
+	if state.inMelee[r.id] then
+		-- Touching an enemy already (Dec 24: the Charge button did nothing just when it was wanted): at
+		-- him, whatever the wind or the last charge. Horse against a square is thrown back, so not that.
+		if target ~= nil and Charge.touching(state, r, target) then
+			return true, nil
+		end
+		return false, "busy"
+	end
+	if state.time - (r.chargeStartedAt or -math.huge) < c.cooldown then
 		return false, "busy"
 	end
 	if r.stamina < state.balance.stamina.minRun then
@@ -121,6 +127,15 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 	return true, nil
 end
 
+-- Is r in contact with this enemy, and could the two go at it hand to hand?
+function Charge.touching(state: BattleState, r: Regiment, target: Regiment): boolean
+	return target.side ~= r.side
+		and Targeting.canBeTargeted(target)
+		and target.role ~= "Artillery"
+		and not (r.role == "Cavalry" and target.formation == "Square")
+		and Melee.inContact(r, target, state.balance)
+end
+
 local function finish(r: Regiment)
 	r.charge = nil
 	r.charging = false
@@ -136,6 +151,15 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 	local balance = state.balance
 	local reach = Charge.distances(r, balance)
 	local target = byId(state, targetId)
+	if state.inMelee[r.id] and r.brawl == nil and (target == nil or not Charge.touching(state, r, target)) then
+		target = nil -- in contact: at the one it touches, whoever was named
+		for _, e in state.regiments do
+			if Charge.touching(state, r, e) then
+				target = e
+				break
+			end
+		end
+	end
 	if target == nil and r.role ~= "Artillery" then
 		local best: Regiment? = nil
 		local bestGap = math.huge
@@ -166,6 +190,13 @@ function Charge.start(state: BattleState, r: Regiment, targetId: number?, applyH
 	r.chargeTargetId = t.id
 	r.chargeStartedAt = state.time
 	event(state, r, t.id, "start")
+	if state.inMelee[r.id] and BrawlSim.clash(state, r, t) then
+		local charge = r.charge :: SimTypes.ChargeState
+		charge.phase, charge.locked, charge.lockedAt = "Brawl", true, state.time
+		charge.contactAt = state.time
+		event(state, r, t.id, "impact")
+		return true
+	end
 	-- Countercharge.
 	local cavalry = r.role == "Cavalry"
 	local c = balance.charge
@@ -210,7 +241,12 @@ local function lock(state: BattleState, r: Regiment, target: Regiment, applyHits
 	if canReact then
 		local cx, cz = RegimentSim.center(target)
 		local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
-		local result = Combat.volley(target, r, state.rng, balance, { offense = c.reactionAim })
+		-- Houses stop these balls too, and with nobody facing the charge (it comes from behind) nobody
+		-- fires and the muskets stay loaded (Dec 24).
+		local result = Combat.volley(target, r, state.rng, balance, { offense = c.reactionAim, grid = state.grid })
+		if result.shooters == 0 then
+			return
+		end
 		local kills = applyHits(
 			state,
 			target,
@@ -234,6 +270,9 @@ local function updateLocks(state: BattleState)
 		if charge and charge.locked then
 			locked[r.id] = true
 			locked[charge.targetId] = true
+		end
+		if r.brawl ~= nil then
+			locked[r.id] = true -- a clash with no charge holds them as one does
 		end
 	end
 	for _, r in state.regiments do
@@ -295,7 +334,7 @@ local function braces(target: Regiment, band: SimTypes.Band, state: BattleState)
 end
 
 -- Horse thrown back by a square or stakes: disordered, and off out of the foot's musket range.
-local function turnAway(state: BattleState, r: Regiment, target: Regiment)
+function Charge.turnAway(state: BattleState, r: Regiment, target: Regiment)
 	local balance, c = state.balance, state.balance.charge
 	local cx, cz = RegimentSim.center(target)
 	Disorder.set(r, state.time, c.bounceDisorder)
@@ -315,7 +354,7 @@ local function ontoStakes(state: BattleState, r: Regiment, target: Regiment, app
 	local loss = { kills = #victims, band = "Front", cause = "charge" } :: any
 	applyHits(state, target, r, victims, loss, r.x - target.x, r.z - target.z)
 	Morale.charged(target, r.id, true, state.time, state.balance)
-	turnAway(state, r, target)
+	Charge.turnAway(state, r, target)
 end
 
 local function impact(state: BattleState, r: Regiment, target: Regiment, applyHits: Melee.ApplyHits)
@@ -353,7 +392,7 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, applyHi
 		end
 		Melee.strike(state, target, r, applyHits)
 		Morale.charged(target, r.id, true, state.time, balance)
-		turnAway(state, r, target)
+		Charge.turnAway(state, r, target)
 		return
 	end
 end

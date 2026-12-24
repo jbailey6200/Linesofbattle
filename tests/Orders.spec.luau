@@ -56,13 +56,13 @@ return function(t: TestKit.Kit)
 				OrderCodec.encode({ kind = "Move", x = 40 - ORIGIN, z = -20 - ORIGIN, arg = 20 * 2, spacing = 2.55 })
 			)
 			local o = OrderRules.toSim(w, ctx(s)) :: any
-			t.expect(o.spacing).toBe(2.5) -- the server's clamp
+			t.expect(o.spacing).toBe(Formations.MAX_SPACING) -- the server's clamp
 			t.expect((OrderRules.toSim(wire("Move", 0, 0, 0), ctx(s)) :: any).spacing).toBe(nil)
 			Battle.order(s, 1, o)
 			Battle.step(s)
 			local r = Battle.regiment(s, 1) :: any
-			t.expect(r.spacing).toBe(2.5)
-			-- Its men stand 2.5x apart along the front and between ranks.
+			t.expect(r.spacing).toBe(Formations.MAX_SPACING)
+			-- Its men stand that much further apart along the front and between ranks.
 			local layout = RegimentSim.layout(r)
 			-- (two neighbours standing in one rank: the enemy's first volley may have killed slot 1)
 			local a, b
@@ -73,10 +73,10 @@ return function(t: TestKit.Kit)
 					break
 				end
 			end
-			t.expect(math.abs(b.x - a.x)).toBeNear(2.5 * Formations.FILE_SPACING, 1e-6)
+			t.expect(math.abs(b.x - a.x)).toBeNear(Formations.MAX_SPACING * Formations.FILE_SPACING, 1e-6)
 			Battle.order(s, 1, OrderRules.toSim(wire("Move", 0, -10, 0), ctx(s)) :: any)
 			Battle.step(s)
-			t.expect(r.spacing).toBe(2.5) -- a plain click keeps it
+			t.expect(r.spacing).toBe(Formations.MAX_SPACING) -- a plain click keeps it
 		end)
 
 		t.it("refuses moves off the map or into a river, and bad enums", function()

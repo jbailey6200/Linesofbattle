@@ -140,7 +140,11 @@ return function(t: TestKit.Kit)
 			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 40, math.pi) })
 			s.regiments[2].holdFire = true
 			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
-			run(s, 200)
+			for _ = 1, 200 do -- until they touch (left so for 3 s they would go hand to hand: Clash)
+				if not s.inMelee[1] then
+					run(s, 1)
+				end
+			end
 			t.expect(s.inMelee[1]).toBe(true)
 			local r = s.regiments[1]
 			local morale, strength = r.morale, r.strength
@@ -479,12 +483,16 @@ return function(t: TestKit.Kit)
 			local s = battle({ line(1, 1, 0, 0, 0), line(2, 2, 0, 40, math.pi) })
 			s.regiments[2].holdFire = true
 			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
-			run(s, 200)
+			for _ = 1, 200 do -- until they touch (left so for 3 s they would go hand to hand: Clash)
+				if not s.inMelee[1] then
+					run(s, 1)
+				end
+			end
 			t.expect(s.inMelee[1]).toBe(true)
 			Battle.order(s, 1, { kind = "Move", x = 0, z = 120, facing = 0 })
 			run(s, 1)
 			t.expect(s.regiments[1].withdrawing).toBe(nil) -- not a withdrawal: no penalty, no pass
-			run(s, 200)
+			run(s, 25)
 			t.expect(s.regiments[1].z).toBeLessThan(40)
 		end)
 

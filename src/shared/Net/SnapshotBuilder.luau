@@ -58,6 +58,9 @@ local function flagsOf(r: Regiment, firedThisTick: boolean, now: number, inMelee
 	if r.lockedSince ~= nil then
 		flags = bit32.bor(flags, F.locked)
 	end
+	if r.officerNear then
+		flags = bit32.bor(flags, F.officerNear)
+	end
 	if inMelee then
 		flags = bit32.bor(flags, F.inMelee)
 	end

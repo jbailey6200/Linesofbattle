@@ -1,6 +1,7 @@
 --!strict
 local Combat = require("../src/shared/Sim/Combat")
 local Fixtures = require("./lib/Fixtures")
+local Formations = require("../src/shared/Sim/Formations")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local Rng = require("../src/shared/Sim/Rng")
 local TestKit = require("./lib/TestKit")
@@ -80,9 +81,10 @@ return function(t: TestKit.Kit)
 					end
 					return total / 1000
 				end
-				local packed, open, wide = mean(1), mean(1.5), mean(2.5)
-				t.expect(packed).toBeGreaterThan(open * 1.15)
-				t.expect(open).toBeGreaterThan(wide * 1.3)
+				local packed, open, wide = mean(1), mean((1 + Formations.MAX_SPACING) / 2), mean(Formations.MAX_SPACING)
+				-- (Only a little since Dec 24: MAX_SPACING.)
+				t.expect(packed).toBeGreaterThan(open)
+				t.expect(open).toBeGreaterThan(wide)
 			end)
 
 			t.it("a deep column loses more to the same fire than a line (balls fly on through the ranks)", function()

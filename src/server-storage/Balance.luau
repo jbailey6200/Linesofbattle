@@ -97,8 +97,11 @@ local Balance = {
 		musket = { maxRange = 200, effectiveRange = 150, reload = 20 },
 		-- Light infantry (Jeremy Dec 23: "a further range"): outranges the musket, slower to load, and
 		-- aimed: its balls spread 0.6 as wide (Ballistics).
+		-- hit (Dec 24): an aimed ball strikes this many times as often as a musket's. Their 40 men became
+		-- 20 and with them went half their fire; 1.7 with formationTaken.Loose 0.5 gives 20 of them about
+		-- 4 wins in 10 standing at 100 studs against a line, all of them beyond its range, none charged.
 		-- reload 40 (was 25; tools/duel Dec 23): at 25 the screen out-shot a line even at 100 studs.
-		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6 }, -- 40 (Dec 24: 60 tried; kept 40, the ±28° Loose cone does the work)
+		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6, hit = 1.7 }, -- 40 (Dec 24: 60 tried; kept 40, the ±28° Loose cone does the work)
 		-- Riders with pistols (Dec 24, first rule, a guess to be changed freely; Fire.luau): halted for
 		-- draw seconds with an enemy this near in front, the front rank fires once, then loads halted.
 		pistol = { maxRange = 60, effectiveRange = 40, reload = 30, spread = 1.3, draw = 1.5 },
@@ -108,9 +111,9 @@ local Balance = {
 		nearRange = 25,
 		nearHit = 0.13,
 		farHit = 0.04,
-		-- Loose 1 (was 0.5, Dec 23): its 10-stud spacing already lets about half the balls through
-		-- (tools/duel, Light.spec); 0.5 on top made a screen near unhittable.
-		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.88, Cavalry = 0.7 }, -- Loose 1.0 until Dec 24 (every man aims at the middle men: a screen took more)
+		-- Loose: on top of its 10-stud spacing, which already lets about half the balls through
+		-- (tools/duel, Light.spec).
+		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.5, Cavalry = 0.7 }, -- Loose 1.0, then 0.88 until Dec 24 (tuned at 40 men; see weapons.rifle.hit)
 		shakenAim = 0.8,
 		shakenReload = 1.25,
 		rainReload = 1.15,
@@ -259,7 +262,7 @@ local Balance = {
 		holdSeconds = 5,
 		makeReady = 0.8,
 		present = 0.6,
-		closeRange = 50,
+		closeRange = 100, -- 50 until Dec 24: a volley held for the officer's word is worth it at firing range
 		closeAim = 1.25, -- 1.2 until Dec 24 (aim at the centre)
 		closeMorale = 5,
 	},
@@ -362,13 +365,43 @@ local Balance = {
 		-- The brawl (Jeremy Dec 22: a clash, everyone piles in): a foot charge dissolves both blocks
 		-- at brawlAt studs; each landed blow kills with brawlKill (× Bayonet, × charge bonus).
 		brawlAt = 20,
+		-- Two enemy regiments that touch for clashAfter seconds go at each other hand to hand, charge or
+		-- no charge (Clash, Dec 24: they stood locked together for minutes); clashLate when one of them is
+		-- marching out of it. clashReach: studs between men
+		-- for one beside a fight already on to be drawn into it.
+		clashAfter = 3,
+		clashLate = 8,
+		clashReach = 4,
 		brawlKill = 0.13,
 		brawlBehind = 1.5, -- a blow on a man from behind
-		brawlHorse = 1.4, -- a horseman's blow
+		brawlHorse = 2.4, -- a horseman's blow (1.4 until Dec 24, tuned at 30 horse; they ride 20 now)
 		brawlAtHorse = 1.2, -- a man on foot's blow on a horseman
 		partingBlow = 0.13, -- falling back: each man next to an enemy risks a parting blow
 		withdrawMorale = 10, -- 7B.11: an ordered withdrawal from melee (cavalry pays half)
 		withdrawDisorder = 3, -- 7B.9: leaving melee disorders (the bible gives no length; as charge contact)
+	},
+
+	-- The player's officer (Dec 24): standing within `near` studs of his regiment, it loads in this share
+	-- of the time.
+	officer = { near = 25, reload = 0.9 },
+
+	-- The field camp's simple bots (SimpleBots).
+	bots = {
+		-- They run to a goal more than runBeyond studs off once they have runAbove stamina, until they
+		-- are down to runUntil, near it or in a fight.
+		runBeyond = 120,
+		runAbove = 60,
+		runUntil = 25,
+		-- An opening a bot of line infantry charges at, now and then (Jeremy's old complaint was
+		-- "everyone charges a ton"): foot within `within` studs with `reloading` seconds or more to load, or
+		-- worn to `worn` of its men, or caught on its flank or rear; with `own` of its men at least,
+		-- and not within `every` seconds of its own last charge (in this life or the one before) nor
+		-- `sideEvery` of any bot's of its side.
+		charge = { within = 50, reloading = 6, worn = 0.4, own = 0.75, every = 120, sideEvery = 120 },
+		-- Light infantry (one bot a side) fights at arm's length: goes for an enemy within `engage`, stands
+		-- at about `close`, steps `back` off from foot nearer than `tooNear`, and runs horseBack from horse
+		-- within `horse`; `again` seconds between two steps back.
+		light = { engage = 230, close = 185, tooNear = 125, back = 70, horse = 160, horseBack = 110, again = 5 },
 	},
 
 	disorder = {

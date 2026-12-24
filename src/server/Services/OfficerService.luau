@@ -13,6 +13,9 @@
 	  (OfficerRules: walk speed x1.3, map clamp, no rivers) and only snaps him back on a teleport.
 	- Follow (the regiment's Follow order): the same, and the checked point feeds the Sim
 	  (Battle.setFollowPoint), so the regiment marches after him.
+	- Dec 24: the checked point also tells the Sim whether he stands by his regiment, which then loads
+	  faster (Battle.setOfficer, Balance.officer; clients see the snapshot's officerNear flag), and
+	  mounted he is as fast as his regiment is now, up to its charge (OfficerRules.topSpeed).
 	- "OfficerMode" (Free / Follow) is a server-set Player attribute.
 	AI regiments have no officer model.
 ]]
@@ -20,6 +23,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
@@ -29,6 +33,7 @@ local OfficerRules = require(ReplicatedStorage.Shared.Net.OfficerRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Kit = require(script.Parent.Parent.Util.Kit)
 local RateLimiter = require(script.Parent.Parent.Util.RateLimiter)
+local Balance = require(ServerStorage.Balance)
 
 local OfficerService = {}
 
@@ -46,6 +51,8 @@ export type Officer = {
 	battleId: number, -- the battle he was last placed in (a new round puts him back at his regiment)
 	regimentId: number,
 	regimentDown: boolean, -- his regiment is wiped out and waits to come back
+	fastUntil: number?, -- the position check allows fastSpeed until then (his top speed just dropped)
+	fastSpeed: number?,
 	devAt: any?, -- the DevOfficerAt value last applied (Studio test spot)
 }
 
@@ -263,6 +270,10 @@ local function remove(player: Player)
 	officers[player] = nil
 	checked[player] = nil
 	if officer then
+		local state = services.BattleService.current()
+		if state then
+			Battle.setOfficer(state, officer.regimentId, nil, nil) -- nobody stands by it now
+		end
 		officer.model:Destroy()
 	end
 end
@@ -273,11 +284,15 @@ local function checkOfficer(state: any, player: Player, officer: Officer, r: any
 	local last = checked[player] or { x = officer.root.Position.X, z = officer.root.Position.Z }
 	local p = officer.root.Position
 	local maxSpeed = officer.humanoid.WalkSpeed
+	if officer.fastUntil and os.clock() < officer.fastUntil then
+		maxSpeed = math.max(maxSpeed, officer.fastSpeed or 0)
+	end
 	local nextPoint, violation = OfficerRules.check(last, p.X, p.Z, dt, maxSpeed, MAP_HALF, state.grid)
 	if violation then
 		officer.root.CFrame = CFrame.new(last.x, p.Y, last.z) * officer.root.CFrame.Rotation
 	end
 	checked[player] = nextPoint
+	Battle.setOfficer(state, r.id, nextPoint.x, nextPoint.z)
 	if r.following then
 		Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
 	end
@@ -330,6 +345,16 @@ local function step(frameDt: number)
 					officer.root.AssemblyLinearVelocity = Vector3.zero
 					officer.root.CFrame = commandCFrame(r, officer)
 					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+				end
+				-- Up at once, so he goes in with a charge; coming down, the check allows the old speed a
+				-- moment longer (his client hears of it late).
+				local top = OfficerRules.topSpeed(officer.mounted, r, Balance)
+				if top ~= officer.humanoid.WalkSpeed then
+					if top < officer.humanoid.WalkSpeed then
+						officer.fastSpeed = officer.humanoid.WalkSpeed
+						officer.fastUntil = os.clock() + OfficerRules.SPEED_GRACE
+					end
+					officer.humanoid.WalkSpeed = top
 				end
 				local want: "Free" | "Follow" = if r.following then "Follow" else "Free"
 				if want ~= officer.mode then

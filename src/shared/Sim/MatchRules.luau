@@ -20,6 +20,7 @@ MatchRules.DEPLOY_SECONDS = 45
 MatchRules.BATTLE_SECONDS = 15 * 60
 MatchRules.RESULTS_SECONDS = 20
 MatchRules.ROUTED_SECONDS = 10
+MatchRules.CAMP_LIVES = 2 -- the camp's deathmatch: each side may lose this many times its full strength (5 until Dec 24)
 
 export type MatchState = "Deploy" | "Battle" | "Results" | "Camp" -- Camp: the field camp (LobbyRules)
 export type Reason = "tickets" | "routed" | "time" | "points"
@@ -30,6 +31,12 @@ export type Watch = { downSince: { [number]: number }, startTime: number, battle
 
 function MatchRules.newWatch(): Watch
 	return { downSince = {}, startTime = 0, battleSeconds = MatchRules.BATTLE_SECONDS }
+end
+
+-- The camp's deathmatch loss limit: CAMP_LIVES times a side of nothing but line infantry (2 x 5 x 40 =
+-- 400 men), the same whatever unit types players bring.
+function MatchRules.campLosses(regimentsPerSide: number, lineMen: number): number
+	return MatchRules.CAMP_LIVES * regimentsPerSide * lineMen
 end
 
 local function canFight(state: BattleState, side: number): boolean
