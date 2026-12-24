@@ -1,0 +1,149 @@
+{
+  "ClassName": "Folder",
+  "Children": [
+    {
+      "Name": "bearskin",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://86093381381924",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "bicorne",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://114994730207444",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "cross-belts",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://100551741032422",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "cuirass",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://114145385039753",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "double-sash",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://81651768436737",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "dragoon-helmet",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://121047576447339",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "field-cap",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://135305883559400",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "fur-crested-helmet",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://128849044096356",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "greatcoat",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://84759257962277",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "grenadier",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://86402989286716",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "highland-bonnet",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://81836563565553",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "knapsack",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://74525965596382",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "round-hat",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://109311575580330",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "sash",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://75430836759842",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "shako-flared",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://79687255174328",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "shako-scooped",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://83403562468431",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "shako-straight",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://112259876245319",
+        "AlphaMode": "Overlay"
+      }
+    },
+    {
+      "Name": "tricorne",
+      "ClassName": "SurfaceAppearance",
+      "Properties": {
+        "ColorMap": "rbxassetid://113694853868687",
+        "AlphaMode": "Overlay"
+      }
+    }
+  ]
+}
