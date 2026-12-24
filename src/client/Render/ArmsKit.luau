@@ -68,10 +68,7 @@ local function template(id: string): MeshPart?
 				templates[id] = false
 			end
 			loading[id] = nil
-			local list = {}
-			for model, again in waiting do
-				list[model] = again
-			end
+			local list = table.clone(waiting)
 			for model, again in list do
 				waiting[model] = nil
 				if model.Parent then
