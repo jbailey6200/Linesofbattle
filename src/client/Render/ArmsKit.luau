@@ -35,7 +35,13 @@ local BARREL_UP = 0.125 -- our barrel's middle above our grip
 -- Where a blade sits on the end of the barrel, from the muzzle: a socket goes round it, a sword
 -- bayonet hangs on its right side.
 local SOCKET = Vector3.new(0, BARREL_UP, 0.18)
-local ON_SIDE: { [string]: Vector3 } = { side_sword_bayonet = Vector3.new(0.11, 0.11, 0.08) }
+local ON_SIDE: { [string]: Vector3 } = {
+	side_sword_bayonet = Vector3.new(0.11, 0.11, 0.08),
+	side_plug_bayonet = Vector3.new(0, BARREL_UP, 0), -- its grip goes into the barrel, up to the guard
+}
+-- A rider's pistol when it isn't in his hand: across the small of his back, the lock outward, where the
+-- player's camera sees it.
+local BELT = CFrame.fromMatrix(Vector3.new(-0.6, -0.3, 0.7), Vector3.new(0, 0, 1), Vector3.new(0.37, 0.93, 0))
 
 -- The size a gun and the blade on its end are drawn at.
 function ArmsKit.gunSize(id: string): number
@@ -118,6 +124,15 @@ local function already(p: Instance?, id: string, finish: string?): boolean
 	return true
 end
 
+-- One to look at (the regiment window's pictures), or nil while its mesh is on the way.
+function ArmsKit.copy(id: string, finish: string?): MeshPart?
+	local p = make(id, id, finish, 1, nil)
+	if p then
+		p.Anchored = true
+	end
+	return p
+end
+
 -- Every mesh a battle can need, made now.
 function ArmsKit.preload()
 	for id in Config.items do
@@ -197,7 +212,39 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 	end
 end
 
--- A rider's sword or lance on his "Sabre Grip" joint, its point along -Z, edge down, as the mounted clips expect.
+-- His pistol through the belt (what he picked, if anything), once its mesh is there.
+local function belt(model: Model, carried: Carried)
+	local worn = model:FindFirstChild("BeltPistol")
+	local id = carried.pistol
+	if id and already(worn, id, carried.finish) then
+		return
+	end
+	if worn then
+		worn:Destroy()
+	end
+	local chest = model:FindFirstChild("UpperTorso")
+	local item = if id then Config.items[id] else nil
+	if id == nil or item == nil or chest == nil or not chest:IsA("BasePart") then
+		return
+	end
+	local scale = model:GetScale()
+	local pistol = make(id, "BeltPistol", carried.finish, ArmsKit.SIZE * scale, nil)
+	if pistol then
+		local fix = Instance.new("Weld")
+		fix.Part0, fix.Part1 = chest, pistol
+		local at = BELT * CFrame.new(item.middle * ArmsKit.SIZE)
+		fix.C0 = CFrame.new(at.Position * scale) * at.Rotation
+		fix.Parent = pistol
+		pistol.Parent = model
+	elseif coming(id) and waiting[model] == nil then
+		waiting[model] = function()
+			belt(model, carried)
+		end
+	end
+end
+
+-- A rider's sword or lance on his "Sabre Grip" joint, its point along -Z, edge down, as the mounted clips expect,
+-- and his pistol through his belt.
 function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
 	local id = carried.blade or "side_sabre"
 	local item = Config.items[id]
@@ -206,6 +253,7 @@ function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
 	end
 	waiting[model] = nil
 	if already(model:FindFirstChild("Sabre"), id, carried.finish) then
+		belt(model, carried)
 		return
 	end
 	local sword = make(id, "Sabre", carried.finish, ArmsKit.SIZE * model:GetScale(), nil)
@@ -227,6 +275,7 @@ function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
 	grip.C0 = CFrame.identity
 	grip.C1 = CFrame.new(-item.middle * ArmsKit.SIZE * model:GetScale())
 	sword.Parent = model
+	belt(model, carried)
 end
 
 -- A pistol on the "Pistol Grip" joint, muzzle along -Z, as the pistol clips expect. False until its mesh is there.

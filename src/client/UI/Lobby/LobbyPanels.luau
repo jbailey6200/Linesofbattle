@@ -13,7 +13,8 @@
 	character's controls and the touch stick and jump button are off (so nothing sits under them), and
 	the panel stays inside the safe area (clear of Roblox's top-left menu). Escape or the X closes it.
 	Panels are made the first time they open. Each panel module returns { build(root, api) } and its
-	object may have show(arg?), hide().
+	object may have show(arg?), hide(), and mayClose(): false while it asks the player something first (unsaved
+	changes). The X and Escape ask it (LobbyPanels.ask); marching out to a battle does not.
 	A module with WINDOW = { minHeight, maxHeight, minWidth, maxWidth } is a window of its own (the
 	designer): as big as the screen allows, with nothing dimmed behind it (it draws its own surround).
 	Its object's resize(width, height, clear) is called when the size changes. On a phone it also uses
@@ -36,6 +37,7 @@ LobbyPanels.DESIGN = Vector2.new(720, 420) -- the panels' design size, scaled to
 export type Panel = {
 	show: ((arg: any?) -> ())?,
 	hide: (() -> ())?,
+	mayClose: (() -> boolean)?,
 	resize: ((width: number, height: number, clear: number) -> ())?,
 }
 type Entry = { module: any, panel: Panel?, root: Frame? }
@@ -196,7 +198,7 @@ end
 
 local function closeKey(_name: string, state: Enum.UserInputState): Enum.ContextActionResult
 	if state == Enum.UserInputState.Begin and currentName then
-		LobbyPanels.close()
+		LobbyPanels.ask()
 		return Enum.ContextActionResult.Sink
 	end
 	return Enum.ContextActionResult.Pass
@@ -226,6 +228,15 @@ function LobbyPanels.close()
 	for _, fn in hooks do
 		task.spawn(fn, nil)
 	end
+end
+
+-- Closes it, unless it has something to ask first.
+function LobbyPanels.ask()
+	local e = if currentName then entries[currentName] else nil
+	if e and e.panel and e.panel.mayClose and not e.panel.mayClose() then
+		return
+	end
+	LobbyPanels.close()
 end
 
 -- Opens a panel by name (closing any other). arg goes to its show (e.g. a tab).

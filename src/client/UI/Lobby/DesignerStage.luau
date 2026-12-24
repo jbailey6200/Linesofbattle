@@ -4,7 +4,8 @@
 	in front of your tent, dressed by the battle's own SoldierFactory, and the camera is placed so he
 	fills the window's opening whatever the screen's shape. He is drawn on this client only.
 	- open(opening): takes the camera; opening is the frame he should fill.
-	- dress(look, unit, flag): the look being tried; flag shows the bearer with the colours.
+	- dress(look, unit, flag, holding): the look being tried; flag shows the bearer with the colours. holding: the
+	  Config/Arms slot he should show off (a rider's pistol comes out; a man on foot brings his musket across).
 	- turn(radians): the player drags him round.
 	- close(): puts the camera, his horse and everyone hidden back.
 	While it is open, your own two men by the tent and players standing in the way are hidden (you usually opened it from this tent).
@@ -47,6 +48,7 @@ local rig: SoldierFactory.Rig? = nil
 local horse: Horses.Horse? = nil
 local fit: Fit = FOOT
 local bearer = false
+local showing: string? = nil
 local yaw = START_TURN
 local savedCamera: { cf: CFrame, kind: Enum.CameraType, fov: number }? = nil
 local promptsWere = true
@@ -121,13 +123,18 @@ local function step(dt: number)
 			Horses.animate(h, 0, dt, 1)
 			r.root.CFrame = Horses.seat(h, h.root.CFrame) * RIDER_UP
 			local name, u = Horses.riderClip(h, now, 1)
+			name = SoldierFactory.riderClip(r, name)
+			local pistol = if showing == "pistol" and r.carried then r.carried.pistol else nil
+			if SoldierFactory.sidearm(r, pistol) and pistol then
+				name, u = "ride_pistol_aim", 1
+			end
 			SoldierFactory.playClip(r, name, u, now, false)
 		else
 			r.root.CFrame = turned + SPOT + Vector3.new(0, ROOT_UP, 0)
 			if bearer then
 				SoldierFactory.pose(r, SoldierFactory.BEARER_ARM, 0, 0, false)
 			elseif r.r15 then
-				SoldierFactory.playClip(r, "shoulder", 0, now, false)
+				SoldierFactory.playClip(r, if showing then "port" else "shoulder", 0, now, false)
 			end
 		end
 	end
@@ -143,7 +150,7 @@ local function dropHorse()
 	end
 end
 
-function DesignerStage.dress(look: any, unit: string, flag: boolean)
+function DesignerStage.dress(look: any, unit: string, flag: boolean, holding: string?)
 	if savedCamera == nil then
 		return
 	end
@@ -152,6 +159,7 @@ function DesignerStage.dress(look: any, unit: string, flag: boolean)
 		yaw = if flag then 0 else START_TURN
 	end
 	bearer = flag
+	showing = holding
 	fit = if flag then FLAG elseif mounted then HORSE else FOOT
 	local r = rig
 	if r and (r.mounted == true) ~= mounted then
@@ -159,6 +167,7 @@ function DesignerStage.dress(look: any, unit: string, flag: boolean)
 		r = nil
 	end
 	local man = r or SoldierFactory.acquire()
+	SoldierFactory.sidearm(man, nil)
 	rig = man
 	local custom = SoldierFactory.custom(look, unit)
 	SoldierFactory.clipOff(man)

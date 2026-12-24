@@ -864,6 +864,7 @@ function SoldierFactory.custom(raw: any, unit: string): Custom
 			emblem = f.emblem,
 			emblemColour = dyeColour(f.emblemColour, base),
 		},
+		arms = look.arms :: any,
 	}
 end
 
@@ -2021,13 +2022,26 @@ function SoldierFactory.dress(
 			)
 		end
 	end
-	rig.carried = arms or (custom and custom.arms)
+	-- His look's arms, and over them what the battle itself hands out (the unit testing ground).
+	local carried: ArmsKit.Carried? = custom and custom.arms
+	if arms and carried then
+		local both = table.clone(carried :: any)
+		for slot, id in arms :: any do
+			both[slot] = id
+		end
+		carried = both
+	else
+		carried = arms or carried
+	end
+	rig.carried = carried
+	if rig.mounted and rig.r15 and rig.sabreGrip then
+		ArmsKit.sabre(rig.model, rig.sabreGrip :: Motor6D, carried or {}) -- (dressed again in the saddle)
+	end
 	if rig.r15 then
 		local grip = rig.model:FindFirstChild("Musket Grip", true)
 		if grip and grip:IsA("Motor6D") and flat then
-			local carried: ArmsKit.Carried = rig.carried
-				or { musket = if light then "wpn_rifle" else "wpn_musket_line" }
-			ArmsKit.musket(rig.model, grip, rig.oldGrip, carried, function(base: CFrame)
+			local his: ArmsKit.Carried = carried or { musket = if light then "wpn_rifle" else "wpn_musket_line" }
+			ArmsKit.musket(rig.model, grip, rig.oldGrip, his, function(base: CFrame)
 				rig.rodBase = base
 				for i = #rig.parts, 1, -1 do -- (the old musket is gone)
 					if rig.parts[i].Parent == nil then
@@ -2042,7 +2056,7 @@ function SoldierFactory.dress(
 	for _, name in { "Musket", "MusketMetal", "Bayonet" } do
 		local p = rig.model:FindFirstChild(name) :: BasePart?
 		if p then
-			p.Transparency = if bearer then 1 else 0
+			p.Transparency = if bearer or rig.mounted then 1 else 0
 		end
 	end
 	if bearer then
@@ -2219,7 +2233,13 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 	end
 	for _, p in rig.model:GetChildren() do
 		if
-			p:IsA("BasePart") and (p.Name == "Sabre" or p.Name == "SabreGuard" or string.sub(p.Name, 1, 6) == "Sabre_")
+			p:IsA("BasePart")
+			and (
+				p.Name == "Sabre"
+				or p.Name == "SabreGuard"
+				or p.Name == "BeltPistol"
+				or string.sub(p.Name, 1, 6) == "Sabre_"
+			)
 		then
 			p.Transparency = if on then 0 else 1
 		end
@@ -2262,7 +2282,7 @@ function SoldierFactory.sidearm(rig: Rig, id: string?): boolean
 		if p:IsA("BasePart") then
 			local n = p.Name
 			local foot = n == "Musket" or n == "MusketMetal" or n == "Bayonet"
-			local horse = n == "Sabre" or n == "SabreGuard" or string.sub(n, 1, 6) == "Sabre_"
+			local horse = n == "Sabre" or n == "SabreGuard" or n == "BeltPistol" or string.sub(n, 1, 6) == "Sabre_"
 			if foot or horse then
 				p.Transparency = if id == nil and foot == not rig.mounted then 0 else 1
 			end

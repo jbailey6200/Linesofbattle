@@ -162,6 +162,7 @@ LobbyState.REASONS = table.freeze({
 	coat = "That coat isn't for this unit.",
 	extra = "That kit isn't for this unit.",
 	combo = "The sash and the double sash can't be worn together.",
+	arms = "That weapon isn't for this unit.",
 	colour = "Unknown colour.",
 	pattern = "Unknown pattern.",
 	emblem = "Unknown emblem.",
