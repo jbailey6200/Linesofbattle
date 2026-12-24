@@ -91,6 +91,7 @@ Lobby.LIMITS = table.freeze({
 	look = { maxRequests = 2, windowSeconds = 1 },
 	unit = { maxRequests = 3, windowSeconds = 2 },
 	board = { maxRequests = 2, windowSeconds = 4 },
+	star = { maxRequests = 4, windowSeconds = 2 },
 	test = { maxRequests = 4, windowSeconds = 2 },
 })
 
@@ -98,5 +99,6 @@ Lobby.LIMITS = table.freeze({
 -- in Studio, or anywhere while this is true (never ship it on).
 Lobby.TEST_TOOLS = false
 Lobby.TEST_GOLD = 10000
+Lobby.TEST_XP = 1000 -- for the regiment type in hand (the designer's "Test: +1,000" button)
 
 return table.freeze(Lobby)

@@ -43,7 +43,7 @@ local function payNote(playerGui: Instance, pay: any)
 	local note = Kit.panel(gui, "panelParchment", UDim2.fromOffset(340, 64), UDim2.new(0.5, -170, 0, 120))
 	local text = Kit.label(
 		note,
-		`Pay: {Kit.comma(pay.gold)} gold. Your regiment killed {Kit.comma(pay.kills or 0)}.`,
+		`Your regiment killed {Kit.comma(pay.kills or 0)}. Pay: {Kit.comma(pay.gold)} gold, {Kit.comma(pay.xp or 0)} experience.`,
 		Kit.TEXT_SIZE,
 		Kit.INK,
 		true

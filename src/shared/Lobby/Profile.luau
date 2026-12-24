@@ -3,25 +3,27 @@
 	Profile (docs/schema.md): the saved data of one player, its version and its migrations. Pure
 	(Lune and Roblox). DataService stores it; only the server's services change it.
 
-	Version 3 (Dec 24, the new uniform set): as version 2, but a foot look also has a coat cut and
-	worn kit, and dyes for the new pieces (cords, belts, blanket, sash...), Looks/LookRules:
+	Version 4 (Dec 24, experience): as version 3, with each unit type's experience and stars:
 	{
-		dataVersion = 3,
+		dataVersion = 4,
 		gold = 0,                               -- whole number, never negative (EconomyService)
 		owned = { [itemId] = true },            -- bought or earned items (Config/Catalog ids)
 		unit = "Line",                          -- chosen unit type
 		looks = { Line = Look, Light = Look, Cavalry = Look }, -- Looks/LookRules
+		regiments = { Line = { xp = 0, stars = { Aim = 1, ... } }, ... }, -- Lobby/Experience
 		calendar = { day = 0, lastClaim = -1 }, -- login reward: last day claimed (0..7), UTC day number
 		kills = { total = 0, week = 0, weekId = 0 }, -- enemy soldiers killed by my regiment
 		purchases = { recent = { [purchaseId] = unixTime }, count = 0 }, -- Robux receipts granted
 		battles = { [battleKey] = unixTime },   -- battles already paid (idempotent pay)
 		createdAt = 0, lastSeen = 0,
 	}
-	Version 2 (Dec 23, the lobby) had foot looks of a hat and five dyes only. Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
+	Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
+	(Dec 23, the lobby) had foot looks of a hat and five dyes only. Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
 	= "YYYY-MM-DD" }, stats = { kills }, purchases.
 ]]
 
 local Catalog = require("../Config/Catalog")
+local Experience = require("./Experience")
 local LookRules = require("../Looks/LookRules")
 
 export type Data = {
@@ -30,6 +32,7 @@ export type Data = {
 	owned: { [string]: boolean },
 	unit: string,
 	looks: { [string]: LookRules.Look },
+	regiments: { [string]: Experience.Regiment },
 	calendar: { day: number, lastClaim: number },
 	kills: { total: number, week: number, weekId: number },
 	purchases: { recent: { [string]: number }, count: number },
@@ -40,12 +43,13 @@ export type Data = {
 
 local Profile = {}
 
-Profile.VERSION = 3
+Profile.VERSION = 4
 
 function Profile.default(now: number?): Data
-	local looks = {}
+	local looks, regiments = {}, {}
 	for _, unit in Catalog.UNIT_TYPES do
 		looks[unit] = LookRules.default(unit)
+		regiments[unit] = Experience.new(unit)
 	end
 	return {
 		dataVersion = Profile.VERSION,
@@ -53,6 +57,7 @@ function Profile.default(now: number?): Data
 		owned = {},
 		unit = "Line",
 		looks = looks,
+		regiments = regiments,
 		calendar = { day = 0, lastClaim = -1 },
 		kills = { total = 0, week = 0, weekId = 0 },
 		purchases = { recent = {}, count = 0 },
@@ -127,6 +132,11 @@ local migrations: { [number]: (any) -> any } = {
 		old.dataVersion = 3
 		return old
 	end,
+	-- 3 -> 4: experience. Every regiment starts new (the repair below fills it in).
+	[3] = function(old: any): any
+		old.dataVersion = 4
+		return old
+	end,
 }
 
 local function whole(v: any, fallback: number): number
@@ -172,6 +182,8 @@ function Profile.migrate(raw: any, now: number?): (Data, boolean)
 	for _, unit in Catalog.UNIT_TYPES do
 		local looks = if type(data.looks) == "table" then data.looks else {}
 		out.looks[unit] = LookRules.repair(looks[unit], unit)
+		local regiments = if type(data.regiments) == "table" then data.regiments else {}
+		out.regiments[unit] = Experience.repair(regiments[unit], unit)
 	end
 	if type(data.calendar) == "table" then
 		out.calendar.day = math.clamp(whole(data.calendar.day, 0), 0, 7)

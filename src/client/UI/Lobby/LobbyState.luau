@@ -80,6 +80,10 @@ function LobbyState.setUnit(unit: string)
 	Remotes.event("SetUnit"):FireServer(unit)
 end
 
+function LobbyState.placeStar(unit: string, stat: string)
+	Remotes.event("PlaceStar"):FireServer(unit, stat)
+end
+
 function LobbyState.fetchBoard()
 	Remotes.event("FetchBoard"):FireServer()
 end
@@ -163,6 +167,9 @@ LobbyState.REASONS = table.freeze({
 	emblem = "Unknown emblem.",
 	shape = "Something went wrong.",
 	unit = "Unknown unit.",
+	stat = "Unknown skill.",
+	noStar = "No star to place yet.",
+	maxed = "That skill has all its stars.",
 }) :: { [string]: string }
 
 return LobbyState

@@ -26,17 +26,20 @@ once when a reward is waiting, only in camp.
 Enemy soldiers killed by your regiment while you command it. Two lists: this week (starts Monday UTC) and all
 time. Top 10 plus your own place, or your own count if you're outside the stored list. Panel and camp board.
 
-## Unit designer (`regiment-*.jpg`, `flag-*.jpg`)
-- Unit picker: line, light, cavalry (locked ones show their price).
-- **Uniform tab:** hat, and dyes for coat, facings, trousers, belts, plume, only where that uniform really
-  has the piece. 24 period dyes, 12 free. Belts: white, buff, black.
-- **Flag tab:** field pattern, emblem, colours. Build patterns and emblems from what is already in the game
-  or can be drawn in the UI; no new uploads. Emblems that need pictures wait, and are left out.
-- Your own soldier turns on the left, dressed exactly as he will be in battle. Tapping a locked item puts it
-  on with its price; nothing is bought without a second tap. Save, Undo, Randomise (owned only).
+## Regiment window (Dec 24, replaces the designer panel at the lower right)
+Jeremy: "needs to be its own popup frame", with "experience and customization". One window over the
+camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own buttons are hidden.
+- **Top:** the unit types (a locked one has a padlock; its price is on the big button), gold, close.
+- **Left, customization:** Coat, Hat, Kit and Flag down the side (cavalry: Uniform and Flag). Each shows its
+  pieces as pictures with prices, the parts that take a dye, and the 24 dyes (12 free), then Undo and
+  Randomise (owned only). No typed text anywhere.
+- **Middle:** your own soldier, large, dressed by the battle's code and standing before your tent
+  (`DesignerStage`). Drag to turn. Flag shows the bearer. Under him: what is being tried on, and Save or
+  Buy. Tapping a locked piece only puts it on; the second tap, on the big button, buys.
+- **Right, experience:** below.
+- On a phone the window also uses the top bar's height, clear of Roblox's own buttons.
 - The look shows in battle on every man, for every player, and on the soldier and flag outside your tent.
   Sides stay readable through today's side markers.
-- No Stats or Gear tab now. No typed text anywhere: names come from lists.
 - The new uniform set (Dec 24, `tools/uniforms`, `Config/UniformKit`): foot pick a coat cut (lapelled,
   closed one row, closed two rows, greatcoat with its skirts), one of 12 hats, and worn kit (cross-belts,
   knapsack, sash or double sash, never both). Coat / Hat / Kit chips choose what the sideways-scrolling
@@ -47,6 +50,16 @@ time. Top 10 plus your own place, or your own count if you're outside the stored
   `BotsLighter` override them; `build/lobby-uniforms.project.json`).
 - Server checks every save: known ids, owned or free, allowed for that unit, in camp, rate limited.
 - Block flag combinations that look like hate symbols or real extremist flags.
+
+## Experience
+`Lobby/Experience`, numbers in `Config/Experience`. First guesses.
+- Each unit type gains its own: 100 for a whole battle (by the share commanded), 1 a kill up to 100, 50 for
+  a win. Paid once with the battle's gold.
+- It earns stars: 100 for the first, 50 more for each after, 20 in all (about 57 battles). The
+  player places each on a skill: Aim, Reload, Bayonet (cavalry: Charge), Discipline, Stamina.
+- Stars are `Config/StatTiers` tiers 1 to 5 and count in battle from the next march out. Taking over a
+  bot's regiment halfway keeps the bot's skills. Bots have one star in everything.
+- Names by stars earned: Raw, Trained (4), Seasoned (9), Veteran (14), Elite (20).
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.

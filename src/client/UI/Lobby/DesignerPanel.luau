@@ -1,40 +1,59 @@
 --!strict
 --[[
-	DesignerPanel (docs/lobby-panels.md "Unit designer", docs/pics/lobby/regiment-*.jpg, flag-*.jpg): the
-	Regiment button and your tent.
-	- Unit picker: line, light, cavalry. Tapping one picks it for battle (SetUnit) and edits its look.
-	  A locked one shows its price (all are open while Config/Economy ALL_UNITS_OPEN is true).
-	- Uniform tab (foot, the new uniform set): Coat / Hat / Kit chips pick what the strip below shows:
-	  the 4 coat cuts, the 12 hats, or the worn kit (each one on or off; sash and double sash swap).
-	  The strip scrolls sideways, as does the row of dye slots under it: one per dyed piece the man
-	  really wears (Looks/LookRules.slots: a plume only with a plumed hat, a blanket only with the
-	  knapsack...). 24 period dyes, 12 free. Cavalry wear a pack uniform whole: only the uniform choice.
-	- Flag tab: field pattern, emblem, and their colours (the pattern's own colours only).
-	- On the left, your own soldier turns, dressed by the same SoldierFactory code as in battle (the
-	  Flag tab shows the flag instead).
-	- Tapping a locked piece puts it on and shows its price; the big button then says "Buy ...", and
-	  only that second tap buys (ShopBuy). Save stores the look (SetLook); Undo goes back one change;
-	  Randomise uses owned pieces only. The server checks every save and every buy again.
+	DesignerPanel (docs/lobby-panels.md "Regiment window"): the Regiment button and your tent open it.
+	A window of its own in three parts:
+	- Left, customization. A rail picks Coat, Hat, Kit or Flag (cavalry wear a pack uniform whole:
+	  Uniform and Flag); beside it the pieces as pictures, the parts of them that take a dye, and the
+	  24 dyes. One look at a time, nothing scrolls but the pieces.
+	- Middle, your soldier, as big as the window allows, wearing what you pick (DesignerStage: the
+	  battle's own soldier, standing in the camp). Drag to turn him. Flag shows the bearer.
+	- Right, experience (Lobby/Experience): the regiment's name, the way to its next star, and its five
+	  skills in stars. A star that is earned is placed on the skill picked.
+	The unit types are along the top. Tapping one takes it to battle (SetUnit); a locked one shows its price.
+	Tapping a locked piece puts it on and shows its price; the big button then says "Buy ...", and only
+	that second tap buys. Save stores the look, Undo goes back one change, Randomise uses owned pieces
+	only. The server checks every save, buy and star again.
+	Sizes are design pixels: 440 to 510 tall, 880 to 1060 wide (LobbyPanels scales it to the screen).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local DesignerStage = require(script.Parent.DesignerStage)
+local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local FlagRules = require(ReplicatedStorage.Shared.Looks.FlagRules)
 local FlagView = require(script.Parent.FlagView)
 local Kit = require(script.Parent.Kit)
 local LobbyIcons = require(script.Parent.LobbyIcons)
-local SLOT_ICON = { coat = "coat", trousers = "trousers", facings = "facings", plume = "plume", hat = "regiment" }
 local LobbyState = require(script.Parent.LobbyState)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
+local Sheet = require(script.Parent.Parent.Sheet)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
 
 local DesignerPanel = {}
 
-local FLAG_SLOTS = { "field", "second", "third", "emblem" }
+DesignerPanel.WINDOW = table.freeze({ minHeight = 440, maxHeight = 510, minWidth = 880, maxWidth = 1060 })
+
+local HEADER = 52
+local RAIL = 64
+local CARD_H = 104
+local DARK = Color3.fromRGB(12, 16, 28)
+local SKY = Color3.fromRGB(126, 152, 176)
+
+type Group = { id: string, name: string, slots: { string } }
+local FOOT_GROUPS: { Group } = {
+	{ id = "coat", name = "Coat", slots = { "coat", "facings", "trousers" } },
+	{ id = "hat", name = "Hat", slots = { "hat", "plume", "cord", "tartan", "tartan_2" } },
+	{ id = "kit", name = "Kit", slots = { "belts", "blanket", "sash", "sash_under" } },
+	{ id = "flag", name = "Flag", slots = {} },
+}
+local HORSE_GROUPS: { Group } = {
+	{ id = "hat", name = "Uniform", slots = {} },
+	{ id = "flag", name = "Flag", slots = {} },
+}
 local FLAG_SLOT_NAMES = { field = "Field", second = "Second", third = "Third", emblem = "Emblem" }
+local FLAG_COLOUR = { field = 1, second = 2, third = 3 }
 
 local function rgb(n: number): Color3
 	local d = Palette.get(n)
@@ -57,607 +76,798 @@ local function copy(look: any): any
 end
 
 local function same(a: any, b: any): boolean
-	if a.hat ~= b.hat or a.flag.pattern ~= b.flag.pattern or a.flag.emblem ~= b.flag.emblem then
-		return false
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
 	end
-	if a.coat ~= b.coat or table.concat(a.extras or {}, ",") ~= table.concat(b.extras or {}, ",") then
-		return false
-	end
-	if a.flag.emblemColour ~= b.flag.emblemColour then
-		return false
-	end
-	for i = 1, 3 do
-		if a.flag.colours[i] ~= b.flag.colours[i] then
+	for k, v in a do
+		if not same(v, b[k]) then
 			return false
 		end
 	end
-	for k, v in a.dyes do
-		if b.dyes[k] ~= v then
-			return false
-		end
-	end
-	for k, v in b.dyes do
-		if a.dyes[k] ~= v then
+	for k in b do
+		if a[k] == nil then
 			return false
 		end
 	end
 	return true
 end
 
+-- The look with this piece put on (a hat or coat replaces the one worn; kit goes on, or off if it is
+-- worn already, and takes off what it can't be worn with).
+local function wearing(look: any, unit: string, id: string, takeOff: boolean): any
+	local out = copy(look)
+	local item = Catalog.get(id) :: any
+	if item.kind == "hat" then
+		out.hat = id
+	elseif item.kind == "coat" then
+		out.coat = id
+	else
+		local had = table.find(out.extras, id) ~= nil
+		local extras = {}
+		for _, e in out.extras do
+			if e ~= id and (had or not Catalog.clash(e, id)) then
+				table.insert(extras, e)
+			end
+		end
+		if not (had and takeOff) then
+			table.insert(extras, id)
+		end
+		out.extras = extras
+	end
+	return LookRules.clean(out, unit) or look
+end
+
+local function box(parent: Instance, name: string, colour: Color3?): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BorderSizePixel = 0
+	if colour then
+		f.BackgroundColor3 = colour
+	else
+		f.BackgroundTransparency = 1
+	end
+	f.Parent = parent
+	return f
+end
+
+local function place(o: GuiObject, x: number, y: number, w: number, h: number)
+	o.Position = UDim2.fromOffset(x, y)
+	o.Size = UDim2.fromOffset(w, h)
+end
+
+-- Words over the camp: a dark edge keeps them readable on any sky.
+local function overWorld(l: TextLabel)
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.fromRGB(20, 16, 12)
+	s.Thickness = 2
+	s.Transparency = 0.15
+	s.Parent = l
+end
+
+local function setLock(b: GuiObject, on: boolean, px: number)
+	local lock = b:FindFirstChild("Lock")
+	if on and lock == nil then
+		Kit.lock(b, px)
+	elseif not on and lock then
+		lock:Destroy()
+	end
+end
+
 function DesignerPanel.build(root: Frame, panels: any): any
-	local frame = panels.frame(root, "Your regiment")
 	local unit = "Line"
-	local tab = "uniform"
-	local slot = "coat"
-	local flagSlot = "field"
-	local group = "coat" -- what the uniform page's strip shows: "coat", "hat" or "kit"
+	local group = "coat"
+	local slot: { [string]: string } = {} -- group -> the part of it being dyed
+	local skill: { [string]: string } = {} -- unit -> the skill picked on the right
 	local working: any = LookRules.default(unit)
 	local saved: any = LookRules.default(unit)
 	local history: { any } = {}
 	local open = false
-
-	-- Left: unit picker, preview, caption.
-	local units = Instance.new("Frame")
-	units.BackgroundTransparency = 1
-	units.Size = UDim2.fromOffset(250, 44)
-	units.Position = UDim2.fromOffset(20, 62)
-	units.Parent = frame
-	local unitButtons: { [string]: TextButton } = {}
-	for i, u in Catalog.UNIT_TYPES do
-		local b = Kit.button(units, u, "navy", UDim2.fromOffset(80, 44), UDim2.fromOffset((i - 1) * 85, 0))
-		local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
-		if fit then
-			fit.MinTextSize = 6 -- "Cavalry 20,000" in two lines on a phone
-		end
-		local pad = b:FindFirstChildOfClass("UIPadding")
-		if pad then
-			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 4), UDim.new(0, 8)
-		end
-		unitButtons[u] = b
-	end
-	local preview = Instance.new("ViewportFrame")
-	preview.Size = UDim2.fromOffset(250, 214)
-	preview.Position = UDim2.fromOffset(20, 112)
-	preview.BackgroundColor3 = Color3.fromRGB(120, 150, 170)
-	preview.BorderSizePixel = 0
-	preview.Ambient = Color3.fromRGB(170, 170, 170)
-	preview.LightColor = Color3.fromRGB(255, 248, 235)
-	preview.LightDirection = Vector3.new(-0.4, -1, -0.6)
-	Kit.stroke(preview, Kit.BRASS, 2)
-	preview.Parent = frame
-	local world = Instance.new("WorldModel")
-	world.Parent = preview
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 30
-	camera.Parent = preview
-	preview.CurrentCamera = camera
-	local flagBox = Instance.new("Frame")
-	flagBox.Size = UDim2.fromOffset(250, 214)
-	flagBox.Position = UDim2.fromOffset(20, 112)
-	flagBox.BackgroundColor3 = Color3.fromRGB(120, 150, 170)
-	flagBox.BorderSizePixel = 0
-	Kit.stroke(flagBox, Kit.BRASS, 2)
-	flagBox.Visible = false
-	flagBox.Parent = frame
-	local flagInner = Instance.new("Frame")
-	flagInner.BackgroundTransparency = 1
-	flagInner.Size = UDim2.new(1, -24, 1, -24)
-	flagInner.Position = UDim2.fromOffset(12, 12)
-	flagInner.Parent = flagBox
-	local caption = Kit.panel(frame, "panelParchment", UDim2.fromOffset(250, 78), UDim2.fromOffset(20, 332))
-	local captionText = Kit.label(caption, "", Kit.SMALL, Kit.INK)
-	captionText.Size = UDim2.new(1, -20, 1, -12)
-	captionText.Position = UDim2.fromOffset(10, 6)
-
-	-- Right: tabs and the two pages.
-	local setTab: (string) -> () = function(_n: string) end
-	local pages: { [string]: Frame } = {}
-	for _, name in { "uniform", "flag" } do
-		local p = Instance.new("Frame")
-		p.BackgroundTransparency = 1
-		p.Size = UDim2.fromOffset(414, 238)
-		p.Position = UDim2.fromOffset(286, 110)
-		p.Visible = name == tab
-		p.Parent = frame
-		pages[name] = p
-	end
-	-- A row that scrolls sideways (gui-systems.md ScrollingFrame): the coats, hats or kit, and the dye
-	-- slots, so twelve hats never squeeze into one row.
-	local function strip(y: number, h: number): ScrollingFrame
-		local sf = Instance.new("ScrollingFrame")
-		sf.BackgroundTransparency = 1
-		sf.BorderSizePixel = 0
-		sf.Size = UDim2.fromOffset(414, h)
-		sf.Position = UDim2.fromOffset(0, y)
-		sf.ScrollingDirection = Enum.ScrollingDirection.X
-		sf.AutomaticCanvasSize = Enum.AutomaticSize.X
-		sf.CanvasSize = UDim2.new()
-		sf.ScrollBarThickness = 5
-		sf.ScrollBarImageColor3 = Kit.BRASS
-		sf.VerticalScrollBarInset = Enum.ScrollBarInset.None
-		sf.Parent = pages.uniform
-		local list = Instance.new("UIListLayout")
-		list.FillDirection = Enum.FillDirection.Horizontal
-		list.Padding = UDim.new(0, 6)
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.VerticalAlignment = Enum.VerticalAlignment.Top
-		list.Parent = sf
-		return sf
-	end
-	local groupRow = Instance.new("Frame")
-	groupRow.BackgroundTransparency = 1
-	groupRow.Size = UDim2.fromOffset(414, 34)
-	groupRow.Parent = pages.uniform
-	local hatRow = strip(40, 50) -- (40 tall chips and the scroll bar under them)
-	local slotRow = strip(94, 44)
-	local grid = Instance.new("Frame")
-	grid.BackgroundTransparency = 1
-	grid.Size = UDim2.fromOffset(414, 100)
-	grid.Position = UDim2.fromOffset(0, 140)
-	grid.Parent = pages.uniform
-	local patternRow = Instance.new("Frame")
-	patternRow.BackgroundTransparency = 1
-	patternRow.Size = UDim2.fromOffset(414, 42)
-	patternRow.Parent = pages.flag
-	local emblemRow = Instance.new("Frame")
-	emblemRow.BackgroundTransparency = 1
-	emblemRow.Size = UDim2.fromOffset(414, 40)
-	emblemRow.Position = UDim2.fromOffset(0, 48)
-	emblemRow.Parent = pages.flag
-	local flagSlotRow = Instance.new("Frame")
-	flagSlotRow.BackgroundTransparency = 1
-	flagSlotRow.Size = UDim2.fromOffset(414, 36)
-	flagSlotRow.Position = UDim2.fromOffset(0, 94)
-	flagSlotRow.Parent = pages.flag
-	local flagGrid = Instance.new("Frame")
-	flagGrid.BackgroundTransparency = 1
-	flagGrid.Size = UDim2.fromOffset(414, 104)
-	flagGrid.Position = UDim2.fromOffset(0, 134)
-	flagGrid.Parent = pages.flag
-
-	local undo = Kit.button(frame, "Undo", "navy", UDim2.fromOffset(86, Kit.BUTTON_H), UDim2.fromOffset(286, 356))
-	local randomise =
-		Kit.button(frame, "Randomise", "navy", UDim2.fromOffset(130, Kit.BUTTON_H), UDim2.fromOffset(378, 356))
-	local action = Kit.button(frame, "Save", "red", UDim2.fromOffset(186, Kit.BUTTON_H), UDim2.fromOffset(514, 356))
-
-	-- The preview soldier.
-	local rig: SoldierFactory.Rig? = nil
-	local home: Instance? = nil -- where the pooled rig lived (it goes back there)
-	local spin: RBXScriptConnection? = nil
-	local angle = 0
-	-- In camp the panel is only as wide as its controls (regiment-pc.jpg): the left column goes (your
-	-- men are the preview), the unit picker sits in a row above the tabs, and the "Trying on" note
-	-- stands low at the left of the screen beside your soldier. layout(true) / layout(false).
-	local CUT, DOWN = 266, 50
-	local placed: { [GuiObject]: UDim2 } = {}
-	local homeSize = frame.Size
-	local function layout(inCamp: boolean)
-		if inCamp then
-			for _, c in frame:GetChildren() do
-				if c:IsA("GuiObject") and c.Position.X.Scale == 0 and c.Position.X.Offset >= 280 then
-					placed[c] = c.Position
-					c.Position = c.Position + UDim2.fromOffset(-CUT, DOWN)
-				end
-			end
-			placed[caption] = caption.Position
-			caption.Position = UDim2.new(0, -270, 1, -96)
-			placed[frame] = frame.Position
-			frame.Size = UDim2.fromOffset(homeSize.X.Offset - CUT, homeSize.Y.Offset + DOWN)
-			frame.Position = UDim2.fromOffset(CUT, -DOWN)
-		else
-			for c, at in placed do
-				c.Position = at
-			end
-			table.clear(placed)
-			frame.Size = homeSize
-		end
-	end
-	-- In camp the designer stands at the right and your own two men by your tent wear the look
-	-- being tried, large at the left (regiment-pc.jpg); the camera goes back on close.
-	local camp = false
-	local savedCam: { cf: CFrame, kind: Enum.CameraType }? = nil
-	local okPeople, CampPeople = pcall(require, script.Parent.Parent.Parent.Controllers.CampPeople)
-	local function tryOn()
-		if camp and okPeople then
-			(CampPeople :: any).preview(working, unit)
-		end
-	end
-	local function dressPreview()
-		tryOn()
-		if camp or not open or tab ~= "uniform" then
-			return
-		end
-		if rig == nil then
-			local r = SoldierFactory.acquire()
-			home = r.model.Parent
-			rig = r
-		end
-		local r = rig :: SoldierFactory.Rig
-		local custom = SoldierFactory.custom(working, unit)
-		SoldierFactory.dress(r, SoldierFactory.sideLook(1), 1, false, 1, unit ~= "Cavalry", unit == "Light", custom)
-		r.model.Parent = world
-		r.model:PivotTo(CFrame.new(0, 0, 0))
-		local cf, size = r.model:GetBoundingBox()
-		local centre = cf.Position
-		local dist = math.max(size.Y, 4) * 2.2
-		camera.CFrame = CFrame.lookAt(centre + Vector3.new(0, size.Y * 0.08, -dist), centre)
-	end
-	local function releasePreview()
-		if spin then
-			spin:Disconnect()
-			spin = nil
-		end
-		local r = rig
-		if r then
-			r.model.Parent = home
-			SoldierFactory.release(r)
-			rig = nil
-		end
-	end
-	local function startSpin()
-		if spin then
-			return
-		end
-		spin = RunService.RenderStepped:Connect(function(dt: number)
-			local r = rig
-			if r and r.model.Parent == world then
-				angle += dt * 0.6
-				r.root.CFrame = CFrame.new(r.root.Position) * CFrame.Angles(0, angle, 0)
-			end
-		end)
-	end
-
-	-- The first piece of the working look the player doesn't own (it is on, with its price).
-	local function firstMissing(): any?
-		for _, id in LookRules.missing(working, LobbyState.owned() :: any) do
-			local item = Catalog.get(id)
-			if item then
-				return item
-			end
-		end
-		return nil
-	end
+	local note: string? = nil -- the server's last answer, until the next change
 
 	local refresh: () -> () = function() end
 
-	local function change(fn: () -> ())
-		table.insert(history, copy(working))
+	-- ── The window ──────────────────────────────────────────────────────────────────────────
+	-- The camp round the window is darkened; only the soldier's opening is clear.
+	local shades: { Frame } = {}
+	for _ = 1, 4 do
+		local s = box(root, "Shade", Color3.new(0, 0, 0))
+		s.BackgroundTransparency = 0.3
+		s.ZIndex = -2
+		table.insert(shades, s)
+	end
+	local backs = { box(root, "Back", DARK), box(root, "Back", DARK), box(root, "Back", DARK) }
+	for _, b in backs do
+		b.ZIndex = -1 -- fills the notched corners of the frames
+	end
+	local header = Kit.panel(root, "panelNavy", UDim2.fromOffset(100, HEADER))
+	local left = Kit.panel(root, "panelNavy", UDim2.fromOffset(100, 100))
+	local right = Kit.panel(root, "panelParchment", UDim2.fromOffset(100, 100))
+
+	-- Header: name, unit types, gold, close.
+	local title = Kit.label(header, "Your regiment", 24, Kit.TEXT, true)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	local unitButtons: { [string]: TextButton } = {}
+	for _, u in Catalog.UNIT_TYPES do
+		unitButtons[u] = Kit.button(header, u, "navy", UDim2.fromOffset(136, 40))
+	end
+	local close = Kit.button(header, "X", "navy", UDim2.fromOffset(48, 40), UDim2.new(1, -56, 0, 6))
+	close.Name = "Close"
+	close.Activated:Connect(panels.close)
+	local gold = Kit.label(header, "0", 20, Kit.TEXT, true)
+	gold.TextXAlignment = Enum.TextXAlignment.Left
+	gold.Size = UDim2.fromOffset(82, 36)
+	gold.Position = UDim2.new(1, -144, 0, 8)
+	local coin = Kit.coin(header, 26, UDim2.new(1, -176, 0, 13))
+	coin.Name = "Coin"
+
+	-- ── Left: customization ─────────────────────────────────────────────────────────────────
+	local rail = box(left, "Rail")
+	local pieces = Kit.scroller(left, UDim2.fromOffset(100, 150)) -- the coats, hats or kit
+	local flags = box(left, "FlagPieces")
+	local chips = box(left, "Parts")
+	local dyes = box(left, "Dyes")
+	local undo = Kit.button(left, "Undo", "navy", UDim2.fromOffset(90, 44))
+	local randomise = Kit.button(left, "Randomise", "navy", UDim2.fromOffset(130, 44))
+
+	-- ── Middle: the soldier ─────────────────────────────────────────────────────────────────
+	local stage = box(root, "Stage")
+	Kit.stroke(stage, Kit.BRASS, 3)
+	local opening = box(stage, "Opening") -- where he stands: between the name and the button
+	local name = Kit.label(stage, "", 28, Color3.fromRGB(250, 214, 122), true)
+	overWorld(name)
+	local under = Kit.label(stage, "", 18, Kit.TEXT)
+	overWorld(under)
+	local hint = Kit.label(stage, "Drag to turn", 17, Kit.TEXT)
+	overWorld(hint)
+	local foot = box(stage, "Foot", DARK)
+	foot.BackgroundTransparency = 0.2
+	local caption = Kit.label(foot, "", Kit.SMALL, Kit.TEXT)
+	local action = Kit.button(foot, "Save", "red", UDim2.fromOffset(100, 50))
+	local drag = Instance.new("TextButton") -- swallows the drag, over him and under the button
+	drag.Name = "Drag"
+	drag.Text = ""
+	drag.AutoButtonColor = false
+	drag.BackgroundTransparency = 1
+	drag.Parent = stage
+	local dragging: InputObject? = nil
+	local lastX = 0
+	drag.InputBegan:Connect(function(input: InputObject)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			dragging, lastX = input, input.Position.X
+		end
+	end)
+	game:GetService("UserInputService").InputChanged:Connect(function(input: InputObject)
+		local d = dragging
+		if d == nil then
+			return
+		end
+		local mouse = d.UserInputType == Enum.UserInputType.MouseButton1
+		if input == d or (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) then
+			local size = stage.AbsoluteSize.X
+			if size > 0 then
+				DesignerStage.turn((input.Position.X - lastX) / size * math.pi * 1.5)
+			end
+			lastX = input.Position.X
+			hint.Visible = false
+		end
+	end)
+	game:GetService("UserInputService").InputEnded:Connect(function(input: InputObject)
+		if input == dragging then
+			dragging = nil
+		end
+	end)
+
+	-- ── Right: experience ───────────────────────────────────────────────────────────────────
+	local rank = Kit.label(right, "", 26, Kit.INK, true)
+	rank.TextXAlignment = Enum.TextXAlignment.Left
+	local count = Kit.label(right, "", Kit.SMALL, Kit.INK)
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	local bar = box(right, "Bar", Color3.fromRGB(70, 52, 34))
+	Kit.corner(bar, 6)
+	local fill = box(bar, "Fill", Color3.fromRGB(196, 140, 34))
+	Kit.corner(fill, 6)
+	local progress = Kit.label(right, "", 16, Kit.INK)
+	progress.TextXAlignment = Enum.TextXAlignment.Left
+	type Row = { button: TextButton, name: TextLabel, stars: { ImageLabel | TextLabel } }
+	local rows: { Row } = {}
+	for i = 1, 5 do
+		local b = Instance.new("TextButton")
+		b.Name = `Skill{i}`
+		b.Text = ""
+		b.AutoButtonColor = false
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = Color3.fromRGB(150, 108, 44)
+		b.Parent = right
+		Kit.corner(b, 5)
+		local n = Kit.label(b, "", 18, Kit.INK, true)
+		n.TextXAlignment = Enum.TextXAlignment.Left
+		local stars: { ImageLabel | TextLabel } = {}
+		for _ = 1, Experience.MAX_TIER do
+			if Sheet.has("star") then
+				local s = Instance.new("ImageLabel")
+				s.BackgroundTransparency = 1
+				Sheet.cut(s, "star")
+				s.Parent = b
+				table.insert(stars, s)
+			else
+				table.insert(stars, Kit.label(b, "★", 20, Kit.INK))
+			end
+		end
+		b.Activated:Connect(function()
+			skill[unit] = Experience.stats(unit)[i]
+			refresh()
+		end)
+		table.insert(rows, { button = b, name = n, stars = stars })
+	end
+	local detail = Kit.label(right, "", 16, Kit.INK)
+	detail.TextXAlignment = Enum.TextXAlignment.Left
+	detail.TextYAlignment = Enum.TextYAlignment.Top
+	local placeStar = Kit.button(right, "", "red", UDim2.fromOffset(100, 44))
+	local earn = Kit.label(right, "Battles earn stars.", Kit.SMALL, Kit.INK)
+	local test = Kit.button(right, "Test: +1,000", "navy", UDim2.fromOffset(100, 30))
+
+	-- ── What is worn ────────────────────────────────────────────────────────────────────────
+	local function groups(): { Group }
+		return if unit == "Cavalry" then HORSE_GROUPS else FOOT_GROUPS
+	end
+
+	-- The first piece worn that isn't owned, and how many there are.
+	local function missing(): (any?, number)
+		local ids = LookRules.missing(working, LobbyState.owned() :: any)
+		return if ids[1] then Catalog.get(ids[1]) else nil, #ids
+	end
+
+	local function dressStage()
+		if open then
+			DesignerStage.dress(working, unit, group == "flag")
+		end
+	end
+
+	local function change(new: any)
+		table.insert(history, working)
 		if #history > 30 then
 			table.remove(history, 1)
 		end
-		fn()
+		working = new
+		note = nil
 		refresh()
-		dressPreview()
+		dressStage()
 	end
 
-	local function swatch(
-		parent: Instance,
-		n: number,
-		x: number,
-		y: number,
-		w: number,
-		h: number,
-		chosen: boolean,
-		onTap: () -> ()
-	)
-		local b = Instance.new("TextButton")
-		b.Text = ""
-		b.AutoButtonColor = true
-		b.Size = UDim2.fromOffset(w, h)
-		b.Position = UDim2.fromOffset(x, y)
-		b.BackgroundColor3 = rgb(n)
-		b.BorderSizePixel = 0
-		Kit.corner(b, 4)
-		Kit.stroke(b, if chosen then Kit.GOLD_ICON else Color3.fromRGB(20, 20, 24), if chosen then 3 else 1)
-		b.Parent = parent
-		if not LobbyState.owns(Palette.itemId(n)) then
-			Kit.lock(b, 18)
+	-- ── The pieces, each a picture of him wearing it ────────────────────────────────────────
+	type Card = { button: TextButton, edge: UIStroke, price: Frame, picture: Frame }
+	local cards: { [string]: Card } = {}
+	local cardsFor = ""
+	local lent: { { rig: SoldierFactory.Rig, home: Instance? } } = {}
+
+	local function clearCards()
+		cardsFor = ""
+		for _, l in lent do
+			l.rig.model.Parent = l.home -- out of the picture before it is destroyed
+			SoldierFactory.release(l.rig)
 		end
-		b.Activated:Connect(function()
-			onTap()
-		end)
+		table.clear(lent)
+		for _, c in cards do
+			c.button:Destroy()
+		end
+		table.clear(cards)
 	end
 
-	local function dyeGrid(parent: Frame, chosen: number?, cellH: number, onPick: (number) -> ())
-		Kit.clear(parent)
-		local w, gap = 48, 4
-		for n = 1, Palette.COUNT do
-			local col = (n - 1) % 8
-			local row = math.floor((n - 1) / 8)
-			swatch(parent, n, col * (w + gap) + 1, row * (cellH + gap) + 1, w, cellH, n == chosen, function()
-				onPick(n)
+	local function portrait(card: Card, id: string)
+		local view = Instance.new("ViewportFrame")
+		view.Size = UDim2.fromScale(1, 1)
+		view.BackgroundColor3 = SKY
+		view.BorderSizePixel = 0
+		view.Ambient = Color3.fromRGB(176, 172, 166)
+		view.LightColor = Color3.fromRGB(255, 246, 232)
+		view.LightDirection = Vector3.new(-0.5, -0.8, 1)
+		view.Parent = card.picture
+		local world = Instance.new("WorldModel")
+		world.Parent = view
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 24
+		camera.Parent = view
+		view.CurrentCamera = camera
+		local r = SoldierFactory.acquire()
+		table.insert(lent, { rig = r, home = r.model.Parent })
+		local look = wearing(working, unit, id, false)
+		SoldierFactory.dress(
+			r,
+			SoldierFactory.sideLook(1),
+			1,
+			false,
+			1,
+			unit ~= "Cavalry",
+			unit == "Light",
+			SoldierFactory.custom(look, unit)
+		)
+		r.model.Parent = world
+		r.model:PivotTo(CFrame.new())
+		-- (he faces -Z) Hats: head and shoulders. Coats: chin to knee. Kit: the chest, a knapsack's back.
+		local head = r.model:FindFirstChild("Head")
+		local top = if head and head:IsA("BasePart") then head.Position.Y else 1.6
+		local kind = (Catalog.get(id) :: any).kind
+		local centre, distance = Vector3.new(0, top + 0.75, 0), 8.5
+		if unit == "Cavalry" then
+			centre, distance = Vector3.new(0, top - 0.6, 0), 16
+		elseif kind == "coat" then
+			centre, distance = Vector3.new(0, top - 2.1, 0), 11.5
+		elseif kind == "extra" then
+			centre, distance = Vector3.new(0, top - 1.5, 0), 9
+		end
+		local behind = id == "kit_knapsack"
+		local eye = centre + CFrame.Angles(0, math.rad(if behind then 155 else -22), 0) * Vector3.new(0, 0.6, -distance)
+		camera.CFrame = CFrame.lookAt(eye, centre)
+	end
+
+	local function buildCards(ids: { string }, w: number)
+		local key = `{unit}:{group}:{w}`
+		if key == cardsFor then
+			return
+		end
+		clearCards()
+		cardsFor = key
+		pieces.CanvasPosition = Vector2.zero
+		local columns = if w > 330 then 4 else 3
+		local cw = math.floor((w - 10 - (columns - 1) * 6) / columns)
+		for i, id in ids do
+			local item = Catalog.get(id) :: any
+			local b = Instance.new("TextButton")
+			b.Name = id
+			b.Text = ""
+			b.BackgroundColor3 = DARK
+			b.BorderSizePixel = 0
+			place(b, 2 + (i - 1) % columns * (cw + 6), 2 + (i - 1) // columns * (CARD_H + 6), cw, CARD_H)
+			b.Parent = pieces
+			local edge = Kit.stroke(b, Kit.BRASS, 1)
+			local picture = box(b, "Picture", SKY)
+			picture.Size = UDim2.new(1, 0, 0, CARD_H - 36)
+			local words = Kit.label(b, item.name, 15, Kit.TEXT, true)
+			words.Size = UDim2.new(1, -4, 0, 34)
+			words.Position = UDim2.new(0, 2, 1, -35)
+			local price = box(b, "Price", DARK)
+			price.BackgroundTransparency = 0.25
+			price.Size = UDim2.new(1, 0, 0, 20)
+			price.Position = UDim2.new(0, 0, 0, CARD_H - 56)
+			price.ZIndex = 3
+			Kit.coin(price, 16, UDim2.fromOffset(6, 2))
+			local amount = Kit.label(price, Kit.comma(item.price), 16, Kit.TEXT, true)
+			amount.Size = UDim2.new(1, -28, 1, 0)
+			amount.Position = UDim2.fromOffset(26, 0)
+			amount.TextXAlignment = Enum.TextXAlignment.Left
+			cards[id] = { button = b, edge = edge, price = price, picture = picture }
+			if working.hat == id then -- open the list at the hat he wears
+				pieces.CanvasPosition = Vector2.new(0, (i - 1) // columns * (CARD_H + 6))
+			end
+			b.Activated:Connect(function()
+				change(wearing(working, unit, id, true))
 			end)
 		end
+		-- One man a frame, so opening Hats doesn't stall a phone.
+		task.spawn(function()
+			for _, id in ids do
+				if cardsFor ~= key then
+					return
+				end
+				local ok, why = pcall(portrait, cards[id], id)
+				if not ok then
+					warn("[DesignerPanel] picture:", why)
+				end
+				task.wait()
+			end
+		end)
 	end
 
-	local function chip(
-		parent: Instance,
-		text: string,
-		x: number,
-		w: number,
-		h: number,
-		chosen: boolean,
-		locked: boolean,
-		onTap: () -> ()
-	): TextButton
-		local b =
-			Kit.button(parent, text, if chosen then "red" else "navy", UDim2.fromOffset(w, h), UDim2.fromOffset(x, 0))
-		if locked then
-			Kit.lock(b, 16, true)
+	local function paintCards()
+		for id, c in cards do
+			local worn = working.hat == id or working.coat == id or table.find(working.extras, id) ~= nil
+			c.edge.Color = if worn then Kit.GOLD_ICON else Kit.BRASS
+			c.edge.Thickness = if worn then 4 else 1
+			c.price.Visible = not LobbyState.owns(id)
+		end
+	end
+
+	-- ── Flag pieces ─────────────────────────────────────────────────────────────────────────
+	local function flagCard(item: any, chosen: boolean, x: number, y: number, w: number, h: number, flag: any)
+		local b = Instance.new("TextButton")
+		b.Name = item.id
+		b.Text = ""
+		b.BackgroundColor3 = DARK
+		b.BorderSizePixel = 0
+		place(b, x, y, w, h)
+		Kit.stroke(b, if chosen then Kit.GOLD_ICON else Kit.BRASS, if chosen then 4 else 1)
+		b.Parent = flags
+		FlagView.draw(b, flag)
+		if not LobbyState.owns(item.id) then
+			Kit.lock(b, 16)
 		end
 		b.Activated:Connect(function()
-			onTap()
+			local new = copy(working)
+			if item.kind == "pattern" then
+				new.flag.pattern = item.id
+			else
+				new.flag.emblem = item.id
+			end
+			change(new)
 		end)
-		return b
 	end
 
-	local function usedFlagSlots(): { string }
-		local pattern = Catalog.get(working.flag.pattern)
-		local n = if pattern and pattern.colours then pattern.colours else 1
-		local out = { "field" }
-		if n >= 2 then
-			table.insert(out, "second")
+	local function paintFlags(w: number)
+		Kit.clear(flags)
+		local f = working.flag
+		local pw = math.floor((w - 4 - 3 * 6) / 4)
+		for i, item in Catalog.ofKind("pattern") do
+			local shown = { pattern = item.id, colours = f.colours, emblem = "emb_none", emblemColour = 1 }
+			local x, y = (i - 1) % 4 * (pw + 6) + 2, (i - 1) // 4 * 54 + 2
+			flagCard(item, f.pattern == item.id, x, y, pw, 48, shown)
 		end
-		if n >= 3 then
-			table.insert(out, "third")
+		local emblems = Catalog.ofKind("emblem")
+		local ew = math.floor((w - 4 - (#emblems - 1) * 6) / #emblems)
+		for i, item in emblems do
+			local shown =
+				{ pattern = "pat_plain", colours = f.colours, emblem = item.id, emblemColour = f.emblemColour }
+			flagCard(item, f.emblem == item.id, (i - 1) * (ew + 6) + 2, 112, ew, 38, shown)
 		end
-		if working.flag.emblem ~= "emb_none" then
-			table.insert(out, "emblem")
+	end
+
+	-- ── Parts that take a dye, and the dyes ─────────────────────────────────────────────────
+	local function parts(): { string }
+		if group == "flag" then
+			local pattern = Catalog.get(working.flag.pattern)
+			local n = if pattern and pattern.colours then pattern.colours else 1
+			local out = { "field" }
+			if n >= 2 then
+				table.insert(out, "second")
+			end
+			if n >= 3 then
+				table.insert(out, "third")
+			end
+			if working.flag.emblem ~= "emb_none" then
+				table.insert(out, "emblem")
+			end
+			return out
+		end
+		local worn = LookRules.slots(working)
+		local out = {}
+		for _, g in groups() do
+			if g.id == group then
+				for _, s in g.slots do
+					if table.find(worn, s) then
+						table.insert(out, s)
+					end
+				end
+			end
 		end
 		return out
 	end
 
-	local function flagColour(name: string): number
-		if name == "emblem" then
-			return working.flag.emblemColour
+	local function dyeOf(s: string): number
+		if group ~= "flag" then
+			return working.dyes[s] or 1
 		end
-		local i = if name == "field" then 1 elseif name == "second" then 2 else 3
-		return working.flag.colours[i]
+		return if s == "emblem" then working.flag.emblemColour else working.flag.colours[(FLAG_COLOUR :: any)[s]]
 	end
 
-	refresh = function()
-		local view = LobbyState.view()
-		local def = Catalog.UNITS[unit]
-		-- Units.
+	local function setDye(s: string, n: number)
+		local new = copy(working)
+		if group ~= "flag" then
+			new.dyes[s] = n
+		elseif s == "emblem" then
+			new.flag.emblemColour = n
+		else
+			new.flag.colours[(FLAG_COLOUR :: any)[s]] = n
+		end
+		change(new)
+	end
+
+	local function paintDyes(w: number)
+		Kit.clear(chips)
+		Kit.clear(dyes)
+		local list = parts()
+		if #list == 0 then
+			local words = if group == "kit"
+				then "Put some kit on to colour it."
+				else "Cavalry wear this uniform whole, in its own colours."
+			local l = Kit.label(chips, words, Kit.SMALL, Kit.DIM)
+			l.Size = UDim2.new(1, 0, 0, 40)
+			return
+		end
+		if table.find(list, slot[group] or "") == nil then
+			slot[group] = list[1]
+		end
+		local picked = slot[group]
+		local cw = math.floor((w - (#list - 1) * 5) / #list)
+		for i, s in list do
+			local label = if group == "flag" then (FLAG_SLOT_NAMES :: any)[s] else Catalog.SLOT_NAMES[s]
+			local b = Kit.button(
+				chips,
+				label or s,
+				if s == picked then "red" else "navy",
+				UDim2.fromOffset(cw, 36),
+				UDim2.fromOffset((i - 1) * (cw + 5), 0)
+			)
+			local pad = b:FindFirstChildOfClass("UIPadding") :: UIPadding
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
+			pad.PaddingBottom = UDim.new(0, 9)
+			-- Its colour now, as a bar under its name.
+			local now = box(b, "Now", rgb(dyeOf(s)))
+			now.AnchorPoint = Vector2.new(0.5, 1)
+			now.Position = UDim2.new(0.5, 0, 1, 4)
+			now.Size = UDim2.new(0.8, 0, 0, 5)
+			b.Activated:Connect(function()
+				slot[group] = s
+				refresh()
+			end)
+		end
+		local gap = 4
+		local dw = math.floor((w - 4 - 7 * gap) / 8)
+		for n = 1, Palette.COUNT do
+			local b = Instance.new("TextButton")
+			b.Name = `Dye{n}`
+			b.Text = ""
+			b.BackgroundColor3 = rgb(n)
+			b.BorderSizePixel = 0
+			place(b, 2 + (n - 1) % 8 * (dw + gap), 2 + (n - 1) // 8 * 38, dw, 34)
+			Kit.corner(b, 4)
+			local chosen = dyeOf(picked) == n
+			Kit.stroke(b, if chosen then Kit.TEXT else Color3.fromRGB(20, 20, 24), if chosen then 4 else 1)
+			b.Parent = dyes
+			if not LobbyState.owns(Palette.itemId(n)) then
+				Kit.lock(b, 12)
+			end
+			b.Activated:Connect(function()
+				setDye(picked, n)
+			end)
+		end
+	end
+
+	-- ── Rail and unit types ─────────────────────────────────────────────────────────────────
+	local function railIcon(b: TextButton, id: string)
+		if id == "flag" then
+			local f = box(b, "Icon")
+			place(f, 3, 0, 42, 28)
+			FlagView.draw(f, working.flag)
+		elseif id == "kit" then
+			-- Cross-belts and their plate: the icon sheet has no kit.
+			local f = box(b, "Icon")
+			place(f, 8, 0, 32, 32)
+			for _, turn in { -45, 45 } do
+				local belt = box(f, "Belt", Color3.fromRGB(236, 232, 218))
+				belt.AnchorPoint = Vector2.new(0.5, 0.5)
+				belt.Position = UDim2.fromScale(0.5, 0.5)
+				belt.Size = UDim2.fromOffset(38, 7)
+				belt.Rotation = turn
+			end
+			local plate = box(f, "Plate", Kit.GOLD_ICON)
+			plate.AnchorPoint = Vector2.new(0.5, 0.5)
+			plate.Position = UDim2.fromScale(0.5, 0.5)
+			plate.Size = UDim2.fromOffset(12, 12)
+		else
+			LobbyIcons.put(
+				b,
+				if id == "hat" then "regiment" else "coat",
+				UDim2.fromOffset(34, 34),
+				UDim2.fromOffset(7, -2)
+			)
+		end
+	end
+
+	local function paintRail()
+		Kit.clear(rail)
+		for i, g in groups() do
+			local b = Kit.button(
+				rail,
+				g.name,
+				if g.id == group then "red" else "navy",
+				UDim2.fromOffset(RAIL, 66),
+				UDim2.fromOffset(0, (i - 1) * 72)
+			)
+			b.TextYAlignment = Enum.TextYAlignment.Bottom
+			local limit = b:FindFirstChildOfClass("UITextSizeConstraint")
+			if limit then
+				limit.MaxTextSize = 16
+			end
+			local pad = b:FindFirstChildOfClass("UIPadding") :: UIPadding
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 7), UDim.new(0, 6)
+			-- The word takes the lower part only; the icon stands above it.
+			local words = b:FindFirstChild("Words")
+			if words and words:IsA("GuiObject") then
+				words.Size = UDim2.new(1, 0, 0, 20)
+				words.Position = UDim2.new(0, 0, 1, -20)
+			end
+			railIcon(b, g.id)
+			b.Activated:Connect(function()
+				if group ~= g.id then
+					group = g.id
+					refresh()
+					dressStage()
+				end
+			end)
+		end
+	end
+
+	local function paintUnits()
 		for u, b in unitButtons do
 			local d = Catalog.UNITS[u]
 			local isOpen = LookRules.unitOpen(LobbyState.owned(), u, LobbyState.allOpen())
-			local item = if d.item then Catalog.get(d.item) else nil
-			b.Text = if isOpen or item == nil then u else `{u}\n{Kit.comma(item.price)}`
+			b.Text = if u == "Cavalry" then u else `{u} infantry`
 			Kit.skin(b, if u == unit then "red" else "navy")
+			setLock(b, not isOpen and d.item ~= nil, 16)
+			local pad = b:FindFirstChildOfClass("UIPadding") :: UIPadding
+			pad.PaddingRight = UDim.new(0, if isOpen then 8 else 26)
 			local lock = b:FindFirstChild("Lock")
-			if not isOpen and lock == nil then
-				Kit.lock(b, 16, true)
-			elseif isOpen and lock then
-				lock:Destroy()
+			if lock and lock:IsA("GuiObject") then
+				lock.AnchorPoint = Vector2.new(0, 0.5)
+				lock.Position = UDim2.new(1, 0, 0.5, 0) -- beside the word, not on it
 			end
 		end
-		-- Uniform page.
-		local foot = #def.coats > 0
-		Kit.clear(groupRow)
-		groupRow.Visible = foot
-		hatRow.Position = UDim2.fromOffset(0, if foot then 40 else 0)
-		if foot then
-			for i, g in { "coat", "hat", "kit" } do
-				local names = { coat = "Coat", hat = "Hat", kit = "Kit" }
-				chip(groupRow, names[g], (i - 1) * 140, 134, 34, group == g, false, function()
-					if group ~= g then
-						group = g
-						hatRow.CanvasPosition = Vector2.zero
-						refresh()
-					end
-				end)
-			end
-		end
-		Kit.clear(hatRow)
-		local function fresh()
-			local clean = LookRules.clean(working, unit)
-			if clean then
-				working = clean
-			end
-			local slots = LookRules.slots(working)
-			if table.find(slots, slot) == nil then
-				slot = slots[1] or "coat"
-			end
-		end
-		local function itemChip(order: number, id: string, chosen: boolean, onTap: () -> ())
-			local item = Catalog.get(id) :: any
-			local owned = LobbyState.owns(id)
-			local text = if owned then item.name else `{item.name}\n{Kit.comma(item.price)}`
-			local b = chip(hatRow, text, 0, 128, 40, chosen, not owned, onTap)
-			b.LayoutOrder = order
-			local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
-			if fit then
-				fit.MinTextSize = 8 -- two short lines: the name and its price
-			end
-		end
-		local list: { string } = if not foot or group == "hat"
-			then def.hats
-			elseif group == "coat" then def.coats
-			else def.extras
-		for i, id in list do
-			if not foot or group == "hat" then
-				itemChip(i, id, working.hat == id, function()
-					change(function()
-						working.hat = id
-						fresh()
-					end)
-				end)
-			elseif group == "coat" then
-				itemChip(i, id, working.coat == id, function()
-					change(function()
-						working.coat = id
-						fresh()
-					end)
-				end)
-			else
-				local worn = table.find(working.extras, id) ~= nil
-				itemChip(i, id, worn, function()
-					change(function()
-						local out = {}
-						for _, e in working.extras do
-							if e ~= id and not (not worn and Catalog.clash(e, id)) then
-								table.insert(out, e) -- (putting on the sash takes the double sash off)
-							end
-						end
-						if not worn then
-							table.insert(out, id)
-						end
-						working.extras = out
-						fresh()
-					end)
-				end)
-			end
-		end
-		Kit.clear(slotRow)
-		local slots = LookRules.slots(working)
-		if #slots == 0 then
-			Kit.clear(grid)
-			local note = Kit.label(grid, "Cavalry wear their uniform whole: pick one above.", Kit.TEXT_SIZE, Kit.DIM)
-			note.Size = UDim2.fromScale(1, 0.4)
-		else
-			for i, s in slots do
-				local b = chip(slotRow, Catalog.SLOT_NAMES[s] or s, 0, 104, 36, s == slot, false, function()
-					slot = s
-					refresh()
-				end)
-				b.LayoutOrder = i
-				local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
-				if fit then
-					fit.MinTextSize = 6 -- "Under sash" fits the chip on a phone
-				end
-				local pad = b:FindFirstChildOfClass("UIPadding")
-				if pad then
-					pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 3), UDim.new(0, 3)
-				end
-				-- The slot's picture from the icon sheet, left of its name (the hat: the regiment's shako).
-				local pic = SLOT_ICON[s]
-				-- (children sit inside the padding, so the picture reaches back into it)
-				if pic and LobbyIcons.put(b, pic, UDim2.fromOffset(20, 20), UDim2.new(0, -21, 0.5, -10)) and pad then
-					pad.PaddingLeft = UDim.new(0, 23)
-				end
-				local dot = Instance.new("Frame")
-				-- The slot's colour as a bar under its name (Dec 23 look check: a side strip hid the
-				-- first letters on a phone).
-				dot.AnchorPoint = Vector2.new(0.5, 1)
-				dot.Size = UDim2.new(0.7, 0, 0, 4)
-				dot.Position = UDim2.new(0.5, 0, 1, 2)
-				dot.BackgroundColor3 = rgb(working.dyes[s] or 1)
-				dot.BorderSizePixel = 0
-				dot.Parent = b
-			end
-			dyeGrid(grid, working.dyes[slot], 30, function(n: number)
-				change(function()
-					working.dyes[slot] = n
-				end)
-			end)
-		end
-		-- Flag page.
-		Kit.clear(patternRow)
-		local patterns = Catalog.ofKind("pattern")
-		local pw = math.floor((414 - (#patterns - 1) * 5) / #patterns)
-		for i, item in patterns do
-			local b = Instance.new("TextButton")
-			b.Text = ""
-			b.Size = UDim2.fromOffset(pw, 42)
-			b.Position = UDim2.fromOffset((i - 1) * (pw + 5), 0)
-			b.BackgroundColor3 = Kit.NAVY_DARK
-			b.BorderSizePixel = 0
-			Kit.stroke(
-				b,
-				if working.flag.pattern == item.id then Kit.GOLD_ICON else Kit.BRASS,
-				if working.flag.pattern == item.id then 3 else 1
-			)
-			b.Parent = patternRow
-			FlagView.draw(b, {
-				pattern = item.id,
-				colours = working.flag.colours,
-				emblem = "emb_none",
-				emblemColour = 1,
-			})
-			if not LobbyState.owns(item.id) then
-				Kit.lock(b, 16)
-			end
-			b.Activated:Connect(function()
-				change(function()
-					working.flag.pattern = item.id
-					local used = usedFlagSlots()
-					if table.find(used, flagSlot) == nil then
-						flagSlot = "field"
-					end
-				end)
-			end)
-		end
-		Kit.clear(emblemRow)
-		local emblems = Catalog.ofKind("emblem")
-		local ew = math.floor((414 - (#emblems - 1) * 5) / #emblems)
-		for i, item in emblems do
-			chip(
-				emblemRow,
-				item.name,
-				(i - 1) * (ew + 5),
-				ew,
-				40,
-				working.flag.emblem == item.id,
-				not LobbyState.owns(item.id),
-				function()
-					change(function()
-						working.flag.emblem = item.id
-						if item.id == "emb_none" and flagSlot == "emblem" then
-							flagSlot = "field"
-						end
-					end)
-				end
-			)
-		end
-		Kit.clear(flagSlotRow)
-		local used = usedFlagSlots()
-		local fw = math.floor((414 - (#FLAG_SLOTS - 1) * 5) / #FLAG_SLOTS)
-		for i, s in used do
-			local b = chip(flagSlotRow, FLAG_SLOT_NAMES[s], (i - 1) * (fw + 5), fw, 36, s == flagSlot, false, function()
-				flagSlot = s
-				refresh()
-			end)
-			local dot = Instance.new("Frame")
-			dot.Size = UDim2.fromOffset(10, 24)
-			dot.Position = UDim2.fromOffset(-4, 2)
-			dot.BackgroundColor3 = rgb(flagColour(s))
-			dot.BorderSizePixel = 0
-			dot.Parent = b
-		end
-		dyeGrid(flagGrid, flagColour(flagSlot), 22, function(n: number)
-			change(function()
-				if flagSlot == "emblem" then
-					working.flag.emblemColour = n
+	end
+
+	-- ── Experience ──────────────────────────────────────────────────────────────────────────
+	local function regiment(): Experience.Regiment
+		local view = LobbyState.view()
+		local all: any = if view and type(view.regiments) == "table" then view.regiments else {}
+		return Experience.repair(all[unit], unit)
+	end
+
+	local function paintExperience()
+		local reg = regiment()
+		local earned, into, cost = Experience.earned(reg.xp, unit)
+		local free = Experience.free(reg, unit)
+		rank.Text = Experience.title(reg.xp, unit)
+		count.Text = `{earned} of {Experience.maxStars(unit)} stars`
+		fill.Size = UDim2.fromScale(if cost then into / cost else 1, 1)
+		progress.Text = if cost then `{Kit.comma(into)} of {Kit.comma(cost)} to the next star` else "Every star earned"
+		local stats = Experience.stats(unit)
+		local picked = skill[unit] or stats[1]
+		for i, row in rows do
+			local stat = stats[i]
+			row.name.Text = stat
+			row.button.BackgroundTransparency = if stat == picked then 0.6 else 1
+			for k, star in row.stars do
+				local lit = k <= reg.stars[stat]
+				if star:IsA("ImageLabel") then
+					star.ImageColor3 = if lit then Color3.new(1, 1, 1) else Color3.fromRGB(70, 56, 40)
+					star.ImageTransparency = if lit then 0 else 0.55
 				else
-					local idx = if flagSlot == "field" then 1 elseif flagSlot == "second" then 2 else 3
-					working.flag.colours[idx] = n
+					star.TextTransparency = if lit then 0 else 0.7
 				end
-			end)
-		end)
-		FlagView.draw(flagInner, working.flag)
-		-- Caption and the big button.
-		local missing = firstMissing()
-		local blocked = FlagRules.blocked(working.flag)
+			end
+		end
+		local does, now, next_ = Experience.describe(unit, picked, reg.stars[picked])
+		detail.Text = `{does}\n{now}{if next_ then "\n" .. next_ else ""}`
+		local canPlace = free > 0 and reg.stars[picked] < Experience.MAX_TIER
+		placeStar.Visible = canPlace
+		placeStar.Text = if free > 1 then `Add a star ({free} left)` else "Add a star"
+		earn.Text = if free > 0
+			then "This skill is full. Pick another."
+			elseif cost == nil then "Every star is placed."
+			else "Fight battles to earn stars."
+		local view = LobbyState.view()
+		test.Visible = view ~= nil and view.testTools == true and not canPlace
+		earn.Visible = not canPlace and not test.Visible
+	end
+
+	-- ── Everything ──────────────────────────────────────────────────────────────────────────
+	local function paintAction()
+		local def = Catalog.UNITS[unit]
+		local item, n = missing()
+		name.Text = def.name
+		under.Text = `{def.men} men, {string.lower(Experience.title(regiment().xp, unit))}`
 		undo.Visible = #history > 0
-		if view == nil then
-			captionText.Text = LobbyState.REASONS.loading
-			action.Text = "Save"
+		local text, press, kind = "", "Save", "red"
+		if LobbyState.view() == nil then
+			text = LobbyState.REASONS.loading
 		elseif not LookRules.unitOpen(LobbyState.owned(), unit, LobbyState.allOpen()) then
-			local item = Catalog.get(def.item or "")
-			captionText.Text = `{def.name} is locked.`
-			action.Text = if item then `Unlock  {Kit.comma(item.price)} gold` else "Locked"
-		elseif missing then
-			captionText.Text = `Trying on {missing.name}. Not yours yet: {Kit.comma(missing.price)} gold.`
-			action.Text = `Buy {missing.name}  {Kit.comma(missing.price)}`
-		elseif blocked then
-			captionText.Text = "That flag isn't allowed. Change a colour or a piece."
-			action.Text = "Save"
+			local unlock = Catalog.get(def.item or "")
+			text = `{def.name} is locked.`
+			press = if unlock then `Unlock for {Kit.comma(unlock.price)}` else "Locked"
+		elseif item then
+			text = if n > 1 then `Trying on {n} pieces you don't own yet.` else `Trying on: {item.name}. Not yours yet.`
+			press = `Buy {item.name} for {Kit.comma(item.price)}`
+		elseif FlagRules.blocked(working.flag) then
+			text = "That flag isn't allowed. Change a colour or a piece."
+			kind = "navy"
+		elseif same(working, saved) then
+			text = "Your regiment wears this."
+			press, kind = "Saved", "navy"
 		else
-			captionText.Text = if same(working, saved)
-				then `{def.name}, {def.men} men`
-				else `{def.name}, {def.men} men. Not saved yet.`
-			action.Text = "Save"
+			text = "Not saved yet."
+		end
+		caption.Text = note or text
+		action.Text = press
+		Kit.skin(action, kind :: any)
+		gold.Text = Kit.comma(LobbyState.gold())
+	end
+
+	refresh = function()
+		local w = left.Size.X.Offset - RAIL - 34
+		local isFlag = group == "flag"
+		paintUnits()
+		paintRail()
+		pieces.Visible = not isFlag
+		flags.Visible = isFlag
+		if isFlag then
+			clearCards()
+			paintFlags(w)
+		else
+			local def = Catalog.UNITS[unit]
+			buildCards(if group == "hat" then def.hats elseif group == "coat" then def.coats else def.extras, w)
+			paintCards()
+		end
+		paintDyes(w)
+		paintExperience()
+		paintAction()
+	end
+
+	-- Extra width goes to the pieces and dyes first, then to him and the stars.
+	local function resize(w: number, h: number, clear: number)
+		local body = h - HEADER
+		local taller = h - DesignerPanel.WINDOW.minHeight
+		local more = w - DesignerPanel.WINDOW.minWidth
+		local lw = 380 + math.floor(more * 0.45)
+		local rw = 222 + math.floor(more * 0.15)
+		local sw = w - lw - rw
+		local far = 4000
+		place(shades[1], -far, -far, far * 2 + w, far)
+		place(shades[2], -far, h, far * 2 + w, far)
+		place(shades[3], -far, 0, far, h)
+		place(shades[4], w, 0, far, h)
+		place(backs[1], 3, 3, w - 6, HEADER - 3)
+		place(backs[2], 3, HEADER, lw - 3, h - HEADER - 3)
+		place(backs[3], w - rw, HEADER, rw - 3, h - HEADER - 3)
+		place(header, 0, 0, w, HEADER)
+		place(left, 0, HEADER, lw, body)
+		place(right, w - rw, HEADER, rw, body)
+		place(stage, lw, HEADER, sw, body)
+		-- (Roblox's menu buttons lie over the title's place on a phone.)
+		title.Visible = clear < 20
+		place(title, 18, 8, 178, 36)
+		local ux = if clear < 20 then 204 else math.ceil(clear) + 10
+		local uw = math.min(170, math.floor((w - ux - 190) / 3) - 6)
+		for i, u in Catalog.UNIT_TYPES do
+			place(unitButtons[u], ux + (i - 1) * (uw + 6), 6, uw, 40)
+		end
+		-- Left.
+		local px, pw = 12 + RAIL + 10, lw - RAIL - 34
+		place(rail, 12, 14, RAIL, body - 28)
+		place(pieces, px, 14, pw, 148 + taller)
+		place(flags, px, 14 + taller / 2, pw, 154)
+		place(chips, px, 169 + taller, pw, 36)
+		place(dyes, px, 211 + taller, pw, 112)
+		place(undo, px, body - 54, 96, 42)
+		place(randomise, px + pw - 140, body - 54, 140, 42)
+		-- Middle.
+		place(name, 8, 8, sw - 16, 32)
+		place(under, 8, 40, sw - 16, 22)
+		place(opening, 6, 64, sw - 12, body - 64 - 94)
+		place(drag, 0, 0, sw, body - 88)
+		place(hint, 8, body - 114, sw - 16, 22)
+		place(foot, 2, body - 88, sw - 4, 86)
+		place(caption, 8, 4, sw - 20, 26)
+		place(action, 12, 32, sw - 28, 48)
+		-- Right.
+		local cw = rw - 32
+		place(rank, 16, 12, cw - 92, 32)
+		place(count, rw - 16 - 92, 18, 92, 24)
+		place(bar, 16, 48, cw, 12)
+		place(progress, 16, 62, cw, 22)
+		for i, row in rows do
+			place(row.button, 10, 90 + (i - 1) * (34 + taller / 10), rw - 20, 32)
+			place(row.name, 6, 4, cw - 108, 24)
+			for k, star in row.stars do
+				place(star, rw - 20 - 108 + (k - 1) * 21, 5, 21, 21)
+			end
+		end
+		place(detail, 16, 266 + taller / 2, cw, 66 + taller / 2)
+		place(placeStar, 14, body - 54, rw - 28, 42)
+		place(earn, 14, body - 50, rw - 28, 34)
+		place(test, 14, body - 54, rw - 28, 42)
+		if open then
+			refresh()
 		end
 	end
 
@@ -668,11 +878,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		saved = LookRules.clean(looks[u], u) or LookRules.default(u)
 		working = copy(saved)
 		table.clear(history)
-		local slots = LookRules.slots(working)
-		slot = slots[1] or "coat"
-		flagSlot = "field"
+		note = nil
+		if u == "Cavalry" and group ~= "flag" then
+			group = "hat"
+		end
 		refresh()
-		dressPreview()
+		dressStage()
 	end
 
 	for u, b in unitButtons do
@@ -683,135 +894,94 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			end
 		end)
 	end
-	setTab = Kit.tabs(
-		frame,
-		{ "uniform", "flag" },
-		{ uniform = "Uniform", flag = "Flag" },
-		UDim2.fromOffset(414, 42),
-		UDim2.fromOffset(286, 62),
-		function(name: string)
-			tab = name
-			setTab(name)
-			for n, p in pages do
-				p.Visible = n == name
-			end
-			preview.Visible = name == "uniform"
-			flagBox.Visible = name == "flag"
-			dressPreview()
-		end
-	)
-	setTab(tab)
 	undo.Activated:Connect(function()
 		local last = table.remove(history)
 		if last then
 			working = last
+			note = nil
 			refresh()
-			dressPreview()
+			dressStage()
 		end
 	end)
 	randomise.Activated:Connect(function()
-		change(function()
-			working = LookRules.randomise(unit, LobbyState.owned(), function(n: number): number
-				return math.random(1, math.max(1, n))
-			end)
-			slot = LookRules.slots(working)[1] or "coat"
-			flagSlot = "field"
-		end)
+		change(LookRules.randomise(unit, LobbyState.owned(), function(n: number): number
+			return math.random(1, math.max(1, n))
+		end))
+	end)
+	placeStar.Activated:Connect(function()
+		LobbyState.placeStar(unit, skill[unit] or Experience.stats(unit)[1])
+	end)
+	test.Activated:Connect(function()
+		LobbyState.test("xp")
 	end)
 	action.Activated:Connect(function()
 		local def = Catalog.UNITS[unit]
+		local item = missing()
 		if not LookRules.unitOpen(LobbyState.owned(), unit, LobbyState.allOpen()) then
 			if def.item then
 				LobbyState.buy(def.item)
-				captionText.Text = "..."
+				caption.Text = "..."
 			end
-			return
+		elseif item then
+			LobbyState.buy(item.id) -- the second tap: this is the buy
+			caption.Text = "..."
+		elseif not FlagRules.blocked(working.flag) and not same(working, saved) then
+			LobbyState.saveLook(unit, working)
+			caption.Text = "Saving..."
 		end
-		local missing = firstMissing()
-		if missing then
-			LobbyState.buy(missing.id) -- the second tap: this is the buy
-			captionText.Text = "..."
-			return
-		end
-		if FlagRules.blocked(working.flag) then
-			return
-		end
-		LobbyState.saveLook(unit, working)
-		captionText.Text = "Saving..."
 	end)
 	LobbyState.changed(function(_view: any)
 		if open then
 			refresh()
 		end
 	end)
-	LobbyState.replied(function(action_: string, ok: boolean, reason: string?, extra: any)
+	LobbyState.replied(function(what: string, ok: boolean, reason: string?, extra: any)
 		if not open then
 			return
 		end
-		if action_ == "look" then
+		local why = LobbyState.REASONS[reason or ""]
+		if what == "look" then
 			if ok then
 				saved = copy(working)
 				table.clear(history)
-				refresh()
-				captionText.Text = "Saved. Your regiment wears it next battle."
+				note = "Saved. Your regiment wears it next battle."
 			else
-				captionText.Text = LobbyState.REASONS[reason or ""] or "Not saved."
+				note = why or "Not saved."
 			end
-		elseif action_ == "buy" then
+		elseif what == "buy" then
 			local item = Catalog.get(extra)
-			if ok then
-				refresh()
-				if item then
-					captionText.Text = `Bought {item.name}.`
+			if not ok then
+				note = why or "Not bought."
+			elseif item then
+				note = `Bought {item.name}.`
+				if item.kind == "unit" then
+					LobbyState.setUnit(unit)
 				end
-			else
-				captionText.Text = LobbyState.REASONS[reason or ""] or "Not bought."
 			end
+		elseif what == "star" and not ok then
+			note = why or "No star placed."
+		else
+			return
 		end
+		refresh()
 	end)
+	resize(DesignerPanel.WINDOW.minWidth, DesignerPanel.WINDOW.minHeight, 0)
 
 	return {
 		show = function(arg: any?)
 			open = true
+			hint.Visible = true
 			local view = LobbyState.view()
-			local start = if Catalog.isUnit(arg)
-				then arg
-				elseif view and Catalog.isUnit(view.unit) then view.unit
-				else unit
-			load(start)
-			local frameAt = if okPeople and LobbyState.inCamp() then (CampPeople :: any).frame() else nil
-			camp = frameAt ~= nil
-			preview.Visible = not camp
-			layout(camp)
-			if camp then
-				panels.aside(true)
-				local cam = workspace.CurrentCamera
-				savedCam = { cf = cam.CFrame, kind = cam.CameraType }
-				cam.CameraType = Enum.CameraType.Scriptable
-				cam.CFrame = frameAt :: CFrame
-			else
-				startSpin()
-			end
-			dressPreview()
+			DesignerStage.open(opening)
+			load(if Catalog.isUnit(arg) then arg elseif view and Catalog.isUnit(view.unit) then view.unit else unit)
 		end,
 		hide = function()
 			open = false
-			releasePreview()
-			if camp then
-				camp = false
-				layout(false)
-				if okPeople then
-					(CampPeople :: any).preview(nil) -- the saved look back on your men
-				end
-				local s = savedCam
-				local cam = workspace.CurrentCamera
-				if s then
-					cam.CFrame = s.cf
-					cam.CameraType = if s.kind == Enum.CameraType.Scriptable then Enum.CameraType.Custom else s.kind
-				end
-				savedCam = nil
-			end
+			dragging = nil
+			clearCards()
+			DesignerStage.close()
 		end,
+		resize = resize,
 	}
 end
 

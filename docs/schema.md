@@ -22,15 +22,16 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 - A load that fails in a live server: the player plays on a default copy that is never saved
   (Player attribute `ProfileReadOnly`). Data from a newer version is never written over.
 
-## Profile, version 3
+## Profile, version 4
 
 ```lua
 {
-	dataVersion = 3,
+	dataVersion = 4,
 	gold = 0,                               -- whole number >= 0 (EconomyService is the only writer)
 	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, coat_, kit_, pat_, emb_
 	unit = "Line",                          -- chosen unit type: Line | Light | Cavalry
 	looks = { Line = Look, Light = Look, Cavalry = Look },
+	regiments = { Line = { xp = 0, stars = { Aim = 1, Reload = 1, ... } }, Light = ..., Cavalry = ... }, -- Lobby/Experience
 	calendar = { day = 0, lastClaim = -1 }, -- login reward: last day claimed (0..7), UTC day number
 	kills = { total = 0, week = 0, weekId = 0 }, -- enemy soldiers killed while commanding
 	purchases = { recent = { [purchaseId] = unixTime }, count = 0 }, -- Robux receipts, last 100
@@ -61,3 +62,5 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
   `hat_bicorne` → bicorne, `hat_tricorne` → tricorne, so a bought hat stays owned. Slots the look
   didn't have (cords, belts, blanket...) get `LookRules.SLOT_DEFAULTS` on repair. Cavalry looks are
   unchanged.
+- **3 → 4 (Dec 24, experience):** every unit type gets `regiments[unit]` with no experience and one star in
+  each skill. A save with more stars placed than earned gets them all back to place again.

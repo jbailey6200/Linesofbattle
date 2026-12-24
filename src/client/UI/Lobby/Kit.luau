@@ -112,10 +112,32 @@ function Kit.button(parent: Instance, text: string, kind: "red" | "navy", size: 
 	return b
 end
 
+-- The frame behind a button fills the whole button: UIPadding moves every child, the frame too, so it is
+-- grown back by the padding. (Without this the frame was smaller than its button and words ran over it.)
+local function fillPadding(b: GuiObject)
+	local pad, back = b:FindFirstChildOfClass("UIPadding"), b:FindFirstChild("Back")
+	if pad and back and back:IsA("GuiObject") then
+		local l, r, t, d =
+			pad.PaddingLeft.Offset, pad.PaddingRight.Offset, pad.PaddingTop.Offset, pad.PaddingBottom.Offset
+		back.Position = UDim2.fromOffset(-l, -t)
+		back.Size = UDim2.new(1, l + r, 1, t + d)
+	end
+end
+
 function Kit.skin(b: GuiObject, kind: "red" | "navy")
 	local name = if kind == "red" then "buttonRed" else "buttonNavy"
 	if Sheet.has(name) then
+		local first = b:FindFirstChild("Back") == nil
 		Sheet.back(b, name, 14)
+		fillPadding(b)
+		local pad = b:FindFirstChildOfClass("UIPadding")
+		if first and pad then
+			for _, side in { "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom" } do
+				pad:GetPropertyChangedSignal(side):Connect(function()
+					fillPadding(b)
+				end)
+			end
+		end
 	else
 		b.BackgroundColor3 = if kind == "red" then Kit.RED else Kit.NAVY_DARK
 		if b:FindFirstChildOfClass("UICorner") == nil then
