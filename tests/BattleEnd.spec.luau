@@ -10,7 +10,9 @@ return function(t: TestKit.Kit)
 				key = key,
 				now = 1798000000,
 				weekId = 2970,
+				today = 20810,
 				share = 0.5,
+				seconds = 450,
 				kills = 7,
 				pointsHeld = 2,
 				won = true,
@@ -44,6 +46,62 @@ return function(t: TestKit.Kit)
 			local second = BattleEnd.settle(data, input("job:2"))
 			t.expect(second ~= nil).toBe(true)
 			t.expect(data.kills.total).toBe(14)
+		end)
+
+		t.it("under two minutes commanded: no gold, no experience, but his kills count", function()
+			local data = Profile.default(1798000000)
+			local i = input("job:4")
+			i.seconds, i.share = 60, 0.07
+			local paid = BattleEnd.settle(data, i) :: BattleEnd.Result
+			t.expect(paid.gold).toBe(0)
+			t.expect(paid.xp).toBe(0)
+			t.expect(#paid.lines).toBe(0)
+			t.expect(data.kills.total).toBe(7)
+			t.expect(BattleEnd.firstWinOpen(data, 20810)).toBe(true) -- and today's first win stays open
+		end)
+
+		t.it("the first win of a UTC day pays its extra once, and again the next day", function()
+			local data = Profile.default(1798000000)
+			local function won(key: string, day: number): boolean
+				local i = input(key)
+				i.today = day
+				for _, l in (BattleEnd.settle(data, i) :: BattleEnd.Result).lines do
+					if l.reason == "firstWin" then
+						return true
+					end
+				end
+				return false
+			end
+			local lost = input("a")
+			lost.won = false
+			BattleEnd.settle(data, lost)
+			t.expect(BattleEnd.firstWinOpen(data, 20810)).toBe(true)
+			t.expect(won("b", 20810)).toBe(true)
+			t.expect(BattleEnd.firstWinOpen(data, 20810)).toBe(false)
+			t.expect(won("c", 20810)).toBe(false)
+			t.expect(won("d", 20811)).toBe(true)
+		end)
+
+		t.it("says what the result screen shows, stars earned included", function()
+			local data = Profile.default(1798000000)
+			local i = input("job:5")
+			i.share, i.seconds, i.kills = 1, 900, 20
+			i.mode, i.battleSeconds, i.reason = "TakeAndHold", 900, "points"
+			i.lost, i.bestVolley, i.pointsTaken = 12, 5, 2
+			local r = (BattleEnd.settle(data, i) :: BattleEnd.Result).result
+			t.expect(r.won and not r.draw).toBe(true)
+			t.expect(r.mode).toBe("TakeAndHold")
+			t.expect(r.seconds).toBe(900)
+			t.expect(r.reason).toBe("points")
+			t.expect(r.kills).toBe(20)
+			t.expect(r.lost).toBe(12)
+			t.expect(r.bestVolley).toBe(5)
+			t.expect(r.pointsTaken).toBe(2)
+			t.expect(r.xp).toBe(170)
+			t.expect(r.starsEarned).toBe(1) -- 100 for the first
+			t.expect(r.xpNext).toBe(80) -- 70 of the second's 150
+			t.expect(r.lines[1].name).toBe("Finishing")
+			t.expect(r.lines[1].gold).toBe(100)
 		end)
 
 		t.it("credits the profile's unit when the commanded one isn't a unit", function()

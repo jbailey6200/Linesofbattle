@@ -9,6 +9,8 @@
 	  kills are added to his profile (all time and this week), his profile is written, the kills boards
 	  are told (LeaderboardService.submit), and he gets a BattlePay message with his lines. Paying is
 	  idempotent per battle: calling it twice pays once.
+	- A share: what he commanded of the battle, less any idle time (idle). Under two minutes pays nothing.
+	  A private server pays half and never writes to the kills boards. Nor does a profile that isn't saved.
 	- Experience: the regiment type he commanded gains it with the pay (Lobby/Experience). PlaceStar
 	  puts an earned star on a skill, in camp only; MatchService reads starsOf when a battle is built.
 	- Login reward: ClaimReward (once per UTC day, Lobby/Calendar), granted here.
@@ -18,6 +20,7 @@
 	matchEnded(results):
 		results = {
 			winner = 0 | 1 | 2,                -- 0 a draw
+			reason = string?, mode = string?, seconds = number?, -- for the result screen (BattlePay.result)
 			pointsHeld = { [1] = n, [2] = n }?, -- points each side holds at the end; default: read from
 			                                    -- the battle state (Take and Hold nodes)
 			battleKey = string?,               -- optional unique id; default: one per battle state
@@ -25,7 +28,7 @@
 			                                   -- which side (used when the tally missed him)
 		}
 	Kills come from the tally (while he commanded), not from players[].kills.
-	Returns { [Player] = { gold, kills, lines, xp, unit } } for the result screen (also sent as BattlePay).
+	Returns { [Player] = { gold, kills, lines, xp, unit, result } } for the result screen (also sent as BattlePay).
 ]]
 
 local Players = game:GetService("Players")
@@ -81,7 +84,17 @@ local function onTick(state: any)
 			unitOf[owner] = r.role
 		end
 	end
-	KillTally.step(tally, state.regiments, ownerOf)
+	KillTally.step(tally, state.regiments, ownerOf, state)
+end
+
+-- He did nothing for this long and lost his regiment to a bot (MatchService): it isn't commanding.
+function ProgressionService.idle(player: Player, seconds: number)
+	KillTally.discount(tally, player.UserId, seconds)
+end
+
+-- Someone's own private server (a reserved server has no owner).
+local function private(): boolean
+	return game.PrivateServerId ~= "" and game.PrivateServerOwnerId ~= 0
 end
 
 -- Points each side holds now (Take and Hold), from the battle state; {0, 0} without points.
@@ -101,7 +114,7 @@ end
 
 function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]: { [string]: any } }
 	local r: { [string]: any } = results or {}
-	local key = if type(r.battleKey) == "string" then r.battleKey else `{game.JobId}:{battleCount}`
+	local key = if type(r.battleKey) == "string" then r.battleKey else `{services.DataService.jobId()}:{battleCount}`
 	local out: { [Player]: { [string]: any } } = {}
 	if paidKey == key then
 		return out -- already paid
@@ -133,10 +146,20 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 					key = key,
 					now = now,
 					weekId = weekId,
+					today = services.DataService.today(player),
 					share = KillTally.share(tally, userId),
+					seconds = KillTally.seconds(tally, userId),
 					kills = kills,
 					pointsHeld = if type(held[side]) == "number" then held[side] else 0,
 					won = winner == side,
+					draw = winner == 0,
+					rate = if private() then Lobby.PAY.privateRate else 1,
+					mode = r.mode,
+					battleSeconds = r.seconds,
+					reason = r.reason,
+					lost = tally.lost[userId],
+					bestVolley = tally.bestVolley[userId],
+					pointsTaken = if r.mode == "TakeAndHold" then tally.points[userId] or 0 else nil,
 					commanded = unitOf[userId],
 				})
 			end)
@@ -144,9 +167,13 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 			if paid == nil then
 				continue -- this battle is already in his profile
 			end
-			if paid.gold > 0 then
-				services.EconomyService.grant(player, paid.gold, "battle_pay")
+			local extra = 0
+			for _, line in paid.lines do
+				extra += if line.reason == "firstWin" then line.amount else 0
 			end
+			services.EconomyService.grant(player, paid.gold - extra, "battle_pay") -- (0: grants nothing)
+			services.EconomyService.grant(player, extra, "first_win")
+			services.TelemetryService.step(player, "Battle finished")
 			local session = services.DataService.session(player)
 			if session then
 				task.spawn(services.DataService.saveNow, session)
@@ -154,7 +181,7 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 			local fresh = services.DataService.get(player)
 			-- Never from a session that isn't saved (his data didn't load): its count starts at 0 and would
 			-- replace his real place on the board.
-			if fresh and kills > 0 and session and not session.readOnly then
+			if fresh and kills > 0 and session and not session.readOnly and not private() then
 				task.spawn(services.LeaderboardService.submit, userId, fresh.kills.total, fresh.kills.week, weekId)
 			end
 			out[player] = paid :: any
@@ -174,13 +201,13 @@ local function placeStar(player: Player, unit: any, stat: any)
 	if not LobbyRequests.allow(player, "star") then
 		return
 	end
-	local data = services.DataService.get(player)
-	local why: string? = nil
-	if data == nil then
-		why = "loading"
+	local why: string? = services.DataService.refusal(player)
+	if why then
+		LobbyRequests.reply(player, "star", false, why)
+		return
 	elseif not Catalog.isUnit(unit) then
 		why = "unit"
-	elseif not LookRules.unitOpen(data.owned, unit) then
+	elseif not services.ShopService.unitOpen(player, unit) then
 		why = "unitLocked"
 	elseif not services.ShopService.inCamp(player) then
 		why = "battle"
@@ -201,8 +228,9 @@ local function claim(player: Player)
 		return
 	end
 	local data = services.DataService.get(player)
-	if data == nil then
-		LobbyRequests.reply(player, "claim", false, "loading")
+	local wait_ = services.DataService.refusal(player)
+	if data == nil or wait_ then
+		LobbyRequests.reply(player, "claim", false, wait_ or "loading")
 		return
 	end
 	local today = services.DataService.today(player)
@@ -230,7 +258,11 @@ local function claim(player: Player)
 end
 
 local function test(player: Player, what: any)
-	if not LobbyRequests.allow(player, "test") or not services.DataService.testTools() then
+	if not LobbyRequests.allow(player, "test") then
+		return
+	end
+	if not services.DataService.testTools() or services.DataService.get(player) == nil then
+		LobbyRequests.reply(player, "test", false, "test")
 		return
 	end
 	if what == "gold" then

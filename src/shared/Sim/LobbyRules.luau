@@ -7,8 +7,12 @@
 	out: everyone in camp gets a regiment, balanced by players a side → Battle (Take and Hold, up to
 	25:00) → everyone back to camp, the next countdown starts. No Deploy, no Ready.
 	- Always 5 regiments a side; bots play every one no player commands. At most 4 players a side.
-	- Play (in camp during a battle): the side with fewer players, a fresh regiment at that side's
-	  camp in place of a bot. Not in the last 2 minutes of the clock.
+	- Friends (and players who joined together) march on the same side, as long as neither side has more
+	  than 4 players or 2 more than the other.
+	- When everyone in camp has asked to march now, the countdown drops to 5 s.
+	- Play (in camp during a battle): back to the side he fought on, else his friends' side, else the one
+	  with fewer players; a fresh regiment at that side's camp in place of a bot, a wiped-out one or
+	  the weakest first. Not in the last 2 minutes of the clock.
 	- Leave: back to camp; a bot takes over the regiment where it stands. Play in the same battle
 	  opens again after the respawn time (playAgainAt).
 ]]
@@ -29,6 +33,8 @@ export type Rules = {
 	lastPlaySeconds: number,
 	regimentsPerSide: number,
 	maxPerSide: number,
+	maxLead: number?, -- players a side may have over the other for friends' sake (2)
+	marchSeconds: number?, -- what is left of the countdown once everyone wants to march (5)
 }
 export type Spot = { x: number, z: number, facing: number }
 
@@ -92,12 +98,46 @@ function LobbyRules.sideFor(humans: { number }, rules: Rules): number?
 	return nil
 end
 
--- The bot a player takes over on this side: the lowest id no player commands, or nil.
+-- The side a late joiner takes: the one he fought on in this battle, else the one with more of his
+-- friends, when a player more there is allowed; else the side with fewer players (sideFor).
+function LobbyRules.joinSide(humans: { number }, rules: Rules, last: number?, friends: { number }?): number?
+	local function room(side: number): boolean
+		local here, there = humans[side] or 0, humans[3 - side] or 0
+		return here < rules.maxPerSide and here + 1 - there <= (rules.maxLead or 2)
+	end
+	if last and room(last) then
+		return last
+	end
+	local f1, f2 = 0, 0
+	if friends then
+		f1, f2 = friends[1] or 0, friends[2] or 0
+	end
+	local with = if f1 > f2 then 1 elseif f2 > f1 then 2 else nil
+	if with and room(with) then
+		return with
+	end
+	return LobbyRules.sideFor(humans, rules)
+end
+
+-- How much of a regiment is left: 0 wiped out, 1 whole (or not in a battle yet).
+local function left(r: any): number
+	if r.goneAt ~= nil then
+		return 0
+	end
+	return if r.strength and (r.startingStrength or 0) > 0 then r.strength / r.startingStrength else 1
+end
+
+-- The bot a player takes over on this side: a wiped-out one, else the one with the smallest part of its
+-- men left, else the lowest id. nil: no bot there.
 function LobbyRules.botFor(regiments: { any }, side: number, isHuman: (number) -> boolean): number?
 	local best: number? = nil
+	local bestLeft = math.huge
 	for _, r in regiments do
-		if r.side == side and not isHuman(r.id) and (best == nil or r.id < best) then
-			best = r.id
+		if r.side == side and not isHuman(r.id) then
+			local part = left(r)
+			if best == nil or part < bestLeft or (part == bestLeft and r.id < best :: number) then
+				best, bestLeft = r.id, part
+			end
 		end
 	end
 	return best
@@ -125,7 +165,9 @@ function LobbyRules.canPlay(
 	regiments: { any },
 	isHuman: (number) -> boolean,
 	inBattle: boolean,
-	rules: Rules
+	rules: Rules,
+	last: number?, -- the side he fought on in this battle
+	friends: { number }? -- his friends on each side
 ): (number?, string?)
 	if loop.state ~= "Battle" then
 		return nil, "notBattle"
@@ -136,7 +178,7 @@ function LobbyRules.canPlay(
 	if loop.endsAt - now <= rules.lastPlaySeconds then
 		return nil, "late"
 	end
-	local side = LobbyRules.sideFor(LobbyRules.humans(regiments, isHuman), rules)
+	local side = LobbyRules.joinSide(LobbyRules.humans(regiments, isHuman), rules, last, friends)
 	if side == nil or LobbyRules.botFor(regiments, side, isHuman) == nil then
 		return nil, "full"
 	end
@@ -158,18 +200,74 @@ function LobbyRules.playOpen(loop: Loop, now: number, rules: Rules): boolean
 end
 
 --[[
-	March out: each player (in this order) gets a regiment, on the side with fewer players, the
-	lowest-id bot there. Players past 4 a side (more than 8 on the server) stay in camp. Returns
-	player -> regiment id.
+	Sides for the march out when some of the players are friends: linked(a, b). Every way of dealing them
+	out is tried (8 players at most, so 256) within 4 a side and 2 more than the other, and the best
+	taken: most players with a friend beside them, then most pairs together, then the most even, then
+	the earliest players on side 1. Returns a side per player, or nil when nobody is linked.
 ]]
-function LobbyRules.marchOut<T>(players: { T }, regiments: { any }, rules: Rules): { [T]: number }
+function LobbyRules.friendSides<T>(players: { T }, rules: Rules, linked: (T, T) -> boolean): { number }?
+	local n = math.min(#players, rules.maxPerSide * 2)
+	local pairs_: { { number } } = {}
+	for i = 1, n do
+		for j = i + 1, n do
+			if linked(players[i], players[j]) then
+				table.insert(pairs_, { i, j })
+			end
+		end
+	end
+	if #pairs_ == 0 then
+		return nil
+	end
+	local best: { number }? = nil
+	local bestScore = -math.huge
+	for mask = 0, 2 ^ n - 1, 2 do -- (the first player is always on side 1)
+		local sides, on2 = {}, 0
+		for i = 1, n do
+			local two = bit32.btest(mask, bit32.lshift(1, i - 1))
+			sides[i] = if two then 2 else 1
+			on2 += if two then 1 else 0
+		end
+		local lead = math.abs(n - 2 * on2)
+		if math.max(on2, n - on2) <= rules.maxPerSide and lead <= (rules.maxLead or 2) then
+			local together, beside = 0, {}
+			for _, p in pairs_ do
+				if sides[p[1]] == sides[p[2]] then
+					together += 1
+					beside[p[1]], beside[p[2]] = true, true
+				end
+			end
+			local accompanied = 0
+			for _ in beside do
+				accompanied += 1
+			end
+			local score = accompanied * 1000 + together * 10 - lead
+			if score > bestScore then
+				best, bestScore = sides, score
+			end
+		end
+	end
+	return best
+end
+
+--[[
+	March out: each player (in this order) gets a regiment, on the side with fewer players or beside
+	his friends (linked, friendSides), the lowest-id bot there. Players past 4 a side (more than 8 on
+	the server) stay in camp. Returns player -> regiment id.
+]]
+function LobbyRules.marchOut<T>(
+	players: { T },
+	regiments: { any },
+	rules: Rules,
+	linked: ((T, T) -> boolean)?
+): { [T]: number }
+	local sides = if linked then LobbyRules.friendSides(players, rules, linked) else nil
 	local taken: { [number]: boolean } = {}
 	local function isHuman(id: number): boolean
 		return taken[id] == true
 	end
 	local out: { [T]: number } = {}
-	for _, p in players do
-		local side = LobbyRules.sideFor(LobbyRules.humans(regiments, isHuman), rules)
+	for i, p in players do
+		local side = if sides then sides[i] else LobbyRules.sideFor(LobbyRules.humans(regiments, isHuman), rules)
 		local id = if side then LobbyRules.botFor(regiments, side, isHuman) else nil
 		if id then
 			taken[id] = true
@@ -211,6 +309,35 @@ function LobbyRules.roster(
 		end
 	end
 	return specs
+end
+
+-- ── March now ──
+
+-- How many of the players in camp want to march now, and of how many. Everyone (and at least one):
+-- the countdown drops to marchSeconds.
+function LobbyRules.marchVotes<T>(players: { T }, wants: { [T]: boolean }): (number, number)
+	local n = 0
+	for _, p in players do
+		if wants[p] then
+			n += 1
+		end
+	end
+	return n, #players
+end
+
+-- True if the countdown changed.
+function LobbyRules.marchNow(loop: Loop, now: number, votes: number, needed: number, rules: Rules): boolean
+	local at = now + (rules.marchSeconds or 5)
+	if loop.state ~= "Camp" or loop.waiting or needed < 1 or votes < needed or loop.endsAt <= at then
+		return false
+	end
+	loop.endsAt = at
+	return true
+end
+
+-- Should a player with a panel open be warned now (the last warnSeconds of the countdown)?
+function LobbyRules.marchSoon(loop: Loop, now: number, warnSeconds: number): boolean
+	return loop.state == "Camp" and not loop.waiting and loop.endsAt - now <= warnSeconds
 end
 
 -- ── The vote ─────────────────────────────────────────────────────────────────────────────────

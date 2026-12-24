@@ -102,3 +102,19 @@ Jeremy: "Implement everything you recommend". Numbers are ours unless it says ot
 | Officer within 25 studs: loads in 0.9 of the time. A volley held for his word aims x1.25 to 100 studs (was 50). A mounted officer rides at his regiment's pace, up to its charge. | Gives him a job during the reload. Not measured in matches: bots have no officer. |
 | The reaction volley at a charge stops at walls, and with nobody facing the charge the muskets stay loaded. Under 4 men can't contest a point. | Audit B9. |
 | Scoring tick 4.5 s (was 3.5). | 24 bot matches averaged 13:48, 8:24 to 23:19, none to the clock |
+## The audit's server changes (2026-12-24)
+
+Jeremy: "Implement everything you recommend except the new weapon profiles etc. for now". The lobby's rules are in
+[lobby-panels.md](lobby-panels.md); these are the choices made on the way.
+
+| # | Decision | Why |
+|---|---|---|
+| S1 | A tester's items are added when ownership is asked, and never stored. | "Free to me for testing" must not leave a profile that owns everything when testing ends. |
+| S2 | Kill gold is scaled by the share commanded, though the kills are already only his own. | The approved rule is that every line scales. |
+| S3 | Friends: most players with a friend beside them first, then most pairs, then even sides. | Four friends go two and two, not three against one. |
+| S4 | The stand-in for a save that won't load refuses to buy, claim or change anything. | Anything done on it would be thrown away when the real save arrives. |
+| S5 | A cavalry regiment still earns up to 20 stars, of which 12 can be placed. | Its rank names (Elite at 20) stay the same, and Aim and Reload can open again with pistols. |
+| S6 | A funnel step counts only straight after the one before it. | Men fire by themselves, so "first volley" would hide players who never gave an order. |
+| S7 | Leaving the server and coming back keeps the wait before Play, and his side. | Otherwise rejoining was a way round both. |
+| S8 | The starter pack is "once" because its items are then owned. No separate mark is saved. | One truth about what a player has. |
+| S9 | The two empty stubs ModerationService and OrdersBoardService are gone. TutorialService stays. | Nothing used them. Nothing in the game takes typed text, so there is nothing to moderate yet. |

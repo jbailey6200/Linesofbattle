@@ -4,6 +4,7 @@
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
 local Camp = require("../src/shared/Maps/Camp")
+local KillTally = require("../src/shared/Lobby/KillTally")
 local Lobby = require("../src/shared/Config/Lobby")
 local LobbyRules = require("../src/shared/Sim/LobbyRules")
 local Millfield = require("../src/shared/Maps/Millfield")
@@ -170,6 +171,96 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	t.describe("Lobby: friends on one side", function()
+		local function link(list: { string }): (string, string) -> boolean
+			return function(a: string, b: string): boolean
+				return table.find(list, a .. b) ~= nil or table.find(list, b .. a) ~= nil
+			end
+		end
+		local function sides(players: { string }, list: { string }): string
+			local got = LobbyRules.marchOut(players, roster(), R, link(list))
+			local out = ""
+			for _, p in players do
+				out ..= if got[p] == nil then "-" elseif got[p] % 2 == 1 then "1" else "2"
+			end
+			return out
+		end
+		t.it("two friends march together, alone or among others", function()
+			t.expect(sides({ "a", "b" }, { "ab" })).toBe("11")
+			t.expect(sides({ "a", "b", "c", "d" }, { "ad" })).toBe("1221")
+		end)
+		t.it("nobody linked: dealt out in turn, as before", function()
+			t.expect(sides({ "a", "b", "c" }, {})).toBe("121")
+		end)
+		t.it("never more than 4 a side, nor more than 2 apart", function()
+			t.expect(sides({ "a", "b", "c" }, { "ab", "bc", "ac" })).toBe("121") -- three against none is too many
+			local names = { "a", "b", "c", "d", "e", "f", "g", "h", "i" }
+			local everyone = {}
+			for i = 1, 9 do
+				for j = i + 1, 9 do
+					table.insert(everyone, names[i] .. names[j])
+				end
+			end
+			for n = 1, 9 do
+				local got = sides(table.move(names, 1, n, 1, {}), everyone)
+				local _, ones = string.gsub(got, "1", "")
+				local _, twos = string.gsub(got, "2", "")
+				t.expect(ones <= 4 and twos <= 4 and math.abs(ones - twos) <= 2).toBe(true)
+				t.expect(ones + twos).toBe(math.min(n, 8))
+			end
+		end)
+		t.it("four friends split two and two rather than leave one alone; two pairs each stay together", function()
+			local four = sides({ "a", "b", "c", "d" }, { "ab", "ac", "ad", "bc", "bd", "cd" })
+			local _, ones = string.gsub(four, "1", "")
+			t.expect(ones).toBe(2)
+			local pairs_ = sides({ "a", "b", "c", "d" }, { "ab", "cd" })
+			t.expect(string.sub(pairs_, 1, 1)).toBe(string.sub(pairs_, 2, 2))
+			t.expect(string.sub(pairs_, 3, 3)).toBe(string.sub(pairs_, 4, 4))
+			t.expect(string.sub(pairs_, 1, 1) ~= string.sub(pairs_, 3, 3)).toBe(true)
+		end)
+		t.it("a late joiner goes back to his own side, else to his friends', else to the smaller one", function()
+			t.expect(LobbyRules.joinSide({ 2, 1 }, R, 1)).toBe(1)
+			t.expect(LobbyRules.joinSide({ 3, 1 }, R, 1)).toBe(2) -- it would be 4 against 1
+			t.expect(LobbyRules.joinSide({ 4, 3 }, R, 1)).toBe(2) -- full
+			t.expect(LobbyRules.joinSide({ 1, 0 }, R, nil, { 1, 0 })).toBe(1)
+			t.expect(LobbyRules.joinSide({ 2, 0 }, R, nil, { 1, 0 })).toBe(2)
+			t.expect(LobbyRules.joinSide({ 1, 1 }, R, nil, { 0, 1 })).toBe(2)
+			t.expect(LobbyRules.joinSide({ 1, 0 }, R)).toBe(2)
+			t.expect(LobbyRules.joinSide({ 4, 4 }, R, 2, { 0, 3 })).toBe(nil)
+		end)
+	end)
+
+	t.describe("Lobby: march now", function()
+		t.it("everyone in camp has to want it; the countdown then drops to 5 s, once", function()
+			local loop = LobbyRules.new(0, R)
+			local votes, needed = LobbyRules.marchVotes({ "a", "b" }, { a = true, gone = true } :: any)
+			t.expect(votes).toBe(1)
+			t.expect(needed).toBe(2)
+			t.expect(LobbyRules.marchNow(loop, 10, votes, needed, R)).toBe(false)
+			t.expect(LobbyRules.marchNow(loop, 10, 2, 2, R)).toBe(true)
+			t.expect(loop.endsAt).toBe(15)
+			t.expect(LobbyRules.marchNow(loop, 11, 2, 2, R)).toBe(false) -- never put off
+			t.expect(loop.endsAt).toBe(15)
+			t.expect(LobbyRules.step(loop, 15, 2, R)).toBe("marchOut")
+		end)
+		t.it("not in a battle, and not with nobody there", function()
+			local loop = LobbyRules.new(0, R)
+			t.expect(LobbyRules.marchNow(loop, 0, 0, 0, R)).toBe(false)
+			LobbyRules.marchedOut(loop, 0, 1500)
+			t.expect(LobbyRules.marchNow(loop, 1, 1, 1, R)).toBe(false)
+			t.expect(loop.endsAt).toBe(1500)
+		end)
+		t.it("a player with a panel open is warned in the last 15 s", function()
+			local loop = LobbyRules.new(0, R)
+			t.expect(LobbyRules.marchSoon(loop, 44, R.warnSeconds)).toBe(false)
+			t.expect(LobbyRules.marchSoon(loop, 45, R.warnSeconds)).toBe(true)
+			LobbyRules.marchNow(loop, 1, 1, 1, R)
+			t.expect(LobbyRules.marchSoon(loop, 1, R.warnSeconds)).toBe(true) -- at once when it drops
+			LobbyRules.marchedOut(loop, 60, 1500)
+			t.expect(LobbyRules.marchSoon(loop, 1550, R.warnSeconds)).toBe(false)
+		end)
+	end)
+
 	t.describe("Lobby: Play and Leave", function()
 		local function owner(set: { [number]: boolean }): (number) -> boolean
 			return function(id: number): boolean
@@ -185,6 +276,22 @@ return function(t: TestKit.Kit)
 			local side = LobbyRules.canPlay(loop, 60, specs, owner(own), false, R)
 			t.expect(side).toBe(2)
 			t.expect(LobbyRules.botFor(specs, 2, owner(own))).toBe(4)
+		end)
+
+		t.it("Play takes a wiped-out bot's place, else the weakest one's, never a player's", function()
+			local none = owner({})
+			local s = battle()
+			t.expect(LobbyRules.botFor(s.regiments, 1, none)).toBe(1) -- all whole: the lowest id
+			for slot = 1, 10 do
+				RegimentSim.kill(Battle.regiment(s, 5) :: any, slot)
+			end
+			for slot = 1, 20 do
+				RegimentSim.kill(Battle.regiment(s, 7) :: any, slot)
+			end
+			t.expect(LobbyRules.botFor(s.regiments, 1, none)).toBe(7)
+			t.expect(LobbyRules.botFor(s.regiments, 1, owner({ [7] = true }))).toBe(5);
+			(Battle.regiment(s, 9) :: any).goneAt = 3
+			t.expect(LobbyRules.botFor(s.regiments, 1, none)).toBe(9)
 		end)
 
 		t.it("no Play in the last 2 minutes, out of a battle, twice, or with both sides full", function()
@@ -348,6 +455,22 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(fired or a.targetId == 2).toBe(true)
 			t.expect(a.charge).toBe(nil)
+		end)
+
+		t.it("a banner raised counts for the player whose regiment stands there, and nobody else", function()
+			local s = battle()
+			local node = s.hold.nodes[1]
+			local mine, away = Battle.regiment(s, 1) :: any, Battle.regiment(s, 3) :: any
+			mine.x, mine.z = node.x, node.z
+			away.x, away.z = node.x + 500, node.z
+			local tally = KillTally.new()
+			s.events = { { kind = "Banner", node = node.id, side = 1, what = "up" } }
+			KillTally.step(tally, s.regiments, { [1] = 77, [3] = 78, [2] = 79 }, s)
+			s.events = { { kind = "Banner", node = node.id, side = 1, what = "down" } }
+			KillTally.step(tally, s.regiments, { [1] = 77 }, s)
+			t.expect(tally.points[77]).toBe(1)
+			t.expect(tally.points[78]).toBe(nil)
+			t.expect(tally.points[79]).toBe(nil)
 		end)
 
 		t.it("a regiment's kills are counted for the camp's result", function()

@@ -3,17 +3,20 @@
 	ShopService (docs/lobby-panels.md "Shop", "Unit designer"; bible 9B.5): buying with gold, saving a
 	regiment's look, picking the unit type. Every request is checked here, in the skill's order:
 	rate (Util/LobbyRequests), types, known ids, ownership, state (in camp), then the server does it.
-	- ShopBuy(itemId): Lobby/Shop.buy on the profile (gold and ownership checked there).
+	- ShopBuy(itemId): Lobby/Shop.buy on the profile (gold and ownership checked there). A bundle's id too.
 	- SetLook(unit, look): Looks/LookRules.validate (known ids, owned or free, allowed for that unit,
 	  flag not blocked), then stored per unit type.
-	- SetUnit(unit): the unit type taken to battle (open: free, owned, or ALL_UNITS_OPEN).
+	- SetUnit(unit): the unit type taken to battle (open: free, owned, ALL_UNITS_OPEN, or a trial left).
+	- Trials: Economy.TRIALS free battles with each locked type. MatchService calls marchedOut when a
+	  player gets his regiment; that uses one, and the type stays his until that battle ends.
+	What counts as owned is DataService.owned everywhere (a tester has it all, Util/Tester).
 	"In camp": the Player attribute InCamp if anything sets it; else, with the field camp on
 	(Workspace LobbyOn), not commanding a regiment (no RegimentId); else anything but MatchState
 	"Battle". Nothing is sold or changed in a battle.
 
 	For the round loop and the renderers:
 	- ShopService.unitOf(player) -> "Line" | "Light" | "Cavalry": the unit type he chose.
-	- ShopService.lookFor(userId, unit) -> look?: his saved look for that unit type (ReplicationService
+	- ShopService.lookFor(userId, unit) -> look?: his saved look (Lobby/Wardrobe: only what he owns now) for that unit type (ReplicationService
 	  puts it in the battle roster, so every client dresses his regiment the same).
 	- The Player attributes Looks (JSON of his three looks) and UnitType, for the soldier and flag
 	  outside his tent.
@@ -30,11 +33,13 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(ReplicatedStorage.Shared.Lobby.Shop)
+local Wardrobe = require(ReplicatedStorage.Shared.Lobby.Wardrobe)
 local LobbyRequests = require(ServerScriptService.Server.Util.LobbyRequests)
 
 local ShopService = {}
 
 local services: { [string]: any } = {}
+local trialNow: { [Player]: { unit: string, round: number } } = {} -- the battle a trial was used on
 
 function ShopService.inCamp(player: Player): boolean
 	local flag = player:GetAttribute("InCamp")
@@ -47,9 +52,36 @@ function ShopService.inCamp(player: Player): boolean
 	return Workspace:GetAttribute("MatchState") ~= "Battle"
 end
 
+local function onTrial(player: Player, unit: string): boolean
+	local t = trialNow[player]
+	return t ~= nil
+		and t.unit == unit
+		and t.round == services.MatchService.round()
+		and services.MatchService.getState() == "Battle"
+end
+
+local function mayUse(player: Player, data: any, unit: string): boolean
+	return Shop.unitWay(services.DataService.owned(player), data.trials, unit) ~= nil or onTrial(player, unit)
+end
+
+-- The unit type he takes to battle: the one he picked, or line infantry when that is locked again.
 function ShopService.unitOf(player: Player): string
 	local data = services.DataService.get(player)
-	return if data then data.unit else "Line"
+	return if data and mayUse(player, data, data.unit) then data.unit else "Line"
+end
+
+-- He has just got a regiment of this type in a battle: a locked one uses up a free battle (once a battle).
+function ShopService.marchedOut(player: Player, unit: string)
+	local data = services.DataService.get(player)
+	if data == nil or onTrial(player, unit) then
+		return
+	end
+	if Shop.unitWay(services.DataService.owned(player), data.trials, unit) == "trial" then
+		trialNow[player] = { unit = unit, round = services.MatchService.round() }
+		services.DataService.update(player, function(d: any)
+			d.trials[Catalog.UNITS[unit].item :: string] -= 1
+		end)
+	end
 end
 
 function ShopService.lookFor(userId: number, unit: string): LookRules.Look?
@@ -58,14 +90,23 @@ function ShopService.lookFor(userId: number, unit: string): LookRules.Look?
 	if data == nil or not Catalog.isUnit(unit) then
 		return nil
 	end
-	return data.looks[unit]
+	return Wardrobe.wearable(data.looks[unit], unit, services.DataService.owned(player :: Player))
 end
 
 local function publishLooks(player: Player)
 	local data = services.DataService.get(player)
 	if data then
-		player:SetAttribute("Looks", HttpService:JSONEncode(data.looks))
+		player:SetAttribute(
+			"Looks",
+			HttpService:JSONEncode(Wardrobe.all(data.looks, services.DataService.owned(player)))
+		)
 	end
+end
+
+-- Is this unit type his to use (owned, open, or a free battle left)?
+function ShopService.unitOpen(player: Player, unit: string): boolean
+	local data = services.DataService.get(player)
+	return data ~= nil and mayUse(player, data, unit)
 end
 
 local function buy(player: Player, itemId: any)
@@ -73,24 +114,31 @@ local function buy(player: Player, itemId: any)
 		return
 	end
 	local id = if type(itemId) == "string" and #itemId <= 40 then itemId else ""
+	services.TelemetryService.shop(player, "Pressed buy")
 	local data = services.DataService.get(player)
-	if data == nil then
-		LobbyRequests.reply(player, "buy", false, "loading", id)
+	local wait_ = services.DataService.refusal(player)
+	if data == nil or wait_ then
+		LobbyRequests.reply(player, "buy", false, wait_ or "loading", id)
 		return
 	end
 	if not ShopService.inCamp(player) then
 		LobbyRequests.reply(player, "buy", false, "battle", id)
 		return
 	end
-	local _, reason = Shop.check(data, id)
+	local _, reason = Shop.check({ gold = data.gold, owned = services.DataService.owned(player) }, id)
 	if reason then
 		LobbyRequests.reply(player, "buy", false, reason, id)
 		return
 	end
-	local ok, why = false, nil :: string?
+	local ok, why, price = false, nil :: string?, nil :: number?
 	services.DataService.update(player, function(d: any)
-		ok, why = Shop.buy(d, id)
+		ok, why, price = Shop.buy(d, id)
 	end)
+	if ok then
+		services.EconomyService.note(player, -(price or 0), "shop_buy", id)
+		services.TelemetryService.shop(player, "Bought")
+		publishLooks(player) -- (a piece he had been wearing free pieces for)
+	end
 	LobbyRequests.reply(player, "buy", ok, why, id)
 end
 
@@ -99,8 +147,9 @@ local function setLook(player: Player, unit: any, raw: any)
 		return
 	end
 	local data = services.DataService.get(player)
-	if data == nil then
-		LobbyRequests.reply(player, "look", false, "loading")
+	local wait_ = services.DataService.refusal(player)
+	if data == nil or wait_ then
+		LobbyRequests.reply(player, "look", false, wait_ or "loading")
 		return
 	end
 	if not ShopService.inCamp(player) then
@@ -111,7 +160,9 @@ local function setLook(player: Player, unit: any, raw: any)
 		LobbyRequests.reply(player, "look", false, "unit")
 		return
 	end
-	local look, why = LookRules.validate(raw, unit, data.owned)
+	-- (A unit he still has free battles with can be dressed too.)
+	local owned = services.DataService.owned(player)
+	local look, why = LookRules.validate(raw, unit, owned, if mayUse(player, data, unit) then true else nil)
 	if look == nil then
 		LobbyRequests.reply(player, "look", false, why, unit)
 		return
@@ -128,11 +179,12 @@ local function setUnit(player: Player, unit: any)
 		return
 	end
 	local data = services.DataService.get(player)
-	if data == nil or not Catalog.isUnit(unit) then
-		LobbyRequests.reply(player, "unit", false, if data then "unit" else "loading")
+	local wait_ = services.DataService.refusal(player)
+	if data == nil or wait_ or not Catalog.isUnit(unit) then
+		LobbyRequests.reply(player, "unit", false, if data == nil or wait_ then wait_ or "loading" else "unit")
 		return
 	end
-	if not LookRules.unitOpen(data.owned, unit) then
+	if not mayUse(player, data, unit) then
 		LobbyRequests.reply(player, "unit", false, "unitLocked", unit)
 		return
 	end
@@ -156,6 +208,9 @@ function ShopService.start()
 	Remotes.event("SetUnit").OnServerEvent:Connect(setUnit)
 	services.DataService.onLoaded(function(player: Player)
 		publishLooks(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		trialNow[player] = nil
 	end)
 	services.ReplicationService.setLookProvider(ShopService.lookFor)
 end

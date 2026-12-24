@@ -12,7 +12,7 @@
 	  writes again); release = let go of the lock (on leave and at shutdown).
 	- Every DataStore call is retried a few times with a growing wait.
 	If a load fails the caller gets nil and the reason; DataService then lets the player play on a
-	read-only copy that is never saved (docs/lobby-panels.md "Saving").
+	read-only stand-in that is never saved, and goes on trying (docs/lobby-panels.md "Saving").
 ]]
 
 -- Profile is passed in (deps.profile = Shared/Lobby/Profile): this module stays server-only and still
@@ -39,6 +39,8 @@ export type Session = {
 	active: boolean, -- holds the lock and may write
 	readOnly: boolean, -- never written (a failed load, or data from a newer version)
 	unsaved: { [string]: boolean }, -- receipts granted but not yet written (Util/Receipts)
+	fresh: boolean?, -- nothing was stored: this load made the profile
+	loading: boolean?, -- a stand-in while DataService goes on trying to load the real one (readOnly too)
 }
 
 export type Manager = { deps: Deps, config: Config }
@@ -78,13 +80,16 @@ end
 
 -- Loads and locks a profile. Returns (session, "ok") or (nil, "locked" | "error" | "newer").
 -- A "newer" result also returns a read-only session holding that data untouched.
-function SessionStore.load(m: Manager, key: string): (Session?, string)
+-- attempts: how many tries (default: the config's).
+function SessionStore.load(m: Manager, key: string, attempts: number?): (Session?, string)
 	local deps, config = m.deps, m.config
+	local tries = attempts or config.loadAttempts
 	local reason = "error"
-	for attempt = 1, config.loadAttempts do
+	for attempt = 1, tries do
 		local outcome = "error"
 		local loaded: any = nil
 		local newer: any = nil
+		local fresh = false
 		local ok, err = call(m, function()
 			return deps.store:UpdateAsync(key, function(old: any): any
 				local rec = record(old)
@@ -105,6 +110,7 @@ function SessionStore.load(m: Manager, key: string): (Session?, string)
 					return nil
 				end
 				data.lastSeen = now
+				fresh = rec.data == nil
 				outcome, loaded = "ok", data
 				return { data = data, lock = { job = deps.jobId, at = now } }
 			end)
@@ -114,13 +120,13 @@ function SessionStore.load(m: Manager, key: string): (Session?, string)
 			outcome = "error"
 		end
 		if outcome == "ok" and loaded then
-			return { key = key, data = loaded, active = true, readOnly = false, unsaved = {} }, "ok"
+			return { key = key, data = loaded, active = true, readOnly = false, unsaved = {}, fresh = fresh }, "ok"
 		elseif outcome == "newer" then
 			deps.warn(`[SessionStore] {key} was saved by a newer version: playing read-only`)
 			return { key = key, data = newer, active = false, readOnly = true, unsaved = {} }, "newer"
 		end
 		reason = outcome
-		if attempt < config.loadAttempts then
+		if attempt < tries then
 			deps.wait(config.loadRetrySeconds)
 		end
 	end

@@ -51,7 +51,8 @@ return function(t: TestKit.Kit)
 			t.expect(why).toBe("ok")
 			t.expect(s ~= nil).toBe(true)
 			local session = s :: any
-			t.expect(session.data.gold).toBe(0)
+			t.expect(session.data.gold).toBe(Lobby.STARTER_GOLD)
+			t.expect(session.fresh).toBe(true)
 			t.expect(session.data.unit).toBe("Line")
 			t.expect(store.values.Player_1.lock.job).toBe("A")
 		end)
@@ -67,6 +68,7 @@ return function(t: TestKit.Kit)
 			t.expect(s.active).toBe(false)
 			local b = manager(store, "B", clock)
 			local s2 = SessionStore.load(b, "Player_1") :: any
+			t.expect(s2.fresh).toBe(false) -- (no second starter gold)
 			t.expect(s2.data.gold).toBe(750)
 			t.expect(s2.data.owned.dye_14).toBe(true)
 		end)
@@ -80,6 +82,17 @@ return function(t: TestKit.Kit)
 			t.expect(s).toBe(nil)
 			t.expect(why).toBe("locked")
 			t.expect(store.values.Player_1.lock.job).toBe("A")
+			-- DataService then tries once every few seconds: it loads as soon as A lets go.
+			local before = clock.t
+			t.expect((SessionStore.load(b, "Player_1", 1))).toBe(nil)
+			t.expect(clock.t).toBe(before) -- (one try, no wait)
+			store.values.Player_1.lock = nil
+			t.expect(select(2, SessionStore.load(b, "Player_1", 1))).toBe("ok")
+		end)
+		t.it("a crashed server's lock runs out after about two auto-saves", function()
+			local save = Lobby.SAVE
+			t.expect(save.lockExpireSeconds > 2 * save.autoSaveSeconds).toBe(true)
+			t.expect(save.lockExpireSeconds < 3 * save.autoSaveSeconds).toBe(true)
 		end)
 		t.it("a lock older than the expiry (a crashed server) is taken", function()
 			local store = MemoryDataStore.new()
@@ -228,7 +241,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("an older save gets new regiments; bad or too many stars are repaired", function()
 			local data = Profile.migrate({ dataVersion = 3, gold = 70, unit = "Light" })
-			t.expect(data.dataVersion).toBe(4)
+			t.expect(data.dataVersion).toBe(Profile.VERSION)
 			t.expect(data.gold).toBe(70)
 			t.expect(data.regiments.Light.xp).toBe(0)
 			t.expect(data.regiments.Cavalry.stars.Charge).toBe(1)
@@ -325,14 +338,38 @@ return function(t: TestKit.Kit)
 
 	t.describe("Gold", function()
 		t.it("a typical battle pays about 200", function()
-			local lines = Pay.lines({ share = 1, kills = 30, pointsHeld = 1, won = true })
+			local lines = Pay.lines({ share = 1, seconds = 900, kills = 30, pointsHeld = 1, won = true })
 			local total = Pay.total(lines)
 			t.expect(total).toBe(100 + 30 + 20 + 60)
 		end)
-		t.it("kill gold is capped, and a late joiner still gets a quarter of the finish pay", function()
-			local lines = Pay.lines({ share = 0.05, kills = 500, pointsHeld = 0, won = false })
-			t.expect(lines[1].amount).toBe(25)
-			t.expect(lines[2].amount).toBe(Lobby.PAY.killCap)
+		t.it("kill gold is capped, and every line is scaled by the share commanded", function()
+			local whole = Pay.lines({ share = 1, seconds = 900, kills = 500, pointsHeld = 0, won = false })
+			t.expect(whole[2].amount).toBe(Lobby.PAY.killCap)
+			local half = Pay.lines({ share = 0.5, seconds = 450, kills = 30, pointsHeld = 3, won = true })
+			local by: { [string]: number } = {}
+			for _, l in half do
+				by[l.reason] = l.amount
+			end
+			t.expect(by).toEqual({ finish = 50, kills = 15, points = 30, win = 30 })
+		end)
+		t.it("under two minutes commanded pays nothing, not even a win", function()
+			local i = { share = 0.13, seconds = 119.9, kills = 9, pointsHeld = 5, won = true, firstWin = true }
+			t.expect(#Pay.lines(i)).toBe(0)
+			i.seconds = 120
+			t.expect(Pay.total(Pay.lines(i)) > 0).toBe(true)
+			i.seconds = 0 / 0
+			t.expect(#Pay.lines(i)).toBe(0)
+		end)
+		t.it("today's first win pays 100 more, whole; a private server pays half", function()
+			local i = { share = 0.5, seconds = 450, kills = 0, pointsHeld = 0, won = true, firstWin = true, rate = 1 }
+			t.expect(Pay.total(Pay.lines(i))).toBe(50 + 30 + 100)
+			i.rate = Lobby.PAY.privateRate
+			t.expect(Pay.total(Pay.lines(i))).toBe(25 + 15 + 50)
+			i.won = false
+			t.expect(Pay.total(Pay.lines(i))).toBe(25)
+			for _, l in Pay.lines(i) do
+				t.expect(type(Pay.NAMES[l.reason])).toBe("string")
+			end
 		end)
 	end)
 
@@ -350,6 +387,34 @@ return function(t: TestKit.Kit)
 			t.expect(tally.kills[77]).toBe(4)
 			t.expect(tally.side[77]).toBe(1)
 			t.expect(KillTally.share(tally, 77)).toBe(0.25)
+		end)
+		t.it("idle time is taken back off what he commanded", function()
+			local tally = KillTally.new(0.1)
+			for _ = 1, 1000 do
+				KillTally.step(tally, { { id = 1, side = 1, killed = 0 } }, { [1] = 77 })
+			end
+			t.expect(KillTally.seconds(tally, 77)).toBeNear(100, 1e-6)
+			KillTally.discount(tally, 77, 60)
+			t.expect(KillTally.seconds(tally, 77)).toBeNear(40, 1e-6)
+			t.expect(KillTally.share(tally, 77)).toBeNear(0.4, 1e-6)
+			KillTally.discount(tally, 77, 999)
+			t.expect(KillTally.share(tally, 77)).toBe(0)
+		end)
+		t.it("counts his fallen, his best volley and the banners raised with him there", function()
+			local tally = KillTally.new()
+			local mine = { id = 1, side = 1, killed = 0, strength = 40, x = 0, z = 0, facing = 0 }
+			local function death(of: number, by: number, cause: string): any
+				return { kind = "Death", regiment = of, slot = 1, cause = cause, by = by }
+			end
+			local function tick(events: { any }, regiments: { any }?, hold: any?)
+				local state = { events = events, regiments = regiments or { mine }, hold = hold }
+				KillTally.step(tally, state.regiments, { [1] = 77 }, state)
+			end
+			tick({ death(2, 1, "volley"), death(2, 1, "volley"), death(2, 1, "volley"), death(1, 2, "volley") })
+			tick({ death(2, 1, "volley"), death(2, 1, "melee"), death(2, 1, "melee"), death(2, 1, "melee") })
+			t.expect(tally.bestVolley[77]).toBe(3)
+			t.expect(tally.lost[77]).toBe(1)
+			t.expect(tally.points[77]).toBe(nil)
 		end)
 	end)
 
@@ -389,7 +454,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("units are open (not sold) while ALL_UNITS_OPEN, and sold at their price when it's off", function()
 			local d = data(0)
-			d.gold = 20000
+			d.gold = Lobby.PRICES.unit_cavalry
 			t.expect(select(2, Shop.buy(d, "unit_cavalry", true))).toBe("open")
 			local ok = Shop.buy(d, "unit_cavalry", false)
 			t.expect(ok).toBe(true)
@@ -473,6 +538,18 @@ return function(t: TestKit.Kit)
 			end
 			local gold = { pattern = "pat_plain", colours = { 15, 1, 1 }, emblem = "emb_sun", emblemColour = 7 }
 			t.expect(FlagRules.blocked(gold)).toBe(nil)
+			-- Blue, white and red thirds, from either side, in any of those dyes, with or without an emblem.
+			for _, c in { { 15, 19, 1 }, { 1, 19, 15 }, { 16, 20, 2 }, { 14, 19, 3 } } do
+				for _, emblem in { "emb_none", "emb_muskets" } do
+					local f = { pattern = "pat_pales", colours = c, emblem = emblem, emblemColour = 7 }
+					t.expect(FlagRules.blocked(f) ~= nil).toBe(true)
+				end
+			end
+			-- Other orders and colours of thirds are nobody's flag here.
+			for _, c in { { 19, 15, 1 }, { 15, 7, 1 }, { 1, 19, 9 } } do
+				local f = { pattern = "pat_pales", colours = c, emblem = "emb_none", emblemColour = 7 }
+				t.expect(FlagRules.blocked(f)).toBe(nil)
+			end
 			-- The same pieces in other colours are fine.
 			t.expect(FlagRules.blocked({
 				pattern = "pat_bands",
@@ -603,6 +680,15 @@ return function(t: TestKit.Kit)
 			local low = BoardCache.view(c, 3, 30, 3) -- outside the stored 50: just his count
 			t.expect(low.allTime.rank).toBe(nil)
 			t.expect(low.allTime.kills).toBe(30)
+		end)
+		t.it("a lower total never replaces a higher one", function()
+			local c, all, weeks = cache()
+			BoardCache.submit(c, 1, 10000, 300, 7)
+			t.expect(BoardCache.submit(c, 1, 60, 60, 7)).toBe(true)
+			t.expect(all.values["1"]).toBe(10000)
+			t.expect(weeks[7].values["1"]).toBe(300)
+			BoardCache.submit(c, 1, 10050, 350, 7)
+			t.expect(all.values["1"]).toBe(10050)
 		end)
 		t.it("is cached: no reads between refreshes", function()
 			local c, all = cache()

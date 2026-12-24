@@ -11,10 +11,8 @@ local BOOT_ORDER: { string } = {
 	"PurchaseService", -- sets ProcessReceipt in init(), before any player can buy
 	"ProgressionService",
 	"ShopService",
-	"OrdersBoardService",
 	"LeaderboardService",
 	"SocialService",
-	"ModerationService",
 	"TelemetryService",
 	"ReplicationService",
 	"MapService",

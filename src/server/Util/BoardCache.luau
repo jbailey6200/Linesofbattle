@@ -3,7 +3,8 @@
 	BoardCache (docs/lobby-panels.md "Leaderboard"): the kills boards over two OrderedDataStores, all
 	time and this week (a store per week id, so a new week starts empty on Monday UTC). Pure: the stores,
 	the name lookup and the clock are passed in (Lune specs use Util/MemoryDataStore).
-	- submit: a player's totals, written at the end of a battle (once a battle per player).
+	- submit: a player's totals, written at the end of a battle (once a battle per player). A total
+	  only ever goes up: a lower one (an older copy of his profile) never replaces what is there.
 	- refresh: reads the top `stored` of each board; LeaderboardService calls it every refreshSeconds.
 	- view: the top `shown`, plus the player's own place if he is in the stored list, else his count.
 	With no stores (no DataStore access) every board is empty and view still gives his own count.
@@ -12,7 +13,7 @@
 export type Row = { userId: number, name: string, kills: number }
 export type Board = { rows: { Row }, at: number }
 export type Deps = {
-	allTime: any?, -- OrderedDataStore-like (SetAsync, GetSortedAsync)
+	allTime: any?, -- OrderedDataStore-like (UpdateAsync, GetSortedAsync)
 	week: ((weekId: number) -> any?)?,
 	nameOf: (userId: number) -> string,
 	now: () -> number,
@@ -47,7 +48,13 @@ function BoardCache.submit(c: Cache, userId: number, total: number, week: number
 		local store, value = pair[1], pair[2]
 		if store and value > 0 then
 			local fine, err = pcall(function()
-				store:SetAsync(key, math.floor(value))
+				store:UpdateAsync(key, function(old: any): any
+					local new = math.floor(value)
+					if type(old) == "number" and old >= new then
+						return nil -- nothing to write
+					end
+					return new
+				end)
 			end)
 			if not fine then
 				c.deps.warn(`[BoardCache] write {key}: {err}`)

@@ -42,8 +42,9 @@ local function prune(list: { number }, after: number): { number }
 	return out
 end
 
--- Returns (allowed, kick).
-function RateLimiter.check(limiter: Limiter, key: any, now: number): (boolean, boolean)
+-- Returns (allowed, kick, first): first is true for the first request dropped in a burst, the one worth
+-- answering.
+function RateLimiter.check(limiter: Limiter, key: any, now: number): (boolean, boolean, boolean)
 	local config = limiter.config
 	local track = limiter.tracks[key]
 	if track == nil then
@@ -55,14 +56,15 @@ function RateLimiter.check(limiter: Limiter, key: any, now: number): (boolean, b
 		track.violations = prune(track.violations, now - (config.violationWindowSeconds or math.huge))
 		-- One burst is one violation: drops inside the same window don't count again.
 		local lastViolation = track.violations[#track.violations]
-		if lastViolation == nil or now - lastViolation >= config.windowSeconds then
+		local first = lastViolation == nil or now - lastViolation >= config.windowSeconds
+		if first then
 			table.insert(track.violations, now)
 		end
 		local kick = config.kickAfterViolations ~= nil and #track.violations >= config.kickAfterViolations
-		return false, kick
+		return false, kick, first
 	end
 	table.insert(track.times, now)
-	return true, false
+	return true, false, false
 end
 
 function RateLimiter.forget(limiter: Limiter, key: any)

@@ -6,14 +6,18 @@
 	  comes back there after 3 s. The moment he has a regiment (march out, Play) his camp body goes
 	  and OfficerService builds his officer on the field; back in camp (battle over, Leave) the
 	  officer goes and the camp body comes back.
-	- The Lobby remote, (action, arg), rate limited (Config/Lobby.requests), every case checked here:
+	- The Lobby remote, (action, arg), rate limited (Config/Lobby.requests), every case checked here and
+	  answered with a LobbyReply (docs/remotes.md):
 	    "play": in camp during a battle, Play offered (not the last 2 minutes), room on a side
-	      (LobbyRules.canPlay): a fresh regiment at the side's camp in place of the lowest-id bot.
+	      (LobbyRules.canPlay): a fresh regiment at the side's camp in place of a wiped-out bot or the
+	      weakest. The side: the one he fought on in this battle, else his friends', else the smaller.
 	    "leave": on the field during a battle: back to camp, a bot takes his regiment where it stands.
 	      "play" in the same battle then waits out the respawn time (Player attribute PlayAgainAt).
 	    "vote", choice id: MatchService counts it while the vote is open.
-	    "busy", boolean: a camp panel (shop, designer) is open; at the march out he stays in camp.
-	  A refused request sets the Player attribute LobbyRefused (why), for checks.
+	    "march", true (or nothing) or false: he wants to march now (MatchService counts them).
+	    "busy", boolean: a camp panel (shop, designer) is open; at the march out he stays in camp, warned
+	      15 s before (MarchSoon) and told after.
+	  A refused request also sets the Player attribute LobbyRefused (why), for checks.
 ]]
 
 local Players = game:GetService("Players")
@@ -29,6 +33,7 @@ local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Stats = require(ReplicatedStorage.Shared.Sim.Stats)
 local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
+local LobbyRequests = require(ServerScriptService.Server.Util.LobbyRequests)
 local LobbyMode = require(ServerScriptService.Server.Util.LobbyMode)
 local MapBuilder = require(ServerScriptService.Server.Util.MapBuilder)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
@@ -46,7 +51,8 @@ local limiter = RateLimiter.new(Lobby.requests :: any)
 local bodies: { [Player]: Model } = {}
 local loading: { [Player]: boolean } = {}
 local waitUntil: { [Player]: number } = {}
-local left: { [Player]: { at: number, round: number } } = {} -- who left the battle now on, and when
+-- Who left the battle now on, and when, by user id: leaving the server and coming back is no way round it.
+local left: { [number]: { at: number, round: number } } = {}
 local spawns = Camp.spawns()
 local nextSpawn = 0
 
@@ -125,6 +131,7 @@ local function spawnBody(player: Player)
 		end
 		body:PivotTo(spawnCFrame())
 		bodies[player] = body
+		services.TelemetryService.step(player, "Camp ready")
 		local humanoid = body:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.Died:Connect(function()
@@ -163,35 +170,63 @@ local function keepBodies()
 	end
 end
 
-local function refuse(player: Player, why: string)
+local function refuse(player: Player, action: string, why: string)
 	player:SetAttribute("LobbyRefused", why)
+	LobbyRequests.reply(player, action, false, why)
+end
+
+local function done(player: Player, action: string)
+	player:SetAttribute("LobbyRefused", nil)
+	LobbyRequests.reply(player, action, true)
+end
+
+-- How many of his friends fight on each side now.
+local function friendsBySide(player: Player, regiments: { any }): { number }
+	local out = { 0, 0 }
+	for _, r in regiments do
+		local owner = services.OrderService.ownerOf(r.id)
+		if owner and owner ~= player and services.SocialService.linked(player, owner) then
+			out[r.side] += 1
+		end
+	end
+	return out
 end
 
 local function play(player: Player)
 	local loop = services.MatchService.lobby()
 	local state = services.BattleService.current()
 	if loop == nil or state == nil then
-		refuse(player, "notBattle")
+		refuse(player, "play", "notBattle")
 		return
 	end
-	local gone = left[player]
+	local gone = left[player.UserId]
 	local again = LobbyRules.playAgainAt(gone and gone.at, gone and gone.round, loop.round, Respawn.SECONDS)
 	if again and Workspace:GetServerTimeNow() < again then
-		refuse(player, "wait")
+		player:SetAttribute("PlayAgainAt", again) -- (lost if he left the server meanwhile)
+		refuse(player, "play", "wait")
 		return
 	end
 	local rules = services.MatchService.lobbyRules()
 	local isOwned = services.OrderService.isOwned
 	local inBattle = services.OrderService.regimentOf(player) ~= nil
-	local side, why = LobbyRules.canPlay(loop, Workspace:GetServerTimeNow(), state.regiments, isOwned, inBattle, rules)
+	local side, why = LobbyRules.canPlay(
+		loop,
+		Workspace:GetServerTimeNow(),
+		state.regiments,
+		isOwned,
+		inBattle,
+		rules,
+		services.MatchService.sideOf(player),
+		friendsBySide(player, state.regiments)
+	)
 	if side == nil then
-		refuse(player, why or "no")
+		refuse(player, "play", why or "full")
 		return
 	end
 	local id = LobbyRules.botFor(state.regiments, side, isOwned)
 	local r = if id then Battle.regiment(state, id) else nil
 	if id == nil or r == nil then
-		refuse(player, "full")
+		refuse(player, "play", "full")
 		return
 	end
 	-- A fresh regiment at his side's camp (joining never inherits a beaten one), of his own unit type.
@@ -203,27 +238,36 @@ local function play(player: Player)
 	Respawn.fresh(state, r, { role = role, strength = Catalog.UNITS[role].men, stats = stats })
 	services.ReplicationService.setRole(r.id, r.role, #r.alive)
 	services.OrderService.command(player, id)
-	services.MatchService.joined(player, side)
-	player:SetAttribute("LobbyRefused", nil)
+	services.MatchService.joined(player, side, role)
+	done(player, "play")
 end
 
 local function leave(player: Player)
 	if services.MatchService.getState() ~= "Battle" or services.OrderService.regimentOf(player) == nil then
-		refuse(player, "notInBattle")
+		refuse(player, "leave", "notInBattle")
 		return
 	end
 	services.OrderService.command(player, nil) -- the bot takes it where it stands
 	local loop = services.MatchService.lobby()
 	if loop then
 		local at = Workspace:GetServerTimeNow()
-		left[player] = { at = at, round = loop.round }
+		left[player.UserId] = { at = at, round = loop.round }
 		player:SetAttribute("PlayAgainAt", at + Respawn.SECONDS) -- the camp's strip counts it down
 	end
+	done(player, "leave")
 end
 
 local function onRequest(player: Player, action: any, arg: any)
-	local allowed = RateLimiter.check(limiter, player, os.clock())
+	local allowed, _, first = RateLimiter.check(limiter, player, os.clock())
 	if not allowed then
+		if first then
+			LobbyRequests.reply(
+				player,
+				if type(action) == "string" then string.sub(action, 1, 20) else "",
+				false,
+				"slow"
+			)
+		end
 		return
 	end
 	if action == "play" then
@@ -231,12 +275,23 @@ local function onRequest(player: Player, action: any, arg: any)
 	elseif action == "leave" then
 		leave(player)
 	elseif action == "vote" then
-		if not services.MatchService.vote(player, arg) then
-			refuse(player, "vote")
+		if services.MatchService.vote(player, arg) then
+			done(player, "vote")
+		else
+			refuse(player, "vote", "vote")
+		end
+	elseif action == "march" then
+		if services.MatchService.march(player, arg ~= false) then
+			done(player, "march")
+		else
+			refuse(player, "march", "notCamp")
 		end
 	elseif action == "busy" then
 		if type(arg) == "boolean" then
 			services.MatchService.setBusy(player, arg)
+			if arg then
+				services.TelemetryService.shop(player, "Opened a panel")
+			end
 		end
 	end
 end
@@ -259,7 +314,6 @@ function LobbyService.start()
 		bodies[player] = nil
 		loading[player] = nil
 		waitUntil[player] = nil
-		left[player] = nil
 	end)
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt: number)
