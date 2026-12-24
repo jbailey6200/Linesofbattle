@@ -264,7 +264,7 @@ def flint_cock(m, g, s, z):
     # The cock: a goose neck up from its screw, the comb behind, and two jaws that hold the flint.
     bx, bd, nx, nd, tx, td, jx, jd = g["cock"]  # its screw, the neck, top of the jaw screw, tip of the lower jaw
     c = s + 0.27 * z if s > 0 else 0
-    m.tube([(bx, c + 0.14 * z, bd, 0.18 * z), (bx, c + 0.24 * z, bd, 0.16 * z)], "steel", 6)
+    m.tube([(bx, c - 0.35 if s > 0 else 0, bd, 0.18 * z), (bx, c + 0.24 * z, bd, 0.16 * z)], "steel", 6)
     lean = Vector((jx - nx, jd - nd)).normalized()
     up = Vector((lean.y, -lean.x))
     if up.y > 0:
@@ -279,9 +279,9 @@ def flint_cock(m, g, s, z):
     for lift, long, thick in ((-0.02, 1.0, 0.2), (0.42, 0.9, 0.18)):
         q = seat + up * lift * z
         m.slab([tuple(q), tuple(q + lean * long * z), tuple(q + lean * (long - 0.06) * z + up * thick * 0.7 * z), tuple(q + lean * 0.1 * z + up * thick * z)], c, 0.6 * z, "iron", 0.04)
-    q = seat + up * 0.17 * z
-    m.slab([tuple(q + lean * 0.35 * z), tuple(q + lean * 1.3 * z + up * 0.08 * z), tuple(q + lean * 1.25 * z + up * 0.18 * z), tuple(q + lean * 0.35 * z + up * 0.24 * z)], c, 0.46 * z, "black")
-    q = seat + lean * 0.45 * z + up * 0.5 * z
+    q = seat + up * 0.08 * z  # sunk a little into both jaws
+    m.slab([tuple(q + lean * 0.35 * z), tuple(q + lean * 1.3 * z + up * 0.15 * z), tuple(q + lean * 1.25 * z + up * 0.27 * z), tuple(q + lean * 0.35 * z + up * 0.4 * z)], c, 0.46 * z, "black")
+    q = seat + lean * 0.45 * z + up * 0.05 * z  # the screw, from the lower jaw up
     top = Vector((tx + 0.05 * z, td))
     m.tube([(q.x, c, q.y, 0.09 * z), (top.x, c, top.y + 0.3 * z, 0.09 * z), (top.x, c, top.y + 0.28 * z, 0.19 * z), (top.x, c, top.y, 0.17 * z)], "iron", 6)
 
@@ -290,7 +290,7 @@ def miquelet(m, g, s):
     """The square cock of a Spanish or North African lock: two flat jaws, a screw with a bar or a ring on top."""
     bx, bd, x0, x1, low, high, tx, td = g["jaws"]
     colour, c = g.get("jaws_colour", "iron"), s + 0.25
-    m.tube([(bx, c - 0.1, bd, 0.24), (bx, c + 0.12, bd, 0.22)], "steel", 6)
+    m.tube([(bx, c - 0.4, bd, 0.24), (bx, c + 0.12, bd, 0.22)], "steel", 6)
     m.slab([(bx - 0.22, bd), (x0 - 0.02, low + 0.1), (x0 + 0.45, low + 0.1), (bx + 0.25, bd)], c, 0.3, colour, 0.05)
     m.slab([(x0, low - 0.18), (x1, low + 0.02), (x1 - 0.1, low + 0.2), (x0 + 0.1, low + 0.12)], c, 0.62, colour, 0.04)
     m.slab([(x0 + 0.05, high - 0.05), (tx, high - 0.22), (x1, high + 0.16), (x1, high + 0.28), (x0 + 0.05, high + 0.12)], c, 0.6, colour, 0.04)
@@ -346,7 +346,7 @@ def stock(m, g):
     grown = [(d, at - 0.16) for d, at in g["butt"]]
     t, b = lerp(g["top"], x), lerp(g["bottom"], x)
     rings = []
-    for curve, grow in ((grown, 0.0), ([(d, at + 0.05) for d, at in g["butt"]], 0.05)):
+    for curve, grow in ((grown, 0.0), ([(d, at + 0.05) for d, at in g["butt"]], 0.05), ([(d, at + 0.05) for d, at in g["butt"]], -0.06)):  # the last ring turns its rim into the wood
         c, w, ring = (b - t) * 0.27, 0.975 + grow, []
         q0, q1, q2 = (t + c + (b - t - 2 * c) * n / 4 for n in (1, 2, 3))
         for s, d in ((w, t + c), (w, q0), (w, q1), (w, q2), (w, b - c), (w * 0.52, b + grow), (-w * 0.52, b + grow), (-w, b - c), (-w, q2), (-w, q1),
@@ -413,39 +413,63 @@ def fittings(m, g):
         m.loft((p0, p1), [(0, t)], [(0, b)], [(0, 0.45)], metal)
     # The lock, on the right side; the plate that holds its screws on the left.
     s, z = g.get("half", 1.02), g.get("small", 1)
+
+    def seat(x):
+        """How far down a part on the lock must reach to be let into the plate: a little below its top edge."""
+        plate = g.get("lock")
+        if plate is None:
+            return -9
+        tops = [a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(plate, plate[1:] + plate[:1]) if min(a[0], b[0]) <= x <= max(a[0], b[0]) and a[0] != b[0]]
+        return min(tops) + 0.12 if tops else -9
+
     if "lock" in g:
         m.slab(g["lock"], s, 0.22, g.get("lock_colour", "iron"), 0.07)
     if "xs" in g and "under" not in g:
         m.slab([(px, pd) for px, pd in ((lock_x + 1.4, 1.5), (lock_x + 2.4, 1.05), (lock_x + 5.6, 1.1), (lock_x + 5.2, 1.5))], -s, 0.12, trim, 0.03)
     if "pan" in g:
         p0, p1, d0, d1 = g["pan"]
+        d1 = max(d1, seat((p0 + p1) / 2))
         m.slab([(p0, d0), (p1, d0), (p1 - 0.35, d1), (p0 + 0.35, d1)], s + 0.2 * z, 0.42 * z, g.get("pan_colour", "iron"), 0.05)
     if "jaws" in g:
         miquelet(m, g, s)
     else:
         flint_cock(m, g, s, z)
     for turned in (False, True) if "under" in g else (False,):  # the lower barrel has its own frizzen
-        f = [(x, 2 * 0.835 - d) if turned else (x, d) for x, d in g["frizzen"]]
+        f = list(g["frizzen"])
+        f[0] = (f[0][0], max(f[0][1], seat(f[0][0] + 0.17 * z)))  # its foot stands on the lock
+        f = [(x, 2 * 0.835 - d) if turned else (x, d) for x, d in f]
         q = -1 if turned else 1
         m.slab([f[0], f[1], f[2], f[3], (f[3][0] - 0.02, f[3][1] + 0.3 * z * q), (f[2][0] + 0.3 * z, f[2][1] + 0.12 * z * q), (f[1][0] + 0.32 * z, f[1][1] + 0.1 * z * q), (f[0][0] + 0.35 * z, f[0][1])],
                s + 0.2 * z if s > 0 else 0, 0.5 * z, "iron", 0.05)
     if "pan" in g and "jaws" not in g:
         f = g["frizzen"]
-        m.tube([(f[0][0] + 0.1, s + 0.16, f[0][1] + 0.12, 0.1 * z), (f[0][0] + 0.9 * z, s + 0.14, f[0][1] + 0.3, 0.08 * z), (p0 + 0.2, s + 0.14, d1 + 0.2, 0.07 * z)], "steel", 4)
+        bend = (f[0][0] + 0.9 * z, s + 0.1, f[0][1] + 0.3, 0.08 * z)  # its spring, two leaves
+        m.tube([(f[0][0] + 0.1, s + 0.12, f[0][1] + 0.12, 0.1 * z), bend], "steel", 4)
+        m.tube([(bend[0] + 0.06, *bend[1:]), (p0 + 0.2, s + 0.1, d1 + 0.2, 0.07 * z)], "steel", 4)
     # Guard, trigger, and what else the piece carries.
     if "guard" in g:
         last = len(g["guard"]) - 1
-        m.tube([(px, 0, pd - (0.1 if i in (0, 1, last) and "eight" not in g else 0), 0.15 if "xs" in g else 0.13) for i, (px, pd) in enumerate(g["guard"])], trim, 5)
+        ends = list(g["guard"])
+        if "xs" in g:
+            ends[last] = (ends[last][0], min(ends[last][1], under(ends[last][0]) - 0.02))
+        m.tube([(px, 0, pd - (0.1 if i in (0, 1, last) and "eight" not in g else 0), 0.15 if "xs" in g else 0.13) for i, (px, pd) in enumerate(ends)], trim, 5)
     tx0, td0, tx1, td1 = g["trigger"]
-    m.tube([(tx0, 0, td0, 0.13), (tx1 - 0.08, 0, (td0 + td1) / 2, 0.11), (tx1, 0, td1, 0.08)], "iron", 5)
+    td0 = min(td0, under(tx0)) - 0.3 if "xs" in g else td0 - 0.3  # its root is inside the stock
+    m.tube([(tx0, 0, td0, 0.13), (tx1 - 0.08, 0, (td0 + 0.3 + td1) / 2, 0.11), (tx1, 0, td1, 0.08)], "iron", 5)
     for loop in g.get("loops", ()):
+        if "xs" in g and len(loop) == 3:  # a sling loop the photo shows edge on: two legs and a bar
+            top, mid, low = loop
+            for side in (0.5, -0.5):
+                m.tube([(top[0], side * 0.1, top[1] - 0.15, 0.1), (mid[0], side, mid[1], 0.1), (low[0], side, low[1] + 0.05, 0.1)], "steel", 4)
+            m.tube([(low[0], 0.58, low[1], 0.1), (low[0], -0.58, low[1], 0.1)], "steel", 4)
+            continue
         m.tube([(px, 0 if pd > 1.4 else 0.5, pd, 0.1) for px, pd in loop], "steel", 4)
     if "sight" in g:
         px, high = g["sight"]
-        m.slab([(px - 0.2, 0.1), (px, -high), (px + 0.2, -high), (px + 0.3, 0.1)], 0, 0.5, "iron")
+        m.slab([(px - 0.2, 0.25), (px, -high), (px + 0.2, -high), (px + 0.3, 0.25)], 0, 0.5, "iron")
     if "bar" in g:
         p0, p1, d = g["bar"]
-        m.slab([(p0, d - 0.16), (p1, d - 0.22), (p1, d + 0.2), (p0, d + 0.16)], 0.72, 0.34, "iron", 0.05)
+        m.slab([(p0, d - 0.16), (p1, d - 0.22), (p1, d + 0.2), (p0, d + 0.16)], 0.62, 0.34, "iron", 0.05)
     if "plate" in g:
         for side in (1, -1) if g.get("plate_colour") else (1,):
             m.slab(g["plate"], side * g.get("plate_at", 0.96), 0.1, g.get("plate_colour", "brass"), 0.03)
@@ -454,7 +478,7 @@ def fittings(m, g):
             m.slab(outline, side * lerp(width, sum(p[0] for p in outline) / len(outline)) / 2, 0.12, "brass")
     bead = g.get("bead", end - 1.6)
     if "profile" not in g:
-        m.slab([(bead - 0.3, 0.05), (bead - 0.15, -0.12), (bead + 0.1, -0.12), (bead + 0.2, 0.05)], 0, 0.14, metal)
+        m.slab([(bead - 0.3, 0.2), (bead - 0.15, -0.12), (bead + 0.1, -0.12), (bead + 0.2, 0.2)], 0, 0.14, metal)
 
 
 def socket_bayonet():
@@ -498,7 +522,7 @@ def light_sabre():
     m.loft((-5.3, -4.9, -4.2, -3, -1.6, -0.4), [(-5.3, 0.25), (-4.9, -0.1), (-4.2, -0.3), (-3, -0.2), (-0.4, 0.05)],
            [(-5.3, 1.1), (-4.9, 1.3), (-4.2, 1.05), (-3, 1.12), (-1.6, 1.25), (-0.4, 1.25)], [(-5.3, 0.8), (-3, 1.05), (-0.4, 0.95)], "leather")
     m.tube([(-0.4, 0, 0.0, 0.17), (-3, 0, -0.24, 0.17), (-4.3, 0, -0.32, 0.18), (-5.05, 0, -0.05, 0.2), (-5.35, 0, 0.6, 0.2), (-5.15, 0, 1.25, 0.18)], "steel", 5)
-    m.slab([(-0.75, 0.05), (0.75, 0.1), (0.65, 1.0), (-0.75, 1.0)], 0, 1.15, "steel", 0.12)
+    m.slab([(-0.75, 0.05), (0.85, 0.1), (0.85, 1.58), (-0.1, 1.5), (-0.75, 1.15)], 0, 1.15, "steel", 0.12)
     m.tube([(-0.35, 0, 0.3, 0.24), (-0.1, 0, -0.7, 0.2), (0.35, 0, -1.25, 0.17), (0.75, 0, -1.4, 0.17)], "steel", 6)
     m.tube([(0.85, 0.2, -1.35, 0.28), (0.85, -0.2, -1.35, 0.28)], "steel", 8)
     m.tube([(-0.35, 0, 0.8, 0.22), (-0.75, 0, 2.0, 0.2), (-1.2, 0, 2.95, 0.2), (-2.6, 0, 3.0, 0.18), (-4.0, 0, 3.25, 0.18), (-5.0, 0, 3.05, 0.18), (-5.42, 0, 2.3, 0.18), (-5.2, 0, 1.55, 0.18), (-5.1, 0, 1.0, 0.17)], "steel", 5)
@@ -508,12 +532,12 @@ def light_sabre():
 def heavy_sword():
     """The British heavy cavalry sword of 1796: 35 in straight blade with its hatchet point, and the pierced disc guard."""
     m = Mesh(-3, 0.6)
-    blade(m, [(-0.45, 0.02), (10, 0.02), (20, -0.06), (30, -0.24), (33.8, -0.3), (34.8, -0.3), (35.5, -0.3), (36, -0.3)],
-          [(-0.45, 1.36), (10, 1.22), (20, 1.08), (30, 0.9), (33.8, 0.8), (34.8, 0.58), (35.5, 0.2), (36, -0.24)], 0.34)
+    blade(m, [(-0.75, 0.02), (10, 0.02), (20, -0.06), (30, -0.24), (33.8, -0.3), (34.8, -0.3), (35.5, -0.3), (36, -0.3)],
+          [(-0.75, 1.36), (10, 1.22), (20, 1.08), (30, 0.9), (33.8, 0.8), (34.8, 0.58), (35.5, 0.2), (36, -0.24)], 0.34)
     m.loft((-5.4, -5.0, -4.2, -3, -1.6, -0.5), [(-5.4, 0.7), (-5.0, 0.15), (-4.2, 0.05), (-0.5, 0.1)],
            [(-5.4, 1.5), (-5.0, 1.55), (-4.2, 1.15), (-3, 1.1), (-1.6, 1.25), (-0.5, 1.25)], [(-5.4, 0.8), (-3, 1.05), (-0.5, 0.95)], "leather")
     m.tube([(-0.5, 0, 0.05, 0.16), (-4.2, 0, 0.02, 0.17), (-5.0, 0, 0.18, 0.19), (-5.4, 0, 0.75, 0.2), (-5.3, 0, 1.5, 0.18)], "steel", 5)
-    m.slab([(-0.4, 0.55), (1.2, 0.6), (1.2, 0.95), (-0.4, 1.0)], 0, 0.62, "steel", 0.06)
+    m.slab([(-0.6, 0.55), (1.2, 0.6), (1.2, 0.95), (-0.6, 1.0)], 0, 0.62, "steel", 0.06)
     # The disc, seen edge on in the photo: 4.6 in high, 3.6 in wide.
     rings = []
     for x, grow in ((-0.62, 0.0), (-0.42, 0.0), (-0.42, -0.35), (-0.5, -0.45)):
@@ -522,8 +546,8 @@ def heavy_sword():
     for k in range(8):
         t = 2 * math.pi * (k + 0.5) / 8
         s, d = math.cos(t) * 1.2, 0.75 + math.sin(t) * 1.65
-        for x in (-0.41, -0.63):
-            m.tube([(x - 0.02, s, d, 0.24), (x + 0.02, s, d, 0.24)], "black", 6)
+        for x in (-0.5, -0.62):
+            m.tube([(x - 0.035, s, d, 0.24), (x + 0.035, s, d, 0.24)], "black", 6)
     m.tube([(-0.45, 0, 3.05, 0.17), (-0.6, 0, 3.35, 0.16), (-2.6, 0, 3.55, 0.15), (-4.1, 0, 3.5, 0.15), (-4.8, 0, 3.05, 0.15), (-5.15, 0, 2.2, 0.15), (-5.3, 0, 1.45, 0.16)], "steel", 5)
     return m
 
@@ -532,8 +556,8 @@ def plug_bayonet():
     """A plug bayonet, 18 in: its ivory grip goes into the barrel, up to the swell."""
     m = Mesh(5.0, 0.5)
     m.tube([(0.05, 0, 0.55, 0.08), (0.2, 0, 0.55, 0.12), (0.24, 0, 0.55, 0.27), (0.86, 0, 0.55, 0.28)], "steel", 10)
-    m.tube([(0.85, 0, 0.55, 0.27), (2.5, 0, 0.55, 0.27), (3.5, 0, 0.5, 0.33), (4.1, 0, 0.48, 0.48), (4.6, 0, 0.48, 0.6), (4.95, 0, 0.5, 0.56), (5.12, 0, 0.5, 0.45)], "ivory", 12)
-    m.tube([(5.1, 0, 0.5, 0.46), (5.3, 0, 0.5, 0.26), (5.65, 0, 0.5, 0.24), (5.9, 0, 0.45, 0.3), (6.2, 0, 0.45, 0.26)], "steel", 10)
+    m.tube([(0.7, 0, 0.55, 0.27), (2.5, 0, 0.55, 0.27), (3.5, 0, 0.5, 0.33), (4.1, 0, 0.48, 0.48), (4.6, 0, 0.48, 0.6), (4.95, 0, 0.5, 0.56), (5.12, 0, 0.5, 0.45)], "ivory", 12)
+    m.tube([(4.98, 0, 0.5, 0.46), (5.3, 0, 0.5, 0.26), (5.65, 0, 0.5, 0.24), (5.9, 0, 0.45, 0.3), (6.2, 0, 0.45, 0.26)], "steel", 10)
     m.tube([(5.68, 0, -0.55, 0.12), (5.82, 0, -0.66, 0.21), (6.0, 0, -0.45, 0.15), (5.92, 0, 0.1, 0.17), (5.88, 0, 0.8, 0.18), (5.9, 0, 1.25, 0.14), (6.05, 0, 1.52, 0.2), (6.22, 0, 1.55, 0.13)], "steel", 7)
     m.loft((6.16, 6.5), [(0, -0.18)], [(0, 1.16)], [(0, 0.75)], "steel")
     blade(m, [(6.48, 0), (10, 0), (14, 0), (16, 0.02), (17.2, 0.17), (18, 0.4)], [(6.48, 1.06), (10, 0.92), (14.2, 0.76), (16, 0.56), (17.2, 0.48), (18, 0.42)], 0.26)
@@ -575,7 +599,7 @@ def branches(m, lines):
 def cuirassier_sword():
     """The French heavy cavalry sword of year XIII, straight, with its brass shell and four branches."""
     m = Mesh(3.2, 0.5)
-    blade(m, [(6.3, 0.02), (20, 0.02), (35, 0.0), (42, 0.0), (44, 0.04), (45, 0.1)], [(6.3, 1.16), (20, 1.0), (35, 0.8), (42, 0.66), (44, 0.42), (45, 0.14)], 0.36)
+    blade(m, [(5.9, 0.02), (20, 0.02), (35, 0.0), (42, 0.0), (44, 0.04), (45, 0.1)], [(5.9, 1.12), (20, 1.0), (35, 0.8), (42, 0.66), (44, 0.42), (45, 0.14)], 0.36)
     m.loft((1.2, 2.2, 3.4, 4.6, 5.5), [(1.2, 0.0), (5.5, 0.0)], [(1.2, 1.1), (3.4, 1.06), (5.5, 1.0)], [(1.2, 0.95), (3.4, 1.1), (5.5, 1.0)], "leather")
     m.loft((0.0, 0.2, 0.7, 1.4), [(0, 0.2), (0.2, 0.02), (1.4, -0.08)], [(0, 0.85), (0.3, 1.18), (1.4, 1.14)], [(0, 0.8), (0.2, 1.05), (1.4, 1.05)], "brass")
     m.tube([(1.3, 0, 0.02, 0.13), (5.5, 0, 0.0, 0.13)], "brass", 5)
@@ -703,7 +727,7 @@ def cartridge_box():
             m.tube([(x, s, -2.8, 0.29), (x, s, -3.5, 0.29)], "paper", 6)
     rings = []
     for d, x, w in (  # the flap, thrown back
-        (-2.7, 1.7, 3.7), (-4.4, 1.95, 3.75), (-6.6, 2.5, 4.0), (-8.3, 3.2, 4.7), (-8.9, 3.5, 4.6), (-9.3, 3.7, 4.0)):
+        (-2.7, 1.5, 3.65), (-4.4, 1.95, 3.75), (-6.6, 2.5, 4.0), (-8.3, 3.2, 4.7), (-8.9, 3.5, 4.6), (-9.3, 3.7, 4.0)):
         rings.append([m.vert(-x - 0.1, -w, d, 0.3), m.vert(-x - 0.1, w, d, 0.3), m.vert(-x + 0.1, w, d, 0.6), m.vert(-x + 0.1, -w, d, 0.6)])
     m.skin(rings, "leather")
     m.slab([(-2.1, -5.6), (-2.7, -7.9), (-2.95, -7.9), (-2.3, -5.6)], 0, 1.9, "black")

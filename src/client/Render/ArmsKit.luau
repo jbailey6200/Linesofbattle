@@ -8,8 +8,8 @@
 	  fails, or if it has no id yet, the man keeps the old musket or sabre, and is armed when it arrives.
 	- The new musket takes the old one's place and name on the same joint ("Musket", and "Bayonet" on
 	  it), so the clips, the smoke's fade, the stowing and the tumble all work as before.
-	- The clips were made for the old musket: its barrel runs along -Z, but it lies on its side, its up
-	  along its own -X. TURN lays ours the same way, with the muzzle's line where the old one was.
+	- The clips (tools/anim) hold a musket with its barrel along -Z and its top along +Y, as ours are made,
+	  so ours goes in as it is, its barrel on the old one's line. (The old mesh itself lay on its side.)
 ]]
 
 local AssetService = game:GetService("AssetService")
@@ -24,16 +24,23 @@ local ArmsKit = {}
 -- What a man carries: Config/Arms ids.
 export type Carried = { musket: string?, blade: string?, finish: string? }
 
--- Ours were made to one true scale; this brings the line musket's muzzle to where the old musket's was,
--- which is where the clips load it.
-ArmsKit.SIZE = 1.115 * KeyClips.MUSKET_SCALE
-local TURN = CFrame.Angles(0, 0, math.pi / 2)
+-- Ours were made to one true scale. A true musket looks thin on these broad men (Jeremy, Dec 24), so all
+-- arms are drawn larger: this is the line musket's size, its muzzle about half a stud past the old one's.
+ArmsKit.SIZE = 1.05
+-- A short gun grows a little more than a long one: it still reads from afar, and its muzzle stays near
+-- the loading hand, which the clips put at the old musket's.
+local LINE, EVEN = 5.6, 0.35
 local BARREL = Vector3.new(0.023, -0.137, 0) * KeyClips.MUSKET_SCALE -- the old barrel's line, from its grip
 local BARREL_UP = 0.125 -- our barrel's middle above our grip
 -- Where a blade sits on the end of the barrel, from the muzzle: a socket goes round it, a sword
 -- bayonet hangs on its right side.
 local SOCKET = Vector3.new(0, BARREL_UP, 0.18)
 local ON_SIDE: { [string]: Vector3 } = { side_sword_bayonet = Vector3.new(0.11, 0.11, 0.08) }
+
+-- The size a gun and the blade on its end are drawn at.
+function ArmsKit.gunSize(id: string): number
+	return ArmsKit.SIZE * math.clamp((LINE / Config.items[id].size.Z) ^ EVEN, 0.88, 1.2)
+end
 
 local templates: { [string]: MeshPart | false } = {} -- false: failed or no id, skipped for good
 local loading: { [string]: boolean } = {}
@@ -85,14 +92,14 @@ local function coming(id: string): boolean
 	return templates[id] == nil and loading[id] == true
 end
 
-local function make(id: string, name: string, finish: string?, scale: number, old: BasePart?): MeshPart?
+local function make(id: string, name: string, finish: string?, size: number, old: BasePart?): MeshPart?
 	local from = template(id)
 	if from == nil then
 		return nil
 	end
 	local p = from:Clone()
 	p.Name = name
-	p.Size = Config.items[id].size * ArmsKit.SIZE * scale
+	p.Size = Config.items[id].size * size
 	p.TextureID = Config.finishes[finish or "fin_plain"] or Config.finishes.fin_plain
 	p:SetAttribute("Arm", id)
 	if old then
@@ -133,15 +140,12 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 		return
 	end
 	waiting[model] = nil
-	local scale = model:GetScale()
+	local scale, size = model:GetScale(), ArmsKit.gunSize(id)
 	-- Our mesh's middle, seen from the grip in the old musket's own axes.
-	local place = CFrame.new(BARREL)
-		* TURN
-		* CFrame.new(0, -BARREL_UP * ArmsKit.SIZE, 0)
-		* CFrame.new(item.middle * ArmsKit.SIZE)
+	local place = CFrame.new(BARREL + (item.middle - Vector3.new(0, BARREL_UP, 0)) * size)
 	local old = model:FindFirstChild("Musket") :: BasePart?
 	if not already(old, id, carried.finish) then
-		local gun = make(id, "Musket", carried.finish, scale, old)
+		local gun = make(id, "Musket", carried.finish, size * scale, old)
 		if gun == nil then
 			if coming(id) then
 				waiting[model] = function()
@@ -173,7 +177,7 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 	local gun = model:FindFirstChild("Musket") :: BasePart?
 	local fixed = model:FindFirstChild("Bayonet")
 	if gun and not already(fixed, blade, carried.finish) then
-		local b = make(blade, "Bayonet", carried.finish, scale, gun)
+		local b = make(blade, "Bayonet", carried.finish, size * scale, gun)
 		if fixed and (b or fixed:GetAttribute("Arm") ~= nil) then
 			fixed:Destroy()
 		end
@@ -182,7 +186,7 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 			local at = Vector3.new(0, 0, -item.tip) + side + Config.items[blade].middle - item.middle
 			local fix = Instance.new("Weld")
 			fix.Part0, fix.Part1 = gun, b
-			fix.C0 = CFrame.new(at * ArmsKit.SIZE * scale)
+			fix.C0 = CFrame.new(at * size * scale)
 			fix.Parent = b
 			b.Parent = model
 		elseif coming(blade) then
@@ -204,7 +208,7 @@ function ArmsKit.sabre(model: Model, grip: Motor6D, carried: Carried)
 	if already(model:FindFirstChild("Sabre"), id, carried.finish) then
 		return
 	end
-	local sword = make(id, "Sabre", carried.finish, model:GetScale(), nil)
+	local sword = make(id, "Sabre", carried.finish, ArmsKit.SIZE * model:GetScale(), nil)
 	if sword == nil then
 		if coming(id) then
 			waiting[model] = function()
