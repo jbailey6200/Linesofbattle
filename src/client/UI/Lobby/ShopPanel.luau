@@ -1,8 +1,9 @@
 --!strict
 --[[
 	ShopPanel (docs/lobby-panels.md "Shop", docs/pics/lobby/shop-*.jpg): the quartermaster and the Shop
-	button open it. Tabs: Regiments, Dyes, Hats, Flag pieces, and Gold only once a gold pack has a
-	product id. Gold prices from Config/Catalog; a buy takes two taps (the price, then "Buy?") and the
+	button open it. Tabs: Regiments, Dyes, Coats, Hats, Kit (the new uniform set's coat cuts, hats and
+	worn kit, each shown on a turning soldier wearing it), Flag pieces, and Gold only once a gold pack
+	has a product id. Gold prices from Config/Catalog; a buy takes two taps (the price, then "Buy?") and the
 	server checks gold and ownership again (ShopBuy). Robux: an item or pack shows a Robux button only
 	when it has a product id (Config/Economy; all empty for now, so none show); its price is read live and
 	the purchase is granted by the server's ProcessReceipt. No random boxes, nothing sold in battle,
@@ -26,8 +27,16 @@ local Horses = require(script.Parent.Parent.Parent.Render.Horses)
 
 local ShopPanel = {}
 
-local TABS = { "units", "dyes", "hats", "flag", "gold" }
-local TAB_NAMES = { units = "Regiments", dyes = "Dyes", hats = "Hats", flag = "Flag pieces", gold = "Gold" }
+local TABS = { "units", "dyes", "coats", "hats", "kit", "flag", "gold" }
+local TAB_NAMES = {
+	units = "Regiments",
+	dyes = "Dyes",
+	coats = "Coats",
+	hats = "Hats",
+	kit = "Kit",
+	flag = "Flag pieces",
+	gold = "Gold",
+}
 
 local prices: { [number]: number } = {} -- product id -> Robux, read live
 local lastPrompt = -math.huge
@@ -313,6 +322,27 @@ function ShopPanel.build(root: Frame, panels: any): any
 				words.ZIndex = 3
 				priceButton(c, item)
 			end
+		elseif tab == "coats" or tab == "kit" then
+			-- The man in the item: a coat cut with the usual kit, or the usual dress with this kit on.
+			for _, item in items(if tab == "coats" then "coat" else "extra") do
+				order += 1
+				local c = card(order, item.name)
+				local p = picture(c)
+				local look: any = LookRules.default("Line")
+				if item.kind == "coat" then
+					look.coat = item.id
+				else
+					local extras = { item.id }
+					for _, e in look.extras do
+						if not Catalog.clash(e, item.id) then
+							table.insert(extras, e)
+						end
+					end
+					look.extras = extras
+				end
+				man(p, "Line", look)
+				priceButton(c, item)
+			end
 		elseif tab == "flag" then
 			local look = LookRules.default("Line")
 			for _, kind in { "pattern", "emblem" } do
@@ -363,7 +393,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 		frame,
 		shown,
 		TAB_NAMES,
-		UDim2.fromOffset(112 * #shown, 44),
+		UDim2.fromOffset(math.min(112, math.floor(676 / #shown)) * #shown, 44),
 		UDim2.fromOffset(22, 64),
 		function(name: string)
 			tab = name

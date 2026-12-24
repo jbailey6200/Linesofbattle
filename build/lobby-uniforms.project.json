@@ -1,0 +1,124 @@
+{
+  "name": "LinesOfBattle",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": {
+        "$path": "../src/shared"
+      },
+      "Packages": {
+        "$path": "../Packages"
+      },
+      "Assets": {
+        "$path": "../src/replicated-assets/Assets"
+      },
+      "Maps": {
+        "$path": "../src/replicated-assets/Maps"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Server": {
+        "$path": "../src/server"
+      },
+      "ServerPackages": {
+        "$path": "../ServerPackages"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$path": "../src/server-storage"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": {
+          "$path": "../src/client"
+        }
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false,
+        "PlayerScriptsUseInputActionSystem": "Enabled"
+      },
+      "Ground": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Size": [
+            2048,
+            4,
+            2048
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                -2,
+                0
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          "Color": [
+            0.37,
+            0.55,
+            0.27
+          ],
+          "Material": "Grass",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "$attributes": {
+        "GameMode": "TakeAndHold",
+        "FlatUniforms": true,
+        "NewUniforms": true,
+        "BotsLighter": false
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": {
+          "Enum": 1
+        }
+      },
+      "Retro": {
+        "$className": "ColorGradingEffect",
+        "$properties": {
+          "TonemapperPreset": {
+            "Enum": 1
+          }
+        }
+      }
+    }
+  }
+}

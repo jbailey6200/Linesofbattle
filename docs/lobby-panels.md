@@ -37,13 +37,21 @@ time. Top 10 plus your own place, or your own count if you're outside the stored
 - The look shows in battle on every man, for every player, and on the soldier and flag outside your tent.
   Sides stay readable through today's side markers.
 - No Stats or Gear tab now. No typed text anywhere: names come from lists.
-- Uniforms already in the game only. The new uniform set stays pinned; keep slots by name so it can drop in.
+- The new uniform set (Dec 24, `tools/uniforms`, `Config/UniformKit`): foot pick a coat cut (lapelled,
+  closed one row, closed two rows, greatcoat with its skirts), one of 12 hats, and worn kit (cross-belts,
+  knapsack, sash or double sash, never both). Coat / Hat / Kit chips choose what the sideways-scrolling
+  strip shows; the dye slots scroll the same way, one per dyed piece actually worn (`LookRules.slots`).
+  The cuirass is left out for foot: it covers the chest and back where belts, sashes and knapsack sit.
+  Cavalry keep their two pack uniforms. Bots wear the set in their side's colours (`LookRules.sideLook`).
+  Switches: `UIConfig.NEW_UNIFORMS`, `UIConfig.BOTS_LIGHTER` (Workspace attributes `NewUniforms`,
+  `BotsLighter` override them; `build/lobby-uniforms.project.json`).
 - Server checks every save: known ids, owned or free, allowed for that unit, in camp, rate limited.
 - Block flag combinations that look like hate symbols or real extremist flags.
 
 ## Shop (`shop-*.jpg`)
-- Tabs: Regiments, Dyes, Hats, Flag pieces. The quartermaster and the Shop button open the same panel.
-- Gold: light infantry 8,000, cavalry 20,000, dye 1,500, hat 4,000, emblem 1,000.
+- Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
+- Gold: light infantry 8,000, cavalry 20,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
+  Free: lapelled coat, flared shako, field cap, cross-belts, knapsack (`Config/Economy`, `Config/Catalog`).
 - Robux: write the purchase code (receipt handled on the server, receipt id saved, never granted twice,
   prices read live), with every product id empty. An item with no product id shows only its gold price.
   Do NOT create products or passes on Roblox: Jeremy does that or says yes first.

@@ -4,8 +4,11 @@
 	Regiment button and your tent.
 	- Unit picker: line, light, cavalry. Tapping one picks it for battle (SetUnit) and edits its look.
 	  A locked one shows its price (all are open while Config/Economy ALL_UNITS_OPEN is true).
-	- Uniform tab: the hat, then a dye for each piece that uniform really has (Looks/LookRules.slots):
-	  24 period dyes, 12 free. Cavalry wear a pack uniform whole: only the uniform choice.
+	- Uniform tab (foot, the new uniform set): Coat / Hat / Kit chips pick what the strip below shows:
+	  the 4 coat cuts, the 12 hats, or the worn kit (each one on or off; sash and double sash swap).
+	  The strip scrolls sideways, as does the row of dye slots under it: one per dyed piece the man
+	  really wears (Looks/LookRules.slots: a plume only with a plumed hat, a blanket only with the
+	  knapsack...). 24 period dyes, 12 free. Cavalry wear a pack uniform whole: only the uniform choice.
 	- Flag tab: field pattern, emblem, and their colours (the pattern's own colours only).
 	- On the left, your own soldier turns, dressed by the same SoldierFactory code as in battle (the
 	  Flag tab shows the flag instead).
@@ -40,7 +43,9 @@ end
 
 local function copy(look: any): any
 	return {
+		coat = look.coat,
 		hat = look.hat,
+		extras = table.clone(look.extras or {}),
 		dyes = table.clone(look.dyes),
 		flag = {
 			pattern = look.flag.pattern,
@@ -53,6 +58,9 @@ end
 
 local function same(a: any, b: any): boolean
 	if a.hat ~= b.hat or a.flag.pattern ~= b.flag.pattern or a.flag.emblem ~= b.flag.emblem then
+		return false
+	end
+	if a.coat ~= b.coat or table.concat(a.extras or {}, ",") ~= table.concat(b.extras or {}, ",") then
 		return false
 	end
 	if a.flag.emblemColour ~= b.flag.emblemColour then
@@ -82,6 +90,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local tab = "uniform"
 	local slot = "coat"
 	local flagSlot = "field"
+	local group = "coat" -- what the uniform page's strip shows: "coat", "hat" or "kit"
 	local working: any = LookRules.default(unit)
 	local saved: any = LookRules.default(unit)
 	local history: { any } = {}
@@ -152,19 +161,39 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		p.Parent = frame
 		pages[name] = p
 	end
-	local hatRow = Instance.new("Frame")
-	hatRow.BackgroundTransparency = 1
-	hatRow.Size = UDim2.fromOffset(414, 44)
-	hatRow.Parent = pages.uniform
-	local slotRow = Instance.new("Frame")
-	slotRow.BackgroundTransparency = 1
-	slotRow.Size = UDim2.fromOffset(414, 40)
-	slotRow.Position = UDim2.fromOffset(0, 50)
-	slotRow.Parent = pages.uniform
+	-- A row that scrolls sideways (gui-systems.md ScrollingFrame): the coats, hats or kit, and the dye
+	-- slots, so twelve hats never squeeze into one row.
+	local function strip(y: number, h: number): ScrollingFrame
+		local sf = Instance.new("ScrollingFrame")
+		sf.BackgroundTransparency = 1
+		sf.BorderSizePixel = 0
+		sf.Size = UDim2.fromOffset(414, h)
+		sf.Position = UDim2.fromOffset(0, y)
+		sf.ScrollingDirection = Enum.ScrollingDirection.X
+		sf.AutomaticCanvasSize = Enum.AutomaticSize.X
+		sf.CanvasSize = UDim2.new()
+		sf.ScrollBarThickness = 5
+		sf.ScrollBarImageColor3 = Kit.BRASS
+		sf.VerticalScrollBarInset = Enum.ScrollBarInset.None
+		sf.Parent = pages.uniform
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.Padding = UDim.new(0, 6)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.VerticalAlignment = Enum.VerticalAlignment.Top
+		list.Parent = sf
+		return sf
+	end
+	local groupRow = Instance.new("Frame")
+	groupRow.BackgroundTransparency = 1
+	groupRow.Size = UDim2.fromOffset(414, 34)
+	groupRow.Parent = pages.uniform
+	local hatRow = strip(40, 50) -- (40 tall chips and the scroll bar under them)
+	local slotRow = strip(94, 44)
 	local grid = Instance.new("Frame")
 	grid.BackgroundTransparency = 1
-	grid.Size = UDim2.fromOffset(414, 140)
-	grid.Position = UDim2.fromOffset(0, 96)
+	grid.Size = UDim2.fromOffset(414, 100)
+	grid.Position = UDim2.fromOffset(0, 140)
 	grid.Parent = pages.uniform
 	local patternRow = Instance.new("Frame")
 	patternRow.BackgroundTransparency = 1
@@ -404,53 +433,98 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			end
 		end
 		-- Uniform page.
-		Kit.clear(hatRow)
-		local hats = def.hats
-		local hw = math.floor((414 - (#hats - 1) * 6) / #hats)
-		for i, id in hats do
-			local item = Catalog.get(id) :: any
-			local owned = LobbyState.owns(id)
-			local text = if owned then item.name else `{item.name}  {Kit.comma(item.price)}`
-			chip(hatRow, text, (i - 1) * (hw + 6), hw, 44, working.hat == id, not owned, function()
-				change(function()
-					working.hat = id
-					local fresh = LookRules.clean(working, unit)
-					if fresh then
-						working = fresh
-					end
-					local slots = LookRules.slots(id)
-					if table.find(slots, slot) == nil then
-						slot = slots[1] or "coat"
+		local foot = #def.coats > 0
+		Kit.clear(groupRow)
+		groupRow.Visible = foot
+		hatRow.Position = UDim2.fromOffset(0, if foot then 40 else 0)
+		if foot then
+			for i, g in { "coat", "hat", "kit" } do
+				local names = { coat = "Coat", hat = "Hat", kit = "Kit" }
+				chip(groupRow, names[g], (i - 1) * 140, 134, 34, group == g, false, function()
+					if group ~= g then
+						group = g
+						hatRow.CanvasPosition = Vector2.zero
+						refresh()
 					end
 				end)
-			end)
+			end
+		end
+		Kit.clear(hatRow)
+		local function fresh()
+			local clean = LookRules.clean(working, unit)
+			if clean then
+				working = clean
+			end
+			local slots = LookRules.slots(working)
+			if table.find(slots, slot) == nil then
+				slot = slots[1] or "coat"
+			end
+		end
+		local function itemChip(order: number, id: string, chosen: boolean, onTap: () -> ())
+			local item = Catalog.get(id) :: any
+			local owned = LobbyState.owns(id)
+			local text = if owned then item.name else `{item.name}\n{Kit.comma(item.price)}`
+			local b = chip(hatRow, text, 0, 128, 40, chosen, not owned, onTap)
+			b.LayoutOrder = order
+			local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
+			if fit then
+				fit.MinTextSize = 8 -- two short lines: the name and its price
+			end
+		end
+		local list: { string } = if not foot or group == "hat"
+			then def.hats
+			elseif group == "coat" then def.coats
+			else def.extras
+		for i, id in list do
+			if not foot or group == "hat" then
+				itemChip(i, id, working.hat == id, function()
+					change(function()
+						working.hat = id
+						fresh()
+					end)
+				end)
+			elseif group == "coat" then
+				itemChip(i, id, working.coat == id, function()
+					change(function()
+						working.coat = id
+						fresh()
+					end)
+				end)
+			else
+				local worn = table.find(working.extras, id) ~= nil
+				itemChip(i, id, worn, function()
+					change(function()
+						local out = {}
+						for _, e in working.extras do
+							if e ~= id and not (not worn and Catalog.clash(e, id)) then
+								table.insert(out, e) -- (putting on the sash takes the double sash off)
+							end
+						end
+						if not worn then
+							table.insert(out, id)
+						end
+						working.extras = out
+						fresh()
+					end)
+				end)
+			end
 		end
 		Kit.clear(slotRow)
-		local slots = LookRules.slots(working.hat)
+		local slots = LookRules.slots(working)
 		if #slots == 0 then
 			Kit.clear(grid)
 			local note = Kit.label(grid, "Cavalry wear their uniform whole: pick one above.", Kit.TEXT_SIZE, Kit.DIM)
 			note.Size = UDim2.fromScale(1, 0.4)
 		else
-			local sw = math.floor((414 - (#slots - 1) * 5) / #slots)
 			for i, s in slots do
-				local b = chip(
-					slotRow,
-					Catalog.SLOT_NAMES[s] or s,
-					(i - 1) * (sw + 5),
-					sw,
-					40,
-					s == slot,
-					false,
-					function()
-						slot = s
-						refresh()
-					end
-				)
-				b.Size = UDim2.fromOffset(sw, 40)
+				local b = chip(slotRow, Catalog.SLOT_NAMES[s] or s, 0, 104, 36, s == slot, false, function()
+					slot = s
+					refresh()
+				end)
+				b.LayoutOrder = i
 				local fit = b:FindFirstChildOfClass("UITextSizeConstraint")
 				if fit then
-					fit.MinTextSize = 6 -- "Trousers" fits the narrow chip on a phone
+					fit.MinTextSize = 6 -- "Under sash" fits the chip on a phone
 				end
 				local pad = b:FindFirstChildOfClass("UIPadding")
 				if pad then
@@ -472,7 +546,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				dot.BorderSizePixel = 0
 				dot.Parent = b
 			end
-			dyeGrid(grid, working.dyes[slot], 42, function(n: number)
+			dyeGrid(grid, working.dyes[slot], 30, function(n: number)
 				change(function()
 					working.dyes[slot] = n
 				end)
@@ -594,7 +668,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		saved = LookRules.clean(looks[u], u) or LookRules.default(u)
 		working = copy(saved)
 		table.clear(history)
-		local slots = LookRules.slots(working.hat)
+		local slots = LookRules.slots(working)
 		slot = slots[1] or "coat"
 		flagSlot = "field"
 		refresh()
@@ -640,7 +714,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			working = LookRules.randomise(unit, LobbyState.owned(), function(n: number): number
 				return math.random(1, math.max(1, n))
 			end)
-			slot = LookRules.slots(working.hat)[1] or "coat"
+			slot = LookRules.slots(working)[1] or "coat"
 			flagSlot = "field"
 		end)
 	end)
