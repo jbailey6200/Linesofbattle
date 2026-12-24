@@ -109,6 +109,12 @@ return function(t: TestKit.Kit)
 			t.expect(SoundRules.beatGap("hoofGallop", 0.5) < SoundRules.beatGap("hoofWalk", 0.5)).toBe(true)
 		end)
 
+		t.it("from overhead the ears hang over the field; on the ground they are the camera's", function()
+			t.expect(SoundRules.ears(20, 0.4)).toBe(0)
+			t.expect(SoundRules.ears(280, 0.1)).toBe(0)
+			t.expect(280 * (1 - SoundRules.ears(280, 0.9))).toBeNear(SoundRules.EARS, 1e-6)
+		end)
+
 		t.it("ticks once for each of the last five seconds", function()
 			local ticks, before = {}, nil :: number?
 			for i = 0, 80 do

@@ -152,7 +152,7 @@ local SOUNDS: { [string]: Def } = {
 		ids = { BUILT_IN .. "swordslash.wav" }, -- check in Studio
 		volume = 0.35,
 		pitch = { 0.85, 1.2 },
-		reach = { 10, 170 },
+		reach = { 16, 170 },
 		max = 3,
 		gap = 0.08,
 		seconds = 1.5,
@@ -161,7 +161,7 @@ local SOUNDS: { [string]: Def } = {
 		ids = { BUILT_IN .. "swordlunge.wav" }, -- check in Studio
 		volume = 0.3,
 		pitch = { 0.8, 1.1 },
-		reach = { 10, 150 },
+		reach = { 16, 150 },
 		max = 2,
 		gap = 0.1,
 		seconds = 1.5,
@@ -170,13 +170,13 @@ local SOUNDS: { [string]: Def } = {
 		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; better: wood on wood
 		volume = 0.3,
 		pitch = { 0.9, 1.2 },
-		reach = { 10, 150 },
+		reach = { 16, 150 },
 		max = 2,
 		gap = 0.1,
 		seconds = 1,
 	}),
 	-- EMPTY: one man's shout or grunt in the fight, 2 to 4 different clips.
-	shout = sound({ ids = {}, volume = 0.35, pitch = { 0.9, 1.1 }, reach = { 10, 160 }, max = 2, gap = 1.2 }),
+	shout = sound({ ids = {}, volume = 0.35, pitch = { 0.9, 1.1 }, reach = { 16, 160 }, max = 2, gap = 1.2 }),
 	fall = sound({
 		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; better: a body on grass
 		volume = 0.12,

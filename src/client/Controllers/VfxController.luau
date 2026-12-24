@@ -6,15 +6,19 @@
 	  costs accuracy. The pool holds 40, the sim's cap; the oldest is reused.
 	- A short burst at the front (Emit) adds the look of the shot; muzzle flashes are particle bursts,
 	  never lights. Round shot and shells: a flash and a puff at the battery, a dust kick at the target.
-	- Sound: up to 24 pooled sounds through a "Battle" SoundGroup, near / mid / far variants by
-	  distance. Placeholder sounds from the client's own rbxasset://sounds for now (volley and cannon;
-	  canister uses the cannon's), until real recordings are picked.
-	- Phones (Touch) cut particle counts in half, never lifetimes.
+	- Sound: this module says where and when, Sound/BattleSound what plays (docs/sound.md). The cracks
+	  of a volley follow the men who fired.
+	- Charges: dust all along the clash and a short shake of a near camera (the Shake setting); hoof
+	  dust behind moving horse.
+	- Phones (Touch) cut particle counts in half, never lifetimes. The Smoke setting off: thin smoke,
+	  fewer puffs that go sooner. A budget caps the particles born each second (Render/VfxRules).
 	- Item 9: faint streaks along each musket ball's path (pooled, 64; 32 on phones), dirt where a miss
 	  lands, a hiss when one passes the camera; a killed man falls as his ball reaches him (ShotTrails).
 ]]
 
-local SoundService = game:GetService("SoundService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -23,6 +27,9 @@ local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local LineOfSight = require(ReplicatedStorage.Shared.Sim.LineOfSight)
 local MAP_GRID = if Current.grid ~= nil then (Current :: any).grid() else nil
 local ShotTrails = require(script.Parent.Parent.Render.ShotTrails)
+local VfxRules = require(script.Parent.Parent.Render.VfxRules)
+local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
+local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 
 local VfxController = {}
 
@@ -31,29 +38,7 @@ local FLASH_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
 local CLOUD_LIFE = 12
 local CLOUD_AHEAD, CLOUD_DEPTH = 15, 20
 local MAX_CLOUDS = 40
-local MAX_SOUNDS = 24
--- Sound ids by distance band (near < 150, mid < 400, far beyond), with a playback speed so far
--- shots sound duller. Muskets and the march are free Creator Store audio (docs/asset-candidates.md,
--- "Sounds"); the cannon is still a placeholder from the client's own rbxasset://sounds.
-type SoundSet = { near: string, mid: string, far: string, speed: { near: number, mid: number, far: number } }
-local VOLLEY_SOUNDS: SoundSet = {
-	near = "rbxassetid://130729359112925", -- "Musket Single Shot Close" (ruqyv)
-	mid = "rbxassetid://129944384098631", -- "Musket Single Shot Distant" (ruqyv)
-	far = "rbxassetid://129944384098631",
-	speed = { near = 1, mid = 1, far = 0.85 },
-}
-local CANNON_SOUNDS: SoundSet = {
-	near = "rbxasset://sounds/impact_explosion_03.mp3",
-	mid = "rbxasset://sounds/impact_explosion_03.mp3",
-	far = "rbxasset://sounds/bass.wav",
-	speed = { near = 0.9, mid = 0.75, far = 0.5 },
-}
-
--- The march: a tenor drum and feet on grass, looped at the nearest marching regiment.
-local DRUM = "rbxassetid://1842279455" -- "Tenor Drum Sounds (b)" (APM Music, licensed for Roblox)
-local FEET = "rbxassetid://86035037107172" -- "Footsteps on the grass" (tempgz)
-local MARCH_VOLUME = { drum = 0.45, feet = 0.6 }
-local march: { part: Part, drum: Sound, feet: Sound }? = nil
+local CLOUD_LIFETIME, PUFF_LIFETIME = { 4, 6 }, { 8, 12 } -- seconds a particle of each lives
 
 type Cloud = { part: Part, smoke: ParticleEmitter, endsAt: number }
 
@@ -83,16 +68,13 @@ local SHOT_POOL = 48
 type Shot = { part: Part, flash: ParticleEmitter, puff: ParticleEmitter, sparks: ParticleEmitter, light: PointLight }
 local shots: { Shot } = {}
 local nextShot = 1
-type Pending = { at: number, pos: Vector3, facing: number, sound: boolean, flash: boolean }
-local pending: { Pending } = {}
+type Pending = { at: number, pos: Vector3 }
+local pending: { Pending } = {} -- cracks still to come
 
 -- Item 9: musket ball streaks. A volley is armed when its record arrives; each man's shot (at his
 -- moment in the rolling volley) then takes one: a killed man's ball goes to him and he falls as it
 -- arrives, the rest are misses from the volley's seed that kick up dirt where they land.
--- The whiz of a passing ball: off until "lines" has permission to use the two "Ballista Bullet
--- Whizz" sounds (D4RKCR3W, docs/licenses.md); Studio won't save the place over "lines" while it
--- names them. To turn it on, put their two rbxassetid strings back in this list.
-local WHIZ: { string } = {}
+-- A passing ball whizzes once SoundBank.ballWhiz has its clips.
 type Streak = {
 	part: Part,
 	active: boolean,
@@ -107,19 +89,39 @@ local streaks: { Streak } = {}
 local nextStreak = 1
 type Armed = { to: number, victims: { number }, spread: number, rng: ShotTrails.Rng, at: number }
 local armed: { [number]: Armed } = {}
-local lastHiss = -math.huge
 local controllersRef: { [string]: any } = {}
 
 local folder: Folder? = nil
 local clouds: { Cloud } = {}
 local nextCloud = 1
 local burst: { part: Part, smoke: ParticleEmitter, flash: ParticleEmitter }? = nil
-local sounds: { Sound } = {}
-local nextSound = 1
 local clock = 0
 
+-- Dust: brown, low and quickly gone (hooves, a charge's clash, scuffling feet).
+local DUST_POOL = 12
+local DUST_COLOR = Color3.fromRGB(150, 128, 98)
+type Dust = { part: Part, dust: ParticleEmitter, sparks: ParticleEmitter }
+local dusts: { Dust } = {}
+local nextDust = 1
+local budget = VfxRules.budget(false)
+local thin = false -- the Smoke setting is off
+local hoofAt: { [number]: number } = {} -- when each troop's next puff is due
+local horse: { at: Vector3, d: number, speed: number }? = nil -- the nearest moving horse this frame
+local shake = { strength = 0, from = 0 }
+
 local function particleScale(): number
-	return if UserInputService.PreferredInput == Enum.PreferredInput.Touch then 0.5 else 1
+	return VfxRules.scale(UserInputService.PreferredInput == Enum.PreferredInput.Touch)
+end
+
+local function smokeScale(): number
+	return VfxRules.smoke(UserInputService.PreferredInput == Enum.PreferredInput.Touch, thin)
+end
+
+local function emit(e: ParticleEmitter, count: number)
+	local n = VfxRules.take(budget, count)
+	if n > 0 then
+		e:Emit(n)
+	end
 end
 
 local function anchoredPart(name: string): Part
@@ -142,7 +144,7 @@ local function smokeEmitter(parent: Instance, rate: number): ParticleEmitter
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	e.Rate = rate
 	e.Enabled = false
-	e.Lifetime = NumberRange.new(4, 6)
+	e.Lifetime = NumberRange.new(CLOUD_LIFETIME[1], CLOUD_LIFETIME[2])
 	e.Speed = NumberRange.new(0.5, 1.5)
 	e.Acceleration = Vector3.new(0, 0.5, 0)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 14) })
@@ -157,6 +159,51 @@ local function smokeEmitter(parent: Instance, rate: number): ParticleEmitter
 	e.ZOffset = 3
 	e.Parent = parent
 	return e
+end
+
+-- The Smoke setting, on the emitters: thin smoke goes sooner.
+local function followSmoke()
+	thin = SoundPlayer.setting("Smoke") == false
+	local k = VfxRules.smokeLife(thin)
+	for _, s in shots do
+		s.puff.Lifetime = NumberRange.new(PUFF_LIFETIME[1] * k, PUFF_LIFETIME[2] * k)
+	end
+	for _, c in clouds do
+		c.smoke.Lifetime = NumberRange.new(CLOUD_LIFETIME[1] * k, CLOUD_LIFETIME[2] * k)
+	end
+end
+
+local function buildDust()
+	for _ = 1, DUST_POOL do
+		local p = anchoredPart("Dust")
+		p.Size = Vector3.new(3, 0.5, 3)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = SMOKE_TEXTURE
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		e.Enabled = false
+		e.Lifetime = NumberRange.new(0.7, 1.4)
+		e.Speed = NumberRange.new(1, 4)
+		e.SpreadAngle = Vector2.new(50, 50)
+		e.Drag = 2
+		e.RotSpeed = NumberRange.new(-30, 30)
+		e.Rotation = NumberRange.new(0, 360)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 5) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		e.Color = ColorSequence.new(DUST_COLOR)
+		e.Parent = p
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Enabled = false
+		sparks.Lifetime = NumberRange.new(0.12, 0.25)
+		sparks.Speed = NumberRange.new(6, 12)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Acceleration = Vector3.new(0, -30, 0)
+		sparks.Size = NumberSequence.new(0.1)
+		sparks.LightEmission = 1
+		sparks.Color = ColorSequence.new(Color3.fromRGB(255, 220, 150))
+		sparks.Parent = p
+		table.insert(dusts, { part = p, dust = e, sparks = sparks })
+	end
 end
 
 local function build()
@@ -224,7 +271,7 @@ local function build()
 		puff.Texture = SMOKE_TEXTURE
 		puff.Enabled = false
 		puff.EmissionDirection = Enum.NormalId.Front
-		puff.Lifetime = NumberRange.new(8, 12)
+		puff.Lifetime = NumberRange.new(PUFF_LIFETIME[1], PUFF_LIFETIME[2])
 		puff.Speed = NumberRange.new(5, 9)
 		puff.Drag = 1.6 -- shoots forward, then hangs
 		puff.SpreadAngle = Vector2.new(18, 10)
@@ -275,74 +322,12 @@ local function build()
 	flash.Color = ColorSequence.new(Color3.fromRGB(255, 200, 120))
 	flash.Parent = bp
 	burst = { part = bp, smoke = smokeEmitter(bp, 0), flash = flash }
-
-	local group = Instance.new("SoundGroup")
-	group.Name = "Battle"
-	group.Parent = SoundService
-	for _ = 1, MAX_SOUNDS do
-		local s = Instance.new("Sound")
-		s.SoundGroup = group
-		s.RollOffMaxDistance = 1500
-		s.Parent = anchoredPart("SoundSource")
-		table.insert(sounds, s)
-	end
+	buildDust()
+	followSmoke()
 end
 
 -- The march sound sits at `at` (the nearest marching regiment) or fades out when `at` is nil.
-function VfxController.march(at: Vector3?)
-	local m = march
-	if m == nil then
-		local part = Instance.new("Part")
-		part.Name = "MarchSound"
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.Transparency = 1
-		part.Size = Vector3.one
-		part.Parent = workspace
-		local function loop(id: string): Sound
-			local s = Instance.new("Sound")
-			s.SoundId = id
-			s.Looped = true
-			s.Volume = 0
-			s.RollOffMaxDistance = 220
-			s.Parent = part
-			return s
-		end
-		m = { part = part, drum = loop(DRUM), feet = loop(FEET) }
-		march = m
-	end
-	assert(m, "march sound not built")
-	if at then
-		m.part.CFrame = CFrame.new(at)
-		if not m.drum.IsPlaying then
-			m.drum:Play()
-			m.feet:Play()
-		end
-	end
-	local k = 0.08
-	m.drum.Volume += ((if at then MARCH_VOLUME.drum else 0) - m.drum.Volume) * k
-	m.feet.Volume += ((if at then MARCH_VOLUME.feet else 0) - m.feet.Volume) * k
-	if at == nil and m.drum.IsPlaying and m.drum.Volume < 0.01 then
-		m.drum:Stop()
-		m.feet:Stop()
-	end
-end
-
-local function play(set: SoundSet, at: Vector3)
-	local d = (workspace.CurrentCamera.CFrame.Position - at).Magnitude
-	local band = if d < 150 then "near" elseif d < 400 then "mid" else "far"
-	local id = (set :: any)[band] :: string
-	if id == "" then
-		return
-	end
-	local s = sounds[nextSound]
-	nextSound = nextSound % MAX_SOUNDS + 1;
-	(s.Parent :: BasePart).CFrame = CFrame.new(at)
-	s.SoundId = id
-	s.PlaybackSpeed = (set.speed :: any)[band]
-	s:Play()
-end
+VfxController.march = BattleSound.march
 
 -- One musket going off at `pos`, muzzle toward `facing`.
 local function fireShot(pos: Vector3, facing: number)
@@ -351,8 +336,8 @@ local function fireShot(pos: Vector3, facing: number)
 	s.part.CFrame = CFrame.lookAt(pos, pos + Vector3.new(math.sin(facing), 0, math.cos(facing)))
 	local scale = particleScale()
 	s.flash:Emit(2)
-	s.sparks:Emit(math.ceil(4 * scale))
-	s.puff:Emit(math.ceil(5 * scale))
+	emit(s.sparks, 4 * scale)
+	emit(s.puff, 5 * smokeScale())
 	s.light.Brightness = 3
 	task.delay(0.09, function()
 		s.light.Brightness = 0
@@ -366,8 +351,8 @@ function VfxController.shot(pos: Vector3, facing: number)
 	end
 end
 
--- A volley from a line whose front center is (x, z), facing `facing`, `width` studs wide.
-function VfxController.volley(x: number, z: number, facing: number, width: number, _files: number)
+-- A volley from a line whose front center is (x, z), facing `facing`, `width` studs wide, `men` firing.
+function VfxController.volley(x: number, z: number, facing: number, width: number, men: number)
 	if burst == nil then
 		return
 	end
@@ -376,19 +361,13 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	local y0 = Current.height(x, z)
 	local front = CFrame.lookAt(Vector3.new(x, y0 + 3.5, z), Vector3.new(x + fx, y0 + 3.5, z + fz))
 	-- The shots themselves come from each man as he fires (RegimentView -> VfxController.shot); here
-	-- only a few layered cracks spread over the ripple's second.
+	-- only the cracks, as many as the men firing call for, spread over the ripple's second.
 	local half = math.max(width, 2) / 2
-	for n = 1, 4 do
+	for _, wait in BattleSound.cracks(men) do
 		local off = (math.random() - 0.5) * 2 * half
 		local px, pz = x + rx * off, z + rz * off
 		local pos = Vector3.new(px, Current.height(px, pz) + 4, pz)
-		table.insert(pending, {
-			at = clock + (n - 1) * 0.22 + math.random() * 0.1,
-			pos = pos,
-			facing = facing,
-			sound = true,
-			flash = false,
-		})
+		table.insert(pending, { at = clock + wait, pos = pos })
 	end
 	-- The sim's cloud: 15 ahead, line-wide, 20 deep, for its full life.
 	local cloud = clouds[nextCloud]
@@ -397,9 +376,9 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	-- as grey shapes.
 	cloud.part.Size = Vector3.new(math.max(width, 2), 6, CLOUD_DEPTH)
 	cloud.part.CFrame = front * CFrame.new(0, -0.5, -CLOUD_AHEAD)
-	cloud.smoke.Rate = 2 * particleScale() * math.max(width, 10) / 50
+	cloud.smoke.Rate = 2 * smokeScale() * math.max(width, 10) / 50
 	cloud.smoke.Enabled = true
-	cloud.endsAt = clock + CLOUD_LIFE
+	cloud.endsAt = clock + CLOUD_LIFE * VfxRules.smokeLife(thin)
 end
 
 -- A gun or howitzer fired from (gx, gz) at (tx, tz).
@@ -414,7 +393,7 @@ function VfxController.cannon(gx: number, gz: number, tx: number, tz: number)
 	burst.smoke:Emit(math.ceil(8 * scale))
 	burst.part.CFrame = CFrame.new(tx, 0.5, tz)
 	burst.smoke:Emit(math.ceil(4 * scale)) -- dust kick at the target
-	play(CANNON_SOUNDS, Vector3.new(gx, 2, gz))
+	BattleSound.shot("cannon", Vector3.new(gx, 2, gz))
 end
 
 local function dust(at: Vector3, amount: number)
@@ -422,6 +401,102 @@ local function dust(at: Vector3, amount: number)
 		burst.part.Size = Vector3.new(2, 1, 2)
 		burst.part.CFrame = CFrame.new(at.X, Current.height(at.X, at.Z) + 0.5, at.Z)
 		burst.smoke:Emit(math.ceil(amount * particleScale()))
+	end
+end
+
+-- Brown dust at someone's feet, with a few sparks off steel.
+local function kick(x: number, z: number, amount: number, sparks: number)
+	if #dusts == 0 then
+		return
+	end
+	local d = dusts[nextDust]
+	nextDust = nextDust % #dusts + 1
+	d.part.CFrame = CFrame.new(x, Current.height(x, z) + (if sparks > 0 then 3 else 0.6), z)
+	emit(d.dust, amount * particleScale())
+	if sparks > 0 then
+		emit(d.sparks, sparks * particleScale())
+	end
+end
+
+-- A blow in the fight lands at `at` (BattleSound.blows).
+function VfxController.blow(at: Vector3, kind: string?)
+	kick(at.X, at.Z, 1, if kind == "steel" then 4 else 0)
+end
+
+-- A regiment of horse on the move (SoldierRenderer, each frame): dust, and the nearest one's hooves.
+function VfxController.hooves(id: number, at: Vector3, speed: number)
+	local d = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
+	if horse == nil or d < horse.d then
+		horse = { at = at, d = d, speed = speed }
+	end
+	local every = VfxRules.hoofEvery(speed, SoundPlayer.phone())
+	if every == nil or d > VfxRules.HOOF_SIGHT or clock < (hoofAt[id] or 0) then
+		return
+	end
+	hoofAt[id] = clock + every * (0.7 + 0.6 * math.random())
+	local alive = controllersRef.SnapshotController.alive(id)
+	if alive then
+		local slot = math.random(1, math.max(1, #alive))
+		local where = alive[slot] and controllersRef.SoldierRenderer.slotWorld(id, slot)
+		if where then
+			kick(where.X, where.Z, 2, 0)
+		end
+	end
+end
+
+--[[
+	A charge's record. (x, z): the chargers' middle; (tx, tz): the enemy's; width: the chargers' front.
+	"start": the call and the officer's sword. "impact": the thud, dust along the clash, the shake.
+]]
+function VfxController.charge(
+	what: string,
+	mounted: boolean,
+	x: number,
+	z: number,
+	tx: number,
+	tz: number,
+	width: number
+)
+	if what == "start" then
+		BattleSound.charge(what, Vector3.new(x, Current.height(x, z) + 4, z), mounted)
+	elseif what == "impact" then
+		local mx, mz = (x + tx) / 2, (z + tz) / 2
+		local at = Vector3.new(mx, Current.height(mx, mz) + 3, mz)
+		BattleSound.charge(what, at, mounted)
+		local dx, dz = tx - x, tz - z
+		local len = math.max(math.sqrt(dx * dx + dz * dz), 1e-3)
+		for _, off in VfxRules.impactPuffs(width, SoundPlayer.phone()) do
+			kick(mx + dz / len * off, mz - dx / len * off, 5, 0)
+		end
+		local strength = VfxRules.shake((workspace.CurrentCamera.CFrame.Position - at).Magnitude)
+		if strength > 0 and SoundPlayer.setting("Shake") and not GuiService.ReducedMotionEnabled then
+			shake.strength, shake.from = strength, clock
+		end
+	end
+end
+
+-- Moves the camera by the shake's offset for this frame only: it is put back before anything else
+-- reads it, so neither Roblox's camera nor ours drifts.
+local shaken: { moved: CFrame, was: CFrame }? = nil
+local function stepShake()
+	local rx, uy = VfxRules.shakeAt(shake.strength, clock - shake.from)
+	if rx == 0 and uy == 0 then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local was = camera.CFrame
+	camera.CFrame = was * CFrame.new(rx, uy, 0)
+	shaken = { moved = camera.CFrame, was = was }
+end
+
+local function unshake()
+	local s = shaken
+	if s then
+		shaken = nil
+		local camera = workspace.CurrentCamera
+		if camera and camera.CFrame == s.moved then
+			camera.CFrame = s.was
+		end
 	end
 end
 
@@ -549,14 +624,8 @@ local function stepStreaks(dt: number)
 				s.hissed = true
 				local to = s.from + s.dir * s.total
 				local d = ShotTrails.closest(s.from.X, s.from.Y, s.from.Z, to.X, to.Y, to.Z, cam.X, cam.Y, cam.Z)
-				if d < ShotTrails.HISS and clock - lastHiss > 0.15 and #sounds > 0 and #WHIZ > 0 then
-					lastHiss = clock
-					local snd = sounds[nextSound]
-					nextSound = nextSound % MAX_SOUNDS + 1;
-					(snd.Parent :: BasePart).CFrame = CFrame.new(cam)
-					snd.SoundId = WHIZ[math.random(1, #WHIZ)]
-					snd.PlaybackSpeed = 0.9 + math.random() * 0.25
-					snd:Play()
+				if d < ShotTrails.HISS then
+					SoundPlayer.play("ballWhiz")
 				end
 			end
 			if head - ShotTrails.LENGTH >= s.total then
@@ -566,6 +635,7 @@ local function stepStreaks(dt: number)
 					local land = s.from + s.dir * s.total
 					if (land - cam).Magnitude < 220 then
 						dust(land, 2)
+						SoundPlayer.play("ballDirt", land)
 					end
 				end
 			else
@@ -581,19 +651,18 @@ end
 
 function VfxController.update(dt: number)
 	clock += dt
+	VfxRules.refill(budget, dt)
 	stepBalls(dt)
 	stepStreaks(dt)
+	BattleSound.horse(if horse and horse.d < 320 then horse.at else nil, if horse then horse.speed else 0)
+	horse = nil
+	BattleSound.update(dt)
 	-- The rolling volley's shots whose moment has come.
 	local i = 1
 	while i <= #pending do
 		local p = pending[i]
 		if clock >= p.at then
-			if p.flash then
-				fireShot(p.pos, p.facing)
-			end
-			if p.sound then
-				play(VOLLEY_SOUNDS, p.pos)
-			end
+			BattleSound.shot("musket", p.pos)
 			pending[i] = pending[#pending]
 			pending[#pending] = nil
 		else
@@ -605,6 +674,7 @@ function VfxController.update(dt: number)
 			c.smoke.Enabled = false
 		end
 	end
+	stepShake()
 end
 
 function VfxController.activeClouds(): number
@@ -622,7 +692,11 @@ function VfxController.init(c: { [string]: any })
 end
 
 function VfxController.start()
+	budget = VfxRules.budget(SoundPlayer.phone())
 	build()
+	BattleSound.start(controllersRef)
+	Players.LocalPlayer:GetAttributeChangedSignal("SettingSmoke"):Connect(followSmoke)
+	RunService.Heartbeat:Connect(unshake) -- after the frame is drawn
 end
 
 return VfxController

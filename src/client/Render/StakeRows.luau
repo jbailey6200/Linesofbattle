@@ -8,6 +8,8 @@
 
 local TweenService = game:GetService("TweenService")
 
+local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
+
 local StakeRows = {}
 
 StakeRows.GAP = 2.6 -- studs between stakes
@@ -91,6 +93,7 @@ function StakeRows.set(key: string, text: any, height: (number, number) -> numbe
 		end
 	end
 	folder.Parent = workspace
+	BattleSound.stakes(Vector3.new(x, height(x, z) + 2, z))
 end
 
 return StakeRows

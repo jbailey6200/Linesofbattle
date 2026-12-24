@@ -28,6 +28,7 @@ local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local KillMarkers = require(script.Parent.Parent.Render.KillMarkers)
 local SoldierFactory = require(script.Parent.SoldierFactory)
+local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
 
 local SoldierRenderer = {}
 local controllers: { [string]: any } = {}
@@ -233,6 +234,7 @@ end
 RegimentView.onDeath = function(view: any, slot: number, where: CFrame): boolean
 	local camera = workspace.CurrentCamera
 	addBody(view, slot)
+	BattleSound.fell(where.Position, view.horses ~= nil)
 	if camera == nil or (where.Position - camera.CFrame.Position).Magnitude > RAGDOLL_RANGE then
 		ragdollStats.skipped += 1
 		return false
@@ -444,6 +446,10 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 					or clock - (brawlSince[g.id] or clock) >= Brawl.JOIN_LATE
 			end
 			Brawl.step(fighters, dt, clock, join)
+			local at, kind = BattleSound.blows(fighters, clock, dt)
+			if at then
+				controllers.VfxController.blow(at, kind)
+			end
 			local struck = BrawlClips.struck(fighters :: any)
 			BrawlClips.aim(fighters :: any)
 			for _, g in group do
@@ -539,7 +545,10 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		local pose = poses[v.id]
 		if pose then
 			local x, z = pose.x + info.originX, pose.z + info.originZ
-			-- The drum and the marching feet are the foot's: horse has neither (no hoof sound yet).
+			-- The drum and the marching feet are the foot's; horse has its hooves.
+			if pose.speed > 0 and pose.strength > 0 and v.role == "Cavalry" then
+				controllers.VfxController.hooves(v.id, Vector3.new(x, Current.height(x, z) + 2, z), pose.speed)
+			end
 			if pose.speed > 0 and pose.strength > 0 and v.role ~= "Cavalry" then
 				local d = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
 				if d < marchDist then
@@ -608,6 +617,9 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					hasTarget = pose.targetId ~= 0,
 				})
 				local span = if poseName == "reload" then RELOAD_SECONDS else nil
+				if span and pose.speed == 0 and dist < 60 then
+					BattleSound.reload(center)
+				end
 				-- The loading drill goes by how far the regiment has really loaded (the server's reload
 				-- phase, kept smooth between snapshots): it waits while they march (Dec 22).
 				local loadedTo = (pose.reloadPhase or 255) / 255 * RELOAD_SECONDS

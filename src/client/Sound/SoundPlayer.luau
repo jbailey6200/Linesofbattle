@@ -6,6 +6,7 @@
 	- Two SoundGroups, "Battle" and "Buttons", whose volumes follow the player's settings (attributes
 	  SettingSound and SettingButtons, Config/Settings); 0 is mute.
 	- loop() for what goes on: it fades in and out where it stands. VfxController steps it each frame.
+	- From the overhead view it is heard from over the field, not from up at the camera (ears).
 	- A name that isn't in the bank, a sound with no clip and a clip that won't load are all silent.
 	  Clips that won't load are named once in the output.
 ]]
@@ -18,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Settings = require(ReplicatedStorage.Shared.Config.Settings)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SoundBank = require(script.Parent.SoundBank)
 local SoundRules = require(script.Parent.SoundRules)
 
@@ -91,6 +93,33 @@ local function preload()
 	end
 end
 
+local ears: Vector3? = nil -- from the overhead view: over the field, not up at the camera
+
+-- Where the player hears from (SoundRules.ears).
+function SoundPlayer.ears(): Vector3
+	local camera = workspace.CurrentCamera
+	return ears or (if camera then camera.CFrame.Position else Vector3.zero)
+end
+
+local function stepEars()
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local cf = camera.CFrame
+	local p, look = cf.Position, cf.LookVector
+	local height = p.Y - Current.height(p.X, p.Z)
+	local share = SoundRules.ears(height, -look.Y)
+	if share > 0 then
+		local at = p + look * (height / -look.Y * share)
+		ears = at
+		SoundService:SetListener(Enum.ListenerType.CFrame, cf.Rotation + at)
+	elseif ears then
+		ears = nil
+		SoundService:SetListener(Enum.ListenerType.Camera)
+	end
+end
+
 -- Makes the groups and the voices, once. Any call below does it, so nothing depends on boot order.
 function SoundPlayer.build()
 	if folder then
@@ -155,8 +184,7 @@ function SoundPlayer.play(name: string, at: Vector3?, gain: number?): boolean
 		return false
 	end
 	if at and def.reach then
-		local camera = workspace.CurrentCamera
-		if camera and (camera.CFrame.Position - at).Magnitude > def.reach[2] then
+		if (SoundPlayer.ears() - at).Magnitude > def.reach[2] then
 			return false
 		end
 	end
@@ -223,8 +251,9 @@ function SoundPlayer.loop(name: string, on: boolean, at: Vector3?): boolean
 	return true
 end
 
--- Every frame: the loops' fades.
+-- Every frame: the ears, and the loops' fades.
 function SoundPlayer.step(dt: number)
+	stepEars()
 	local k = math.min(1, dt * FADE)
 	for _, l in loops do
 		local s = l.sound

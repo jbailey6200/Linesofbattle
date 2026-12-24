@@ -81,6 +81,20 @@ function SoundRules.band(kind: string, distance: number): string
 	return kind .. (if distance < 150 then "Near" elseif distance < 400 then "Mid" else "Far")
 end
 
+--[[
+	Where the player's ears are, as a share of the way from the camera to the ground it looks at. The
+	overhead view stands up to 280 studs high, out of reach of everything but muskets, so from above
+	the ears hang EARS studs over the field. height: the camera's, over the ground; down: how steeply
+	it looks (0 level, 1 straight down).
+]]
+SoundRules.EARS = 70
+function SoundRules.ears(height: number, down: number): number
+	if height <= SoundRules.EARS or down < 0.3 then
+		return 0
+	end
+	return 1 - SoundRules.EARS / height
+end
+
 -- ── Hand to hand ──
 
 -- What a blow sounds like. roll: 0 to 1.
