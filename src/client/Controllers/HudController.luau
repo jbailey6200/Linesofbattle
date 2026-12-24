@@ -30,6 +30,7 @@ local BeltHud: any = if UIConfig.HUD == "brass" then BrassHud else require(scrip
 local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -676,6 +677,10 @@ local function build()
 		card.frame.Visible = false
 	end
 	belt = BeltHud.build(screen.Parent :: Instance, function(id: string, arg: any?)
+		if id == "Settings" then
+			LobbyPanels.open("Settings")
+			return
+		end
 		local handler = pressHandler
 		if handler then
 			handler(id, if arg ~= nil then arg else args[id])
@@ -800,8 +805,32 @@ function HudController.init(c: { [string]: any })
 	controllersRef = c
 end
 
+-- Where the first battles' prompt line goes, in pixels of the safe area (TutorialController).
+function HudController.promptAt(): any
+	return if belt and UIConfig.HUD == "brass" then BrassHud.promptAt(belt) else nil
+end
+
+-- The order plates and their neighbours show (not in camp, not under the respawn panel).
+function HudController.ordersShown(): boolean
+	return belt ~= nil and belt.gui.Enabled and (belt.platesShown ~= false)
+end
+
+-- Are my regiment's muskets loaded?
+function HudController.loaded(): boolean
+	return lastReload >= 1
+end
+
 function HudController.start()
 	build()
+	-- "Officer near: loading faster" (the server sets it while I stand with my men).
+	local me = Players.LocalPlayer
+	local function near()
+		if belt and UIConfig.HUD == "brass" then
+			BrassHud.officerNear(belt, me:GetAttribute("OfficerNear") == true)
+		end
+	end
+	me:GetAttributeChangedSignal("OfficerNear"):Connect(near)
+	near()
 	RunService.Heartbeat:Connect(HudController.update)
 	local camera = Workspace.CurrentCamera
 	if camera then

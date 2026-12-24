@@ -44,7 +44,8 @@ return function(t: TestKit.Kit)
 
 		t.it("sets the formation plate by unit and offers the line again after", function()
 			local function formation(over: any): any
-				return BrassLayout.items(view(over), false, 1, Strings)[8]
+				local list = BrassLayout.items(view(over), false, 1, Strings)
+				return list[#list]
 			end
 			t.expect(formation({}).label).toBe("Form Square")
 			t.expect(formation({}).arg).toBe("Square")
@@ -57,8 +58,8 @@ return function(t: TestKit.Kit)
 
 		t.it("dims muskets for cavalry, Fire while loading, and everything while locked", function()
 			local horse = BrassLayout.items(view({ role = "Cavalry" }), false, 1, Strings)
-			t.expect(horse[5].dim and horse[6].dim).toBe(true)
-			t.expect(horse[7].dim).toBe(false)
+			t.expect(ids(horse)).toBe("Position Follow Run Halt Charge Formation") -- no plates for muskets
+			t.expect(horse[5].dim).toBe(false)
 			t.expect(BrassLayout.items(view(), false, 0.4, Strings)[5].dim).toBe(true)
 			for _, it in BrassLayout.items(view({ locked = true }), true, 1, Strings) do
 				t.expect(it.dim).toBe(true)
@@ -70,7 +71,8 @@ return function(t: TestKit.Kit)
 		t.it("keeps every piece on the screen and off the others", function()
 			local function check(w: number, h: number, touch: boolean, n: number)
 				local l = BrassLayout.new(w, h, touch, n)
-				local all: { any } = { l.map, l.men, l.clock, l.stamina[1], l.stamina[2], l.pair[1] }
+				local all: { any } =
+					{ l.map, l.men, l.clock, l.stamina[1], l.stamina[2], l.pair[1], l.settings, l.prompt }
 				for _, list in { l.plates } do
 					for _, r in list :: { any } do
 						table.insert(all, r)
@@ -93,7 +95,15 @@ return function(t: TestKit.Kit)
 				end
 				for _, p in l.plates do
 					t.expect(p.w >= 44 and p.h >= 44).toBe(true)
+					if touch then
+						t.expect(p.w >= 52 and p.h >= 52).toBe(true)
+					end
 				end
+				if touch then
+					t.expect(l.settings.w >= 44).toBe(true)
+				end
+				t.expect(overlap(l.ribbons[2], l.settings)).toBe(false)
+				t.expect(overlap(l.hint, l.prompt)).toBe(false)
 				t.expect(overlap(l.ribbons[2], l.map)).toBe(false)
 				for k = 1, 2 do
 					t.expect(overlap(l.stamina[k], l.counts[k])).toBe(false)
@@ -104,12 +114,25 @@ return function(t: TestKit.Kit)
 			end
 			for _, s in PHONES do
 				check(s[1], s[2], true, 8)
+				check(s[1], s[2], true, 6)
 				check(s[1], s[2], true, 4)
 			end
 			for _, s in SCREENS do
 				check(s[1], s[2], false, 8)
 				check(s[1], s[2], false, 4)
 			end
+		end)
+
+		t.it("names a different gamepad button for every order, and different icons for Follow and Run", function()
+			for _, over in { {}, { positionArmed = true }, { role = "Cavalry" } } do
+				local seen: { [string]: boolean } = {}
+				for _, it in BrassLayout.items(view(over), false, 1, Strings) do
+					t.expect(it.pad ~= nil and not seen[it.pad]).toBe(true)
+					seen[it.pad] = true
+				end
+			end
+			local list = BrassLayout.items(view(), false, 1, Strings)
+			t.expect(list[2].icon ~= list[3].icon).toBe(true)
 		end)
 
 		t.it("lights Run while they run, and dims Run and Charge when they are too tired", function()
