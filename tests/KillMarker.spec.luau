@@ -2,6 +2,7 @@
 -- Dec 24 (Jeremy): "when your regiment hits somebody and they die, a little red skull and
 -- crossbones should pop up like a hit marker". The marker's shapes and its pop (Render/SkullShape);
 -- who killed whom is EventCodec's `by` (Net.spec).
+local KillQueue = require("../src/client/Render/KillQueue")
 local SkullShape = require("../src/client/Render/SkullShape")
 local TestKit = require("./lib/TestKit")
 
@@ -51,6 +52,59 @@ return function(t: TestKit.Kit)
 			t.expect(late > 0.8).toBe(true)
 			t.expect(SkullShape.anim(SkullShape.LIFE)).toBe(nil)
 			t.expect(SkullShape.LIFE).toBeNear(0.8, 0.05)
+		end)
+
+		-- Studio, Dec 24: 11 kills by my regiment, 8 skulls. Every mark pops exactly once, on time
+		-- when his fall is timed, soon when it isn't, and by LATE whatever happens to the timing.
+		t.it("every kill by my regiment gets exactly one skull: timed, untimed, re-timed or lost", function()
+			local q = KillQueue.new()
+			local now = 0
+			local popped: { [string]: number } = {}
+			local function step(seconds: number)
+				local stop = now + seconds
+				while now < stop do
+					now += 1 / 60
+					for _, m in KillQueue.due(q, now) do
+						popped[m.key] = (popped[m.key] or 0) + 1
+					end
+				end
+			end
+			-- A volley of 6: each falls as his ball arrives, 1.2 to 1.5 s on (the ball's flight).
+			for slot = 1, 6 do
+				KillQueue.mark(q, `2:{slot}`, now)
+				KillQueue.timed(q, `2:{slot}`, now + 1.2 + slot * 0.05)
+			end
+			-- Melee and charge deaths: no fall time ever comes.
+			KillQueue.mark(q, "4:7", now)
+			KillQueue.mark(q, "4:8", now)
+			-- A volley death whose Volley record gave no timed fall (no pose for one side).
+			KillQueue.mark(q, "6:1", now)
+			-- One re-timed by his streak, much later than the volley's guess.
+			KillQueue.mark(q, "6:2", now)
+			KillQueue.timed(q, "6:2", now + 1.3)
+			KillQueue.timed(q, "6:2", now + 2.2)
+			-- One timed absurdly late (a lost timing): it still pops by LATE.
+			KillQueue.mark(q, "6:3", now)
+			KillQueue.timed(q, "6:3", now + 60)
+			step(0.3)
+			t.expect(popped["4:7"]).toBe(1) -- untimed: at once (GRACE)
+			t.expect(popped["6:1"]).toBe(1)
+			t.expect(popped["2:1"]).toBe(nil) -- his ball hasn't reached him
+			step(1.3)
+			for slot = 1, 6 do
+				t.expect(popped[`2:{slot}`]).toBe(1)
+			end
+			t.expect(popped["6:2"]).toBe(nil) -- re-timed later: not yet
+			step(2)
+			local total = 0
+			for _, n in popped do
+				t.expect(n).toBe(1)
+				total += n
+			end
+			t.expect(total).toBe(11)
+			t.expect(q.marked).toBe(11)
+			t.expect(q.popped).toBe(11)
+			t.expect(#q.marks).toBe(0)
 		end)
 	end)
 end

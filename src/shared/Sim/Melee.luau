@@ -173,7 +173,17 @@ function Melee.strike(state: BattleState, a: Regiment, b: Regiment, applyHits: A
 	local _, band = bandMult(a, b, state.balance)
 	local cx, cz = RegimentSim.center(b)
 	local d = math.max(RegimentSim.distance(a.x, a.z, cx, cz), 1e-6)
-	return applyHits(state, a, b, pick(b, n, state.rng), { kills = n, band = band }, (cx - a.x) / d, (cz - a.z) / d)
+	-- cause "melee" (Dec 24): it went out as "volley" with no Volley record, so clients held these
+	-- men up for a ball that never came and the kill marker missed them.
+	return applyHits(
+		state,
+		a,
+		b,
+		pick(b, n, state.rng),
+		{ kills = n, band = band, cause = "melee" },
+		(cx - a.x) / d,
+		(cz - a.z) / d
+	)
 end
 
 -- Every 0.5 s: every pair in contact strikes both ways (in id order, so it is deterministic).

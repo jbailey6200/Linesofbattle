@@ -4,13 +4,12 @@
 	crossbones should pop up like a hit marker"): one small skull over each enemy man your own
 	regiment kills, where he falls, as he falls (SoldierRenderer times it with his ball). A quick
 	pop, about 0.8 s, the same size on screen near or far (it reads at 150 studs). Pooled and
-	capped only for speed: past the cap the oldest is reused.
+	capped only for speed: made as needed, and only past the cap is the oldest reused.
 
 	The picture: UIConfig.KILL_SKULL_IMAGE, if set, is shown as an ImageLabel; empty (the default)
 	builds the skull from shapes (Render/SkullShape) in KillMarkers.build.
 ]]
 
-local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local SkullShape = require(script.Parent.SkullShape)
@@ -19,7 +18,7 @@ local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local KillMarkers = {}
 
 KillMarkers.SIZE_PC, KillMarkers.SIZE_PHONE = 36, 30 -- pixels on screen
-KillMarkers.POOL_PC, KillMarkers.POOL_PHONE = 24, 12
+KillMarkers.POOL_PC, KillMarkers.POOL_PHONE = 48, 24 -- made as needed, up to this many at once
 KillMarkers.ABOVE = 1.5 -- studs over where he stood (his chest), so the falling body doesn't cover it
 KillMarkers.INSET = 0.08 -- of the marker's box left round the shapes (the bones' knobs reach out)
 
@@ -33,7 +32,6 @@ type Marker = {
 }
 
 local pool: { Marker } = {}
-local nextMarker = 1
 local clock = 0
 
 local function rgb(c: SkullShape.RGB): Color3
@@ -87,7 +85,7 @@ function KillMarkers.build(parent: GuiObject)
 	end
 end
 
-local function newMarker(parent: Instance, size: number): Marker
+local function newMarker(size: number): Marker
 	local att = Instance.new("Attachment")
 	att.Name = "KillMarker"
 	att.Parent = workspace.Terrain
@@ -109,34 +107,37 @@ local function newMarker(parent: Instance, size: number): Marker
 	local scale = Instance.new("UIScale")
 	scale.Parent = group
 	KillMarkers.build(group)
-	gui.Parent = parent
+	gui.Parent = att -- in the world under its attachment: no PlayerGui needed
 	return { gui = gui, att = att, group = group, scale = scale, born = -math.huge, active = false }
 end
 
-local function ensurePool(): boolean
-	if #pool > 0 then
-		return true
+-- A free marker: an idle one, else a new one while under the cap, else the oldest (only past the
+-- cap: a skull is never cut short below it).
+local function take(): Marker
+	local oldest: Marker? = nil
+	for _, m in pool do
+		if not m.active then
+			return m
+		end
+		if oldest == nil or m.born < oldest.born then
+			oldest = m
+		end
 	end
-	local player = Players.LocalPlayer
-	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
-	if playerGui == nil then
-		return false
+	local cap = if isPhone() then KillMarkers.POOL_PHONE else KillMarkers.POOL_PC
+	if #pool < cap or oldest == nil then
+		local m = newMarker(if isPhone() then KillMarkers.SIZE_PHONE else KillMarkers.SIZE_PC)
+		table.insert(pool, m)
+		return m
 	end
-	local phone = isPhone()
-	local size = if phone then KillMarkers.SIZE_PHONE else KillMarkers.SIZE_PC
-	for _ = 1, if phone then KillMarkers.POOL_PHONE else KillMarkers.POOL_PC do
-		table.insert(pool, newMarker(playerGui, size))
-	end
-	return true
+	return oldest
 end
+
+KillMarkers.pops = 0 -- skulls shown (a Studio check)
 
 -- Pops a skull over the man who stood at `at` (world).
 function KillMarkers.pop(at: Vector3)
-	if not ensurePool() then
-		return
-	end
-	local m = pool[nextMarker]
-	nextMarker = nextMarker % #pool + 1
+	local m = take()
+	KillMarkers.pops += 1
 	m.att.WorldPosition = at + Vector3.new(0, KillMarkers.ABOVE, 0)
 	m.born = clock
 	m.active = true
