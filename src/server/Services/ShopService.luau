@@ -90,7 +90,12 @@ function ShopService.lookFor(userId: number, unit: string): LookRules.Look?
 	if data == nil or not Catalog.isUnit(unit) then
 		return nil
 	end
-	return Wardrobe.wearable(data.looks[unit], unit, services.DataService.owned(player :: Player))
+	return Wardrobe.wearable(
+		data.looks[unit],
+		unit,
+		services.DataService.owned(player :: Player),
+		Wardrobe.stars(data.regiments, unit)
+	)
 end
 
 local function publishLooks(player: Player)
@@ -98,7 +103,7 @@ local function publishLooks(player: Player)
 	if data then
 		player:SetAttribute(
 			"Looks",
-			HttpService:JSONEncode(Wardrobe.all(data.looks, services.DataService.owned(player)))
+			HttpService:JSONEncode(Wardrobe.all(data.looks, services.DataService.owned(player), data.regiments))
 		)
 	end
 end
@@ -162,7 +167,13 @@ local function setLook(player: Player, unit: any, raw: any)
 	end
 	-- (A unit he still has free battles with can be dressed too.)
 	local owned = services.DataService.owned(player)
-	local look, why = LookRules.validate(raw, unit, owned, if mayUse(player, data, unit) then true else nil)
+	local look, why = LookRules.validate(
+		raw,
+		unit,
+		owned,
+		if mayUse(player, data, unit) then true else nil,
+		Wardrobe.stars(data.regiments, unit)
+	)
 	if look == nil then
 		LobbyRequests.reply(player, "look", false, why, unit)
 		return

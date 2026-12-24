@@ -60,7 +60,8 @@ def frame(t):
     A,B=R[a[1]],R[b[1]]; p=lerpS(A[0],B[0],e); SA,SB=sab(A[1],A[2],A[3]),sab(B[1],B[2],B[3])
     h=np.array(A[1])*(1-e)+np.array(B[1])*e; S=T(slerp(SA.R,SB.R,e),h)
     p['rh']=h; p['lh']=np.array(A[4])*(1-e)+np.array(B[4])*e; p['M']=S; W=solve(p)
-    hand=W['RightHand']; W['Musket']=T(S.R,hand.p); return W,p,None,None
+    hand=W['RightHand']; W['Musket']=T(S.R,hand.pt((0,-.17,0)) if cur[0].startswith('lance') else hand.p)   # a shaft runs across the front of the fist, not hidden inside it
+    return W,p,None,None
 if __name__=='__main__':
     for n in CL:
         cur[0]=n; m=[frame(t)[1] for t in np.linspace(0,CL[n][-1][0],30)]

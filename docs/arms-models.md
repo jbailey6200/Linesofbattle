@@ -25,7 +25,7 @@ Of the first 13, nine changed and were uploaded again the same day: the six guns
 | eq_boots | Hessian boots | | from descriptions, not traced | 608 |
 | eq_drill_book | A calf-bound drill manual of the time | | from descriptions, not traced | 284 |
 
-## The second set (uploaded privately Dec 24, not in Config/Arms yet)
+## The second set (uploaded privately Dec 24)
 
 Several real models of each type, `tools/arms/catalog.py`. Smithsonian numbers are National Museum of American
 History, all CC0. The pennons on the lances are drawn, not traced. Two rows were added at the end of the finish

@@ -9,6 +9,7 @@
 	- kit_   worn kit of the new uniform set (foot): cross-belts, knapsack, sash, double sash
 	- pat_   a flag field pattern
 	- emb_   a flag emblem
+	- wpn_, side_, lance_, pist_, fin_   the weapons and their finishes (Config/Arms), looks only
 	Foot wear the new uniform set (Config/UniformKit, Config/UniformAssets; tools/uniforms): a coat
 	cut, a hat and worn kit, each item named by its `kit` key there. Its pieces are named by what dyes
 	them (`pieces`, every one but "fixed"); PIECE_SLOT says which look dye each follows. The old hat
@@ -17,6 +18,7 @@
 	off). Cavalry keep their two pack uniforms. Pure data (Lune and Roblox).
 ]]
 
+local Arms = require("./Arms")
 local FlagEmblems = require("./FlagEmblems")
 local Lobby = require("./Economy")
 local Palette = require("./Palette")
@@ -25,7 +27,7 @@ export type UnitType = "Line" | "Light" | "Cavalry"
 
 export type Item = {
 	id: string,
-	kind: "unit" | "dye" | "hat" | "coat" | "extra" | "pattern" | "emblem",
+	kind: "unit" | "dye" | "hat" | "coat" | "extra" | "pattern" | "emblem" | "arms",
 	name: string,
 	price: number, -- gold; 0 for free items
 	free: boolean,
@@ -41,6 +43,8 @@ export type Item = {
 	colours: number?, -- patterns: field colours used (1..3)
 	unit: UnitType?, -- units
 	dye: number?, -- dyes: palette index
+	slot: string?, -- arms: the Config/Arms slot
+	stars: number?, -- arms: not sold, opens at this many stars earned
 }
 
 local Catalog = {}
@@ -379,6 +383,21 @@ if FlagEmblems.SHEET ~= "" then
 	do
 		add({ id = e[1], kind = "emblem", name = e[2], price = Lobby.PRICES.emblem, free = false, shop = true })
 	end
+end
+
+-- Weapons and finishes: looks only, one a slot.
+for _, a in Arms.ITEMS do
+	add({
+		id = a.id,
+		kind = "arms",
+		name = a.name,
+		price = a.price or 0,
+		free = a.price == nil and a.stars == nil,
+		shop = a.price ~= nil,
+		units = a.units :: any,
+		slot = a.slot,
+		stars = a.stars,
+	})
 end
 
 Catalog.ITEMS = table.freeze(items)

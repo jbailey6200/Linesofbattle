@@ -7,16 +7,23 @@
 	is never changed: the pieces come back if he does. Pure (Lune and Roblox).
 ]]
 
+local Experience = require("./Experience")
 local FlagRules = require("../Looks/FlagRules")
 local LookRules = require("../Looks/LookRules")
 local Palette = require("../Config/Palette")
 
 local Wardrobe = {}
 
-function Wardrobe.wearable(saved: any, unit: string, owned: { [string]: any }?): LookRules.Look
+function Wardrobe.stars(regiments: { [string]: Experience.Regiment }?, unit: string): number
+	local reg = regiments and regiments[unit]
+	return if reg then (Experience.earned(reg.xp, unit)) else 0
+end
+
+-- stars: how many this unit type has earned, for the weapons that are earned (LookRules.owns).
+function Wardrobe.wearable(saved: any, unit: string, owned: { [string]: any }?, stars: number?): LookRules.Look
 	local look = LookRules.repair(saved, unit)
 	local blocked = FlagRules.blocked(look.flag) ~= nil
-	if #LookRules.missing(look, owned) == 0 and not blocked then
+	if #LookRules.missing(look, owned, stars) == 0 and not blocked then
 		return look
 	end
 	local base = LookRules.default(unit)
@@ -38,6 +45,10 @@ function Wardrobe.wearable(saved: any, unit: string, owned: { [string]: any }?):
 	for slot, n in look.dyes do
 		raw.dyes[slot] = if dyed(n) then n else nil -- (LookRules.clean fills the default in)
 	end
+	raw.arms = {}
+	for slot, id in look.arms do
+		raw.arms[slot] = if LookRules.owns(owned, id, nil, stars) then id else nil -- (the slot's first, as above)
+	end
 	local f = look.flag
 	raw.flag = {
 		pattern = if LookRules.owns(owned, f.pattern) then f.pattern else base.flag.pattern,
@@ -54,11 +65,15 @@ function Wardrobe.wearable(saved: any, unit: string, owned: { [string]: any }?):
 	return LookRules.repair(raw, unit)
 end
 
--- All three, by unit type (the Player attribute Looks and ProfileView).
-function Wardrobe.all(looks: { [string]: any }, owned: { [string]: any }?): { [string]: LookRules.Look }
+-- All three, by unit type (the Player attribute Looks and ProfileView). regiments: the profile's, for the stars.
+function Wardrobe.all(
+	looks: { [string]: any },
+	owned: { [string]: any }?,
+	regiments: { [string]: Experience.Regiment }?
+): { [string]: LookRules.Look }
 	local out = {}
 	for unit, look in looks do
-		out[unit] = Wardrobe.wearable(look, unit, owned)
+		out[unit] = Wardrobe.wearable(look, unit, owned, Wardrobe.stars(regiments, unit))
 	end
 	return out
 end

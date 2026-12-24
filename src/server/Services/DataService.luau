@@ -179,7 +179,7 @@ function DataService.view(player: Player): { [string]: any }?
 		gold = data.gold,
 		owned = owned,
 		unit = services.ShopService.unitOf(player),
-		looks = Wardrobe.all(data.looks, has),
+		looks = Wardrobe.all(data.looks, has, data.regiments),
 		regiments = data.regiments,
 		calendar = {
 			day = data.calendar.day,

@@ -212,6 +212,16 @@ return function(t: TestKit.Kit)
 			cav.hat = "hat_cav_bearskin"
 			t.expect(Wardrobe.wearable(cav, "Cavalry", {}).hat).toBe("hat_cav_shako")
 		end)
+		t.it("a weapon earned by stars stays in the men's hands; one not earned is the slot's first", function()
+			local look: any = LookRules.default("Line")
+			local first = look.arms.musket
+			look.arms.musket = "wpn_musket_short" -- 4 stars
+			t.expect(Wardrobe.wearable(look, "Line", {}, 4).arms.musket).toBe("wpn_musket_short")
+			t.expect(Wardrobe.wearable(look, "Line", {}, 3).arms.musket).toBe(first)
+			t.expect(Wardrobe.all({ Line = look }, {}, { Line = { xp = 100000, stars = {} } }).Line.arms.musket)
+				.toBe("wpn_musket_short")
+			t.expect(Wardrobe.all({ Line = look }, {}).Line.arms.musket).toBe(first)
+		end)
 		t.it("a flag that isn't allowed any more is worn as the default one", function()
 			local look: any = LookRules.default("Line")
 			look.flag = { pattern = "pat_pales", colours = { 15, 19, 1 }, emblem = "emb_none", emblemColour = 1 }

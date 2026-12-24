@@ -1,52 +1,37 @@
 --!strict
 --[[
-	Arms (docs/lobby-panels.md "Arms", Dec 23): what each unit type can carry, one item a slot. A DRAFT for
-	Jeremy: the window's Arms tab reads it, and stays hidden until ON. Nothing in battle uses it yet.
-	- stars: earned. Opens free for a unit type at this many stars (a rank's number in Config/Experience).
-	- price and robux: sold, for gold or for Robux. robux is the draft price for the pictures; the game shows
-	  the product's own live price, and no product exists until Jeremy makes it or says yes.
-	  Buying the gold for it (15 a Robux) always costs more than buying the item.
-	- None of these: every regiment has it from the start.
-	- Nothing sold is only better: a sold musket or blade gives something up, pure bonuses are earned, and a
-	  finish is only a look. A sold weapon can be tried in one battle first.
-	- changes: what it does against the slot's first item, in the panel's words; good or bad.
-	- battle: the numbers behind the words (tools/armstest), to go to Balance.weapons and Sim/Stats.
+	Arms (docs/lobby-panels.md "Arms"): the weapons and finishes a regiment can be given. LOOKS ONLY (Jeremy,
+	Dec 24: "everything in the designer is just reskins"): nothing here changes a number in battle, and nothing
+	in Sim or Balance may read it. Config/Catalog lists every one of these as an item of kind "arms"; the picks
+	are saved in the unit's look (Looks/LookRules `arms`), one item a slot.
+	- price: sold for gold. First guesses, like the rest of Config/Economy.
+	- stars: earned, never sold: opens for a unit type at this many stars (a rank's number in Config/Experience).
+	- Neither: every regiment has it from the start. The first item of a unit type's slot always is one of these.
+	Each id is a mesh or a finish picture of Config/ArmsKit; docs/arms-models.md names the real piece behind it.
 ]]
 
-export type Change = { text: string, good: boolean }
 export type Item = {
 	id: string,
 	slot: string,
 	units: { string },
 	name: string,
-	does: string,
-	changes: { Change },
+	does: string, -- how it looks, in a few words
 	stars: number?,
 	price: number?,
-	robux: number?,
-	battle: { [string]: number },
 }
 
 local Arms = {}
 
-Arms.ON = false
+local GOLD = { weapon = 4000, pistol = 2000, finish = 3500, gilt = 7000 }
 
-Arms.SLOTS = table.freeze({ "musket", "blade", "extra", "finish" })
-Arms.HORSE_SLOTS = table.freeze({ "blade", "pistol", "extra", "finish" }) -- horse has pistols, not muskets
+Arms.SLOTS = table.freeze({ "musket", "blade", "finish" })
+Arms.HORSE_SLOTS = table.freeze({ "blade", "pistol", "finish" }) -- horse has pistols, not muskets
 Arms.SLOT_NAMES = table.freeze({
 	musket = "Musket",
 	blade = "Blade",
 	pistol = "Pistol",
-	extra = "Extra",
 	finish = "Finish",
 }) :: { [string]: string }
-
-local function up(text: string): Change
-	return { text = text, good = true }
-end
-local function down(text: string): Change
-	return { text = text, good = false }
-end
 
 local LINE, LIGHT, FOOT, HORSE = { "Line" }, { "Light" }, { "Line", "Light" }, { "Cavalry" }
 local ALL = { "Line", "Light", "Cavalry" }
@@ -57,203 +42,256 @@ Arms.ITEMS = {
 		slot = "musket",
 		units = LINE,
 		name = "Line musket",
-		does = "Good at everything.",
-		changes = {},
-		battle = { range = 150, reload = 20, spread = 1 },
+		does = "Three brass bands, bright barrel.",
 	},
 	{
-		id = "wpn_musket_short",
+		id = "wpn_line_potsdam",
 		slot = "musket",
 		units = LINE,
-		name = "Short musket",
-		does = "Get close and load faster.",
-		changes = { up("Loads 1 second faster"), down("Range 20 studs shorter") },
-		stars = 4,
-		battle = { range = 130, reload = 19, spread = 1 },
+		name = "Fusilier musket",
+		does = "Broad brass bands and a deep stock.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "wpn_line_springfield",
+		slot = "musket",
+		units = LINE,
+		name = "Armoury musket",
+		does = "Steel bands on dark walnut.",
+		price = GOLD.weapon,
 	},
 	{
 		id = "wpn_musket_long",
 		slot = "musket",
 		units = LINE,
 		name = "Long musket",
-		does = "Fire first, from farther away.",
-		changes = { up("Range 20 studs longer"), down("Loads 1 second slower") },
-		price = 9000,
-		robux = 399,
-		battle = { range = 170, reload = 21, spread = 1 },
+		does = "The longest barrel in the line.",
+		price = GOLD.weapon,
 	},
 	{
-		id = "wpn_rifle",
+		id = "wpn_short_paget",
 		slot = "musket",
-		units = LIGHT,
-		name = "Rifle",
-		does = "Shoots far and straight.",
-		changes = {},
-		battle = { range = 220, reload = 40, spread = 0.6 },
+		units = LINE,
+		name = "Horse carbine",
+		does = "A stubby little gun on a sling.",
+		price = GOLD.weapon,
 	},
 	{
-		id = "wpn_musket_light",
+		id = "wpn_short_pioneer",
 		slot = "musket",
-		units = LIGHT,
-		name = "Light musket",
-		does = "For fighting close, in the woods.",
-		changes = { up("Loads 10 seconds faster"), down("Range 60 studs shorter"), down("Shots spread wider") },
+		units = LINE,
+		name = "Pioneer musket",
+		does = "Short and plain, for the axe men.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "wpn_short_blunderbuss",
+		slot = "musket",
+		units = LINE,
+		name = "Blunderbuss",
+		does = "A mouth like a trumpet.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "wpn_musket_short",
+		slot = "musket",
+		units = LINE,
+		name = "Short musket",
+		does = "A trim steel-bound carbine.",
 		stars = 4,
-		battle = { range = 160, reload = 30, spread = 0.8 },
+	},
+	{ id = "wpn_rifle", slot = "musket", units = LIGHT, name = "Rifle", does = "Browned barrel, brass patch box." },
+	{
+		id = "wpn_light_fowler",
+		slot = "musket",
+		units = LIGHT,
+		name = "Fowling piece",
+		does = "A gentleman's slim hunting gun.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "wpn_rifle_harpers",
+		slot = "musket",
+		units = LIGHT,
+		name = "Frontier rifle",
+		does = "Half stock, bare steel rib.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "wpn_rifle_jaeger",
+		slot = "musket",
+		units = LIGHT,
+		name = "Hunter's rifle",
+		does = "Short, blond and heavy in the butt.",
+		price = GOLD.weapon,
 	},
 	{
 		id = "wpn_rifle_long",
 		slot = "musket",
 		units = LIGHT,
 		name = "Long rifle",
-		does = "Outranges everything but guns.",
-		changes = { up("Range 30 studs longer"), down("Loads 6 seconds slower") },
-		price = 9000,
-		robux = 399,
-		battle = { range = 250, reload = 46, spread = 0.6 },
+		does = "Slim maple and a very long barrel.",
+		price = GOLD.weapon,
 	},
 	{
-		id = "side_bayonet",
-		slot = "blade",
-		units = FOOT,
-		name = "Bayonet",
-		does = "Light and steady.",
-		changes = {},
-		battle = { bayonet = 1 },
+		id = "wpn_rifle_long_double",
+		slot = "musket",
+		units = LIGHT,
+		name = "Double rifle",
+		does = "Two barrels, one over the other.",
+		price = GOLD.weapon,
 	},
+	{
+		id = "wpn_long_jezail",
+		slot = "musket",
+		units = LIGHT,
+		name = "Desert long gun",
+		does = "Brass bands and inlay end to end.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "wpn_musket_light",
+		slot = "musket",
+		units = LIGHT,
+		name = "Light musket",
+		does = "Steel-bound, off a dragoon's saddle.",
+		stars = 4,
+	},
+	{ id = "side_bayonet", slot = "blade", units = FOOT, name = "Bayonet", does = "A plain spike round the muzzle." },
 	{
 		id = "side_sword_bayonet",
 		slot = "blade",
 		units = FOOT,
 		name = "Sword bayonet",
-		does = "For regiments that charge.",
-		changes = { up("Hits 10% harder up close"), down("Loads 3% slower") },
-		price = 4500,
-		robux = 199,
-		battle = { bayonet = 1.1, reload = 1.03 },
+		does = "A short sword at the muzzle.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "side_pioneer_bayonet",
+		slot = "blade",
+		units = FOOT,
+		name = "Long bayonet",
+		does = "Longer, on a heavy socket.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "side_plug_bayonet",
+		slot = "blade",
+		units = FOOT,
+		name = "Plug bayonet",
+		does = "An old dagger with an ivory grip.",
+		price = GOLD.weapon,
 	},
 	{
 		id = "side_sabre",
 		slot = "blade",
 		units = HORSE,
 		name = "Curved sabre",
-		does = "Quick, and easy on the horse.",
-		changes = {},
-		battle = { bayonet = 1 },
+		does = "A broad blade, plain steel guard.",
+	},
+	{
+		id = "side_sabre_french",
+		slot = "blade",
+		units = HORSE,
+		name = "Hussar sabre",
+		does = "Three brass bars round the hand.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "side_cuirassier",
+		slot = "blade",
+		units = HORSE,
+		name = "Cuirassier sword",
+		does = "Long, straight, brass-hilted.",
+		price = GOLD.weapon,
 	},
 	{
 		id = "side_heavy_sword",
 		slot = "blade",
 		units = HORSE,
 		name = "Heavy sword",
-		does = "One hard charge.",
-		changes = { up("Hits 10% harder"), down("Tires 10% faster") },
-		price = 4500,
-		robux = 199,
-		battle = { bayonet = 1.1, stamina = 1.1 },
+		does = "Straight and square, a trooper's tool.",
+		price = GOLD.weapon,
+	},
+	{
+		id = "side_sabre_officer",
+		slot = "blade",
+		units = HORSE,
+		name = "Officer's sabre",
+		does = "Deep curve, ivory grip.",
+		price = GOLD.weapon,
 	},
 	{
 		id = "lance_french",
 		slot = "blade",
 		units = HORSE,
 		name = "Lance",
-		does = "All in the first blow.",
-		changes = { up("15% harder charge"), down("10% weaker after") },
+		does = "A red and white pennon over the line.",
 		stars = 9,
-		battle = { charge = 1.15, bayonet = 0.9 },
 	},
 	{
 		id = "lance_british",
 		slot = "blade",
 		units = HORSE,
 		name = "Long lance",
-		does = "Longer still, and clumsier.",
-		changes = { up("25% harder charge"), down("20% weaker after") },
+		does = "Longer still, with a wrist loop.",
 		stars = 14,
-		battle = { charge = 1.25, bayonet = 0.8 },
 	},
-	-- Pistols: every rider has one, and they all shoot the same (Balance weapons.pistol; when riders fire:
-	-- Sim/Fire). Which one is only a look, and earned.
 	{
 		id = "pist_american",
 		slot = "pistol",
 		units = HORSE,
 		name = "Service pistol",
-		does = "One shot, up close, standing still.",
-		changes = {},
-		battle = {},
+		does = "Steel bands, issued by the crate.",
+	},
+	{
+		id = "pist_spanish",
+		slot = "pistol",
+		units = HORSE,
+		name = "Miquelet pistol",
+		does = "A foreign lock and a steel butt.",
+		price = GOLD.pistol,
+	},
+	{
+		id = "pist_brass",
+		slot = "pistol",
+		units = HORSE,
+		name = "Brass pistol",
+		does = "Brass barrel, folding spike.",
+		price = GOLD.pistol,
 	},
 	{
 		id = "pist_french",
 		slot = "pistol",
 		units = HORSE,
 		name = "Hussar pistol",
-		does = "Same shot, new look.",
-		changes = {},
+		does = "One brass band, one brass butt.",
 		stars = 4,
-		battle = {},
 	},
 	{
 		id = "pist_sea",
 		slot = "pistol",
 		units = HORSE,
 		name = "Sea pistol",
-		does = "Same shot, new look.",
-		changes = {},
+		does = "Long and plain, made for boarding.",
 		stars = 9,
-		battle = {},
 	},
 	{
 		id = "pist_duelling",
 		slot = "pistol",
 		units = HORSE,
 		name = "Duelling pistol",
-		does = "Same shot, new look.",
-		changes = {},
+		does = "Eight-sided barrel, saw-back grip.",
 		stars = 14,
-		battle = {},
 	},
-	{
-		id = "eq_boots",
-		slot = "extra",
-		units = ALL,
-		name = "Good boots",
-		does = "March for longer.",
-		changes = { up("Tires 10% slower") },
-		battle = { stamina = 0.9 },
-	},
-	{
-		id = "eq_cartridge_box",
-		slot = "extra",
-		units = FOOT,
-		name = "Cartridge box",
-		does = "Rounds to hand.",
-		changes = { up("Loads 3% faster") },
-		stars = 4,
-		battle = { reload = 0.97 },
-	},
-	{
-		id = "eq_drill_book",
-		slot = "extra",
-		units = ALL,
-		name = "Drill book",
-		does = "Form up sooner.",
-		changes = { up("Forms up 10% faster") },
-		stars = 9,
-		battle = { discipline = 0.9 },
-	},
-	-- Finishes: how the musket and the blade look, on every man. One small palette picture each.
-	{ id = "fin_plain", slot = "finish", units = ALL, name = "Plain", does = "As issued.", changes = {}, battle = {} },
+	{ id = "fin_plain", slot = "finish", units = ALL, name = "Plain", does = "As issued." },
 	{
 		id = "fin_black",
 		slot = "finish",
 		units = ALL,
 		name = "Blackened",
 		does = "No shine at all.",
-		changes = {},
-		price = 3500,
-		robux = 149,
-		battle = {},
+		price = GOLD.finish,
 	},
 	{
 		id = "fin_white",
@@ -261,10 +299,7 @@ Arms.ITEMS = {
 		units = ALL,
 		name = "Parade white",
 		does = "White stock, bright steel.",
-		changes = {},
-		price = 3500,
-		robux = 149,
-		battle = {},
+		price = GOLD.finish,
 	},
 	{
 		id = "fin_red",
@@ -272,10 +307,7 @@ Arms.ITEMS = {
 		units = ALL,
 		name = "Crimson",
 		does = "Red lacquered stock.",
-		changes = {},
-		price = 3500,
-		robux = 149,
-		battle = {},
+		price = GOLD.finish,
 	},
 	{
 		id = "fin_gilt",
@@ -283,10 +315,7 @@ Arms.ITEMS = {
 		units = ALL,
 		name = "Royal gilt",
 		does = "Gold from butt to muzzle.",
-		changes = {},
-		price = 7000,
-		robux = 299,
-		battle = {},
+		price = GOLD.gilt,
 	},
 	{
 		id = "fin_veteran",
@@ -294,9 +323,7 @@ Arms.ITEMS = {
 		units = ALL,
 		name = "Veteran brass",
 		does = "Only for Veteran regiments.",
-		changes = {},
 		stars = 14,
-		battle = {},
 	},
 	{
 		id = "fin_elite",
@@ -304,11 +331,14 @@ Arms.ITEMS = {
 		units = ALL,
 		name = "Elite blue",
 		does = "Only for Elite regiments.",
-		changes = {},
 		stars = 20,
-		battle = {},
 	},
 } :: { Item }
+
+local byId: { [string]: Item } = {}
+for _, item in Arms.ITEMS do
+	byId[item.id] = item
+end
 
 -- The slots a unit type has.
 function Arms.slots(unit: string): { string }
@@ -326,25 +356,38 @@ function Arms.list(unit: string, slot: string): { Item }
 end
 
 function Arms.get(id: any): Item?
-	for _, item in Arms.ITEMS do
-		if item.id == id then
-			return item
-		end
+	return if type(id) == "string" then byId[id] else nil
+end
+
+-- What a unit type carries until its player picks something else: the first of each slot.
+function Arms.default(unit: string): { [string]: string }
+	local out = {}
+	for _, slot in Arms.slots(unit) do
+		out[slot] = Arms.list(unit, slot)[1].id
 	end
-	return nil
+	return out
+end
+
+-- May this unit type carry this item in this slot?
+function Arms.fits(id: any, slot: string, unit: string): boolean
+	local item = Arms.get(id)
+	return item ~= nil and item.slot == slot and table.find(item.units, unit) ~= nil
 end
 
 -- Is this item the regiment's to use? stars: how many its unit type has earned.
-function Arms.has(item: Item, stars: number, owned: { [string]: boolean }): boolean
+function Arms.has(item: Item, stars: number, owned: { [string]: any }): boolean
+	if owned[item.id] == true then
+		return true
+	end
 	if item.stars then
 		return stars >= item.stars
 	end
-	return item.price == nil or owned[item.id] == true
+	return item.price == nil
 end
 
 -- Earned and never looked at: the "!" (what a regiment starts with, or was bought, is never new).
-function Arms.isNew(item: Item, stars: number, owned: { [string]: boolean }, seen: { [string]: boolean }): boolean
-	return item.stars ~= nil and Arms.has(item, stars, owned) and not seen[item.id]
+function Arms.isNew(item: Item, stars: number, seen: { [string]: boolean }): boolean
+	return item.stars ~= nil and stars >= item.stars and not seen[item.id]
 end
 
 return Arms

@@ -51,14 +51,18 @@ time. Top 10 plus your own place, or your own count if you're outside the stored
 Jeremy: "needs to be its own popup frame", with "experience and customization". One window over the
 camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own buttons are hidden.
 - **Top:** the unit types (a locked one has a padlock; its price is on the big button), gold, close.
-- **Left, customization:** Coat, Hat, Kit and Flag down the side (cavalry: Uniform and Flag). Each shows its
+- **Left, customization:** Coat, Hat, Kit, Flag and Arms down the side (cavalry: Uniform, Flag and Arms). Each shows its
   pieces as pictures with prices, the parts that take a dye, and the 24 dyes (12 free), then Undo and
   Randomise (owned only). No typed text anywhere.
 - **Middle:** your own soldier, large, dressed by the battle's code and standing before your tent
   (`DesignerStage`). Drag to turn. Flag shows the bearer. Under him: what is being tried on, and Save or
-  Buy. Tapping a locked piece only puts it on; the second tap, on the big button, buys.
+  Buy. Tapping a locked piece only puts it on. The big button then names its price, and asks once more
+  before it spends the gold. A piece with a Robux product (`Config/Economy` ITEM_PRODUCTS) has that button beside
+  it, with Roblox's live price (`UI/Lobby/Products`); every id is 0, so none shows.
+- Closing the window, or going to another unit type, with changes not saved asks first: Save, Don't save, Go back.
 - **Right, experience:** below.
-- On a phone the window also uses the top bar's height, clear of Roblox's own buttons.
+- On a phone the window also uses the top bar's height, clear of Roblox's own buttons. There the pieces and the dyes
+  take turns (Pieces, Colours) and each skill has its words under its name, so that every button is about 44 points.
 - The look shows in battle on every man, for every player, and on the soldier and flag outside your tent.
   Sides stay readable through today's side markers.
 - The new uniform set (Dec 24, `tools/uniforms`, `Config/UniformKit`): foot pick a coat cut (lapelled,
@@ -89,28 +93,24 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   the time and 50 beat 40 about 94%.
 - Names by stars earned: Raw, Trained (4), Seasoned (9), Veteran (14), Elite (20).
 
-## Arms (a draft, hidden: `Config/Arms.ON` = false)
-Jeremy, Dec 23: yes to the screens, with "a little exclamation point in that specific equipment holder" for new
-ones not seen yet; then "I think equipment will be some of my primary monetization". Items, numbers and prices are
-guesses for Jeremy to rule on; `robux` in the config is only for the pictures (the game reads the product's price).
-- The Arms tab (`UI/Lobby/ArmsView`) shows holders: Musket, Blade, Extra and Finish (cavalry: Pistol in place of Musket). A tap opens that
-  holder's list, the regiment's own first. A tap on any item tries it on: what it changes shows in green and red.
-- Earned, never sold: the starting items, one more musket at Trained, the extras (pure bonuses), and a finish each at
-  Veteran and Elite. Sold for gold or Robux: a longer musket or rifle, a heavier blade, and the other finishes.
-- Nothing sold is only better: it gives something up for what it gains, or it is only a look. A sold weapon can be
-  tried free in one battle. Gold bought to pay for an item always costs more than the item. No random boxes.
-- A finish recolours the musket and the blade of every man: one small palette picture, no new model.
-- Win rates of new regiments against the first item (`tools/armstest`, line at 60 / 100 / 140 studs): short musket 56% / 54% /
-  out of range; long 31% / 44% / 46%, and it fires first from 170. Light musket 65% at 100, 56% at 140;
-  long rifle 37% at 100, 51% at 180. Sword bayonet 75% hand to hand, 37% in a fire fight at 80. Heavy sword 60%, without its cost
-  in stamina. The extras are not tested.
-- Lances and pistols (Dec 24): two lances under Blade, earned, with draft numbers nothing reads yet. Every rider has a
-  pistol, they all shoot the same, and the other three are earned looks. No new prices.
-- When riders fire (first rule, `Sim/Fire`, `Balance.weapons.pistol`): halted 1.5 s with an enemy in front within 40 studs, the
-  front rank fires one volley, then loads for 30 s halted. Only regiments given a pistol, so only on the unit testing
-  ground ("Riders carry") for now. `tools/pistoltest` measures it.
-- Still to do: the server (saving, buying, products, the free try, what has been seen), the battle's numbers and
-  the three icons on a tapped regiment. The models are in the men's hands (`Render/ArmsKit`, ids in `Config/ArmsKit`).
+## Arms: looks only
+Jeremy, Dec 24: "everything in the designer is just reskins and should be free to me for testing". So a weapon or a
+finish changes no number in battle, and `tests/Arms.spec` checks that no battle code reads `Config/Arms`. (Dec 23, still
+true: "equipment will be some of my primary monetization", and "a little exclamation point in that specific equipment
+holder" for new ones not seen yet. The "!" is remembered until the player leaves the server.)
+- `Config/Arms`: 33 weapons and 7 finishes, each a `Config/Catalog` item of kind "arms". Foot: Musket, Blade, Finish.
+  Cavalry: Blade (sabres, swords, lances), Pistol, Finish. The boots, cartridge box and drill book are out: they were
+  bonuses and nothing to look at.
+- The picks are saved in the look: `look.arms = { musket, blade, finish }`, one item a slot. `Looks/LookRules` checks them
+  (known, right slot, right unit, owned, bought or earned). A look saved before has the first of each.
+- Open from the start: the first of each slot. Earned by stars, never sold: 9 of them (short musket and light musket at
+  Trained, the lances, three pistols, a finish each at Veteran and Elite). Sold for gold: the rest. Prices are guesses.
+- The tab (`UI/Lobby/ArmsView`) shows the holders; a tap opens that holder's list, all of it at once, the regiment's own
+  first. Your soldier holds what you tap. The pictures are the meshes the men carry (`Render/ArmsKit`).
+- In battle every man of the regiment carries them (`SoldierFactory.custom`), a rider his pistol on his right thigh. Riders
+  don't draw it in a normal battle: they fire only where the battle hands pistols out (`Sim/Fire`, the unit testing
+  ground's "Riders carry"). A regiment with lances uses the lance clips and hits exactly as one with sabres.
+- `tools/armstest` and `tools/pistoltest` still measure what a weapon with other numbers would do. Nothing uses them now.
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.

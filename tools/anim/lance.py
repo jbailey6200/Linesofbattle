@@ -1,11 +1,12 @@
 """A rider with a lance (the arms' lance_ meshes: held at the sling, point along -Z, pennon below the shaft).
+He carries it low, his fist on it beside his thigh: held high, the hand hung in the air like a board (Dec 24).
 Same names, lengths and moment of contact as his sabre clips, so the brawl picks them the same way."""
 UP=(0,0,-1)   # upright, the pennon blows back
 def poses(s,st,rein):
     fwd=(-.22,-.45,-1.25)
     return {
-     'lcarry': (s(waist=(-2,0,0)),(1.50,.38,-.62),(.05,1,.06),UP,rein),
-     'lbob':   (s(root=(0,-.10,0),waist=(-5,0,0),head=(3,0)),(1.50,.32,-.62),(.05,1,.03),UP,rein),
+     'lcarry': (s(waist=(-2,0,0)),(1.72,-.42,-.98),(.03,1,.05),UP,rein),
+     'lbob':   (s(root=(0,-.10,0),waist=(-5,0,0),head=(3,0)),(1.72,-.48,-.98),(.03,1,.02),UP,rein),
      'lcouch': (s(root=(0,.06,-.10),waist=(-22,10,0),head=(17,-6)),(1.22,-.20,-1.00),(-.02,-.02,-1),(0,1,0),fwd),
      'lcouchb':(s(root=(0,-.04,-.08),waist=(-26,10,0),head=(20,-6)),(1.22,-.30,-1.02),(-.02,.01,-1),(0,1,0),fwd),
      'lset':   (s(waist=(-8,-16,-3),head=(0,10)),(1.45,.30,-.25),(.02,-.14,-1),(0,1,0),rein),

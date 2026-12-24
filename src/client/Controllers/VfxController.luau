@@ -37,6 +37,7 @@ local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local FLASH_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
 local CLOUD_LIFE = 12
 local CLOUD_AHEAD, CLOUD_DEPTH = 15, 20
+local MOUNTED_HIGH = 7 -- a rider's levelled pistol above the ground
 local MAX_CLOUDS = 40
 local CLOUD_LIFETIME, PUFF_LIFETIME = { 4, 6 }, { 8, 12 } -- seconds a particle of each lives
 
@@ -352,7 +353,9 @@ function VfxController.shot(pos: Vector3, facing: number)
 end
 
 -- A volley from a line whose front center is (x, z), facing `facing`, `width` studs wide, `men` firing.
-function VfxController.volley(x: number, z: number, facing: number, width: number, men: number)
+-- `mounted`: riders' pistols, whose bank hangs at the height of their hands and is thin (a few small
+-- charges), clear of the horses.
+function VfxController.volley(x: number, z: number, facing: number, width: number, men: number, mounted: boolean?)
 	if burst == nil then
 		return
 	end
@@ -374,9 +377,9 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 	nextCloud = nextCloud % MAX_CLOUDS + 1
 	-- Down to the grass: a bank that started knee high left the far men's legs showing beneath it
 	-- as grey shapes.
-	cloud.part.Size = Vector3.new(math.max(width, 2), 6, CLOUD_DEPTH)
-	cloud.part.CFrame = front * CFrame.new(0, -0.5, -CLOUD_AHEAD)
-	cloud.smoke.Rate = 2 * smokeScale() * math.max(width, 10) / 50
+	cloud.part.Size = Vector3.new(math.max(width, 2), if mounted then 2 else 6, CLOUD_DEPTH)
+	cloud.part.CFrame = front * CFrame.new(0, if mounted then MOUNTED_HIGH - 3.5 else -0.5, -CLOUD_AHEAD)
+	cloud.smoke.Rate = (if mounted then 0.8 else 2) * smokeScale() * math.max(width, 10) / 50
 	cloud.smoke.Enabled = true
 	cloud.endsAt = clock + CLOUD_LIFE * VfxRules.smokeLife(thin)
 end

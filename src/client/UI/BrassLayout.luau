@@ -3,8 +3,7 @@
 	BrassLayout: the brass HUD (Jeremy's UI concept, Dec 22) as numbers and words, tested in Lune.
 	- Position P, then the six orders in a row, bottom centre: Follow Z, Halt X, Fire F, Hold Fire H,
 	  Charge C, and one formation plate G set by the kind of unit. While a line is laid out the row
-	  is Cancel, Closer, Wider, Place; with a mouse, Closer and Wider wear a mouse with its wheel
-	  turning instead of a key, so players learn the wheel (Jeremy Dec 22).
+	  is Cancel and Place (Closer and Wider went with the spacing control, Dec 24).
 	- Touch: plates are at least 52 px (Jeremy's audit, Dec 24). Where a row of that size doesn't fit
 	  between the thumbstick and the jump button, the last plates stand in a second row over its right
 	  end. Cavalry have no Fire and Hold Fire: no plates for what a unit can't do.
@@ -199,8 +198,6 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 	if v.positionArmed then
 		return {
 			{ id = "Dial:Cancel", label = s.Cancel, icon = "cancel", key = "P", pad = "ButtonB" },
-			{ id = "Dial:Closer", label = s.Closer, icon = "column", wheel = -1, pad = "DPadLeft" },
-			{ id = "Dial:Wider", label = s.Wider, icon = "line", wheel = 1, pad = "DPadRight" },
 			{ id = "Dial:Place", label = s.Place, icon = "position", key = "Enter", pad = "ButtonR2", on = true },
 		}
 	end

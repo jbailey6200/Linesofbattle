@@ -123,53 +123,19 @@ return function(t: TestKit.Kit)
 			t.expect(order.facing).toBeNear(0, 1e-6)
 		end)
 
-		t.it(
-			"item 10: the wheel during a drag opens the spacing; the order carries it, a plain click doesn't",
-			function()
-				local m = InputMachine.new(1)
-				m.selected = 1
-				InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5, 1)
-				InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 1)
-				local ghost = InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
-				t.expect((ghost[1] :: any).files).toBe(21)
-				-- Four notches open: 2x. The same 100-stud front now holds 11 files, deeper.
-				for _ = 1, 4 do
-					ghost = InputMachine.open(m, 1)
-				end
-				t.expect((ghost[1] :: any).kind).toBe("Ghost")
-				t.expect((ghost[1] :: any).open).toBe(2)
-				t.expect((ghost[1] :: any).files).toBe(11)
-				t.expect((ghost[1] :: any).facing).toBeNear(0, 1e-6) -- opening doesn't turn the line
-				for _ = 1, 20 do
-					InputMachine.open(m, 1)
-				end
-				t.expect(m.open).toBe(InputMachine.MAX_OPEN)
-				local out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, 2)
-				local order = (out[2] :: any).order
-				t.expect(order.spacing).toBe(InputMachine.MAX_OPEN)
-				-- A plain click afterwards: no spacing sent, the regiment keeps its own.
-				InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 10, z = 40 }, GROUND, 3)
-				out = InputMachine.pointerUp(m, { x = 10, z = 40 }, GROUND, false, 3.1)
-				t.expect((out[2] :: any).order.spacing).toBe(nil)
-				-- Out of a drag the wheel does nothing (it zooms the camera as usual).
-				t.expect(#InputMachine.open(m, 1)).toBe(0)
-			end
-		)
-
-		t.it("item 10: on a phone, + and - while Position is lit pick the spacing for the next drag", function()
+		t.it("spacing stays normal: the wheel and the phone's + do nothing (Dec 24: spread lines won for free)", function()
 			local m = InputMachine.new(1)
 			m.selected = 1
 			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5, 1)
-			t.expect(#InputMachine.open(m, 1)).toBe(0) -- not lit: nothing
+			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 1)
+			InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
+			t.expect(#InputMachine.open(m, 1)).toBe(0)
+			t.expect(m.open).toBe(1)
+			local out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, 2)
+			t.expect((out[2] :: any).order.files).toBe(21)
 			InputMachine.togglePosition(m)
-			local out = InputMachine.open(m, 1)
-			t.expect((out[1] :: any).kind).toBe("Open")
-			t.expect((out[1] :: any).open).toBe(1.25)
-			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5, 1) -- kept while lit
-			t.expect(m.open).toBe(1.25)
-			InputMachine.open(m, -1)
-			InputMachine.open(m, -1)
-			t.expect(m.open).toBe(1) -- never below normal
+			t.expect(#InputMachine.open(m, 1)).toBe(0)
+			t.expect(m.open).toBe(1)
 		end)
 
 		t.it("touch: a finger on the ground turns the camera and draws nothing until Position is armed", function()

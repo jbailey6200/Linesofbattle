@@ -274,6 +274,7 @@ local function remove(player: Player)
 		if state then
 			Battle.setOfficer(state, officer.regimentId, nil, nil) -- nobody stands by it now
 		end
+		player:SetAttribute("OfficerNear", nil)
 		officer.model:Destroy()
 	end
 end
@@ -293,6 +294,7 @@ local function checkOfficer(state: any, player: Player, officer: Officer, r: any
 	end
 	checked[player] = nextPoint
 	Battle.setOfficer(state, r.id, nextPoint.x, nextPoint.z)
+	player:SetAttribute("OfficerNear", r.officerNear == true) -- "Officer near: loading faster" (HudController)
 	if r.following then
 		Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
 	end

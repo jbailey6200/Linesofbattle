@@ -79,7 +79,7 @@ export type Front = { x: number, z: number, facing: number, files: number }
 
 -- Open order (item 10): the wheel during a drag, or the phone's + and -, step it by OPEN_STEP
 -- between 1 (normal) and MAX_OPEN (Formations.MAX_SPACING; the server clamps it again).
-InputMachine.MAX_OPEN = 2.5
+InputMachine.MAX_OPEN = 1 -- (was 2.5) off since Dec 24: a spread line won fire fights at no cost, so the wheel does nothing here
 InputMachine.OPEN_STEP = 0.25
 
 --[[

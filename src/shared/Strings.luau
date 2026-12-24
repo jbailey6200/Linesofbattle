@@ -114,7 +114,7 @@ local Strings = {
 		RestTouch = "Tap to move, press Position to lay out a line",
 		PositionArmed = "Drag to lay out the line",
 		PositionArmedMouse = "Drag on the ground to lay out the line. This works without the button too.",
-		DragWheel = "Mouse wheel: closer or wider. Let go to send them.",
+		DragWheel = "Drag to set the width. Let go to send them.",
 		-- Item 10: open order. "Spacing", never "square": the hollow Square is a formation of its own.
 		Block = "{files} × {ranks}",
 		Spacing = "Spacing {n}×",
@@ -495,6 +495,7 @@ local Strings = {
 		hat = "That hat isn't for this unit.",
 		coat = "That coat isn't for this unit.",
 		extra = "That kit isn't for this unit.",
+		arms = "That weapon isn't for this unit.",
 		combo = "The sash and the double sash can't be worn together.",
 		colour = "That colour can't be used here.",
 		pattern = "That pattern can't be used here.",
