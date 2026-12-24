@@ -97,4 +97,32 @@ function HitTest.at(
 	return { kind = "ground" }
 end
 
+--[[
+	Picking on screen (Dec 24): seen from the officer's low camera a tap on a soldier's chest lands on
+	the ground many studs behind him, so the ground test above misses enemies past a few dozen studs.
+	This takes each regiment's living men already projected to the screen (x, y in pixels, depth in
+	studs from the camera, behind = false) and returns the regiment with a man within `pad` pixels of
+	(sx, sy): the closest man on screen, the nearer one to the camera on a tie.
+]]
+export type ScreenMan = { x: number, y: number, depth: number }
+export type ScreenRegiment = { id: number, men: { ScreenMan } }
+
+HitTest.SCREEN_PAD_PC, HitTest.SCREEN_PAD_PHONE = 18, 30 -- pixels round a man that still count
+
+function HitTest.pickOnScreen(regiments: { ScreenRegiment }, sx: number, sy: number, pad: number): number?
+	local best: number? = nil
+	local bestD, bestDepth = math.huge, math.huge
+	for _, r in regiments do
+		for _, man in r.men do
+			if man.depth > 0 then
+				local d = math.sqrt((man.x - sx) ^ 2 + (man.y - sy) ^ 2)
+				if d <= pad and (d < bestD - 1 or (math.abs(d - bestD) <= 1 and man.depth < bestDepth)) then
+					best, bestD, bestDepth = r.id, d, man.depth
+				end
+			end
+		end
+	end
+	return best
+end
+
 return HitTest

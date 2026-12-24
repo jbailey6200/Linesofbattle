@@ -299,6 +299,11 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 			end
 		end
 	elseif order.kind == "Target" then
+		if order.targetId == nil and r.assignedTargetId ~= nil then
+			-- Clearing a pick (Dec 24) goes back to the nearest now, not to the pick kept as "current".
+			r.targetId = nil
+			r.outOfArcSince = nil
+		end
 		r.assignedTargetId = order.targetId
 	elseif order.kind == "Formation" then
 		-- 7B.19: a change takes time, standing still, and into or out of Square disordered; the
