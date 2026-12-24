@@ -4,7 +4,7 @@
 	auto-face.
 
 	Target choice follows 7B.2 (see Targeting.update). Auto-face: when the target, or with no target
-	the nearest visible enemy in range, is outside the ±35° arc, a standing regiment turns toward it at
+	the nearest visible enemy in range, is outside the ±45° arc, a standing regiment turns toward it at
 	wheel speed, unless it is set to Hold facing or its player gave a facing in the last 10 s.
 	Nobody fires at an enemy in melee with one of its own side (state.meleeSides, set at contact).
 ]]
@@ -120,27 +120,17 @@ local function reachable(state: BattleState, r: Regiment, e: Regiment?, maxRange
 	return Targeting.reach(r, e) <= maxRange and Targeting.sight(state, r, e) ~= "blocked"
 end
 
--- How many of r's front files could fire on e (the tie-break in 7B.2).
+-- How many of r's firing men bear on e's centre (the tie-break in 7B.2).
 local function filesReaching(state: BattleState, r: Regiment, e: Regiment): number
-	local slots = {}
-	for i = 1, math.min(r.files, r.startingStrength) do
-		table.insert(slots, i)
-	end
-	local w = Arcs.fileWeights(
+	local cx, cz = RegimentSim.center(e)
+	return #Arcs.bearing(
 		RegimentSim.worldPositions(r),
-		slots,
+		Arcs.firingSlots(r, state.balance),
 		r.facing,
-		RegimentSim.worldPositions(e),
-		#e.alive,
-		state.balance
+		cx,
+		cz,
+		Arcs.manHalfAngle(r, state.balance)
 	)
-	local n = 0
-	for _, slot in slots do
-		if (w[slot] or 0) > 0 then
-			n += 1
-		end
-	end
-	return n
 end
 
 -- Weaker first: Shaken before Steady, then lower strength.

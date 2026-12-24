@@ -32,6 +32,11 @@ local WORLD = Steer.world(table.clone(TREES), if Current.grid ~= nil then (Curre
 local RegimentView = {}
 
 local EASE = 1.5
+-- Dec 24: firing men turn toward the target's centre (seconds from the volley, and how far).
+local AIM_TURN_IN = 0.3 -- turned in by then (the "present")
+local AIM_TURN_END = 2.6 -- back to the front by then (the last man fires about 2.05 s in)
+local AIM_TURN_OUT = 0.5 -- turning back takes this long
+local AIM_TURN_MAX = math.rad(45)
 local TORSO_Y = 3 * SoldierFactory.SCALE
 local FALL = CFrame.new(0, -2.5 * SoldierFactory.SCALE, 0) * CFrame.Angles(math.pi / 2, 0, 0)
 
@@ -344,7 +349,8 @@ function RegimentView.update(
 	cframes: { CFrame },
 	firedAt: number?, -- client clock of the regiment's last volley
 	onShot: ((Vector3, number) -> ())?, -- one man's musket going off (flash, glow, smoke)
-	regimentSpeed: number? -- studs/s the regiment is moving (caps how fast its men walk)
+	regimentSpeed: number?, -- studs/s the regiment is moving (caps how fast its men walk)
+	aim: Vector3? -- the target's centre (world): firing men turn toward it (Dec 24)
 ): (number, number)
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
@@ -444,7 +450,18 @@ function RegimentView.update(
 				speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, cap, delay)
 			end
 			local pos = Vector3.new(st.x, TORSO_Y + Current.height(st.x, st.z), st.z)
-			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(st.yaw), 0, math.cos(st.yaw)))
+			local yaw = st.yaw
+			if aim and since < AIM_TURN_END and not fighter and view.horses == nil then
+				-- Dec 24: men aim at the target's centre (Sim Arcs.aimPoint), so each turns his body
+				-- and musket toward it as the volley starts (up to 45°), holds through his shot,
+				-- then turns back to the front.
+				local w = math.clamp(since / AIM_TURN_IN, 0, 1)
+					* math.clamp((AIM_TURN_END - since) / AIM_TURN_OUT, 0, 1)
+				local want = math.atan2(aim.X - st.x, aim.Z - st.z)
+				local diff = math.atan2(math.sin(want - yaw), math.cos(want - yaw))
+				yaw += math.clamp(diff, -AIM_TURN_MAX, AIM_TURN_MAX) * w
+			end
+			cf = CFrame.lookAt(pos, pos + Vector3.new(math.sin(yaw), 0, math.cos(yaw)))
 			view.drawn[i] = cf
 			if view.fallen[i] then
 				view.fallen[i] = false -- back from the dead (a refill or a corrected mask)
@@ -506,7 +523,8 @@ function RegimentView.update(
 							-- Still walking to his spot: no flash from a man visibly off it.
 							view.offSpotShots += 1
 						elseif onShot then
-							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, facing)
+							local look = cf.LookVector -- his musket's way (turned toward the target)
+							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, math.atan2(look.X, look.Z))
 						end
 					end
 					if since - fireAt < 0.6 then

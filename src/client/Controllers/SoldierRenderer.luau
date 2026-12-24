@@ -471,6 +471,12 @@ function SoldierRenderer.stats(): { moved: number, regiments: number }
 end
 
 -- poses: interpolated regiment poses (x, z relative to the map origin); masks: alive per regiment.
+-- Where a regiment's target stands (its drawn front centre), for its men to turn toward as they fire.
+local function aimOf(targetId: number?): Vector3?
+	local t = if targetId and targetId ~= 0 then byId[targetId] else nil
+	return if t then Vector3.new(t.lastX, 0, t.lastZ) else nil
+end
+
 function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [number]: { boolean } }, info: any)
 	clock += dt
 	table.clear(partsList)
@@ -590,7 +596,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 							controllers.VfxController.shot(pos, facing)
 							controllers.VfxController.streak(v.id, pos, facing)
 						end,
-					pose.speed
+					pose.speed,
+					aimOf(pose.targetId)
 				)
 				moved += m
 			end

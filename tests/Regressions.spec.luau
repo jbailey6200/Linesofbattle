@@ -235,8 +235,11 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(s.inMelee[1]).toBe(nil)
 			t.expect(r2.strength).toBe(80) -- nobody kills the spent men
-			-- Every ticket lost since is a man of regiment 3, the one still fighting.
-			t.expect(afterSpent - s.tickets[2]).toBe(80 - s.regiments[3].strength)
+			-- Every ticket lost since is a man of regiment 3, the one still fighting (and, if it went
+			-- Spent in its turn, half its survivors once, 7.6).
+			local r3 = s.regiments[3]
+			local spentHalf = if r3.spentCounted then math.ceil(r3.strength / 2) else 0
+			t.expect(afterSpent - s.tickets[2]).toBe(80 - r3.strength + spentHalf)
 			t.expect(volleys).toBeGreaterThan(5)
 		end)
 

@@ -111,6 +111,7 @@ export type Regiment = {
 	pace: number?, -- studs/s it is moving at now: picks up and slows down over about a second (weight)
 	autoClear: number?, -- auto-column: seconds the way has been clear (back to line after autoColumnHold)
 	layoutCache: any?, -- RegimentSim.layout's last answer and what it was for
+	cautiousFire: boolean?, -- a bot (SimpleBots): auto-fire only once half its firing men can reach (Dec 24)
 	settleUntil: number?, -- turned about on the spot: no volley until the men have faced round
 	skirmishNext: number?, -- Loose: where in its firing men the next aimed shots come from (Fire)
 	running: boolean, -- ordered to run (Stamina): full speed, and it tires
@@ -299,10 +300,8 @@ export type Balance = {
 		regimentHalfDeg: number,
 		columnHalfDeg: number,
 		looseHalfDeg: number,
+		manHalfDeg: number,
 		gunHalfDeg: number,
-		fileFullDeg: number,
-		fileObliqueDeg: number,
-		obliqueAim: number,
 		frontBandDeg: number,
 		flankBandDeg: number,
 		enfiladeFlank: number,

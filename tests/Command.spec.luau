@@ -85,7 +85,9 @@ return function(t: TestKit.Kit)
 			Battle.order(state, 1, { kind = "FireNow" })
 			local events = stepFor(state, 1.5)
 			local kills = volleys(events)[1].hits
-			local expected = kills * 60 / 80 + (if kills >= 0.12 * 80 then 8 else 0) + 5
+			-- One volley's loss is capped at clamps.volleyMoraleMax (30).
+			local expected =
+				math.min(kills * 60 / 80 + (if kills >= 0.12 * 80 then 8 else 0) + 5, B.clamps.volleyMoraleMax)
 			t.expect(100 - target.morale).toBeNear(expected, 1e-6)
 		end)
 	end)

@@ -27,6 +27,7 @@ local Combat = {}
 
 Combat.LANE = 0.8 -- studs a firing man's line must clear a friend by (item 22)
 Combat.LANE_AHEAD = 8 -- studs ahead of him that are checked for friends
+local LEAN_STEPS = 20 -- a rear-rank man leans up to ±10° (1° steps) for a clear line
 
 export type Modifiers = {
 	cover: number?, -- 7B.4, 1 = none
@@ -92,14 +93,15 @@ local function pick(pool: { number }, count: number, rng: Rng): { number }
 end
 
 --[[
-	A volley, one real ball per shooter (stage 2 item 7). Each firing man aims at the enemy man most
-	nearly straight in front of him; the ball leaves with an angle error (Balance volley.ball.errorDeg,
-	a bell from two uniform draws), so it spreads wider with range. Its line of flight is walked
-	through the living enemy, nearest first: each man within ball.bodyRadius of it is struck with the
-	strike chance (balls going high or low: base(range) × ball.strike × offense × defense), else the
-	ball flies on to the next. Packed and deep formations lose more, open order less, and fire down
-	a flank rakes the line by itself, so formationTaken and enfilade only remain where the geometry
-	doesn't say it (Loose, Cavalry). Bearers are skipped while soldiers live. Seeded, deterministic.
+	A volley, one real ball per shooter (stage 2 item 7). Every firing man aims at the centre of the
+	target's men within ±45° of the front and his range (Dec 24): the target's centre, unless it is
+	too wide for his cone close up. The ball leaves with an angle error (Balance volley.ball.errorDeg, a bell from two uniform draws), so
+	it spreads wider with range. Its line of flight is walked through the living enemy, nearest
+	first: each man within ball.bodyRadius of it is struck with the strike chance at his distance
+	(balls going high or low: base(range) × ball.strike × offense × defense), else the ball flies on
+	to the next. Packed and deep formations lose more, open order less, and fire down a flank rakes the
+	line by itself, so formationTaken and enfilade only remain where the geometry doesn't say it
+	(Loose, Cavalry). Bearers are skipped while soldiers live. Seeded, deterministic.
 ]]
 function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: Balance, mods: Modifiers?): VolleyResult
 	local m: Modifiers = mods or {}
@@ -138,8 +140,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	end
 	local shooters = Men.positions(shooter)
 	local enemies = Men.positions(target)
-	local weights = Arcs.fileWeights(shooters, slots, fireFacing, enemies, #target.alive, balance)
-	type Man = { slot: number, x: number, z: number, down: boolean }
+	local half = Arcs.manHalfAngle(shooter, balance)
+	type Man = Arcs.Mark
 	local men: { Man } = {}
 	for _, slot in RegimentSim.hittableSlots(target) do
 		local p = enemies[slot]
@@ -160,13 +162,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 		isRear[slot] = lp ~= nil and lp.z > 0.5
 	end
 	local friends = shooters
-	local function laneBlocked(from: { x: number, z: number }, e: Man): boolean
-		local dx, dz = e.x - from.x, e.z - from.z
-		local len = math.sqrt(dx * dx + dz * dz)
-		if len < 1e-6 then
-			return false
-		end
-		dx, dz = dx / len, dz / len
+	local function laneBlocked(from: { x: number, z: number }, heading: number): boolean
+		local dx, dz = RegimentSim.forward(heading)
 		for _, f in friends do
 			if f ~= from then
 				local vx, vz = f.x - from.x, f.z - from.z
@@ -184,58 +181,32 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	local radius2 = ball.bodyRadius * ball.bodyRadius
 	type Hit = { man: Man, t: number }
 	for _, slot in slots do
-		local w = weights[slot]
 		local from = shooters[slot]
-		if w > 0 and from then
-			-- His mark: the enemy most nearly straight ahead of him (nearest on a tie).
-			local mark: Man? = nil
-			local bestScore = math.huge
-			for _, e in men do
-				if e.down then
-					continue -- nobody aims at a man already down
-				end
-				local ed = RegimentSim.distance(from.x, from.z, e.x, e.z)
-				if ed > manRange then
-					continue -- only men within his range (range by man)
-				end
-				local off = math.abs(RegimentSim.angleDiff(RegimentSim.headingTo(from.x, from.z, e.x, e.z), fireFacing))
-				local score = off + ed * 1e-4
-				if score < bestScore then
-					mark, bestScore = e, score
-				end
+		if from then
+			-- His aim (Dec 24): the centre of the target's living men within ±45° of his front and
+			-- within his range. Mostly that is the whole target, so he aims at its centre; only a
+			-- target too wide for his cone (a long line close up) is cut to the part he can bear on,
+			-- so a line squarely opposite still fires all along. Nobody there: he holds his shot.
+			local ax, az = Arcs.aimPoint(from, fireFacing, half, manRange, men)
+			if ax == nil or az == nil then
+				continue
 			end
-			if mark == nil then
-				continue -- nobody left within his range: he holds his shot
-			end
-			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the mark
-			-- would pass within LANE studs of a friend ahead of him, he takes the next best mark whose
-			-- line is clear (a few tries), else holds this one: his ball can't hit a friend anyway.
-			if isRear[slot] and laneBlocked(from, mark :: Man) then
-				local tried = 0
-				for _, e in men do
-					if not e.down and e ~= mark then
-						local off =
-							math.abs(RegimentSim.angleDiff(RegimentSim.headingTo(from.x, from.z, e.x, e.z), fireFacing))
-						if off < math.rad(20) and not laneBlocked(from, e) then
-							mark = e
-							break
-						end
-						tried += 1
-						if tried > 12 then
-							break
-						end
+			local aim = RegimentSim.headingTo(from.x, from.z, ax, az)
+			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the
+			-- centre would pass within LANE studs of a friend ahead, he leans a few degrees either
+			-- way for a clear line (nearest first); with none he fires on the centre anyway (his
+			-- ball can't hit a friend).
+			if isRear[slot] and laneBlocked(from, aim) then
+				for k = 1, LEAN_STEPS do
+					local lean = math.rad(math.ceil(k / 2)) * (if k % 2 == 1 then 1 else -1)
+					if not laneBlocked(from, aim + lean) then
+						aim += lean
+						break
 					end
 				end
 			end
-			local aimAt = mark :: Man
-			local markRange = RegimentSim.distance(from.x, from.z, aimAt.x, aimAt.z)
-			if markRange > manRange then
-				continue -- out of his range: he holds his shot
-			end
 			result.shooters += 1
-			local manStrike = strikeAt(markRange)
-			local heading = RegimentSim.headingTo(from.x, from.z, aimAt.x, aimAt.z)
-				+ (rng:next() + rng:next() - 1) * errRad
+			local heading = aim + (rng:next() + rng:next() - 1) * errRad
 			local dx, dz = RegimentSim.forward(heading)
 			-- Walk the line of flight, nearest first.
 			local along: { Hit } = {}
@@ -254,10 +225,9 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 			table.sort(along, function(a: Hit, b: Hit): boolean
 				return a.t < b.t
 			end)
-			local chance = if w >= 1 then manStrike else manStrike * balance.arcs.obliqueAim
 			local struck = 0
 			for _, h in along do
-				if rng:next() < chance then
+				if rng:next() < strikeAt(h.t) then
 					h.man.down = true
 					table.insert(result.victims, h.man.slot)
 					struck += 1

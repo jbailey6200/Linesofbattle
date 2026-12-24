@@ -36,8 +36,9 @@ return function(t: TestKit.Kit)
 
 			-- Item 7: a ball per shooter. The strike chance was calibrated so two 80-man lines at 80
 			-- studs lose men at the old rate (tools/firetest); 100 studs is about 13 a volley (balls
-			-- can carry on through a man since the flank-fire change).
-			t.it("78 balls at 100 studs average about 13 hits over 2,000 seeded volleys", function()
+			-- can carry on through a man since the flank-fire change). Since men aim at the target's
+			-- centre (Dec 24) about 12.7.
+			t.it("78 balls at 100 studs average about 12.7 hits over 2,000 seeded volleys", function()
 				local rng = Rng.new(2026)
 				local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
 				local target = Fixtures.regiment(2, 2, 0, 98.75, math.pi)
@@ -48,7 +49,7 @@ return function(t: TestKit.Kit)
 					shooters = r.shooters
 				end
 				t.expect(shooters).toBe(78) -- two men stand behind the colours in a third rank (Dec 21)
-				t.expect(total / 2000).toBeNear(13.2, 0.5)
+				t.expect(total / 2000).toBeNear(12.7, 0.5)
 			end)
 
 			t.it("caps hits at the target's strength and never hits bearers while soldiers live", function()

@@ -107,7 +107,7 @@ local Balance = {
 		farHit = 0.04,
 		-- Loose 1 (was 0.5, Dec 23): its 10-stud spacing already lets about half the balls through
 		-- (tools/duel, Light.spec); 0.5 on top made a screen near unhittable.
-		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 1.0, Cavalry = 0.7 },
+		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.95, Cavalry = 0.7 }, -- Loose 1.0 until Dec 24 (aim at the centre gathers balls on a screen)
 		shakenAim = 0.8,
 		shakenReload = 1.25,
 		rainReload = 1.15,
@@ -136,13 +136,14 @@ local Balance = {
 	},
 
 	arcs = {
-		regimentHalfDeg = 35,
-		columnHalfDeg = 15,
+		-- Dec 24 (Jeremy): a regiment in Line or Column may fire at a target within 45° of its front,
+		-- and every firing man whose own angle to the target's centre is within manHalfDeg of the
+		-- front aims at that centre (no oblique penalty); men beyond it hold their shot.
+		regimentHalfDeg = 45,
+		columnHalfDeg = 45,
 		looseHalfDeg = 90,
+		manHalfDeg = 45,
 		gunHalfDeg = 30,
-		fileFullDeg = 12,
-		fileObliqueDeg = 25,
-		obliqueAim = 0.85,
 		frontBandDeg = 60,
 		flankBandDeg = 135,
 		enfiladeFlank = 1.5,
@@ -253,7 +254,7 @@ local Balance = {
 		makeReady = 0.8,
 		present = 0.6,
 		closeRange = 50,
-		closeAim = 1.2,
+		closeAim = 1.25, -- 1.2 until Dec 24 (aim at the centre)
 		closeMorale = 5,
 	},
 

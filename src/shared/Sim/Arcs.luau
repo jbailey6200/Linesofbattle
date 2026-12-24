@@ -1,9 +1,9 @@
 --!strict
 --[[
 	Arcs (bible 7B.1, 7.4 angle bands)
-	- The regiment arc (±35° Line, ±15° Column) decides which enemies a regiment may target.
-	- Each file then has its own cone straight ahead: full fire if a living enemy lies within ±12°,
-	  oblique fire (×0.85 aim) within ±25°, none beyond. Closer lines lose more to an offset.
+	- The regiment arc (±45° Line and Column, Dec 24) decides which enemies a regiment may target.
+	- Each firing man whose own heading to the target's centre is within ±45° of the front (Loose:
+	  its wide arc) aims at that centre; the rest hold their shot (Arcs.bearing).
 	- Angle bands, measured from the target's center to the attacker against the target's facing:
 	  Front under 60°, Flank 60° to 135°, Rear beyond. Fire from the flank or rear is enfilade.
 ]]
@@ -15,6 +15,8 @@ local SimTypes = require("./SimTypes")
 type Regiment = SimTypes.Regiment
 type Balance = SimTypes.Balance
 type Vec2 = Formations.Vec2
+-- An enemy man a firing man may aim at (Combat.volley's list): `down` once struck this volley.
+export type Mark = { slot: number, x: number, z: number, down: boolean }
 
 local Arcs = {}
 
@@ -65,44 +67,63 @@ function Arcs.enfilade(band: SimTypes.Band, balance: Balance): number
 	return 1
 end
 
+-- How far off the front a firing man may turn to aim at the target's centre (Dec 24): ±45° in
+-- Line, Column and a Square's face, a skirmisher's own wide arc in Loose.
+function Arcs.manHalfAngle(regiment: Regiment, balance: Balance): number
+	if regiment.formation == "Loose" then
+		return rad(balance.arcs.looseHalfDeg)
+	end
+	return rad(balance.arcs.manHalfDeg)
+end
+
 --[[
-	Per-shooter fire weight: 1 (full), obliqueAim (oblique) or 0, from the shooter's own cone.
-	shooters: world positions keyed by slot; slots: which slots to judge; facing: the regiment's.
+	Which of `slots` bear on the point (cx, cz), a target's centre: his own heading to it is within
+	`half` radians of `facing` (Targeting's tie-break between near targets). shooters: world
+	positions keyed by slot.
 ]]
-function Arcs.fileWeights(
+function Arcs.bearing(
 	shooters: { [number]: Vec2 },
 	slots: { number },
 	facing: number,
-	enemies: { [number]: Vec2 },
-	enemySlots: number,
-	balance: Balance
-): { [number]: number }
-	local fx, fz = RegimentSim.forward(facing)
-	local rx, rz = RegimentSim.right(facing)
-	local full = math.tan(rad(balance.arcs.fileFullDeg))
-	local oblique = math.tan(rad(balance.arcs.fileObliqueDeg))
-	local weights: { [number]: number } = {}
+	cx: number,
+	cz: number,
+	half: number
+): { number }
+	local out: { number } = {}
 	for _, slot in slots do
 		local s = shooters[slot]
-		local best = math.huge -- smallest |lateral / ahead| over enemies in front
 		if s then
-			for e = 1, enemySlots do
-				local p = enemies[e]
-				if p then
-					local dx, dz = p.x - s.x, p.z - s.z
-					local ahead = dx * fx + dz * fz
-					if ahead > 0 then
-						local ratio = math.abs(dx * rx + dz * rz) / ahead
-						if ratio < best then
-							best = ratio
-						end
-					end
-				end
+			local off = math.abs(RegimentSim.angleDiff(RegimentSim.headingTo(s.x, s.z, cx, cz), facing))
+			if off <= half then
+				table.insert(out, slot)
 			end
 		end
-		weights[slot] = if best <= full then 1 elseif best <= oblique then balance.arcs.obliqueAim else 0
 	end
-	return weights
+	return out
+end
+
+--[[
+	Where a firing man at `from` aims (Dec 24, Jeremy: "had a lot of guys shoot to the right because
+	i was not perfectly in line with them"): the centre of the target's living men (those not
+	`down`) within `half` radians of `facing` from him and within `range` studs. When the whole
+	target is in his cone, as it mostly is, that is the target's centre; a target too wide for his
+	cone (a long line close up) is cut to the part he can bear on. nil: nobody there, he holds.
+]]
+function Arcs.aimPoint(from: Vec2, facing: number, half: number, range: number, men: { Mark }): (number?, number?)
+	local sx, sz, n = 0, 0, 0
+	local range2 = range * range
+	for _, e in men do
+		if not e.down then
+			local dx, dz = e.x - from.x, e.z - from.z
+			if dx * dx + dz * dz <= range2 and math.abs(RegimentSim.angleDiff(math.atan2(dx, dz), facing)) <= half then
+				sx, sz, n = sx + e.x, sz + e.z, n + 1
+			end
+		end
+	end
+	if n == 0 then
+		return nil, nil
+	end
+	return sx / n, sz / n
 end
 
 --[[
