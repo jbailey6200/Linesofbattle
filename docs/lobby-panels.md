@@ -15,7 +15,7 @@ live server, the player can play but nothing is overwritten. No uploads or publi
 
 ## Gold
 About 200 a battle: finishing, kills, points held, winning. Paid on the server at the end, shown in camp
-with the result. Test builds only: a "+10,000 gold" and "next login day" button in the test panel.
+with the result. Test builds only: a "+10,000 gold" and "next login day" button in the Reward panel.
 
 ## Login reward (`reward-phone.jpg`)
 Day 1 to 7: 100, 150, 200 gold, a flag emblem, 300, 400 gold, a coat dye. Then again from day 1. One claim per
@@ -79,8 +79,8 @@ guesses for Jeremy to rule on; `robux` in the config is only for the pictures (t
   out of range; long 31% / 44% / 46%, and it fires first from 170. Light musket 65% at 100, 56% at 140;
   long rifle 37% at 100, 51% at 180. Sword bayonet 75% hand to hand, 37% in a fire fight at 80. Heavy sword 60%, without its cost
   in stamina. The extras are not tested.
-- Still to do: the server (saving, buying, products, the free try, what has been seen), the battle's numbers, the models
-  (`tools/arms/build_arms.py`, to `Assets/Arms`) in the men's hands, and the three icons on a tapped regiment.
+- Still to do: the server (saving, buying, products, the free try, what has been seen), the battle's numbers and
+  the three icons on a tapped regiment. The models are in the men's hands (`Render/ArmsKit`, ids in `Config/ArmsKit`).
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.

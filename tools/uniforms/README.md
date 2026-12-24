@@ -1,7 +1,8 @@
 # Painted, dyeable line-infantry uniform
 
 One Shirt picture and one Pants picture (`out/`), dyed per regiment. Replaces the pack uniform's
-welded cloth pieces. Nothing in `src/` uses this yet: it is waiting on the Studio test below.
+welded cloth pieces. In the game since Dec 23 (`Config/UniformKit`, `Render/UniformKit`).
+The set is uploaded: don't upload it again.
 
 - `draw_uniform.py` paints both pictures (its docstring explains the layers).
 - `render_sample.py`, `build_kit.py`: Blender previews. Hat, musket and face there are stand-ins.

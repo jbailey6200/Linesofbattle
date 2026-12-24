@@ -2,7 +2,7 @@
 
 Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 
-**Turn it on:** in the place, set the Workspace attribute `GameMode` to `"TakeAndHold"` before play starts. Without it every server and client runs Standard mode on HillField as before.
+**Turn it on:** in the place, set the Workspace attribute `GameMode` to `"TakeAndHold"` before play starts. That also switches the camp on, where players vote for the mode (docs/lobby-design.md). Without it every server and client runs Standard mode on HillField as before.
 
 ## Rules
 
@@ -15,13 +15,16 @@ Jeremy's second mode (Dec 22, 2026). Standard mode is untouched by it.
 | Both sides in the circle: the banner stands still and the node scores for neither | Jeremy |
 | A regiment comes back only when every man is down, at a camp or at a held node with no enemy near | Jeremy |
 | 250 points to win; 25:00 limit, then more points wins | Jeremy, Dec 22 |
-| Points every 5 s; 200 studs clear to come back at a node; 20 s to come back | proposed |
+| Points every 3.5 s (Dec 23, after the slower walk made matches 20 minutes); 200 studs clear to come back at a node | not confirmed by Jeremy |
+| 20 s to come back | Jeremy, Dec 22 (said for deathmatch) |
 | Circle radius 60 studs; up to 3 regiments speed a banner up; horse counts half, guns don't move banners but do contest; a regiment under a quarter of its men can't move one | implementation plan 7.6, 7B.17 |
 | A banner left half way goes back to how it was, slowly: 30 s for a whole pole | ours |
 
 Every number is in `src/shared/Config/TakeAndHold.luau`. The rules are `Sim/Objectives.luau`, the computer sides `Sim/HoldPlanner.luau`, the map `Maps/Millfield.luau`, its buildings `Maps/BuildingKit.luau` and `server/Util/MapBuilder.luau`, the server's side `server/Util/HoldMode.luau`.
 
 ## How the computer sides play
+
+**Shelved Dec 23.** In the camp the bots are `Sim/SimpleBots`: line infantry only, no pairs, no charges. This section describes the older planner, used only with the camp off.
 
 `Sim/HoldPlanner`, since Dec 22 (Jeremy: "you and the AI didn't work together, didn't make lines you could follow", "they just move erratically around doing whatever"; then "minimum 2 ai regiments move and act together. one can charge while the other fires, etc. but it almost splits the map into zones", "well it could be AI + human"). Each general thinks in **pairs**:
 
@@ -84,7 +87,7 @@ Names, places and which node is the main one: `Maps.Current.NODES` (id 1 to 5). 
 - `band`, `words`: his own pair's band and a short line of what it is doing (`HoldPlanner.pairWords`, `Strings.Hold.PairLine`): "With the 3rd: Even, firing on the 4th". `""` when he is a guest in another pair's line. The client shows `words` in one small line under the stamina bar (`BrassHud.pairLine`, `BrassLayout.pair`, at least 13 px high), hidden with no pair.
 - When he no longer has a place (his regiment is down, out of every brigade, or the Battle is over): one `false`, then nothing until he has one again. The client also drops a place it hasn't heard of for 2 s, in case that `false` was lost.
 
-`HoldController` draws it (`Render/PlaceLine`, `PlaceLine.spec`): a pipeclay strip (Neon, 3 studs wide since Dec 23: 1 stud was about 2 px from the eagle's view; 0.3 transparent off his place, half a stud off the grass) as wide as his regiment, with 5-stud ticks at the ends pointing the way to face, outlined by a `Highlight` drawn on top of everything (`AlwaysOnTop`) so it shows through musket smoke from the eagle's view and on the ground, and a small "Your place" label over its middle (a `BillboardGui`, always on top; `Strings.Hold.YourPlace`). It fades out while he stands within 6 studs of it facing within 30 degrees of its way, and is gone when he has no place, his regiment is down, or it isn't the Battle. The objective's badge, in the row and over its pole, gets a thin gold ring.
+Testing only (`UIConfig.AI_PLAN_LINE`, off): `HoldController` draws it (`Render/PlaceLine`, `PlaceLine.spec`): a pipeclay strip (Neon, 3 studs wide since Dec 23: 1 stud was about 2 px from the eagle's view; 0.3 transparent off his place, half a stud off the grass) as wide as his regiment, with 5-stud ticks at the ends pointing the way to face, outlined by a `Highlight` drawn on top of everything (`AlwaysOnTop`) so it shows through musket smoke from the eagle's view and on the ground, and a small "Your place" label over its middle (a `BillboardGui`, always on top; `Strings.Hold.YourPlace`). It fades out while he stands within 6 studs of it facing within 30 degrees of its way, and is gone when he has no place, his regiment is down, or it isn't the Battle. The objective's badge, in the row and over its pole, gets a thin gold ring.
 
 ## Hooking it up (client and OfficerService)
 
@@ -96,7 +99,7 @@ Done Dec 22: `Controllers/HoldController` reads the attributes, `Render/NodeBann
 4. **Where to come back.** While the player's regiment is down (`RegimentBack<id>`), show the camp and the nodes his side holds; those with `open` 1 can be picked. Send `Remotes.event("RespawnAt"):FireServer(nodeId)`, 0 for a camp. Without a choice, or if the node is no longer open, the server takes the open node nearest the fighting, else a camp. The choice counts once.
 5. **The results.** `MatchReason` `"points"`: "won on points".
 
-A player gets regiments in the order 1, 2, 3...; odd ids are side 1. A side has 3 regiments of foot and 1 of horse (`roster`); the computer plays the rest.
+A player gets regiments in the order 1, 2, 3...; odd ids are side 1. With the camp off a side has 3 regiments of foot and 1 of horse (`roster`); the computer plays the rest. In the camp it is 5 regiments: up to 4 players' own types, the rest line bots (`LobbyRules.roster`).
 
 ## Buildings
 
@@ -122,4 +125,5 @@ Free packs chosen for those models, both published by Roblox in the Creator Stor
 - Steadiness, Dec 23, 48 matches (holdtest seeds 1-48, 250 points), the same code with `ai.steady.on` false and true, then with `tree.takeLevel` 1 (shipped). A foot regiment a minute: move orders 2.69, 1.32, 1.48; moves to a new place (over 20 studs from the last) 1.94, 1.04, 1.21; reversals (marching over 90 degrees round within 10 s) 0.87, 0.44, 0.43; settled turns of the front over 45 degrees 1.18, 0.72, 0.88; target switches 1.18, 0.96, 0.87; formation changes 1.83, 1.46, 1.48 (into square 0.29, 0.29, 0.31; the rest is the march's own column through gaps, `Movement.autoColumn`); marching 24%, 20%, 19% of the time. A pair a minute: band flips 4.22, 1.00, 1.16; step changes 4.70, 0.99, 1.16 (within 5 s of the last 2.40, 0.20, 0.20; the close-up loop round a house, 1>5>1 every 10 s, was 2.3 of them). Calls for help 68, 17, 17 a match. Length 19:12, 20:07, 17:13 (middle 17:50, 20:25, 15:50; 7, 10, 7 to the clock); charges 18.8, 18.3, 16.4 a match (one every 61, 66, 63 s); musket fire 54%, 57%, 60% of deaths; south won 22, 23, 26 of 48. Round 2 (feature/feel-2, before the tree), same measure: 0.94 moves to a new place, 0.67 reversals, 0.68 turns, 1.51 formation changes a minute, 19:25 average.
 - Marching through villages, Dec 23, 48 matches (holdtest seeds 1-48, 250 points), before and after: an auto-column stays in column while another gap lies within `paths.stretchAhead` (80) studs along the rest of its path and opens into line once; halted on the way it stays a column `paths.autoColumnStand` (6) s, and the AI no longer gives an auto-column a 6 s formation order (`deploy`); an attack laid afresh turns its side of the enemy at most `ai.steady.approachSwing` (45) degrees (the loop round a house: the detour moved the pair's middle, the line was laid round the enemy from there, and the new place sent the regiment back round). A foot regiment a minute: formation changes 1.47, 1.32 (back to the one it had within 30 s 0.91, 0.75); reversals 0.46, 0.36; move orders 1.74, 1.54. Loops (front round over 270 degrees in 30 s on the march, ending within 40 studs of where it began) 84, 47 in 48 matches (walking under 70 studs: 29, 14; most of the rest are generals turning a regiment back). Length 20:04, 19:44; charges 16.5, 17.2 a match; musket fire 59%, 58%; south won 26, 29.
 - When a regiment comes back more than 60 studs from its officer, he is moved behind it (both modes).
-- Not seen in Studio yet: the hills, and how the trees (about 1,280 parts) and plants (about 1,670) run on a phone.
+- Not measured on a real phone yet: how the trees (about 1,280 parts) and plants (about 1,670) run on a phone.
+- The 250 points were tuned for 4 v 4 with the shelved planner. In 5 v 5 with `SimpleBots`, 12 computer matches on Dec 24 ran 10:42 to 25:00, average about 19 minutes; Jeremy's aim is about 15.

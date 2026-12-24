@@ -30,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local BattleMode = require(ReplicatedStorage.Shared.Sim.BattleMode)
 local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
@@ -58,6 +59,7 @@ local timers = {
 	battle = HoldMode.battleSeconds() or MatchRules.BATTLE_SECONDS,
 	results = MatchRules.RESULTS_SECONDS,
 }
+local timersSet = false -- a check shortened them: every mode then runs timers.battle
 local watch = MatchRules.newWatch()
 
 function MatchService.getState(): MatchRules.MatchState
@@ -187,7 +189,8 @@ local function marchOut()
 	table.clear(seenKills)
 	outcome = nil
 	watch = MatchRules.newWatch()
-	watch.battleSeconds = timers.battle
+	local battleSeconds = if timersSet then timers.battle else BattleMode.seconds(choice.mode, timers.battle)
+	watch.battleSeconds = battleSeconds
 	-- Who goes where is settled first, so each player's regiment is built as his own unit type.
 	local marching = {}
 	for _, p in Players:GetPlayers() do
@@ -215,7 +218,7 @@ local function marchOut()
 	watch.startTime = state.time
 	services.BattleService.setRunning(true)
 	matchState = "Battle"
-	LobbyRules.marchedOut(l, now(), timers.battle)
+	LobbyRules.marchedOut(l, now(), battleSeconds)
 	endsAt = l.endsAt
 	for p, id in LobbyRules.marchOut(marching, state.regiments, lobbyRules) do
 		services.OrderService.command(p, id)
@@ -379,6 +382,7 @@ end
 -- Shorter rounds for Studio checks (they take effect from the next round, or now in Deploy).
 function MatchService.setTimers(deploy: number, battle: number, results: number)
 	timers = { deploy = deploy, battle = battle, results = results }
+	timersSet = true
 	watch.battleSeconds = battle
 	if matchState == "Deploy" then
 		endsAt = math.min(endsAt, now() + deploy)

@@ -1,3 +1,9 @@
 # Architecture
 
-To be written in M1. Until then, see Parts 3 and 4 of [implementation-plan.md](implementation-plan.md).
+- `src/shared/Sim`: the battle, pure Luau, 10 ticks a second, no engine calls; the specs run it in Lune.
+- `src/server-storage/Balance.luau`: secret battle numbers. `src/shared/Config`: everything clients may read.
+- `src/server/Services`: `init()` wires, `start()` runs. MatchService runs the round, BattleService the tick, ReplicationService the snapshots, OrderService player orders, OfficerService the player's character. DataService (session lock in `Util/SessionStore`), ProgressionService, EconomyService (the only writer of gold), ShopService, PurchaseService and LobbyService run the camp.
+- `src/client/Controllers` draw snapshots; clients never decide a battle result.
+- Workspace attribute `GameMode`: "TakeAndHold" gives the camp (unless `Lobby` = false), "UnitTest" the testing ground, none the old Standard loop. Inside the camp `MatchMode` is the vote's winner.
+- Bots in the camp are `Sim/SimpleBots`. AIPlanner, AIPolicy, HoldPlanner, HorsePlan and Odds are the AI Jeremy shelved on Dec 23; they run only with the camp off.
+- Still 15-line stubs (Dec 24): Moderation, OrdersBoard, Social, Telemetry and Tutorial services; Settings and Tutorial controllers.

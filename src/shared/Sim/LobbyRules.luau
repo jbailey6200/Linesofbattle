@@ -9,7 +9,8 @@
 	- Always 5 regiments a side; bots play every one no player commands. At most 4 players a side.
 	- Play (in camp during a battle): the side with fewer players, a fresh regiment at that side's
 	  camp in place of a bot. Not in the last 2 minutes of the clock.
-	- Leave: back to camp; a bot takes over the regiment where it stands.
+	- Leave: back to camp; a bot takes over the regiment where it stands. Play in the same battle
+	  opens again after the respawn time (playAgainAt).
 ]]
 
 local LobbyRules = {}
@@ -140,6 +141,15 @@ function LobbyRules.canPlay(
 		return nil, "full"
 	end
 	return side, nil
+end
+
+--[[
+	Leaving a battle and pressing Play again must not be quicker than coming back from a wipe-out (it
+	was an instant fresh regiment until Dec 24). Server time from which a player who left at leftAt
+	may press Play again in the same battle; nil when he may at once (another battle, or never left).
+]]
+function LobbyRules.playAgainAt(leftAt: number?, leftRound: number?, round: number, seconds: number): number?
+	return if leftAt and leftRound == round then leftAt + seconds else nil
 end
 
 -- Is Play offered at all right now (for the strip: the state and the clock only)?

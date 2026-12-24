@@ -1,5 +1,7 @@
 # Lines of Battle: AI decision tree
 
+> **Shelved, Dec 23, 7:49 AM (Jeremy: "Let's clear our AI decisions and just build and test the unit types").** The code is kept (HoldPlanner, HorsePlan, Odds) but the camp's bots are `Sim/SimpleBots`. Don't build from this page.
+
 Dec 23, 2026
 
 ## How it works

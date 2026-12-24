@@ -15,11 +15,11 @@ Replaces the earlier draft of this file. Pictures: `docs/pics/lobby/` (layout ta
 
 1. **Camp, 60 s.** Starts when the last battle ends. For the first 10 s the result shows: winner, your
    kills. An empty server waits.
-2. **Vote.** Three map and mode choices, one vote each, changeable. Closes at 10 s left. Most votes wins,
+2. **Vote.** One card for each mode on each map in the build (two today: both modes on Millfield), one vote each, changeable. Closes at 10 s left. Most votes wins,
    ties random.
 3. **March out.** At 0 everyone in camp moves to their side, balanced by player count. No 45 s Deploy.
    Someone with the shop or designer open stays in camp and can press Play.
-4. **Battle.** Up to 25 minutes.
+4. **Battle.** Take and Hold up to 25:00, deathmatch up to 15:00.
 5. **Back to camp**, all together, next countdown starts.
 
 - **Joining halfway:** arrive in camp; the strip and battle board show map, mode, score, time. Play puts
@@ -55,9 +55,9 @@ Every request (play, leave, vote, claim, buy) is checked and rate limited on the
 
 - **Simple bots, not the shelved AI tree.** Line infantry only: walk in line to the nearest point their
   side doesn't hold, spread over the points, halt at musket range of an enemy, face it, fire until it is
-  gone, move on. Fall back on today's morale rules. No charges, pairs or roles.
+  gone, move on. Morale is off: they stay until every man is down. No charges, pairs or roles.
 - **No dead buttons:** anything that can't work yet is left out, not shown greyed or with a placeholder.
-- **The unit test panel** stays available for testing but off by default.
+- **The unit test panel** is its own place: `build/units.project.json`.
 - **Specs:** loop states and times, empty server waiting, side balance, always 5 v 5, late join replaces a
   bot, leave gives a bot, no Play in the last 2 minutes.
 - **Check once in Studio with 2 local players:** both march out, one leaves and rejoins, both return to

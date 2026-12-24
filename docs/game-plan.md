@@ -1,5 +1,7 @@
 # Regiments: full game plan
 
+> **Superseded. Written Dec 21; don't build from it.** Wrong now: 8 v 8 (it is 5 v 5, at most 4 people a side), 80/40/30 men (40/20/20), morale (off), the 10% power limit (five tiers), levels 0-10 (20 stars), Deploy screen (camp countdown), ProfileStore (our own SessionStore), tinted shirts and painted flags as written, tickets on objectives (points). Current: README, "Which document to trust".
+
 Working title: **Regiments** (not final; an in-Roblox name search found no game with that name on Dec 21, check again before launch).
 
 This plan builds on the research doc "Horse and musket battle game on Roblox: build and monetize plan". Where a part is a choice, it is written as: the issue, the recommended fix, what would change. Numbers marked *(estimate)* are my guesses to be tuned in playtests.

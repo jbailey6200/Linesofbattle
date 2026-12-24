@@ -4,8 +4,8 @@
 	read it for the HUD. The rules themselves are Sim/Objectives.
 
 	Jeremy's: worth, only the difference scores, raise and lower times, contested nodes stand still,
-	matches of about 15 minutes. Proposals he hasn't confirmed: tickSeconds, pointsToWin,
-	battleSeconds, respawnClear, respawnSeconds. From the plan (7.6, 7B.17): radius, rates,
+	matches of about 15 minutes, 250 points and 25:00 (Dec 22). Not confirmed yet: tickSeconds,
+	respawnClear. From the plan (7.6, 7B.17): radius, rates,
 	maxCounting, minStrength. Ours: driftSeconds, roster.
 ]]
 

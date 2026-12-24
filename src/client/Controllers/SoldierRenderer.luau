@@ -531,7 +531,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		local pose = poses[v.id]
 		if pose then
 			local x, z = pose.x + info.originX, pose.z + info.originZ
-			if pose.speed > 0 and pose.strength > 0 then
+			-- The drum and the marching feet are the foot's: horse has neither (no hoof sound yet).
+			if pose.speed > 0 and pose.strength > 0 and v.role ~= "Cavalry" then
 				local d = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
 				if d < marchDist then
 					marchDist = d
