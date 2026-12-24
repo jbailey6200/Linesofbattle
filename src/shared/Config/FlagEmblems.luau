@@ -7,7 +7,7 @@
 
 local FlagEmblems = {}
 
-FlagEmblems.SHEET = "" -- the uploaded sheet
+FlagEmblems.SHEET = "rbxassetid://124932113169056" -- the uploaded sheet (Dec 24, private; docs/ui/forge/flags/flag_emblems.png)
 FlagEmblems.CELL = 204
 FlagEmblems.ACROSS = 5
 FlagEmblems.SIZE = 1.45 -- the cell's side on the flag (3 wide, 1.95 tall)
