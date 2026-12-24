@@ -37,7 +37,7 @@ function UnitTestLayout.hud(w: number, h: number, touch: boolean): { Rect }
 			table.insert(out, r)
 		end
 	end
-	for _, r in { l.rail, l.glass, l.clock, l.men, l.map, l.hint } do
+	for _, r in { l.rail, l.glass, l.eagle, l.clock, l.men, l.map, l.hint } do
 		if r then
 			table.insert(out, r)
 		end

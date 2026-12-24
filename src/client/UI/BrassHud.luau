@@ -618,6 +618,28 @@ local function rebuild(h: Handles)
 			end)
 			b.Parent = h.root
 		end
+		if l.eagle then
+			-- A sure way up and down besides the pinch (Jeremy Dec 24).
+			local r = l.eagle :: Rect
+			local b = Instance.new("ImageButton")
+			b.Name = "Eagle"
+			b.BackgroundTransparency = 1
+			b.AutoButtonColor = false
+			place(b, r)
+			picture(b, "slot", { x = 0, y = 0, w = r.w, h = r.h }, Theme.Belt.Enamel)
+			local face = Instance.new("Frame")
+			face.BackgroundTransparency = 1
+			face.Size = UDim2.fromScale(0.62, 0.62)
+			face.Position = UDim2.fromScale(0.19, 0.19)
+			face.ZIndex = 2
+			face.Parent = b
+			Icons.ICONS.Above(face)
+			b.Activated:Connect(function()
+				UiSound.play("click")
+				h.onPress("Eagle")
+			end)
+			b.Parent = h.root
+		end
 		buildTop(h, l)
 		buildMap(h, l)
 		local cog = Instance.new("ImageButton")

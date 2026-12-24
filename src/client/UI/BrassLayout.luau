@@ -37,6 +37,7 @@ export type Layout = {
 	wheels: { Rect }, -- the mouse picture over a plate; empty on touch
 	rail: Rect?,
 	glass: Rect?, -- touch: the spyglass button, over Roblox's jump button
+	eagle: Rect?, -- touch: the view from above, under the settings
 	clock: Rect,
 	ribbons: { Rect },
 	counts: { Rect },
@@ -92,6 +93,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		wheels = {},
 		rail = nil,
 		glass = nil,
+		eagle = nil,
 		clock = { x = 0, y = 0, w = 0, h = 0 },
 		ribbons = {},
 		counts = {},
@@ -177,6 +179,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		-- Roblox's jump button is 70 px on a phone, 120 on a tablet, in the bottom right corner.
 		local s = if tablet then 84 else 62
 		local mid, top = w - (if tablet then 110 else 60), h - (if tablet then 210 else 90)
+		out.eagle = { x = out.settings.x, y = out.settings.y + sd + 6, w = sd, h = sd }
 		out.glass = { x = mid - s / 2, y = top - s - 10, w = s, h = s }
 	end
 	return out

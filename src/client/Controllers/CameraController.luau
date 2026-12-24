@@ -28,6 +28,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Pinch = require(script.Parent.Parent.Input.Pinch)
+local OfficerTurn = require(script.Parent.Parent.Render.OfficerTurn)
+local TwoFingers = require(script.Parent.Parent.Input.TwoFingers)
+local ZoomRule = require(script.Parent.Parent.Input.ZoomRule)
 
 local CameraController = {}
 local wheel: (z: number) -> ()
@@ -232,7 +235,7 @@ local function zoomNotch(out: number)
 		local d = chaseDistance()
 		-- At (or near) Roblox's zoom limit the next notch out hands over to the eagle view. Roblox's
 		-- camera may stop a little short of the limit (it measures from the body, this from the head).
-		if out > 0 and d and d >= CHASE_MAX * 0.85 then
+		if out > 0 and d and d >= CHASE_MAX * ZoomRule.HAND_OVER then
 			enterOverhead()
 		end
 		return -- otherwise Roblox's own camera zooms
@@ -370,6 +373,7 @@ local function ownFollow(dt: number)
 end
 
 function CameraController.update(dt: number)
+	OfficerTurn.update(dt)
 	if chase() then
 		ownFollow(dt)
 		reportHeight()
@@ -439,6 +443,110 @@ wheel = function(z: number)
 		return -- a drag is laying out a line: the wheel sets its spacing (InputController)
 	end
 	zoomNotch(-z)
+end
+
+--[[
+	Item 20: one continuous two-finger zoom, from close behind the officer to the eagle view and back.
+	We follow the fingers ourselves (TwoFingers): Roblox's TouchPinch counts as used up whenever a thumb
+	is in the thumbstick's corner. Behind the officer we hold Roblox's chase camera at the distance the
+	pinch asks for (ZoomRule), and near CHASE_MAX it hands over to the overhead camera, as the wheel does.
+]]
+local fingers = TwoFingers.new()
+local gesture = Pinch.begin()
+local pinchDistance: number? = nil -- the chase distance this pinch asks for; nil between pinches
+
+-- Where a finger landed: nil on a button, a list or a panel, else whether it's on the thumbstick's side.
+local function touchPlace(input: InputObject): boolean?
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if gui then
+		for _, o in gui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y) do
+			if o:IsA("GuiButton") or o:IsA("ScrollingFrame") then
+				return nil
+			end
+			-- Roblox's thumbstick frame and the clear frames of an armed Position are open ground.
+			local screen = o:FindFirstAncestorOfClass("ScreenGui")
+			local open = screen and (screen.Name == "TouchGui" or screen.Name == "PositionCatcher")
+			if o.Active and not open then
+				return nil
+			end
+		end
+	end
+	-- Roblox's thumbstick: the left 40% of the screen, its lower two thirds.
+	local size = workspace.CurrentCamera.ViewportSize
+	return following and input.Position.X < size.X * 0.4 and input.Position.Y > size.Y * 0.3
+end
+
+local function endPinch()
+	gesture = Pinch.begin()
+	if pinchDistance ~= nil then
+		pinchDistance = nil
+		if following then
+			setWalking(true) -- a thumb in the thumbstick's corner didn't walk him during the pinch
+		end
+	end
+end
+
+local function pinchTo(scale: number)
+	local m = Pinch.update(gesture, scale)
+	if m == 1 or CameraController.wheelLocked or workspace.CurrentCamera:GetAttribute("HeldBy") ~= nil then
+		return
+	end
+	if following then
+		if pinchDistance == nil then
+			pinchDistance = math.clamp(chaseDistance() or CHASE_MAX / 2, CHASE_MIN, CHASE_MAX)
+			setWalking(false)
+		end
+		local want, over = ZoomRule.chase(pinchDistance :: number, m, CHASE_MIN, CHASE_MAX)
+		pinchDistance = want
+		setChaseZoom(want)
+		if over then
+			enterOverhead()
+		end
+	elseif overhead and not returning then
+		if m < 1 and height <= MIN_H + 0.5 then
+			leaveOverhead()
+			setChaseZoom(CHASE_MAX - 1)
+			pinchDistance = CHASE_MAX - 1
+		else
+			zoomBy(m)
+		end
+	end
+end
+
+local function startPinch()
+	local glass = script.Parent:FindFirstChild("SpyglassController")
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		if glass and (require(glass) :: any).isUp() then
+			return
+		end
+		local stick = touchPlace(input)
+		if stick ~= nil then
+			endPinch()
+			TwoFingers.began(fingers, input, input.Position.X, input.Position.Y, os.clock(), stick)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			local scale = TwoFingers.moved(fingers, input, input.Position.X, input.Position.Y)
+			if scale then
+				pinchTo(scale)
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			TwoFingers.ended(fingers, input)
+			endPinch()
+		end
+	end)
+	-- A call or the home screen can swallow the finger's end.
+	UserInputService.WindowFocusReleased:Connect(function()
+		fingers = TwoFingers.new()
+		endPinch()
+	end)
 end
 
 function CameraController.start()
@@ -528,41 +636,10 @@ function CameraController.start()
 			panBy(-delta.X * studsPerPixel, delta.Y * studsPerPixel)
 		end
 	)
-	-- Item 20: one continuous two-finger zoom, from close behind the officer to the eagle view and
-	-- back. The gesture's whole spread counts (Pinch); behind the officer we hold Roblox's chase
-	-- camera at the distance the pinch asks for (its own pinch isn't reliable with our touch
-	-- catchers), and past CHASE_MAX it hands over to the overhead camera, as the wheel does.
-	local gesture = Pinch.begin()
-	UserInputService.TouchPinch:Connect(
-		function(_t: { Vector2 }, scale: number, _v: number, state: Enum.UserInputState, processed: boolean)
-			if processed then
-				return
-			end
-			if state == Enum.UserInputState.Begin then
-				gesture = Pinch.begin()
-			end
-			local m = Pinch.update(gesture, scale)
-			if m == 1 then
-				return
-			end
-			if following then
-				local d = chaseDistance() or CHASE_MAX / 2
-				local want = d * m
-				if want >= CHASE_MAX and m > 1 and d >= CHASE_MAX - 1 then
-					enterOverhead()
-				else
-					setChaseZoom(math.clamp(want, CHASE_MIN, CHASE_MAX))
-				end
-			elseif overhead and not returning then
-				if m < 1 and height <= MIN_H + 0.5 then
-					leaveOverhead()
-					setChaseZoom(CHASE_MAX - 1)
-				else
-					zoomBy(m)
-				end
-			end
-		end
-	)
+	startPinch()
+	-- On a phone Roblox's default camera swings round by itself as he walks (Follow), so a player
+	-- loses his bearings (Jeremy Dec 24: "I was getting lost on mobile"). Classic turns only with his finger.
+	Players.LocalPlayer.DevTouchCameraMode = Enum.DevTouchCameraMovementMode.Classic
 	local lastRot = 0
 	UserInputService.TouchRotate:Connect(
 		function(_t: { Vector2 }, rotation: number, _v: number, state: Enum.UserInputState, processed: boolean)

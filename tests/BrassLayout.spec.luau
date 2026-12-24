@@ -80,6 +80,9 @@ return function(t: TestKit.Kit)
 				end
 				if touch then
 					table.insert(all, l.glass)
+					table.insert(all, l.eagle)
+					t.expect((l.eagle :: any).w >= 44).toBe(true)
+					t.expect(overlap(l.ribbons[2], l.eagle) or overlap(l.counts[2], l.eagle)).toBe(false)
 					local tablet = math.min(w, h) >= 600
 					local jump = if tablet
 						then { x = w - 170, y = h - 210, w = 120, h = 120 }

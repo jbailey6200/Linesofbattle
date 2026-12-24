@@ -165,6 +165,14 @@ Icons.ICONS.Settings = function(p) -- a cog: teeth round a ring
 	stroke(p, 0.5, 0.5, 0.62, 0.62, 0, GOLD)
 	stroke(p, 0.5, 0.5, 0.28, 0.28, 0, Color3.fromHex("15202F"))
 end
+Icons.ICONS.Above = function(p) -- looking down on a line of men: an arrow over three blocks
+	stroke(p, 0.5, 0.3, 0.12, 0.46, 0, GOLD)
+	stroke(p, 0.39, 0.44, 0.12, 0.32, -45, GOLD)
+	stroke(p, 0.61, 0.44, 0.12, 0.32, 45, GOLD)
+	for _, x in { 0.2, 0.5, 0.8 } do
+		stroke(p, x, 0.82, 0.22, 0.16, 0, GOLD)
+	end
+end
 local _ = PIPECLAY
 
 return Icons

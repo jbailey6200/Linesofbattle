@@ -118,3 +118,5 @@ Jeremy: "Implement everything you recommend except the new weapon profiles etc. 
 | S7 | Leaving the server and coming back keeps the wait before Play, and his side. | Otherwise rejoining was a way round both. |
 | S8 | The starter pack is "once" because its items are then owned. No separate mark is saved. | One truth about what a player has. |
 | S9 | The two empty stubs ModerationService and OrdersBoardService are gone. TutorialService stays. | Nothing used them. Nothing in the game takes typed text, so there is nothing to moderate yet. |
+| S10 | A phone pinch is read from the fingers themselves (TwoFingers), not Roblox's TouchPinch, and a button by the map opens the view from above. | Jeremy Dec 24: "I can't get it to pinch on mobile to zoom out". A thumb in the thumbstick's corner used the pinch up. |
+| S11 | The player's own officer turns at 240 deg/s on foot and 170 on a horse, and a phone's camera turns only when a finger turns it. | Jeremy Dec 24: "we may turn too fast ... I meant the player ... I was getting lost on mobile". |

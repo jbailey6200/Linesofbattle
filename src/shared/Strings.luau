@@ -279,7 +279,7 @@ local Strings = {
 		Spyglass = "Spyglass",
 		Idle = "Give an order in {time}, or a bot takes your regiment",
 		OfficerNear = "Officer near: loading faster",
-		SpyglassGround = "The spyglass works beside your officer. Press V to come down first.",
+		SpyglassGround = "The spyglass works beside your officer. Come down from the view above first.",
 	},
 
 	-- Take and Hold (docs/take-and-hold.md).
@@ -433,7 +433,7 @@ local Strings = {
 		},
 		Eagle = {
 			pc = "Press V to see the field from above. V again brings you back.",
-			touch = "Pinch with two fingers to see the field from above.",
+			touch = "Pinch, or tap the arrow by the map, to see the field from above.",
 		},
 		Done = "Good.",
 	},

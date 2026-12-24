@@ -679,6 +679,13 @@ local function press(id: string, arg: any?)
 	if m == nil then
 		return
 	end
+	if id == "Eagle" then
+		if controllers.SpyglassController.isUp() then
+			controllers.SpyglassController.lower()
+		end
+		controllers.CameraController.toggleOverhead()
+		return
+	end
 	if id == "Spyglass" then
 		-- Shift down or up (arg true or false); the phone's button turns it over.
 		local glass = controllers.SpyglassController
