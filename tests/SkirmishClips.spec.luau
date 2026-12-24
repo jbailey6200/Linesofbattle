@@ -20,13 +20,13 @@ return function(t: TestKit.Kit)
 			end
 			error("nobody kneels")
 		end
-		t.it("about two men in five kneel, and not always the same ones", function()
+		t.it("about half the men kneel, and not always the same ones", function()
 			local count, changed = 0, 0
 			for slot = 1, 40 do
 				count += if SkirmishClips.kneels(slot, 0) then 1 else 0
 				changed += if SkirmishClips.kneels(slot, 0) ~= SkirmishClips.kneels(slot, 1) then 1 else 0
 			end
-			t.expect(count >= 12 and count <= 20).toBe(true)
+			t.expect(count >= 16 and count <= 24).toBe(true)
 			t.expect(changed > 5).toBe(true)
 		end)
 		t.it("a man loads once after his own shot, then waits for his turn", function()
@@ -36,7 +36,7 @@ return function(t: TestKit.Kit)
 			local name, at, span = SkirmishClips.pose(man, 25, 40, false)
 			t.expect(name).toBe("reload")
 			t.expect(at).toBe(15)
-			t.expect(span).toBe(30)
+			t.expect(span).toBe(24)
 			t.expect((SkirmishClips.pose(man, 41, 40, false))).toBe("stand")
 			t.expect((SkirmishClips.pose(man, 41, 40, true))).toBe("present")
 		end)

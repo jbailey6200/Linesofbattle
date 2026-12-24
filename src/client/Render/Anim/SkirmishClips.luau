@@ -4,14 +4,14 @@
 	what each light infantryman in loose order is doing, from his own shots. Pure, so Lune tests it.
 	- A few men fire each time the regiment does (RegimentView.LOOSE_EVERY). Each loads after his own
 	  shot, on his feet, and is loaded for the last part of the wait until his turn comes round again.
-	- About two loaded men in five go down on one knee to wait, aim and fire, others the next time.
+	- About half the loaded men go down on one knee to wait, aim and fire, others the next time.
 	  They get up to load, and as soon as they walk.
 ]]
 
 local SkirmishClips = {}
 
-SkirmishClips.SHARE = 0.4 -- of the loaded men kneel
-SkirmishClips.LOADED = 0.75 -- of the time between a man's shots he has loaded
+SkirmishClips.SHARE = 0.5 -- of the loaded men kneel
+SkirmishClips.LOADED = 0.6 -- of the time between a man's shots he has loaded
 SkirmishClips.DROP = 0.7 -- studs a kneeling man's musket is lower
 SkirmishClips.DOWN, SkirmishClips.UP, SkirmishClips.WAIT = 0.7, 1.0, 3.0 -- seconds of the clips
 SkirmishClips.AIM, SkirmishClips.FIRE = 0.7, 0.7
