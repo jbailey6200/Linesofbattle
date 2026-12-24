@@ -46,6 +46,7 @@ export type Officer = {
 	battleId: number, -- the battle he was last placed in (a new round puts him back at his regiment)
 	regimentId: number,
 	regimentDown: boolean, -- his regiment is wiped out and waits to come back
+	devAt: any?, -- the DevOfficerAt value last applied (Studio test spot)
 }
 
 local services: { [string]: any } = {}
@@ -334,6 +335,18 @@ local function step(frameDt: number)
 				if want ~= officer.mode then
 					officer.mode = want
 					player:SetAttribute("OfficerMode", want)
+				end
+				-- Studio only: the DevOfficerAt test spot (OfficerRules.devSpot), placed once per change.
+				local devAt = Workspace:GetAttribute("DevOfficerAt")
+				if devAt ~= officer.devAt then
+					officer.devAt = devAt
+					local dx, dz, dface = OfficerRules.devSpot(devAt, RunService:IsStudio())
+					if dx and dz and dface then
+						local pos = Vector3.new(dx, Current.height(dx, dz) + ROOT_UP + officer.hipHeight + 1, dz)
+						officer.root.AssemblyLinearVelocity = Vector3.zero
+						officer.root.CFrame = CFrame.lookAt(pos, pos + Vector3.new(math.sin(dface), 0, math.cos(dface)))
+						checked[player] = { x = pos.X, z = pos.Z }
+					end
 				end
 				if check then
 					checkOfficer(state, player, officer, r, elapsed)

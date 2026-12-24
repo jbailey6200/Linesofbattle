@@ -29,6 +29,25 @@ function OfficerRules.commandPoint(r: any): (number, number, number)
 	return box.cx - fx * back, box.cz - fz * back, r.facing
 end
 
+-- Studio test spot (Dec 24, for the spyglass check): Workspace attribute DevOfficerAt, a Vector3
+-- (x, facing in degrees, z), puts the officer there. Only in Studio, and off when unset or not a
+-- Vector3. Returns x, z, facing (radians) or nil.
+function OfficerRules.devSpot(value: any, isStudio: boolean): (number?, number?, number?)
+	if not isStudio or value == nil or type(value) == "string" or type(value) == "number" then
+		return nil, nil, nil
+	end
+	local ok, x, y, z = pcall(function()
+		return value.X, value.Y, value.Z
+	end)
+	if not ok or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+		return nil, nil, nil
+	end
+	if x ~= x or z ~= z or y ~= y then
+		return nil, nil, nil
+	end
+	return x, z, math.rad(y)
+end
+
 -- Mounted for cavalry and artillery, on foot for line and light (8.7).
 function OfficerRules.mounted(role: string): boolean
 	return role == "Cavalry" or role == "Artillery"
