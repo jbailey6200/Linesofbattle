@@ -100,7 +100,8 @@ function SoldierRenderer.ballKills(
 	gx: number,
 	gz: number,
 	heading: number,
-	ballSpeed: number
+	ballSpeed: number,
+	after: number? -- seconds until the gun goes off
 )
 	local v = byId[regimentId]
 	if v == nil then
@@ -111,7 +112,10 @@ function SoldierRenderer.ballKills(
 		local pos = RegimentView.slotPosition(v, slot)
 		local dist = (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(gx, 0, gz)).Magnitude
 		v.pending[slot] = true
-		table.insert(pendingBalls, { view = v, slot = slot, at = clock + dist / ballSpeed, dirX = dirX, dirZ = dirZ })
+		table.insert(
+			pendingBalls,
+			{ view = v, slot = slot, at = clock + (after or 0) + dist / ballSpeed, dirX = dirX, dirZ = dirZ }
+		)
 	end
 end
 

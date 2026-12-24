@@ -223,7 +223,8 @@ end
 
 function GunDrill.plan(state: State, gun: Gun): Plan
 	local since: number? = state.since
-	local clip: string, t: number = "load", GunClips.seconds("load") -- standing ready, loaded
+	local clip = "load"
+	local t: number = GunClips.seconds("load") -- standing ready, loaded
 	local r, last = way(true, gun.towBehind, state.side)
 	local far: number, speed: number = last, 0
 	local backed = 0
@@ -241,7 +242,7 @@ function GunDrill.plan(state: State, gun: Gun): Plan
 	elseif since ~= nil then
 		if since < GunClips.SHOT then
 			clip = "fire"
-			t = since
+			t = since :: number
 		else
 			t = GunDrill.loadTime(since, state.reload)
 		end

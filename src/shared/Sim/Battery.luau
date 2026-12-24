@@ -41,6 +41,19 @@ function Battery.gunX(k: number, guns: number): number
 	return (k - (guns + 1) / 2) * BatteryDrill.GUN_SPACING
 end
 
+-- Which gun of a battery at (x, z) stands at (gx, gz) (a shot's event says where, not which).
+function Battery.gunAt(x: number, z: number, facing: number, guns: number, gx: number, gz: number): number
+	local along = (gx - x) * math.cos(facing) - (gz - z) * math.sin(facing)
+	local best, off = 1, math.huge
+	for k = 1, guns do
+		local d = math.abs(Battery.gunX(k, guns) - along)
+		if d < off then
+			best, off = k, d
+		end
+	end
+	return best
+end
+
 --[[
 	posts(alive, soldiers, guns) -> per gun, the slot at each place (nil: nobody).
 	alive has the soldiers' slots first (the bearers after them are ignored).
