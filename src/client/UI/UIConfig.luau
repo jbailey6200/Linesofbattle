@@ -25,4 +25,13 @@ UIConfig.HUD_FORGE = true :: boolean
 -- Workspace attribute ShowAIPlan.
 UIConfig.AI_PLAN_LINE = false :: boolean
 
+-- The new uniform set (Dec 24, Config/UniformKit, Render/UniformKit): every foot soldier, a player's
+-- regiment and the bots alike, wears a coat cut picture, hat and worn kit of MeshParts. false: the
+-- old dress (the pack uniform, or the flat test uniform with FlatUniforms), to compare frame rates.
+-- A test build can set it with the Workspace attribute NewUniforms (true or false).
+UIConfig.NEW_UNIFORMS = true :: boolean
+-- Bots lighter: regiments no player commands wear only hat and cross-belts, and leave off pieces
+-- under Render/UniformKit.LIGHT_MIN (cockades, buckles). Workspace attribute BotsLighter overrides.
+UIConfig.BOTS_LIGHTER = false :: boolean
+
 return UIConfig

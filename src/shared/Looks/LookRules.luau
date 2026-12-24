@@ -374,7 +374,7 @@ function LookRules.randomise(unit: string, owned: { [string]: any }?, pick: (n: 
 	end
 	look.hat = hats[pick(#hats)]
 	if #def.coats > 0 then
-		local coats = {}
+		local coats: { string } = {}
 		for _, c in def.coats do
 			if LookRules.owns(owned, c) then
 				table.insert(coats, c)

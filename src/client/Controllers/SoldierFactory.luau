@@ -19,6 +19,9 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
+local UIConfig = require(script.Parent.Parent.UI.UIConfig)
+local UniformAssets = require(ReplicatedStorage.Shared.Config.UniformAssets)
+local UniformKit = require(script.Parent.Parent.Render.UniformKit)
 
 local SoldierFactory = {}
 
@@ -35,6 +38,10 @@ SoldierFactory.DETAIL = true
 -- parts a man instead of 73. Off by default; build/lines-uniform.rbxl turns it on (Workspace
 -- attribute FlatUniforms). Uploaded private for the test (Jeremy's yes, Dec 23).
 SoldierFactory.FLAT = false
+-- The new uniform set (UIConfig.NEW_UNIFORMS, read again in start from the Workspace attribute
+-- NewUniforms): foot soldiers on the R15 body wear a coat cut's pictures and Render/UniformKit pieces.
+SoldierFactory.NEW = UIConfig.NEW_UNIFORMS
+SoldierFactory.BOTS_LIGHTER = UIConfig.BOTS_LIGHTER
 SoldierFactory.FLAT_SHIRT = "rbxassetid://119807124804028" -- tools/uniforms/out/shirt-line-infantry.png
 SoldierFactory.FLAT_PANTS = "rbxassetid://95123242625281" -- tools/uniforms/out/pants-line-infantry.png
 -- coat, facings, trousers, hat felt, hat trim and cords, plume (render_sample.py LOOKS[1] and [2]).
@@ -82,6 +89,11 @@ export type Custom = {
 	figure: string?, -- Assets/Uniforms figure (cavalry)
 	plumed: boolean, -- the hat keeps the shako's plume
 	flag: Flag,
+	-- The new uniform set (foot): the coat cut (Config/UniformAssets.coats), the Config/UniformKit
+	-- items worn (hat, skirts, extras) and a colour per look slot (Catalog.SLOTS).
+	cut: string?,
+	kit: { string },
+	colours: { [string]: Color3 },
 }
 export type Rig = {
 	model: Model,
@@ -794,7 +806,25 @@ function SoldierFactory.custom(raw: any, unit: string): Custom
 	local d = look.dyes
 	local base = Color3.fromRGB(236, 234, 226)
 	local f = look.flag
+	local coat = Catalog.get(look.coat)
+	local kit: { string } = {}
+	for _, item in LookRules.worn(look) do
+		if item.kind == "coat" then
+			if item.skirts then
+				table.insert(kit, item.skirts)
+			end
+		elseif item.kit and UniformKit.has(item.kit) then
+			table.insert(kit, item.kit)
+		end
+	end
+	local colours: { [string]: Color3 } = {}
+	for _, slot in LookRules.slots(look) do
+		colours[slot] = dyeColour(d[slot] or LookRules.SLOT_DEFAULTS[slot], base)
+	end
 	return {
+		cut = if coat then coat.kit else nil,
+		kit = kit,
+		colours = colours,
 		coat = dyeColour(d.coat, Color3.fromRGB(176, 34, 38)),
 		facings = dyeColour(d.facings, Color3.fromRGB(38, 88, 60)),
 		trousers = dyeColour(d.trousers, base),
@@ -811,6 +841,24 @@ function SoldierFactory.custom(raw: any, unit: string): Custom
 			emblemColour = dyeColour(f.emblemColour, base),
 		},
 	}
+end
+
+-- The bots' dress in the new uniform set (LookRules.sideLook), made once per side and unit type.
+local botCustoms: { [string]: Custom } = {}
+function SoldierFactory.botCustom(side: number, light: boolean): Custom?
+	local unit = if light then "Light" else "Line"
+	local key = `{unit}{side}`
+	if botCustoms[key] == nil then
+		local look = LookRules.sideLook(side, unit)
+		if look == nil then
+			return nil
+		end
+		if SoldierFactory.BOTS_LIGHTER then
+			look.extras = { "kit_belts" } -- hat and belts only
+		end
+		botCustoms[key] = SoldierFactory.custom(look, unit)
+	end
+	return botCustoms[key]
 end
 
 -- The default look for a side until the customizer (9B) sends real looks.
@@ -1785,6 +1833,47 @@ local function flatten(rig: Rig, side: number?, light: boolean?, custom: Custom?
 	end
 end
 
+-- The new uniform set on an R15 foot soldier (tools/uniforms/README.md "Dressing one R15 block man"):
+-- coat on the torso and arms, trousers on the legs and feet, the coat cut's two pictures (facings =
+-- Shirt.Color3, Pants white), and the hat, skirts and kit pieces (Render/UniformKit).
+local function wearKit(rig: Rig, custom: Custom, light: boolean)
+	local colours = custom.colours
+	local coat = colours.coat or custom.coat
+	local trousers = colours.trousers or custom.trousers
+	for _, p in rig.parts do
+		local n = p.Name
+		if string.find(n, "Torso") or string.find(n, "UpperArm") or string.find(n, "LowerArm") then
+			p.Color = coat
+		elseif string.find(n, "Leg") or string.find(n, "Foot") then
+			p.Color = trousers
+		end
+		if
+			string.find(n, "Torso")
+			or string.find(n, "Arm")
+			or string.find(n, "Leg")
+			or string.find(n, "Foot")
+			or string.find(n, "Hand")
+			or n == "Head"
+		then
+			p.Transparency = 0
+		end
+	end
+	local bodyColors = rig.model:FindFirstChildOfClass("BodyColors")
+	if bodyColors then
+		bodyColors:Destroy() -- it would paint over the part colours
+	end
+	local cut = (UniformAssets.coats :: any)[custom.cut or "line-infantry"] or UniformAssets.coats["line-infantry"]
+	local shirt = rig.model:FindFirstChildOfClass("Shirt")
+	local pants = rig.model:FindFirstChildOfClass("Pants")
+	if shirt then
+		shirt.ShirtTemplate, shirt.Color3 = `rbxassetid://{cut.shirt}`, colours.facings or custom.facings
+	end
+	if pants then
+		pants.PantsTemplate, pants.Color3 = `rbxassetid://{cut.pants}`, Color3.new(1, 1, 1)
+	end
+	UniformKit.wear(rig.model, { items = custom.kit, colours = colours, light = light })
+end
+
 -- flat: wear the flat test uniform (foot only; SoldierFactory.FLAT must be on too).
 function SoldierFactory.dress(
 	rig: Rig,
@@ -1797,6 +1886,19 @@ function SoldierFactory.dress(
 	custom: Custom?
 )
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
+	-- The new uniform set: every foot soldier on the R15 body, a bot regiment in its side's dress.
+	local kitCustom: Custom? = nil
+	local bot = false
+	if SoldierFactory.NEW and rig.r15 and flat then
+		kitCustom = custom
+		if kitCustom == nil then
+			kitCustom = SoldierFactory.botCustom(side or 1, light == true)
+			bot = true
+		end
+	end
+	if kitCustom == nil then
+		UniformKit.clear(rig.model) -- (a pooled rig may have worn it)
+	end
 	if custom then
 		-- The player's own look: his coat, facings and trousers on the body parts as well.
 		look = { coat = custom.coat, trousers = custom.trousers, facings = custom.facings }
@@ -1834,7 +1936,13 @@ function SoldierFactory.dress(
 			p.Color = look.trousers
 		end
 	end
-	if SoldierFactory.DETAIL then
+	if kitCustom then
+		-- No pack uniform under it: an empty Detail for the moustache and a bearer's flag.
+		clearDetail(rig)
+		local holder = Instance.new("Model")
+		holder.Name = "Detail"
+		holder.Parent = rig.model
+	elseif SoldierFactory.DETAIL then
 		if rig.r15 then
 			-- Bearers wear the same uniform and hat as their side (Dec 21).
 			local uniforms = SoldierFactory.SIDE_UNIFORMS
@@ -1870,7 +1978,9 @@ function SoldierFactory.dress(
 	end
 	attachMoustache(rig, slot)
 	attachHandsAndShoes(rig, skin, look)
-	if rig.r15 then
+	if kitCustom then
+		wearKit(rig, kitCustom, bot and SoldierFactory.BOTS_LIGHTER)
+	elseif rig.r15 then
 		settleCloth(rig)
 		-- The flat uniform: in the test build (FLAT), and always for a player's own look on foot (its
 		-- dyes only show on it; Config/Economy, docs/lobby-panels.md "Unit designer").
@@ -2056,6 +2166,17 @@ function SoldierFactory.init(_controllers: { [string]: any }) end
 
 function SoldierFactory.start()
 	SoldierFactory.FLAT = workspace:GetAttribute("FlatUniforms") == true
+	local newAttr = workspace:GetAttribute("NewUniforms")
+	if type(newAttr) == "boolean" then
+		SoldierFactory.NEW = newAttr
+	end
+	local lighter = workspace:GetAttribute("BotsLighter")
+	if type(lighter) == "boolean" then
+		SoldierFactory.BOTS_LIGHTER = lighter
+	end
+	if SoldierFactory.NEW then
+		UniformKit.preload()
+	end
 	game:GetService("RunService").PreSimulation:Connect(applyArms)
 end
 

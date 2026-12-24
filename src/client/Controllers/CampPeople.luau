@@ -56,7 +56,8 @@ local function dress(man: Man)
 		local custom = SoldierFactory.custom(look, unit)
 		SoldierFactory.dress(rig, side, 1, bearer, p.side, unit ~= "Cavalry", unit == "Light", custom)
 	else
-		SoldierFactory.dress(rig, side, p.side, bearer, p.side)
+		-- (foot: with the new uniform set on, they wear their side's dress like the bots in battle)
+		SoldierFactory.dress(rig, side, p.side, bearer, p.side, SoldierFactory.NEW)
 	end
 	if p.role == "clerk" then
 		for _, name in { "Musket", "MusketMetal", "Bayonet" } do
