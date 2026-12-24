@@ -17,35 +17,35 @@ local BatteryDrill = {}
 
 export type Place = { x: number, z: number }
 
-BatteryDrill.GUN_SPACING = 12 -- studs between two guns' middles
+BatteryDrill.GUN_SPACING = 16 -- studs between two guns' middles: a gun, its guards and the round's carrier need the room
 BatteryDrill.MEN_PER_GUN = 10
 BatteryDrill.SERVING = 5 -- men it takes to serve a gun at full speed (the first places)
 BatteryDrill.FIRST_GUARD = 8
 
 BatteryDrill.Unlimbered = {
-	{ x = 0, z = 7.5 },
-	{ x = 3.2, z = -3 },
-	{ x = -3.2, z = -3 },
-	{ x = 3.2, z = 2.2 },
-	{ x = -3.2, z = 2.6 },
-	{ x = -2.2, z = 30 },
-	{ x = -2.2, z = 39 },
-	{ x = -3, z = 13 },
-	{ x = 0, z = 13 },
-	{ x = 3, z = 13 },
+	{ x = -2.6, z = 9.6 },
+	{ x = 4.2, z = -4.5 },
+	{ x = -4.2, z = -4.3 },
+	{ x = 4.35, z = 2.3 },
+	{ x = -4.45, z = 2.75 },
+	{ x = -1.6, z = 17.2 }, -- at the limber, for the next round
+	{ x = 1.45, z = 38.9 }, -- on the near leader, holding the team
+	{ x = 6.8, z = -2 },
+	{ x = 6.8, z = 1.5 },
+	{ x = 6.8, z = 5 },
 } :: { Place }
 
 BatteryDrill.Limbered = {
-	{ x = 1.3, z = -11 },
-	{ x = -1.3, z = -11 },
-	{ x = -2.6, z = 9 },
-	{ x = 2.6, z = 9 },
-	{ x = 0, z = 14 },
-	{ x = -1.8, z = -21 },
-	{ x = -1.8, z = -31 },
-	{ x = 4.6, z = -4 },
-	{ x = 4.6, z = 2 },
-	{ x = 4.6, z = -10 },
+	{ x = 1.4, z = -9.4 },
+	{ x = -1.4, z = -9.4 },
+	{ x = -2, z = 7 },
+	{ x = 2, z = 7 },
+	{ x = 0, z = 9.5 },
+	{ x = -1.45, z = -16.8 },
+	{ x = -1.45, z = -28.3 },
+	{ x = 5.2, z = -4 },
+	{ x = 5.2, z = 2 },
+	{ x = 5.2, z = -10 },
 } :: { Place }
 
 return BatteryDrill

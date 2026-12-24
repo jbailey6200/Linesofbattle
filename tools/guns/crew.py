@@ -89,10 +89,11 @@ SPONGE = [
     (1.5, dict(at=(4.5, -5.3, 40), prop=("staff", ("f", 4.3, 0.55, -6.9), (0.0, -0.98, -0.12)), R=("p", 3.4), L=("p", 4.3), lean=(-14, 0, 0), drop=-0.12, look=("f", 4.3, 0.6, -6.9))),  # into the bucket
     (1.9, dict(at=(4.5, -5.3, 40), prop=("staff", ("f", 4.3, 0.95, -6.9), (0.0, -0.98, -0.12)), R=("p", 3.4), L=("p", 4.3), lean=(-14, 0, 0), drop=-0.12, look=("f", 4.3, 0.6, -6.9))),
     (2.2, dict(at=(4.5, -5.3, 40), prop=("staff", ("f", 4.3, 0.55, -6.9), (0.0, -0.98, -0.12)), R=("p", 3.4), L=("p", 4.3), lean=(-14, 0, 0), drop=-0.12, look=("f", 4.3, 0.6, -6.9))),
-    (2.75, dict(at=(3.0, -5.2, 85), prop=("staff", ("b", 0.8, 1.9, -1.0), (-0.05, 0.75, 0.65)), R=("p", 3.6), L=("p", 4.9))),
+    (2.45, dict(at=(3.6, -5.3, 60), prop=("staff", ("f", 2.9, 1.7, -5.8), (-0.05, -0.75, 0.55)), R=("p", 3.6), L=("p", 4.7))),
+    (2.85, dict(at=(2.1, -5.0, 85), prop=("staff", ("f", 0.6, 3.2, -4.3), (-0.05, -0.2, 0.98)), R=("p", 3.9), L=("p", 5.0))),
     *ram(3.35, 1),
     (6.65, dict(at=(1.6, MUZZLE - 1.3, 90), prop=("staff", ("f", 0.35, AXIS + 0.4, MUZZLE - 0.35), (0, 0.25, 1)), R=("p", 3.4), L=("p", 4.6))),
-    (7.05, dict(at=(1.8, MUZZLE - 1.4, 90), prop=("staff", ("f", 0.45, 7.2, MUZZLE - 2.6), (0, 1, -0.05)), R=("p", 3.4), L=("p", 4.0))),  # end for end
+    (7.05, dict(at=(1.8, MUZZLE - 1.4, 90), prop=("staff", ("f", 0.45, 7.2, MUZZLE - 2.6), (0, 1, -0.05)), R=("p", 3.4), L=("b", -0.8, 0.3, -1.1))),  # end for end
     (7.5, dict(at=(1.6, MUZZLE - 1.3, 90), prop=("staff", ("f", 0.4, AXIS + 0.2, MUZZLE - 0.7 - STAFF), (0, 0.02, -1)), R=("p", STAFF - 3.4), L=("p", STAFF - 4.6))),
     *ram(8.35, -1),
     (11.7, dict(at=(2.4, -4.9, 88), prop=("staff", ("b", 1.2, 2.6, -1.0), (0.0, 0.9, -0.4)), R=("p", 3.2), L=("p", 4.4))),
@@ -166,7 +167,7 @@ def spike_in(s=0.0):
 
 
 LEVER = dict(L=("p", 0.1), R=("p", 1.1))
-SIGHT = dict(at=(-1.45, 4.7, -14), prop=("handspike", ("b", -1.6, -0.6, -0.5), (-0.1, 1, -0.02)), L=("p", 0.4), lean=(-24, 0, 0), drop=-0.3, look=AWAY)
+SIGHT = dict(at=(-1.85, 4.5, -20), prop=("handspike", ("b", -1.6, -0.6, -0.5), (-0.1, 1, -0.02)), L=("p", 0.4), lean=(-24, 0, 0), drop=-0.3, look=AWAY)
 TRAILMAN = [
     (0, dict(at=T_AT, prop=SPIKE_UP, look=AWAY, **LEFT_UP)),
     (0.7, dict(at=(-1.35, 11.7, -25), prop=spike_in(), lean=(-10, 0, 0), **LEVER)),
@@ -177,6 +178,7 @@ TRAILMAN = [
     (9.8, dict(R=("g", -0.15, 3.4, 2.75), **SIGHT)),  # a hand on the screw, his eye along the barrel
     (10.2, dict(R=("g", -0.15, 3.25, 2.75), **SIGHT)),
     (10.6, dict(R=("g", -0.15, 3.4, 2.75), **SIGHT)),
+    (11.15, dict(at=(-2.0, 7.6, -22), prop=SPIKE_UP, look=AWAY, **LEFT_UP)),
     (11.8, dict(at=(-1.35, 10.1, -25), prop=spike_in(), lean=(-14, 0, 0), look=AWAY, **LEVER)),
     (12.15, dict(at=(-1.65, 10.1, -25), prop=spike_in(-0.35), lean=(-18, 0, 6), look=AWAY, **LEVER)),
     (12.5, dict(at=(-1.35, 10.1, -25), prop=spike_in(0.1), lean=(-18, 0, -6), look=AWAY, **LEVER)),
@@ -236,23 +238,50 @@ UNLIMBER = {
     "fire": [(0, dict(at=(-6.2, -2.2, 150))), (1.2, dict(at=(-6.2, -2.2, 150))), (3.4, dict(at=F_AT)), (OFF, dict(at=F_AT))],
 }
 
-# Clips that are the same wherever the man is: at is where the code puts him.
-HERE = (0, 0, 0)
-ROUND_HELD = ("round", ("b", 0, 0.0, -1.05), (1, 0, 0))
-SINGLE = {
-    "carry": [(0, dict(at=HERE, prop=ROUND_HELD, **CHEST)), (1, dict(at=HERE, prop=ROUND_HELD, **CHEST))],
-    "hand_over": [(0, dict(at=HERE, prop=ROUND_HELD, **CHEST)), (0.45, dict(at=HERE, prop=("round", ("b", 0, 0.3, -1.6), (1, 0, 0)), lean=(-8, 0, 0), **CHEST)),
-                  (0.6, dict(at=HERE, prop=("round", ("b", 0, 0.3, -1.6), (1, 0, 0)), lean=(-8, 0, 0), **CHEST)), (1.0, dict(at=HERE))],
-    "from_chest": [(0, dict(at=HERE)), (0.5, dict(at=HERE, R=("b", 0.45, 1.5, -1.45), L=("b", -0.45, 1.5, -1.45), look=("b", 0, 1.4, -1.6))),
-                   (1.0, dict(at=HERE, prop=("round", ("b", 0, 1.3, -1.4), (1, 0, 0)), **CHEST)), (1.5, dict(at=HERE, prop=ROUND_HELD, **CHEST))],
+# The mounted man who brings up the rounds: off the limber behind the gun, up the left side, and back for the next.
+C_AT = (-1.6, 17.2, 176)  # at the limber's chest
+C_BY = (-4.5, -0.5, 0)  # behind the loader, who turns to him
+CARRY = dict(prop=("round", ("b", 0, 0.0, -1.05), (1, 0, 0)), **CHEST)
+RUN = dict(lean=(-9, 0, 0))
+CARRIER = [
+    (0, dict(at=C_AT)),
+    (0.5, dict(at=C_AT, R=("b", 0.45, 0.9, -1.5), L=("b", -0.45, 0.9, -1.5), look=("b", 0, 0.8, -2))),
+    (1.0, dict(at=C_AT, prop=("round", ("b", 0, 0.8, -1.4), (1, 0, 0)), **CHEST)),
+    (1.45, dict(at=(-2.8, 15.4, 60), **CARRY)),
+    (2.45, dict(at=(-6.3, 9.5, 14), **CARRY, **RUN)),
+    (3.45, dict(at=(-6.8, 2.6, -8), **CARRY, **RUN)),
+    (4.1, dict(at=C_BY, **CARRY)),
+    (4.3, dict(at=C_BY, prop=("round", ("f", -4.4, 3.3, -2.35), (1, 0, 0)), **CHEST)),
+    (4.6, dict(at=C_BY)),
+    (5.6, dict(at=(-6.8, 2.6, 186))),
+    (7.2, dict(at=(-6.3, 9.5, 200))),
+    (8.8, dict(at=(-3.0, 15.4, 215))),
+    (9.6, dict(at=C_AT)),
+    (LOAD, dict(at=C_AT)),
+]
+FIRE["carry"] = still(CARRIER, TOUCH)
+
+CLIPS = {"load": (LOAD, {"trail": TRAILMAN, "sponge": SPONGE, "load": LOADER, "vent": VENTSMAN, "fire": FIRER, "carry": CARRIER}),
+         "fire": (TOUCH, FIRE), "unlimber": (OFF, UNLIMBER)}
+# When a man's thing is in his hands (outside these he has none, or it has gone into the gun).
+SHOWN = {("load", "load"): (4.3, 7.95), ("load", "carry"): (0.85, 4.3)}
+
+# On the road: how he sits, his middle at 0 (the seat is 1 below it). On a chest's lid, or astride a bench.
+SEATS = {
+    "chest": dict(foot=(0.5, -2.35, -1.75), hands=(1.2, -0.75, -0.55), lean=(-4, 0, 0)),
+    "astride": dict(foot=(1.15, -2.5, -0.55), hands=(0.45, -0.65, -1.15), lean=(-6, 0, 0)),
 }
 
-CLIPS = {"load": (LOAD, {"sponge": SPONGE, "load": LOADER, "vent": VENTSMAN, "fire": FIRER, "trail": TRAILMAN}),
-         "fire": (TOUCH, FIRE), "unlimber": (OFF, UNLIMBER)}
-for _n, _k in SINGLE.items():
-    CLIPS[_n] = (_k[-1][0], {"any": _k})
-# When a man's thing is in his hands (outside these he has none, or it has gone into the gun).
-SHOWN = {("load", "load"): (4.3, 7.95), ("hand_over", "any"): (0, 0.6), ("from_chest", "any"): (0.85, 1.5)}
+
+def seated(name):
+    s = SEATS[name]
+    p = dict(root=(0, 0, 0), yaw=0, waist=s["lean"], poleR=(0.8, -1, 0.35), poleL=(-0.8, -1, 0.35), head=(2, 0), M=T())
+    for n, h, k in (("R", "rh", 1), ("L", "lh", -1)):
+        p["foot" + n], p["footYaw" + n], p["footPitch" + n] = np.array(s["foot"]) * (k, 1, 1), -8.0 * k, 0
+        p[h] = np.array(s["hands"]) * (k, 1, 1)
+    W = solve(p)
+    W.pop("Musket")
+    return W
 
 
 # ---- solving
