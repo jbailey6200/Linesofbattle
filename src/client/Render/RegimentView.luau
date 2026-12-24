@@ -350,7 +350,8 @@ function RegimentView.update(
 	firedAt: number?, -- client clock of the regiment's last volley
 	onShot: ((Vector3, number) -> ())?, -- one man's musket going off (flash, glow, smoke)
 	regimentSpeed: number?, -- studs/s the regiment is moving (caps how fast its men walk)
-	aim: Vector3? -- the target's centre (world): firing men turn toward it (Dec 24)
+	aim: Vector3?, -- the target's centre (world): firing men turn toward it (Dec 24)
+	clipNear: number? -- studs within which men play the real clips (default AnimConfig.NEAR)
 ): (number, number)
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
@@ -589,7 +590,11 @@ function RegimentView.update(
 					local bearer = i > view.slots - Formations.BEARERS
 					-- Round 3: near men aim, fire and reload with the real clips (AnimConfig).
 					local clipName, clipU = nil, 0
-					if AnimConfig.ENABLED and not bearer and (cf.Position - camPos).Magnitude <= AnimConfig.NEAR then
+					if
+						AnimConfig.ENABLED
+						and not bearer
+						and (cf.Position - camPos).Magnitude <= (clipNear or AnimConfig.NEAR)
+					then
 						local marching = g ~= "idle"
 						if fighter then
 							-- The clash (Dec 22): his own fight with the man he is on.

@@ -87,8 +87,13 @@ return function(t: TestKit.Kit)
 			local s2 = Poses.sample("reload", 10, slot, 20)
 			local s3 = Poses.sample("reload", 18, slot, 20)
 			t.expect(s1.rs).toBeNear(0.5)
-			t.expect(s2.rs).toBeNear(2.6) -- ramming: right arm high
+			t.expect(s2.rs > 1 and s2.rs < 1.6).toBe(true) -- ramming at chest height
 			t.expect(s3.rs).toBeNear(0.7)
+			-- Dec 24: the arm never goes up in the air (above the shoulder) at any point of it.
+			for k = 0, 200 do
+				local s = Poses.sample("reload", k / 10, slot, 20)
+				assert(s.rs <= 1.6, `right arm up at {k / 10} s: {s.rs}`)
+			end
 		end)
 
 		t.it("chooses the pose from the regiment's state", function()

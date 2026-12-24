@@ -57,14 +57,20 @@ local POSES: { [string]: Pose } = {
 		},
 	},
 	-- Reload in 3 steps over one period (scaled to the reload time): bite the cartridge, ram, return.
+	-- Far men only (near men play the reload clip). Dec 24: the ram held the right arm straight up
+	-- (2.6) for a third of the reload, which read as men throwing an arm in the air from the
+	-- overhead view; now short ramming strokes at chest height, never above the shoulder.
 	reload = {
 		period = 1,
 		frames = {
 			-- The musket stands upright in front (muzzle up) while he bites, rams and returns.
 			f(0, 0.5, 0.8, 0, 0, 2.9),
 			f(0.33, 0.5, 0.8, 0, 0, 2.9),
-			f(0.34, 2.6, 0.9, 0, 0, 2.9),
-			f(0.66, 2.6, 0.9, 0, 0, 2.9),
+			f(0.36, 1.15, 0.9, 0, 0, 2.9),
+			f(0.43, 1.5, 0.9, 0, 0, 2.9),
+			f(0.5, 1.15, 0.9, 0, 0, 2.9),
+			f(0.57, 1.5, 0.9, 0, 0, 2.9),
+			f(0.64, 1.15, 0.9, 0, 0, 2.9),
 			f(0.67, 0.7, 0.9, 0, 0, 2.9),
 			f(1, 0.7, 0.9, 0, 0, 2.9),
 		},

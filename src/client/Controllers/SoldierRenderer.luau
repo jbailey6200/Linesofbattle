@@ -621,7 +621,10 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 							controllers.VfxController.streak(v.id, pos, facing)
 						end,
 					pose.speed,
-					aimOf(pose.targetId)
+					aimOf(pose.targetId),
+					-- Dec 24: through the spyglass the men it shows play the real clips (beyond 120
+					-- studs they had the old far poses: an arm thrown up while reloading).
+					if controllers.SpyglassController.isUp() then near else nil
 				)
 				moved += m
 			end
