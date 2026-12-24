@@ -1,7 +1,7 @@
 """
 How the guns' pieces fit together, in inches (build_guns.py's axes), and a picture of them so.
 
-    python tools/guns/assemble.py <built_dir> <out.png> <british|french|american> <unlimbered|limbered> <view> [w h samples]
+    python tools/guns/assemble.py <built_dir> <out.png> <british|french|austrian> <unlimbered|limbered> <view> [w h samples]
 """
 
 import math
@@ -17,12 +17,12 @@ K = 0.09
 GUNS = {
     "british": dict(trunnion=(1.5, 43.3), wheel=(30, 30), eye=(-89.2, 5.4), paint="gun_paint_grey", rest=1.0),
     "french": dict(trunnion=(2.5, 43.4), wheel=(30.5, 28.5), eye=(-79, 9.6), paint="gun_paint_green", rest=1.0),
-    "american": dict(trunnion=(1.0, 43.4), wheel=(30.2, 28.5), eye=(-83, 3.6), paint="gun_paint_olive", rest=1.0),
+    "austrian": dict(trunnion=(5.1, 44.2), wheel=(30.5, 26.8), eye=(-108, 8.4), paint="gun_paint_ochre", rest=1.0),
 }
 LIMBERS = {
     "british": dict(wheel=(30, 30), hook=(-12, 27.6), mesh="gun_british_wheel"),
     "french": dict(wheel=(29.6, 22), hook=(0, 33), mesh="limber_french_wheel"),
-    "american": dict(wheel=(30.2, 28.5), hook=(-12, 28.4), mesh="gun_american_wheel"),
+    "austrian": dict(wheel=(29.6, 21), hook=(0, 34.5), mesh="limber_austrian_wheel"),
 }
 
 

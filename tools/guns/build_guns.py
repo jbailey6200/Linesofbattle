@@ -27,7 +27,7 @@ KEYS = arms.KEYS
 PAINTS = {
     "gun_paint_grey": {"wood": (104, 116, 122), "dark": (38, 40, 43), "iron": (48, 49, 51), "brass": (164, 126, 62), "maple": (150, 112, 70), "paper": (184, 162, 118)},
     "gun_paint_green": {"wood": (92, 106, 66), "dark": (32, 34, 32), "iron": (38, 39, 40), "brass": (150, 114, 58), "maple": (150, 112, 70), "paper": (184, 162, 118)},
-    "gun_paint_olive": {"wood": (84, 82, 58), "dark": (30, 31, 30), "iron": (36, 37, 38), "brass": (170, 130, 62), "maple": (150, 112, 70), "paper": (184, 162, 118)},
+    "gun_paint_ochre": {"wood": (204, 154, 46), "dark": (34, 32, 30), "iron": (40, 39, 38), "brass": (178, 138, 66), "maple": (150, 112, 70), "paper": (184, 162, 118), "leather": (84, 46, 30)},
 }
 arms.FINISHES.clear()
 arms.FINISHES.update(PAINTS)
@@ -83,10 +83,11 @@ class Mesh(arms.Mesh):
 
 # ---- barrels: (inches from the base ring's back, radius) down to the knob and on to the muzzle's face
 BARRELS = {
-    # M1841, all from the Ordnance Manual's table: 60 in from base ring to muzzle, 65.6 with the knob
-    "american": dict(trunnion=25.1, bore=1.84, low=0.6, profile=[
-        (-5.6, 0.7), (-5.2, 1.7), (-4.0, 2.1), (-2.9, 1.7), (-2.3, 1.25), (-1.6, 1.4), (-1.3, 3.0), (-0.3, 4.4), (0, 5.15), (1.1, 5.15),
-        (1.3, 4.87), (30, 4.25), (30.2, 4.05), (52, 3.26), (52.1, 3.65), (53, 3.65), (53.1, 3.24), (56.5, 3.4), (58.8, 4.1), (59.4, 4.1), (60, 3.7)]),
+    # Austrian 6-pounder of the Liechtenstein system, traced from the scaled sheet: 57.7 in from base ring to muzzle
+    "austrian": dict(trunnion=26, bore=1.86, low=2.0, dolphins=True, profile=[
+        (-4.4, 0.9), (-4.0, 1.9), (-2.9, 2.2), (-1.9, 1.7), (-1.5, 1.3), (-1.2, 1.6), (-1.0, 3.2), (-0.4, 4.4), (0, 5.0), (1.8, 5.0),
+        (1.9, 4.7), (10.5, 4.65), (10.7, 5.0), (12, 5.0), (12.1, 4.6), (29.5, 4.4), (29.7, 4.75), (31, 4.75), (31.1, 4.2), (48.6, 3.55), (48.8, 3.95),
+        (50, 3.95), (50.1, 3.55), (53.6, 4.0), (55.4, 4.9), (56.8, 4.9), (57.7, 4.3)]),
     # British light 6-pounder, 5 ft: Blomefield's pattern, its rings as on the Woolwich model
     "british": dict(trunnion=25.5, bore=1.83, low=0.6, profile=[
         (-6.6, 0.8), (-6.2, 1.55), (-5.0, 1.95), (-3.9, 1.5), (-3.2, 1.1), (-2.5, 1.3), (-2.2, 2.9), (-1.0, 4.0), (0, 4.95), (1.3, 4.95),
@@ -119,7 +120,8 @@ def barrel(name):
 # ---- wheels
 WHEELS = {
     "british": dict(r=30, spokes=12, felloe=4.2, wide=2.7, hub=(5.4, 6.6), nave=13, dish=2.2),
-    "american": dict(r=28.5, spokes=14, felloe=3.6, wide=2.7, hub=(4.9, 6.2), nave=13.5, dish=2.3),
+    "austrian": dict(r=26.7, spokes=12, felloe=4.4, wide=2.8, hub=(5.4, 6.8), nave=15, dish=2.6, plates=True),
+    "austrian_limber": dict(r=21, spokes=10, felloe=4.2, wide=2.6, hub=(5.0, 6.2), nave=13, dish=2.0, plates=True),
     "french": dict(r=28.5, spokes=12, felloe=4.8, wide=3.0, hub=(5.6, 7.4), nave=16, dish=2.8),
     "french_limber": dict(r=22, spokes=10, felloe=4.4, wide=2.8, hub=(5.2, 6.6), nave=14, dish=2.2),
 }
@@ -132,6 +134,18 @@ def wheel(name):
     half = w["wide"] / 2
     m.ring(inner, r - 0.6, d - half, d + half, 28, "wood", "iab")
     m.ring(r - 0.6, r, d - half - 0.12, d + half + 0.12, 28, "iron", "oab")
+    if w.get("plates"):  # tyres in strakes: a plate over every joint of the rim, its nails standing out
+        for k in range(w["spokes"] // 2 * 2):
+            t = 2 * math.pi * k / w["spokes"]
+            spots = []
+            for a in (t - 0.1, t + 0.1):
+                spots.append([m.vert(math.cos(a) * q, d + z, -math.sin(a) * q, 0.4) for q, z in ((inner - 0.15, -half - 0.2), (inner - 0.15, half + 0.2), (r + 0.25, half + 0.2), (r + 0.25, -half - 0.2))])
+            p, q = spots
+            for i in range(4):
+                j = (i + 1) % 4
+                m.bm.faces.new((p[i], p[j], q[j], q[i])).material_index = KEYS.index("iron")
+            m.bm.faces.new(p[::-1]).material_index = KEYS.index("iron")
+            m.bm.faces.new(q).material_index = KEYS.index("iron")
     r1, r2 = w["hub"]
     n0, n1 = -w["nave"] * 0.46, w["nave"] * 0.54
     m.tube([(0, n0, 0, r1 * 0.92), (0, n0 + 1.6, 0, r1 * 0.96), (0, -2.1, 0, r2), (0, 2.1, 0, r2), (0, n1 - 2.2, 0, r1 * 0.86), (0, n1, 0, r1 * 0.78)], "wood", 12)
@@ -200,35 +214,61 @@ def british():
     return m
 
 
-def american():
-    """The Model 1841's stock trail: a squared stock between two cheeks, no boxes on the axle."""
+def bench(m, line, half, end=3.5):
+    """The Wurst: a stuffed leather saddle along the trail, higher at both ends. line: (x, height of its foot)."""
+    round_ = [(-1, 0), (-0.97, 3.4), (-0.72, 6.2), (0, 7.4), (0.72, 6.2), (0.97, 3.4), (1, 0)]
+    rows = [(line[0][0] + 0.01, line[0][1], end)] + [(x, h, 0) for x, h in line] + [(line[-1][0] - 0.01, line[-1][1], end)]
+    rows[1] = (line[0][0] - 5, line[0][1] - 1.2, 0.2)
+    rows[-2] = (line[-1][0] + 5, line[-1][1] + 1.6, 0.2)
+    spots = [[m.vert(x, s * half, -(h + d * (1 + up / 7.4)), 0.3 + 0.5 * d / 7.4) for s, d in round_] for x, h, up in rows]
+    k = KEYS.index("leather")
+    for a, b in zip(spots, spots[1:]):
+        for i in range(len(round_) - 1):
+            m.bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])).material_index = k
+    m.bm.faces.new(spots[0][::-1]).material_index = k
+    m.bm.faces.new(spots[-1]).material_index = k
+
+
+def austrian():
+    """The cavalry gun of the Liechtenstein system: the common 6-pounder's two planks, two feet longer behind, with a
+    padded bench on them for five gunners and a rail each side for their feet."""
     m = Mesh()
-    axle(m, 28.5, 24, 35.5, 5.2, 6)
-    m.side([(9, 26), (9, 33), (-8, 33.6), (-24, 29.6), (-70, 9.4), (-77, 5.6), (-80, 4.4), (-80, 2.6), (-75, 0.3), (-68, 0.2), (-24, 19), (-4, 25)], 0, 8.0, "wood", 0.6)
+    axle(m, 26.8, 23, 38, 6.2, 7)
+    line = [(16, 35), (13.6, 43.4), (0, 40.2), (-22, 33.6), (-30, 31), (-102, 8.8), (-107, 8.4), (-114, 9.6), (-116, 4.6), (-113, 1.2), (-106, 0), (-100, 0.2), (-90, 2.8), (-30, 20.6), (-20, 23.6), (2, 29.8)]
     for s in (-1, 1):
-        m.side([(8, 26.5), (8.6, 38), (6.4, 42.9), (-4.6, 42.9), (-9, 41), (-25, 31.4), (-29.5, 27), (-29, 23.6), (-24, 21), (-5, 26)], s * 5.7, 2.9, "wood", 0.45)
-        capsquare(m, 1.0, 42.9, s * 5.7, 2.3)
-        m.side([(-7, 42), (-7, 41.2), (-26, 29.8), (-26, 30.8)], s * 5.7, 2.2, "iron", 0)
-        for x, h in ((-12, 34), (-21, 28), (3.4, 32)):
-            m.rod((x, s * 7, h), (x, s * 7.9, h), 1.15, "iron", sides=8)
-        m.rod((-1, s * 7, 28), (-26, s * 4.2, 22), 0.55, "iron", sides=5)
-        m.loop([(-58, s * 3.9, 11.6), (-58, s * 5.8, 12), (-66, s * 5.8, 8.6), (-66, s * 3.9, 8.2)], 0.45, "iron")
-    # The rammer rides under the axle; the screw stands in the stock, four handles at its head.
-    m.rod((-26.4, 0, 27), (-26.4, 0, 40.6), 0.95, "steel", sides=8)
-    m.box(-28.4, -24.4, -2.4, 2.4, 28.2, 30.4, "iron")
-    m.loop([(-26.4, -3.6, 33), (-26.4, 3.6, 33)], 0.45, "iron")
-    m.loop([(-30, 0, 33), (-22.8, 0, 33)], 0.45, "iron")
-    for x, h0, h1 in ((-38, 12.6, 24), (-56, 4.9, 16)):
-        m.box(x - 0.9, x + 0.9, -4.3, 4.3, h0, h1, "iron", 0)
-    # The lunette on the toe, and the two rings a handspike goes through.
-    m.side([(-66, 0), (-75, 0), (-81, 2.4), (-81, 4.8), (-77, 6.4), (-69, 10.4), (-69, 9.6), (-77, 5.6), (-80, 4.2), (-80, 2.8), (-74.6, 0.7), (-66, 0.7)], 0, 8.4, "iron", 0)
-    m.eye(-83, 0, 3.6, 2.6, 0.85, "iron")
-    m.rod((-73.5, 0, 7), (-73.5, 0, 10), 0.6, "iron", sides=5)
-    m.eye(-73.5, 0, 12, 2.0, 0.5, "iron", False)
-    m.rod((-64, 0, 11), (-64, 0, 13.4), 0.5, "iron", sides=5)
-    m.eye(-64, 0, 14.8, 1.5, 0.45, "iron", False)
-    # Bucket hook and the lock chain's hook at the right cheek.
-    m.loop([(-10, 7.8, 31), (-10, 9, 29), (-13, 9, 24), (-18, 8.4, 21), (-24, 7.2, 22)], 0.4, "iron", 4)
+        m.side(line, s * 7.4, 2.9, "wood", 0.4, 0.014)
+        capsquare(m, 5.1, 41.7, s * 7.2, 2.3)
+        # Two broad bands down the cheek, the long straps at the trail's end, and its toe's shoe.
+        for x, lean, h0, h1 in ((-23, 2.6, 22.6, 33.7), (-1, 2.6, 28.8, 40.4)):
+            m.side([(x - 1.3 + lean, h0), (x + 1.3 + lean, h0 + 0.7), (x + 1.3, h1 + 0.7), (x - 1.3, h1)], s * 7.4, 3.4, "iron", 0, 0.014)
+        m.side([(16.3, 35), (13.8, 43.8), (12.6, 43.4), (15, 34.7)], s * 7.4, 3.3, "iron", 0, 0.014)
+        m.side([(-84, 9.6), (-104, 3.6), (-104, 5.6), (-84, 11.4)], s * 7.4, 3.4, "iron", 0, 0.014)
+        m.side([(-105.6, -0.2), (-103.6, -0.2), (-103.6, 8.9), (-105.6, 8.9)], s * 7.4, 3.4, "iron", 0, 0.014)
+        m.side([(-109, 0.4), (-113.2, 0.9), (-116.4, 4.6), (-114.3, 10), (-109, 9.2), (-109, 8.6), (-113.8, 9.2), (-115.6, 4.8), (-112.8, 1.5), (-109, 1)], s * 7.4, 3.5, "iron", 0, 0.014)
+        for x, h in ((-13, 31), (-36, 23.6), (6, 36)):
+            m.side([(x - 1.2, h - 1.2), (x + 1.2, h - 1.2), (x + 1.2, h + 1.2), (x - 1.2, h + 1.2)], s * 9.2, 1.1, "iron", 0.3, 0.014)
+        # Hooks for the drag ropes, ahead and at the toe, and the lever that shifts the trail.
+        m.loop([(11, s * 9, 37), (12, s * 11.6, 37), (9.4, s * 12.4, 35.4), (8.6, s * 11, 34.4)], 0.6, "iron")
+        m.loop([(-104, s * 9.4, 5), (-105, s * 12.4, 5), (-102.4, s * 13, 4), (-101.4, s * 11.8, 3.4)], 0.6, "iron")
+        m.loop([(-109, s * 7.4, 9), (-111, s * 7.4, 13), (-116, s * 7.4, 14)], 0.6, "iron")
+        # The bench's side board, and the foot rail hung from it on straps.
+        m.side([(-38, 28.2), (-38, 33.4), (-97, 15.4), (-97, 10)], s * 7.0, 1.5, "wood", 0.2)
+        for x in (-42, -67, -92):
+            top = 28.4 + (x + 38) * 0.305
+            m.side([(x - 0.7, top + 3.2), (x + 0.7, top + 3.2), (x + 0.7, top - 12.4), (x - 0.7, top - 12.4)], s * 10.6, 0.4, "leather", 0)
+            m.loop([(x, s * 7.4, top + 3), (x, s * 10.6, top + 3)], 0.4, "leather", 4)
+        m.rod((-38, s * 10.6, 16.6), (-96, s * 10.6, -1.0 + 0.6), 0.9, "wood", sides=6)
+    for x0, x1, h0, h1 in ((8, 13, 33, 40), (-36, -31, 21, 29), (-68, -64, 10.5, 18), (-113, -103, 1.4, 7.6)):
+        m.box(x0, x1, -6.2, 6.2, h0, h1, "wood")
+    bench(m, [(-38, 33.2), (-58, 27.1), (-78, 21), (-97, 15.2)], 7.4)
+    # The wedge under the breech, iron along its foot, and the screw that pushes it.
+    m.side([(-6, 33), (-6, 35), (-23, 38.6), (-23, 29)], 0, 7.4, "wood", 0.3)
+    m.side([(-23, 37.6), (-23.8, 37.6), (-23.8, 29), (-23, 29)], 0, 7.8, "iron", 0)
+    m.rod((-23, 0, 32.6), (-30, 0, 31), 0.9, "steel", sides=8)
+    m.loop([(-29.4, -3.4, 31.2), (-29.4, 3.4, 31.2)], 0.55, "iron")
+    m.box(-111, -105, -3.2, 3.2, 7.6, 8.4, "iron", 0)
+    m.eye(-108, 0, 8.6, 2.3, 0.7, "iron")  # the limber's spike comes up through here
+    m.eye(-118, 0, 5.4, 2.2, 0.55, "iron")
     return m
 
 
@@ -311,22 +351,23 @@ def pole(m, h, tip, long, s=0):
     m.loop([(long - 6, -9, tip + 0.4), (long - 6, 9, tip + 0.4)], 0.8, "wood")  # the bar that holds the horses' collars
 
 
-def limber_american():
-    """One long chest across the axle, a pole for a pair, and the pintle hook."""
+def limber_austrian():
+    """No chest: the spike stands in an iron dish over the axle (the rounds came up on two pack horses)."""
     m = Mesh()
-    axle(m, 28.5, 24, 35.5, 5.2, 6)
-    for s in (-11, 11):
-        m.side([(-9, 31.6), (-9, 34.4), (24, 34.4), (24, 31.6)], s, 2.8, "wood")
-    m.side([(-6, 30.8), (-6, 34.4), (20, 34.4), (20, 30.8)], 0, 6.4, "wood")
-    m.box(22, 25.6, -29, 29, 31.8, 35, "wood")
-    m.box(11, 21, -19, 19, 34.4, 35.4, "wood", 0)
-    chest(m, -9, 9, -21, 21, 34.6, 49.4, "wood")
-    m.box(-9.7, 9.7, -21.7, 21.7, 50.6, 51, "dark", 0)
-    for s in (-22, 22):
-        m.rod((24, s, 32), (0, s * 0.96, 29), 0.6, "iron", sides=5)
-    pole(m, 32.6, 33.6, 118)
-    m.loop([(-9, 0, 28), (-13, 0, 27), (-14.4, 0, 29), (-14.4, 0, 33)], 1.0, "iron", 6)
-    m.box(-9.8, -8.6, -3.4, 3.4, 26, 34.6, "iron", 0)
+    axle(m, 21, 23, 36, 6.2, 7)
+    m.box(-4.4, 4.4, -13, 13, 24.6, 29.4, "wood", 0.8)
+    m.tube([(0, 0, -29.2, 6.4), (0, 0, -30.4, 6.8)], "iron", 12)
+    m.rod((0, 0, 30), (0, 0, 40), 1.35, "iron", 0.7)
+    for s in (-1, 1):
+        m.side([(-6, 24), (-6, 27.4), (25, 28), (25, 25)], s * 8.5, 3.2, "wood", 0.35)
+        m.rod((25, s * 25, 27), (2, s * 22.4, 22), 0.6, "iron", sides=5)
+        for x in (-2.6, 2.6):
+            m.box(x - 0.6, x + 0.6, s * 10.8 - 1, s * 10.8 + 1, 24.2, 30, "iron", 0)
+    m.box(23.6, 27.4, -29, 29, 26, 29.4, "wood")
+    pole(m, 27, 33, 116)
+    # The tow rope the gun was dragged by in action, coiled on its hook.
+    for r in (4.4, 5.4):
+        m.eye(-5.4, 17, 24 - r * 0.4, r, 0.7, "paper", False)
     return m
 
 
@@ -418,12 +459,13 @@ def canister():
 
 
 ITEMS = {}
-for _g in ("british", "french", "american"):
+for _g in ("british", "french", "austrian"):
     ITEMS[f"gun_{_g}_barrel"] = lambda g=_g: barrel(g)
     ITEMS[f"gun_{_g}_carriage"] = globals()[_g]
     ITEMS[f"gun_{_g}_wheel"] = lambda g=_g: wheel(g)
     ITEMS[f"limber_{_g}_body"] = globals()[f"limber_{_g}"]
 ITEMS["limber_french_wheel"] = lambda: wheel("french_limber")
+ITEMS["limber_austrian_wheel"] = lambda: wheel("austrian_limber")
 ITEMS |= {"gun_coffer": coffer, "gun_sponge": sponge, "gun_handspike": handspike, "gun_bucket": bucket,
           "gun_portfire": portfire, "gun_round": round_shot, "gun_canister": canister}
 
