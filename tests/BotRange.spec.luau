@@ -5,6 +5,12 @@
 local Battle = require("../src/shared/Sim/Battle")
 local Fire = require("../src/shared/Sim/Fire")
 local Fixtures = require("./lib/Fixtures")
+local Lobby = require("../src/shared/Config/Lobby")
+local LobbyRules = require("../src/shared/Sim/LobbyRules")
+local Millfield = require("../src/shared/Maps/Millfield")
+local Objectives = require("../src/shared/Sim/Objectives")
+local TakeAndHold = require("../src/shared/Config/TakeAndHold")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local SimpleBots = require("../src/shared/Sim/SimpleBots")
 local Targeting = require("../src/shared/Sim/Targeting")
 local TestKit = require("./lib/TestKit")
@@ -80,5 +86,51 @@ return function(t: TestKit.Kit)
 			t.expect(s.regiments[1].x).toBe(0) -- nobody moved it
 			t.expect(s.regiments[1].cautiousFire).toBe(nil)
 		end)
+
+		-- Studio, Dec 24: two bot pairs stood 100-118 studs apart for minutes without firing (a bot
+		-- halted for its nearest enemy while its sticky target was out of range). Bots only: no bot
+		-- stands loaded, with a target, for over 10 s without firing or moving, in either mode.
+		for _, mode in { "TakeAndHold", "Standard" } do
+			t.it(`{mode}: no bot stands loaded with a target over 10 s without firing or moving`, function()
+				local isHuman = function(_: number): boolean
+					return false
+				end
+				local s = Battle.new({
+					seed = 1,
+					balance = B,
+					regiments = LobbyRules.roster(Millfield.STARTS :: any, 40, { 1, 1 }, Lobby :: any),
+					grid = Millfield.grid(),
+					camps = Millfield.CAMPS :: any,
+					hold = if mode == "TakeAndHold" then Objectives.new(Millfield.NODES :: any, TakeAndHold) else nil,
+					ai = SimpleBots.hook(SimpleBots.new(isHuman)),
+					isHuman = isHuman,
+				} :: any)
+				local since: { [number]: number } = {}
+				local worst, fights = 0, 0
+				for _ = 1, math.floor(200 / B.tickSeconds) do
+					Battle.step(s)
+					for _, r in s.regiments do
+						local busy = r.reload > 0
+							or r.move ~= nil
+							or r.targetId == nil
+							or not RegimentSim.isAlive(r)
+							or r.goneAt ~= nil
+							or r.moraleState == "Broken"
+							or r.moraleState == "Spent"
+							or s.inMelee[r.id] ~= nil
+							or r.charge ~= nil
+						if busy then
+							since[r.id] = s.time
+						end
+						worst = math.max(worst, s.time - (since[r.id] or 0))
+						if r.reload > 0 then
+							fights += 1
+						end
+					end
+				end
+				t.expect(fights > 0).toBe(true) -- they did meet and fire
+				t.expect(worst <= 10).toBe(true)
+			end)
+		end
 	end)
 end

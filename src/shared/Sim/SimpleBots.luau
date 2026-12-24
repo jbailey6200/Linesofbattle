@@ -2,7 +2,7 @@
 --[[
 	SimpleBots (docs/lobby-design.md, step 1): the bots of the field camp's 5 v 5, not the shelved AI
 	tree. Line infantry only. Once a second each bot (a regiment no player commands):
-	- an enemy within ENGAGE studs by man (Targeting.reach): closes to about CLOSE studs of it by
+	- an enemy within ENGAGE studs by man (Targeting.reach): targets it (a Target order), closes to about CLOSE studs of it by
 	  man, facing it, and halts once half its firing men can reach it (Fire.reachShare); the Sim's
 	  own targeting then faces it and fires until it is gone. Its auto-fire waits for the same half
 	  (r.cautiousFire, Dec 24: a bot off on a flank stood at 135 studs and hit nothing);
@@ -50,9 +50,14 @@ local function nearestEnemy(state: BattleState, r: Regiment): (Regiment?, number
 	local best: Regiment? = nil
 	local bestD = math.huge
 	for _, e in state.regiments do
-		if e.side ~= r.side and able(e) then
+		if
+			e.side ~= r.side
+			and able(e)
+			and Targeting.canBeTargeted(e)
+			and not Targeting.inFriendlyMelee(state, r.side, e)
+		then
 			local d = Targeting.reach(r, e)
-			if d < bestD then
+			if d < bestD and (d > SimpleBots.ENGAGE or Targeting.sight(state, r, e) ~= "blocked") then
 				best, bestD = e, d
 			end
 		end
@@ -97,6 +102,11 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 	for _, r in list do
 		local enemy, d = nearestEnemy(state, r)
 		if enemy and d <= SimpleBots.ENGAGE then
+			-- It shoots at the one it closes on (Dec 24, the stare: a bot halted for its nearest
+			-- enemy while its sticky target stood 190 studs off, out of range, and never fired).
+			if r.assignedTargetId ~= enemy.id then
+				Battle.order(state, r.id, { kind = "Target", targetId = enemy.id })
+			end
 			local near = d <= Fire.CLOSE_ANYWAY -- this close it fires anyway; no closer (no walking into them)
 			if d <= SimpleBots.CLOSE and (near or Fire.reachShare(state, r, enemy) >= 0.5) then
 				if r.move ~= nil then
