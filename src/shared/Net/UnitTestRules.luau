@@ -36,7 +36,14 @@ local FORMATIONS: { [string]: { string } } = {
 	Cavalry = { "Line", "Column", "Wedge" },
 }
 
-export type Setup = { mine: string, mineCount: number, enemy: string, enemyCount: number }
+-- What the test's riders carry, both sides (Dec 24): Config/Arms slot -> item. Sabre: nothing special.
+UnitTest.RIDERS = table.freeze({ "Sabre", "Lance", "Pistols" })
+local RIDERS_ARMS: { [string]: { [string]: string } } = {
+	Lance = { blade = "lance_french" },
+	Pistols = { blade = "side_sabre", pistol = "pist_american" },
+}
+
+export type Setup = { mine: string, mineCount: number, enemy: string, enemyCount: number, riders: string? }
 
 -- A unit kind from the client, or nil.
 function UnitTest.kind(v: any): string?
@@ -55,13 +62,16 @@ function UnitTest.count(v: any): number?
 end
 
 -- A Start request's arguments, checked; nil if any is wrong.
-function UnitTest.setup(mine: any, mineCount: any, enemy: any, enemyCount: any): Setup?
+function UnitTest.setup(mine: any, mineCount: any, enemy: any, enemyCount: any, riders: any): Setup?
 	local a, an, b, bn =
 		UnitTest.kind(mine), UnitTest.count(mineCount), UnitTest.kind(enemy), UnitTest.count(enemyCount)
 	if a == nil or an == nil or b == nil or bn == nil then
 		return nil
 	end
-	return { mine = a, mineCount = an, enemy = b, enemyCount = bn }
+	if riders ~= nil and (type(riders) ~= "string" or not table.find(UnitTest.RIDERS, riders)) then
+		return nil
+	end
+	return { mine = a, mineCount = an, enemy = b, enemyCount = bn, riders = riders }
 end
 
 UnitTest.DEFAULT = table.freeze({ mine = "Line", mineCount = 1, enemy = "Line", enemyCount = 1 }) :: Setup
@@ -104,6 +114,7 @@ function UnitTest.roster(s: Setup, footStrength: number, tiers: { number }?): { 
 				x = x, -- face to face: the 1st across from the 2nd, the 3rd from the 4th
 				z = if side == 1 then -half else half,
 				facing = if side == 1 then 0 else math.pi,
+				arms = if kind == "Cavalry" and s.riders then RIDERS_ARMS[s.riders] else nil,
 				tier = if tiers then tiers[side] else nil,
 			})
 		end

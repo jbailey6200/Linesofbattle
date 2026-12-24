@@ -28,6 +28,7 @@ local UnitTestController = {}
 local on = Workspace:GetAttribute("GameMode") == "UnitTest"
 local S: any = (Strings :: any).UnitTest
 local KINDS = { "Line", "Light", "Cavalry" }
+local RIDERS = { "Sabre", "Lance", "Pistols" } -- what the horse carries
 local ORDERS = { "stand", "hold", "walk", "run", "charge", "square", "column", "line" }
 
 local BELT = Theme.Belt
@@ -37,7 +38,7 @@ local TEXT = BELT.Pipeclay
 local DARK = BELT.Lacquer
 
 -- What the player has picked (sent with Start).
-local pick = { mine = "Line", mineCount = 1, enemy = "Line", enemyCount = 1 }
+local pick = { mine = "Line", mineCount = 1, enemy = "Line", enemyCount = 1, riders = "Sabre" }
 local shown = true
 
 type Parts = {
@@ -292,11 +293,22 @@ local function build()
 			end)
 		end
 	end
+	label(panel, S.Riders, nextOrder())
+	local riders = strip(panel, nextOrder(), 3, #RIDERS)
+	p.pickButtons.riders = {}
+	for k, name in RIDERS do
+		local b = button(riders, S[name], k)
+		p.pickButtons.riders[name] = b
+		b.Activated:Connect(function()
+			pick.riders = name
+			refreshPicks()
+		end)
+	end
 	local start = button(panel, S.Start, nextOrder())
 	start.Font = Theme.Fonts.Title
 	light(start, true)
 	start.Activated:Connect(function()
-		send("start", pick.mine, pick.mineCount, pick.enemy, pick.enemyCount)
+		send("start", pick.mine, pick.mineCount, pick.enemy, pick.enemyCount, pick.riders)
 	end)
 	label(panel, S.EnemyOrders, nextOrder())
 	local orders = strip(panel, nextOrder(), 2, #ORDERS)
@@ -328,15 +340,21 @@ local function build()
 	layout()
 end
 
--- The setup the server last started ("Line,1,Cavalry,2"): the picks follow it.
+-- The setup the server last started ("Line,1,Cavalry,2,Sabre"): the picks follow it.
 local function readSetup()
 	local raw = Workspace:GetAttribute("UnitTestSetup")
 	if type(raw) ~= "string" then
 		return
 	end
-	local a, an, b, bn = string.match(raw, "^(%a+),(%d),(%a+),(%d)$")
-	if a and an and b and bn then
-		pick = { mine = a, mineCount = tonumber(an) :: number, enemy = b, enemyCount = tonumber(bn) :: number }
+	local a, an, b, bn, riders = string.match(raw, "^(%a+),(%d),(%a+),(%d),(%a+)$")
+	if a and an and b and bn and riders then
+		pick = {
+			mine = a,
+			mineCount = tonumber(an) :: number,
+			enemy = b,
+			enemyCount = tonumber(bn) :: number,
+			riders = riders,
+		}
 		refreshPicks()
 	end
 end

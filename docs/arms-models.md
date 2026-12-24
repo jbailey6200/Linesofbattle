@@ -64,6 +64,6 @@ Made in `tools/anim` (`export.py`, `export_fight.py`, `export_ride.py`), played 
 - `KneelKeys`: light infantry in loose order wait, aim and fire from one knee (`SkirmishClips` says who and when).
 - `RideKeys`: sabre. The level cuts now land edge first, and the left cuts clear the horse's head and his own chest.
 - `LanceKeys`: every sabre clip's twin with a lance, same length and moment of contact. A rider whose blade is a
-  `lance_` item plays them (`SoldierFactory.riderClip`). No lance is in Config/Arms yet.
+  `lance_` item plays them (`SoldierFactory.riderClip`). Both lances are in Config/Arms.
 - `PistolKeys`: draw, ready, aim, fire, reload, stow on foot; all but reload mounted. `SoldierFactory.sidearm(rig, id)`
-  puts the pistol in his hand. Nothing in the game draws a pistol yet.
+  puts the pistol in his hand; `PistolClips` says when a rider draws, fires and puts it back.

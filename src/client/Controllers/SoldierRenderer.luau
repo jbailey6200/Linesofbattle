@@ -473,9 +473,16 @@ local generation = 0
 
 -- Builds the views for a new battle's roster ({ id, side, slots }).
 -- A regiment a player commands carries his look (.look, Looks/LookRules; ReplicationService).
-function SoldierRenderer.battleStarted(
-	roster: { { id: number, side: number, slots: number, role: string?, look: any? } }
-)
+function SoldierRenderer.battleStarted(roster: {
+	{
+		id: number,
+		side: number,
+		slots: number,
+		role: string?,
+		look: any?,
+		arms: any?,
+	}
+})
 	generation += 1
 	local mine = generation
 	SoldierRenderer.clear()
@@ -489,7 +496,7 @@ function SoldierRenderer.battleStarted(
 	end
 	SoldierRenderer.clear()
 	for _, r in roster do
-		local v = RegimentView.new(r.id, r.side, r.slots, r.role, r.look)
+		local v = RegimentView.new(r.id, r.side, r.slots, r.role, r.look, r.arms)
 		table.insert(views, v)
 		byId[r.id] = v
 	end

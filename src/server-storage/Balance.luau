@@ -99,6 +99,9 @@ local Balance = {
 		-- aimed: its balls spread 0.6 as wide (Ballistics).
 		-- reload 40 (was 25; tools/duel Dec 23): at 25 the screen out-shot a line even at 100 studs.
 		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6 }, -- 40 (Dec 24: 60 tried; kept 40, the ±28° Loose cone does the work)
+		-- Riders with pistols (Dec 24, first rule, a guess to be changed freely; Fire.luau): halted for
+		-- draw seconds with an enemy this near in front, the front rank fires once, then loads halted.
+		pistol = { maxRange = 60, effectiveRange = 40, reload = 30, spread = 1.3, draw = 1.5 },
 	},
 
 	volley = {

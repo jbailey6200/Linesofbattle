@@ -22,7 +22,7 @@ local KeyClips = require(script.Parent.Anim.KeyClips)
 local ArmsKit = {}
 
 -- What a man carries: Config/Arms ids.
-export type Carried = { musket: string?, blade: string?, finish: string? }
+export type Carried = { musket: string?, blade: string?, pistol: string?, finish: string? }
 
 -- Ours were made to one true scale. A true musket looks thin on these broad men (Jeremy, Dec 24), so all
 -- arms are drawn larger: this is the line musket's size, its muzzle about half a stud past the old one's.
