@@ -191,7 +191,23 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 			if ax == nil or az == nil then
 				continue
 			end
-			local aim = RegimentSim.headingTo(from.x, from.z, ax, az)
+			-- He lays his musket on the man nearest that line (the middle man first; once he is
+			-- struck, the next), so balls centre on men, not on a gap in an open screen.
+			local toCentre = RegimentSim.headingTo(from.x, from.z, ax, az)
+			local aim = toCentre
+			local bestOff = math.huge
+			for _, e in men do
+				if not e.down then
+					local h = RegimentSim.headingTo(from.x, from.z, e.x, e.z)
+					local off = math.abs(RegimentSim.angleDiff(h, toCentre))
+					if off < bestOff and math.abs(RegimentSim.angleDiff(h, fireFacing)) <= half then
+						local d = RegimentSim.distance(from.x, from.z, e.x, e.z)
+						if d <= manRange then
+							aim, bestOff = h, off
+						end
+					end
+				end
+			end
 			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the
 			-- centre would pass within LANE studs of a friend ahead, he leans a few degrees either
 			-- way for a clear line (nearest first); with none he fires on the centre anyway (his

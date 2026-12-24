@@ -107,7 +107,7 @@ local Balance = {
 		farHit = 0.04,
 		-- Loose 1 (was 0.5, Dec 23): its 10-stud spacing already lets about half the balls through
 		-- (tools/duel, Light.spec); 0.5 on top made a screen near unhittable.
-		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.95, Cavalry = 0.7 }, -- Loose 1.0 until Dec 24 (aim at the centre gathers balls on a screen)
+		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.88, Cavalry = 0.7 }, -- Loose 1.0 until Dec 24 (every man aims at the middle men: a screen took more)
 		shakenAim = 0.8,
 		shakenReload = 1.25,
 		rainReload = 1.15,
