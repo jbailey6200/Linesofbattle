@@ -2026,8 +2026,8 @@ function SoldierFactory.dress(
 	local carried: ArmsKit.Carried? = custom and custom.arms
 	if arms and carried then
 		local both = table.clone(carried :: any)
-		for slot, id in arms :: any do
-			both[slot] = id
+		for kind, id in arms :: any do
+			both[kind] = id
 		end
 		carried = both
 	else
