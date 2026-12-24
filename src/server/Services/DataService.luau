@@ -124,6 +124,7 @@ function DataService.view(player: Player): { [string]: any }?
 		owned = owned,
 		unit = data.unit,
 		looks = data.looks,
+		regiments = data.regiments,
 		calendar = {
 			day = data.calendar.day,
 			canClaim = Calendar.canClaim(data.calendar, today),

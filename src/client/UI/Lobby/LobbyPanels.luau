@@ -14,6 +14,10 @@
 	the panel stays inside the safe area (clear of Roblox's top-left menu). Escape or the X closes it.
 	Panels are made the first time they open. Each panel module returns { build(root, api) } and its
 	object may have show(arg?), hide().
+	A module with WINDOW = { minHeight, maxHeight, minWidth, maxWidth } is a window of its own (the
+	designer): as big as the screen allows, with nothing dimmed behind it (it draws its own surround).
+	Its object's resize(width, height, clear) is called when the size changes. On a phone it also uses
+	the top bar's height; clear is how much of its top left lies under Roblox's own buttons.
 	Require from client code: StarterPlayerScripts.Client.UI.Lobby.LobbyPanels.
 ]]
 
@@ -29,7 +33,11 @@ local LobbyPanels = {}
 
 LobbyPanels.DESIGN = Vector2.new(720, 420) -- the panels' design size, scaled to the screen
 
-export type Panel = { show: ((arg: any?) -> ())?, hide: (() -> ())? }
+export type Panel = {
+	show: ((arg: any?) -> ())?,
+	hide: (() -> ())?,
+	resize: ((width: number, height: number, clear: number) -> ())?,
+}
 type Entry = { module: any, panel: Panel?, root: Frame? }
 
 local entries: { [string]: Entry } = {}
@@ -43,7 +51,6 @@ local gui: ScreenGui? = nil
 local dimGui: ScreenGui? = nil
 local holder: Frame? = nil
 local scaler: UIScale? = nil
-local aside = false -- the open panel stands at the right, the world shows at the left (the designer)
 local dimButton: TextButton? = nil
 local hooks: { (string?) -> () } = {}
 local touchWas: boolean? = nil
@@ -73,18 +80,39 @@ function LobbyPanels.current(): string?
 	return currentName
 end
 
+local SMALL = 600 -- a screen shorter than this is a phone
+
 local function fit()
 	local s, h, g = scaler, holder, gui
 	if s == nil or h == nil or g == nil then
 		return
 	end
 	local size = g.AbsoluteSize
-	local d = LobbyPanels.DESIGN
-	local k = math.min((size.X - 16) / d.X, (size.Y - 12) / d.Y)
-	if aside then
-		-- leave the left of the screen to your men, and the top right to the lobby's buttons
-		k = math.min(k, size.X * 0.55 / d.X, (size.Y - 250) / d.Y)
+	local e = if currentName then entries[currentName] else nil
+	local window = if e then e.module.WINDOW else nil
+	if e and window then
+		local room = size - Vector2.new(12, 8)
+		if size.Y > SMALL then
+			room = size * 0.94 -- a computer screen: a little of the camp shows round the window
+		end
+		local k = math.clamp(math.min(room.X / window.minWidth, room.Y / window.minHeight), 0.5, 2.6)
+		local width = math.clamp(math.floor(room.X / k), window.minWidth, window.maxWidth)
+		local height = math.clamp(math.floor(room.Y / k), window.minHeight, window.maxHeight)
+		s.Scale = k
+		h.Size = UDim2.fromOffset(width, height)
+		if e.panel and e.panel.resize then
+			local clear = 0
+			if g.ScreenInsets == Enum.ScreenInsets.DeviceSafeInsets then
+				local leftEdge = g.AbsolutePosition.X + (size.X - width * k) / 2
+				clear = math.max(0, (GuiService.TopbarInset.Min.X - leftEdge) / k)
+			end
+			e.panel.resize(width, height, clear)
+		end
+		return
 	end
+	local d = LobbyPanels.DESIGN
+	h.Size = UDim2.fromOffset(d.X, d.Y)
+	local k = math.min((size.X - 16) / d.X, (size.Y - 12) / d.Y)
 	s.Scale = math.clamp(k, 0.5, 2.4) -- grows with the window (Dec 23 look check: text too small on PC)
 end
 
@@ -174,30 +202,12 @@ local function closeKey(_name: string, state: Enum.UserInputState): Enum.Context
 	return Enum.ContextActionResult.Pass
 end
 
--- The open panel at the right of the screen with no dimming (the designer in camp shows your men
--- at the left, regiment-pc.jpg), or back in the middle. Taps on the world stay blocked either way.
-function LobbyPanels.aside(on: boolean)
-	aside = on
-	local h, dim = holder, dimButton
-	if h then
-		h.AnchorPoint = if on then Vector2.new(1, 1) else Vector2.new(0.5, 0.5)
-		h.Position = if on then UDim2.new(1, -8, 1, -8) else UDim2.fromScale(0.5, 0.5)
-	end
-	if dim then
-		dim.BackgroundTransparency = if on then 1 else 0.45
-	end
-	fit()
-end
-
 function LobbyPanels.close()
 	local name = currentName
 	if name == nil then
 		return
 	end
 	currentName = nil
-	if aside then
-		LobbyPanels.aside(false)
-	end
 	local e = entries[name]
 	if e and e.root then
 		e.root.Visible = false
@@ -248,6 +258,9 @@ function LobbyPanels.open(asked: string, arg: any?)
 	currentName = name;
 	(gui :: ScreenGui).Enabled = true;
 	(dimGui :: ScreenGui).Enabled = true
+	if dimButton then
+		dimButton.BackgroundTransparency = if e.module.WINDOW then 1 else 0.45
+	end
 	controls(false)
 	ContextActionService:BindActionAtPriority(
 		"LobbyPanelClose",
@@ -257,6 +270,11 @@ function LobbyPanels.open(asked: string, arg: any?)
 		Enum.KeyCode.Escape,
 		Enum.KeyCode.ButtonB
 	)
+	local camera = Workspace.CurrentCamera
+	local phone = camera ~= nil and camera.ViewportSize.Y < SMALL;
+	(gui :: ScreenGui).ScreenInsets = if e.module.WINDOW and phone
+		then Enum.ScreenInsets.DeviceSafeInsets
+		else Enum.ScreenInsets.CoreUISafeInsets
 	fit()
 	if e.panel and e.panel.show then
 		e.panel.show(arg)

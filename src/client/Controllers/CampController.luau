@@ -55,6 +55,7 @@ local remote: RemoteEvent? = nil
 local panels: any = nil
 local gui: ScreenGui? = nil
 local fieldGui: ScreenGui? = nil
+local designing = false -- the designer window is open: its big man stands where the vote cards would be
 type Parts = {
 	root: Frame,
 	clock: TextLabel,
@@ -490,7 +491,7 @@ local function update()
 	local left = num("MatchEndsAt") - now
 	local onField = me:GetAttribute("RegimentId") ~= nil
 	local battle = state == "Battle"
-	g.Enabled = not onField
+	g.Enabled = not onField and not designing
 	-- A warmer, softer light in camp (the field keeps the battle's grey day; Dec 23 look check).
 	local w = warmth
 	if w == nil then
@@ -803,6 +804,8 @@ local function findPanels()
 			-- A panel open at the march out keeps its player in camp (he can press Play later).
 			if type(got.onChanged) == "function" then
 				pcall(got.onChanged, function(open: string?)
+					designing = open == "Regiment"
+					update()
 					send("busy", open ~= nil)
 				end)
 			end

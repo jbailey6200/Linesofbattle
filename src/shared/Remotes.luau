@@ -31,6 +31,7 @@ export type Name =
 	| "ShopBuy"
 	| "SetLook"
 	| "SetUnit"
+	| "PlaceStar"
 	| "FetchBoard"
 	| "BoardView"
 	| "BattlePay"
@@ -60,6 +61,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "ShopBuy", class = "RemoteEvent" }, -- C→S, item id: buy with gold (camp only)
 	{ name = "SetLook", class = "RemoteEvent" }, -- C→S, (unit type, look table): save a look (camp only)
 	{ name = "SetUnit", class = "RemoteEvent" }, -- C→S, unit type: the unit I take to battle
+	{ name = "PlaceStar", class = "RemoteEvent" }, -- C→S, (unit type, skill): place an earned star (camp only)
 	{ name = "FetchBoard", class = "RemoteEvent" }, -- C→S, none: send me the kills boards
 	{ name = "BoardView", class = "RemoteEvent" }, -- S→one: top 10 of this week and all time, my place
 	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle

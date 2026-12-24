@@ -16,6 +16,7 @@ Every request is checked and rate limited on the server (`Util/LobbyRequests`, l
 | `ShopBuy` | C→S | item id | known, for sale, not owned (units: not open), gold enough, in camp |
 | `SetLook` | C→S | unit type, look | in camp; Looks/LookRules.validate: known ids, the hat fits the unit, palette range, owned or free, unit open, flag not blocked |
 | `SetUnit` | C→S | unit type | known, open, in camp |
+| `PlaceStar` | C→S | unit type, skill | known, open, in camp, a star earned and not placed, skill below 5 |
 | `FetchBoard` | C→S | none | |
 | `BoardView` | S→one | week and allTime {top (10 rows: userId, name, kills), rank, kills}, weekEnds, empty | |
 | `BattlePay` | S→one | gold, kills, lines {reason, amount} | |

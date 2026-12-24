@@ -14,7 +14,6 @@ local Lobby = {
 	regimentsPerSide = 5, -- always 5 v 5: bots fill what players don't take
 	maxPerSide = 4, -- 8 players at most, so every side keeps at least one bot
 	maxPlayers = 8,
-	horseStrength = 30, -- men in a late joiner's cavalry regiment (HoldMode's HORSE)
 	-- The camp clearing's middle: far off the battlefield (Millfield is +-600), so neither shows
 	-- from the other; its ground is at y = 0.
 	originX = 5200,

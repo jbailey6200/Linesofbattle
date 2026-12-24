@@ -9,6 +9,8 @@
 	  kills are added to his profile (all time and this week), his profile is written, the kills boards
 	  are told (LeaderboardService.submit), and he gets a BattlePay message with his lines. Paying is
 	  idempotent per battle: calling it twice pays once.
+	- Experience: the regiment type he commanded gains it with the pay (Lobby/Experience). PlaceStar
+	  puts an earned star on a skill, in camp only; MatchService reads starsOf when a battle is built.
 	- Login reward: ClaimReward (once per UTC day, Lobby/Calendar), granted here.
 	- Test tools (Studio or Config/Economy TEST_TOOLS): LobbyTest "gold" adds 10,000, "day" moves the
 	  player's calendar one day on (in memory only).
@@ -23,7 +25,7 @@
 			                                   -- which side (used when the tally missed him)
 		}
 	Kills come from the tally (while he commanded), not from players[].kills.
-	Returns { [Player] = { gold, kills, lines } } for the result screen (also sent as BattlePay).
+	Returns { [Player] = { gold, kills, lines, xp, unit } } for the result screen (also sent as BattlePay).
 ]]
 
 local Players = game:GetService("Players")
@@ -32,6 +34,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local KillTally = require(ReplicatedStorage.Shared.Lobby.KillTally)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
@@ -46,6 +50,7 @@ local ProgressionService = {}
 local services: { [string]: any } = {}
 local tally = KillTally.new()
 local tallyState: any = nil -- the battle state the tally belongs to
+local unitOf: { [number]: string } = {} -- user id -> the unit type he last commanded in it
 local battleCount = 0
 local paidKey: string? = nil
 
@@ -58,6 +63,7 @@ local function onTick(state: any)
 	if state ~= tallyState then
 		tallyState = state
 		tally = KillTally.new()
+		unitOf = {}
 		battleCount += 1
 	end
 	if state.deploying then
@@ -68,6 +74,12 @@ local function onTick(state: any)
 		local id = player:GetAttribute("RegimentId")
 		if type(id) == "number" then
 			ownerOf[id] = player.UserId
+		end
+	end
+	for _, r in state.regiments do
+		local owner = ownerOf[r.id]
+		if owner then
+			unitOf[owner] = r.role
 		end
 	end
 	KillTally.step(tally, state.regiments, ownerOf)
@@ -123,10 +135,14 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 				won = winner == side,
 			})
 			local gold = Pay.total(lines)
+			local xp = Experience.battle(KillTally.share(tally, userId), kills, winner == side)
+			local commanded = unitOf[userId]
+			local unit = if Catalog.isUnit(commanded) then commanded else data.unit
 			services.DataService.update(player, function(d: any)
 				d.battles[key] = now
 				Profile.trim(d.battles, Lobby.SAVE.keepBattles)
 				Profile.addKills(d, kills, weekId)
+				d.regiments[unit].xp += xp
 			end)
 			if gold > 0 then
 				services.EconomyService.grant(player, gold, "battle_pay")
@@ -139,11 +155,44 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 			if fresh and kills > 0 then
 				task.spawn(services.LeaderboardService.submit, userId, fresh.kills.total, fresh.kills.week, weekId)
 			end
-			out[player] = { gold = gold, kills = kills, lines = lines }
-			Remotes.event("BattlePay"):FireClient(player, { gold = gold, kills = kills, lines = lines })
+			local result = { gold = gold, kills = kills, lines = lines, xp = xp, unit = unit }
+			out[player] = result
+			Remotes.event("BattlePay"):FireClient(player, result)
 		end
 	end
 	return out
+end
+
+-- The stars of a player's regiment, skill by skill, for the battle being built (Sim/Stats tiers).
+function ProgressionService.starsOf(player: Player, unit: string): { [string]: number }?
+	local data = services.DataService.get(player)
+	return if data then table.clone(data.regiments[unit].stars) else nil
+end
+
+local function placeStar(player: Player, unit: any, stat: any)
+	if not LobbyRequests.allow(player, "star") then
+		return
+	end
+	local data = services.DataService.get(player)
+	local why: string? = nil
+	if data == nil then
+		why = "loading"
+	elseif not Catalog.isUnit(unit) then
+		why = "unit"
+	elseif not LookRules.unitOpen(data.owned, unit) then
+		why = "unitLocked"
+	elseif not services.ShopService.inCamp(player) then
+		why = "battle"
+	end
+	if why then
+		LobbyRequests.reply(player, "star", false, why)
+		return
+	end
+	local ok, reason = false, nil :: string?
+	services.DataService.update(player, function(d: any)
+		ok, reason = Experience.place(d.regiments[unit], unit, stat)
+	end)
+	LobbyRequests.reply(player, "star", ok, reason, stat)
 end
 
 local function claim(player: Player)
@@ -186,6 +235,11 @@ local function test(player: Player, what: any)
 	if what == "gold" then
 		services.EconomyService.grant(player, Lobby.TEST_GOLD, "test_tools")
 		LobbyRequests.reply(player, "test", true, nil, "gold")
+	elseif what == "xp" then
+		services.DataService.update(player, function(d: any)
+			d.regiments[d.unit].xp += Lobby.TEST_XP
+		end)
+		LobbyRequests.reply(player, "test", true, nil, "xp")
 	elseif what == "day" then
 		services.DataService.addTestDay(player)
 		services.DataService.push(player)
@@ -200,6 +254,7 @@ end
 function ProgressionService.start()
 	services.BattleService.onTick(onTick)
 	Remotes.event("ClaimReward").OnServerEvent:Connect(claim)
+	Remotes.event("PlaceStar").OnServerEvent:Connect(placeStar)
 	Remotes.event("LobbyTest").OnServerEvent:Connect(test)
 end
 

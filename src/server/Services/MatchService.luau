@@ -201,13 +201,15 @@ local function marchOut()
 			table.insert(seats, { id = (k - 1) * 2 + side, side = side })
 		end
 	end
-	local roles = {}
+	local roles, stars = {}, {}
 	for p, id in LobbyRules.marchOut(marching, seats, lobbyRules) do
-		roles[id] = services.ShopService and services.ShopService.unitOf(p) or "Line"
+		local unit = services.ShopService and services.ShopService.unitOf(p) or "Line"
+		roles[id] = unit
+		stars[id] = services.ProgressionService and services.ProgressionService.starsOf(p, unit)
 	end
-	HoldMode.lobbyRoles = roles
+	HoldMode.lobbyRoles, HoldMode.lobbyTiers = roles, stars
 	services.BattleService.startPrototype(os.time() + round, regimentSize, tiers)
-	HoldMode.lobbyRoles = nil
+	HoldMode.lobbyRoles, HoldMode.lobbyTiers = nil, nil
 	local state = services.BattleService.current()
 	state.deploying = false
 	watch.startTime = state.time
