@@ -34,4 +34,8 @@ UIConfig.NEW_UNIFORMS = true :: boolean
 -- under Render/UniformKit.LIGHT_MIN (cockades, buckles). Workspace attribute BotsLighter overrides.
 UIConfig.BOTS_LIGHTER = false :: boolean
 
+-- The kill marker's picture (Render/KillMarkers): "" (the default) builds the red skull and
+-- crossbones from shapes in code; an approved "rbxassetid://..." shows that image instead.
+UIConfig.KILL_SKULL_IMAGE = "" :: string
+
 return UIConfig

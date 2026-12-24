@@ -104,6 +104,7 @@ return function(t: TestKit.Kit)
 				tick = 1234,
 				records = {
 					{ kind = "Death", regiment = 4, slot = 81, cause = "ball" },
+					{ kind = "Death", regiment = 5, slot = 12, cause = "melee", by = 7 },
 					{
 						kind = "Volley",
 						from = 1,
@@ -151,6 +152,28 @@ return function(t: TestKit.Kit)
 				end
 			end
 			t.expect(deaths).toBeGreaterThan(0)
+		end)
+
+		-- Dec 24: the kill marker shows a player who his own regiment killed, volley or melee.
+		t.it("every death from fire or steel names the regiment that killed him", function()
+			local state = battle()
+			local named, deaths = 0, 0
+			for _ = 1, 900 do
+				Battle.step(state)
+				local batch = EventCodec.decode(EventCodec.encode(SnapshotBuilder.events(state, OPTS))) :: any
+				for _, r in batch.records do
+					if r.kind == "Death" then
+						deaths += 1
+						local killer = r.by and Battle.regiment(state, r.by)
+						local dead = Battle.regiment(state, r.regiment)
+						if killer and dead and killer.side ~= dead.side then
+							named += 1
+						end
+					end
+				end
+			end
+			t.expect(deaths).toBeGreaterThan(0)
+			t.expect(named).toBe(deaths)
 		end)
 
 		t.it("rejects truncated and unknown records", function()

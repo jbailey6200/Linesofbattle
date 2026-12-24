@@ -133,6 +133,11 @@ local function onEvents(b: buffer)
 				m[rec.slot] = false
 			end
 			stats.deaths += 1
+			-- Dec 24: a man of another regiment killed by mine gets a kill marker (SoldierRenderer).
+			local mine = Players.LocalPlayer:GetAttribute("RegimentId")
+			if rec.by ~= nil and rec.by == mine and rec.regiment ~= mine then
+				controllers.SoldierRenderer.markKill(rec.regiment, rec.slot, rec.cause)
+			end
 			if rec.cause == "ball" then
 				local list = ballDeaths[rec.regiment] or {}
 				table.insert(list, rec.slot)

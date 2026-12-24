@@ -182,6 +182,7 @@ export type Event =
 		regiment: number,
 		slot: number,
 		cause: "volley" | "ball" | "shell" | "canister" | "melee" | "charge",
+		by: number?, -- the regiment whose fire or steel killed him (Dec 24: the kill marker)
 	}
 	| { kind: "Canister", from: number, to: number, hits: number, gx: number, gz: number, heading: number }
 	| { kind: "MoraleState", regiment: number, state: MoraleState }

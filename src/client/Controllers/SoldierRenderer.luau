@@ -25,6 +25,7 @@ local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
+local KillMarkers = require(script.Parent.Parent.Render.KillMarkers)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 
 local SoldierRenderer = {}
@@ -60,6 +61,9 @@ type Active = { rig: any, endsAt: number }
 local pendingBalls: { Pending } = {}
 -- Item 9: men killed by a volley stand until their ball reaches them (ShotTrails / VfxController).
 local pendingShots: { [string]: { view: RegimentView.View, slot: number, at: number } } = {}
+-- Men killed by the player's own regiment (Dec 24): a skull pops over each as he falls.
+local markedKills: { [string]: number } = {}
+local MARK_LATE = 3 -- seconds: a marked man whose fall wasn't timed gets his skull by then anyway
 local activeRagdolls: { Active } = {}
 local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
@@ -286,6 +290,26 @@ function SoldierRenderer.holdShots(regimentId: number, slots: { number }, second
 	for _, slot in slots do
 		v.pending[slot] = true
 		pendingShots[`{regimentId}:{slot}`] = { view = v, slot = slot, at = clock + seconds }
+	end
+end
+
+-- Pops a kill marker over a regiment's man where he stands (drawn), if he is drawn.
+local function popAt(regimentId: number, slot: number)
+	local v = byId[regimentId]
+	if v then
+		KillMarkers.pop(RegimentView.slotPosition(v, slot))
+	end
+end
+
+--[[
+	Dec 24: the player's own regiment killed this man. A volley's man gets his skull as his ball
+	reaches him (when holdShots/shotArrives lets him fall); a man killed in melee or a charge, now.
+]]
+function SoldierRenderer.markKill(regimentId: number, slot: number, cause: string)
+	if cause == "volley" then
+		markedKills[`{regimentId}:{slot}`] = clock
+	else
+		popAt(regimentId, slot)
 	end
 end
 
@@ -613,8 +637,25 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		if clock >= p.at then
 			p.view.pending[p.slot] = false -- he falls on the next update
 			pendingShots[key] = nil
+			if markedKills[key] then
+				markedKills[key] = nil
+				KillMarkers.pop(RegimentView.slotPosition(p.view, p.slot))
+			end
 		end
 	end
+	for key, at in markedKills do
+		if pendingShots[key] == nil and clock - at > 0.1 then
+			-- His volley gave no timed fall (not drawn near): pop now, or drop it if stale.
+			markedKills[key] = nil
+			if clock - at < MARK_LATE then
+				local id, slot = string.match(key, "^(%d+):(%d+)$")
+				if id and slot then
+					popAt(tonumber(id) :: number, tonumber(slot) :: number)
+				end
+			end
+		end
+	end
+	KillMarkers.step(dt)
 	if #partsList > 0 then
 		workspace:BulkMoveTo(partsList, cframeList, Enum.BulkMoveMode.FireCFrameChanged)
 	end

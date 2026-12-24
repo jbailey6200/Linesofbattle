@@ -2,7 +2,8 @@
 --[[
 	EventCodec (bible 6.1 BattleEvent, 6.2): the reliable per-tick batch of battle events, as a buffer.
 	Header: battleId u8, tick u16, count u16. Then `count` records, each kind u8 + a fixed payload:
-	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister, 4 melee, 5 charge impact)
+	  1 Death       regiment u8, slot u8, cause u8 (0 volley, 1 ball, 2 shell, 3 canister, 4 melee, 5 charge impact),
+	                by u8 (the regiment that killed him, 0 none: the player's kill marker, Dec 24)
 	  2 Volley      from u8, to u8, hits u8, band u8 (0 front, 1 flank, 2 rear), cover u8 (the target's
 	                covered share × 255): for FLANKED!, ENFILADE! and IN COVER (7B.20, 7B.23),
 	                spread u8 (the ball spread in 0.1° steps), seed u16 (item 9: the clients' misses),
@@ -23,7 +24,7 @@ local SnapshotCodec = require("./SnapshotCodec")
 local EventCodec = {}
 
 export type Record =
-	{ kind: "Death", regiment: number, slot: number, cause: string }
+	{ kind: "Death", regiment: number, slot: number, cause: string, by: number? }
 	| {
 		kind: "Volley",
 		from: number,
@@ -67,7 +68,7 @@ local KIND_IDS: { [string]: number } = {
 	Charge = 8,
 	Canister = 9,
 }
-local PAYLOAD: { number } = { 3, 9, 13, 3, 2, 3, 4, 3, 8 }
+local PAYLOAD: { number } = { 4, 9, 13, 3, 2, 3, 4, 3, 8 }
 local BANDS: { string } = { "Front", "Flank", "Rear" } -- bytes after the kind byte, by kind id
 local CAUSES: { string } = { "volley", "ball", "shell", "canister", "melee", "charge" }
 -- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
@@ -102,6 +103,7 @@ function EventCodec.encode(batch: Batch): buffer
 			buffer.writeu8(b, o, r.regiment)
 			buffer.writeu8(b, o + 1, r.slot)
 			buffer.writeu8(b, o + 2, (table.find(CAUSES, r.cause) or 1) - 1)
+			buffer.writeu8(b, o + 3, math.clamp(math.floor(r.by or 0), 0, 255))
 		elseif r.kind == "Volley" then
 			buffer.writeu8(b, o, r.from)
 			buffer.writeu8(b, o + 1, r.to)
@@ -176,7 +178,14 @@ function EventCodec.decode(b: buffer): Batch?
 			if cause == nil then
 				return nil
 			end
-			rec = { kind = "Death", regiment = buffer.readu8(b, o), slot = buffer.readu8(b, o + 1), cause = cause }
+			local by = buffer.readu8(b, o + 3)
+			rec = {
+				kind = "Death",
+				regiment = buffer.readu8(b, o),
+				slot = buffer.readu8(b, o + 1),
+				cause = cause,
+				by = if by > 0 then by else nil,
+			}
 		elseif kind == 2 then
 			local band = BANDS[buffer.readu8(b, o + 3) + 1]
 			if band == nil then

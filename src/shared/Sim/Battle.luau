@@ -125,7 +125,7 @@ local function applyHits(
 		if RegimentSim.kill(target, slot) then
 			kills += 1
 			local event: SimTypes.Event =
-				{ kind = "Death", regiment = target.id, slot = slot, cause = loss.cause or "volley" }
+				{ kind = "Death", regiment = target.id, slot = slot, cause = loss.cause or "volley", by = attacker.id }
 			table.insert(state.events, event)
 		end
 	end
