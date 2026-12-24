@@ -41,10 +41,6 @@ UniformKit.LIGHT_MIN = 0.35
 -- The turn of every piece on its part. The Studio test (Dec 23) wore them unturned; if a whole set
 -- ever comes in facing the wrong way, this is the one place to fix it.
 UniformKit.TURN = CFrame.identity
--- Fit on the game's own rig (Dec 24 Studio look check): hats a little higher so the brims clear the
--- eyes; the cross-belt straps a little longer and higher so they run over the shoulders.
-UniformKit.HAT_LIFT = 0.14
-UniformKit.STRAP_FIT = { lift = 0.09, stretch = 1.1 }
 local REDRESS_EVERY = 0.5 -- seconds between re-dressing men whose pieces have just loaded
 local PLAIN = Color3.fromRGB(236, 234, 226)
 
@@ -215,15 +211,7 @@ function UniformKit.wear(model: Model, wear: Wear)
 			elseif template then
 				local p = template:Clone()
 				p.Name = piece.name
-				local offset = piece.offset
-				local size = piece.size
-				if piece.part == "Head" then
-					offset += Vector3.new(0, UniformKit.HAT_LIFT, 0)
-				elseif itemName == "cross-belts" and piece.name == "strap" then
-					offset += Vector3.new(0, UniformKit.STRAP_FIT.lift, 0)
-					size = Vector3.new(size.X, size.Y * UniformKit.STRAP_FIT.stretch, size.Z)
-				end
-				p.Size = size * scale
+				p.Size = piece.size * scale
 				local slot = Catalog.PIECE_SLOT[piece.name]
 				if slot then
 					p:SetAttribute("Slot", slot)
@@ -231,31 +219,11 @@ function UniformKit.wear(model: Model, wear: Wear)
 				local w = Instance.new("Weld")
 				w.Name = "KitWeld"
 				w.Part0, w.Part1 = body, p
-				w.C0 = CFrame.new(offset * scale) * UniformKit.TURN
+				w.C0 = CFrame.new(piece.offset * scale) * UniformKit.TURN
 				w.Parent = p
 				p.CFrame = body.CFrame * w.C0
 				p.Parent = holder
 			end
-		end
-	end
-	-- Bare hands: the coat pictures paint the R15 hands in coat colour, so a skin-coloured block sits
-	-- over each hand (2 parts; Dec 24 look check).
-	local head = model:FindFirstChild("Head")
-	for _, name in { "LeftHand", "RightHand" } do
-		local hand = model:FindFirstChild(name)
-		if hand and hand:IsA("BasePart") and head and head:IsA("BasePart") then
-			local cover = Instance.new("Part")
-			cover.Name = "HandCover"
-			cover.Size = hand.Size * 1.06
-			cover.Color = head.Color
-			cover.Material = Enum.Material.SmoothPlastic
-			cover.CanCollide, cover.CanQuery, cover.CanTouch, cover.Massless = false, false, false, true
-			cover.CastShadow = false
-			local w = Instance.new("Weld")
-			w.Part0, w.Part1 = hand, cover
-			w.Parent = cover
-			cover.CFrame = hand.CFrame
-			cover.Parent = holder
 		end
 	end
 	holder:SetAttribute("Complete", complete)
