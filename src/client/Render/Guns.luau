@@ -1,0 +1,376 @@
+--!strict
+--[[
+	Guns: draws one horse artillery gun with its limber, four harnessed horses and the crew's tools, where
+	GunDrill puts them. Meshes and measures: Config/GunKit (tools/guns). RegimentView makes one a gun:
+
+		local g = Guns.new("british", regimentId, k, cloth, facing)
+		local drawn = Guns.draw(g, plan, x, z, facing, canister, dt, parts, cframes) -- every frame, for BulkMoveTo
+		drawn.men[place] -- his HumanoidRootPart, and his joints or that he sits on a horse
+		Guns.destroy(g)
+
+	x, z is the ground under the gun's axle and facing the battery's way (radians, 0 = +Z). A mesh without an
+	id yet, or still loading, just isn't there; the men and horses are.
+	The harness is plain dark leather on our horse's own torso; its traces are drawn anew each frame, from
+	the leaders to the wheelers and from them to the limber's bar.
+]]
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config.GunKit)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local GunClips = require(script.Parent.Anim.GunClips)
+local GunDrill = require(script.Parent.Anim.GunDrill)
+local Horses = require(script.Parent.Horses)
+
+local Guns = {}
+
+local LEATHER = Color3.fromRGB(46, 32, 24)
+local ROPE = Color3.fromRGB(150, 128, 92)
+local HIDDEN = CFrame.new(0, -500, 0)
+local SEAT_UP = 1.2 -- a sitting man's root above what he sits on
+local RIDER_UP = CFrame.new(0, 1.05, 0) -- the same in a saddle (RegimentView)
+local BUCKET = Vector3.new(4.3, 0.85, -6.9) -- where the sponge man dips
+local COFFER = { at = Vector3.new(0, 2.12, 4.77), tip = 0.51 } -- the French ready rounds ride on the trail
+local TOOLS = { staff = "gun_sponge", handspike = "gun_handspike", portfire = "gun_portfire", round = "gun_round" }
+
+type Piece = { id: string, part: MeshPart? }
+export type Gun = {
+	name: string,
+	kit: Config.Gun,
+	folder: Folder,
+	pieces: { [string]: Piece },
+	horses: { Horses.Horse? },
+	harness: { { Instance } },
+	traces: { BasePart },
+	roll: { [string]: number }, -- how far the gun's and the limber's wheels have turned, radians
+	last: { [string]: Vector3 }, -- where their axles were
+}
+export type Man = {
+	root: CFrame, -- his HumanoidRootPart
+	joints: { CFrame }?, -- Motor6D.Transform in KeyClips.JOINTS order but the musket's, or nil: on a horse
+}
+export type Drawn = { men: { [number]: Man }, muzzle: CFrame, vent: CFrame }
+
+local templates: { [string]: MeshPart | false } = {}
+local function template(id: string): MeshPart?
+	local made = templates[id]
+	if made ~= nil then
+		return if made then made else nil
+	end
+	templates[id] = false
+	local item = Config.items[id]
+	if item and item.mesh ~= "" then
+		task.spawn(function()
+			local ok, part = pcall(function()
+				return AssetService:CreateMeshPartAsync(Content.fromUri(item.mesh))
+			end)
+			if not ok then
+				warn(`[Guns] {id} did not load: {part}`)
+				return
+			end
+			local mp = part :: MeshPart
+			mp.Size = item.size
+			mp.Anchored = true
+			mp.CanCollide, mp.CanQuery, mp.CanTouch = false, false, false
+			mp.Color = Color3.new(1, 1, 1)
+			mp.Material = Enum.Material.SmoothPlastic
+			templates[id] = mp
+		end)
+	end
+	return nil
+end
+
+-- Every mesh of a gun, asked for now.
+function Guns.warm(name: string)
+	for id in Config.items do
+		if
+			string.find(id, name, 1, true)
+			or not string.find(id, "british") and not string.find(id, "french") and not string.find(id, "austrian")
+		then
+			template(id)
+		end
+	end
+	template(Config.guns[name].limberWheel)
+end
+
+local function strap(parent: Instance, name: string, colour: Color3): BasePart
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Massless = true
+	p.Color = colour
+	p.Material = Enum.Material.Leather
+	p.Parent = parent
+	return p
+end
+
+-- A draught horse's harness on its torso: breast strap, a trace along each side and the band over its back.
+local function harness(h: Horses.Horse): { Instance }
+	local out: { Instance } = {}
+	local torso = h.torso
+	if torso == nil then
+		return out
+	end
+	local s = torso.Size
+	local function add(size: Vector3, cf: CFrame)
+		local p = strap(h.model, "Harness", LEATHER)
+		p.Anchored = false
+		p.Size = size
+		p.CFrame = torso.CFrame * cf
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = torso, p
+		w.Parent = p
+		table.insert(out, p)
+	end
+	add(Vector3.new(s.X * 1.04, 0.3, 0.12), CFrame.new(0, -s.Y * 0.02, -s.Z / 2 - 0.02))
+	add(Vector3.new(s.X * 1.03, 0.1, 0.32), CFrame.new(0, s.Y * 0.4, -s.Z * 0.2))
+	for _, k in { -1, 1 } do
+		add(Vector3.new(0.1, 0.22, s.Z * 1.0), CFrame.new(k * s.X * 0.515, -s.Y * 0.02, 0))
+		add(Vector3.new(0.09, s.Y * 0.62, 0.3), CFrame.new(k * s.X * 0.51, s.Y * 0.1, -s.Z * 0.2))
+	end
+	return out
+end
+
+function Guns.new(name: string, regimentId: number, k: number, cloth: Color3?, facing: Color3?): Gun
+	local kit = Config.guns[name] or Config.guns.british
+	local folder = Instance.new("Folder")
+	folder.Name = "Gun"
+	folder.Parent = workspace
+	local pieces: { [string]: Piece } = {
+		carriage = { id = kit.carriage },
+		barrel = { id = kit.barrel },
+		wheelR = { id = kit.wheel },
+		wheelL = { id = kit.wheel },
+		limber = { id = kit.limber },
+		limberWheelR = { id = kit.limberWheel },
+		limberWheelL = { id = kit.limberWheel },
+		bucket = { id = "gun_bucket" },
+	}
+	if name == "french" then
+		pieces.coffer = { id = "gun_coffer" }
+	end
+	local gun: Gun = {
+		name = name,
+		kit = kit,
+		folder = folder,
+		pieces = pieces,
+		horses = {},
+		harness = {},
+		traces = {},
+		roll = { gun = 0, limber = 0 },
+		last = {},
+	}
+	for i = 1, 4 do
+		local h = Horses.acquire(regimentId, 100 + k * 10 + i, cloth, facing)
+		gun.horses[i] = h
+		gun.harness[i] = if h then harness(h) else {}
+	end
+	for i = 1, 8 do
+		gun.traces[i] = strap(folder, "Trace", ROPE)
+	end
+	return gun
+end
+
+function Guns.destroy(gun: Gun)
+	for i, h in gun.horses do
+		if h then
+			for _, p in gun.harness[i] do
+				p:Destroy() -- the horse goes back to the pool as it came
+			end
+			Horses.release(h)
+		end
+	end
+	gun.horses = {}
+	gun.folder:Destroy()
+end
+
+local function toCFrame(p: GunClips.Pose): CFrame
+	return CFrame.new(p[1], p[2], p[3], p[4], p[5], p[6], p[7])
+end
+
+--[[
+	Moves everything to where the plan has it and says where the men are. x, z, facing: the gun's spot in the
+	world. Adds to parts and cframes, for one workspace:BulkMoveTo.
+]]
+function Guns.draw(
+	gun: Gun,
+	plan: GunDrill.Plan,
+	x: number,
+	z: number,
+	facing: number,
+	canister: boolean,
+	dt: number,
+	parts: { BasePart },
+	cframes: { CFrame }
+): Drawn
+	local kit = gun.kit
+	local level = CFrame.new(x, 0, z) * CFrame.Angles(0, facing + math.pi, 0)
+	-- A spot of the plan, on the ground there.
+	local function on(sx: number, sz: number, yaw: number): CFrame
+		local p = level * Vector3.new(sx, 0, sz)
+		return CFrame.new(p.X, Current.height(p.X, p.Z), p.Z) * CFrame.Angles(0, facing + math.pi + math.rad(yaw), 0)
+	end
+	local function put(piece: string, cf: CFrame, id: string?)
+		local e: Piece = gun.pieces[piece] or { id = id or "", part = nil }
+		gun.pieces[piece] = e
+		local part: MeshPart? = e.part
+		if id and e.id ~= id then
+			if part then
+				part:Destroy()
+			end
+			part = nil
+			e.id, e.part = id, nil
+		end
+		if part == nil then
+			local from = template(e.id)
+			if from == nil then
+				return
+			end
+			part = from:Clone()
+			part.Name = e.id
+			part.TextureID = Config.paints[kit.paint]
+			part.Parent = gun.folder
+			e.part = part
+		end
+		table.insert(parts, part :: MeshPart)
+		table.insert(cframes, cf * CFrame.new(Config.items[e.id].middle))
+	end
+	-- Wheels turn by the way their axle went.
+	local function roll(which: string, base: CFrame, radius: number): number
+		local last = gun.last[which] :: Vector3?
+		local gone = if last then (base.Position - last):Dot(base.LookVector) else 0
+		gun.last[which] = base.Position
+		if math.abs(gone) < 5 then
+			gun.roll[which] = (gun.roll[which] - gone / radius) % (2 * math.pi)
+		end
+		return gun.roll[which]
+	end
+	local function wheels(base: CFrame, hub: Vector3, turned: number, right: string, left: string)
+		put(right, base * CFrame.new(hub) * CFrame.Angles(turned, 0, 0))
+		put(left, base * CFrame.new(-hub.X, hub.Y, hub.Z) * CFrame.Angles(turned, math.pi, 0))
+	end
+
+	local limber = on(plan.limber.x, plan.limber.z, plan.limber.yaw)
+	local g = plan.gun
+	local base = on(0, g.back, g.yaw)
+	local tip = g.tip
+	if g.yaw > 179.9 and tip > kit.towTurn * 0.99 then
+		-- Hooked on: over uneven ground the trail follows the limber up and down.
+		tip += math.atan2(limber.Y - base.Y, kit.towBehind)
+	end
+	local axle = CFrame.new(0, kit.hub.Y, 0)
+	local carriage = base * axle * CFrame.Angles(-tip, 0, 0) * axle:Inverse()
+	local barrel = carriage * CFrame.new(kit.trunnion) * CFrame.Angles(math.rad(kit.rest + g.up), 0, 0)
+	put("carriage", carriage)
+	put("barrel", barrel)
+	wheels(base, kit.hub, roll("gun", base, kit.hub.Y), "wheelR", "wheelL")
+	put("limber", limber)
+	wheels(limber, kit.limberHub, roll("limber", limber, kit.limberHub.Y), "limberWheelR", "limberWheelL")
+	local inAction = g.yaw < 1
+	put("bucket", if inAction then on(BUCKET.X, BUCKET.Z, 0) * CFrame.new(0, BUCKET.Y, 0) else HIDDEN)
+	if gun.pieces.coffer then
+		put(
+			"coffer",
+			if inAction
+				then limber * CFrame.new(0, 3, 0.6)
+				else carriage * CFrame.new(COFFER.at) * CFrame.Angles(COFFER.tip, 0, 0)
+		)
+	end
+
+	-- The horses, and the traces between them.
+	local stood: { CFrame } = {}
+	for i, spot in plan.team do
+		local h = gun.horses[i]
+		if h then
+			local p = level * Vector3.new(spot.x, 0, spot.z)
+			local cf = Horses.stand(h, p.X, p.Z, facing + math.rad(spot.yaw))
+			stood[i] = cf
+			Horses.animate(h, plan.teamSpeed, dt, i)
+			table.insert(parts, h.root)
+			table.insert(cframes, cf)
+		end
+	end
+	local bar = Vector3.new(0, kit.pole.Y * 0.95, -2.4)
+	for i = 1, 4 do
+		local h, cf = gun.horses[i], stood[i]
+		for n, k in { -1, 1 } do
+			local trace = gun.traces[(i - 1) * 2 + n]
+			local torso = h and h.torso
+			if h and torso and cf then
+				local body = cf * h.root.CFrame:ToObjectSpace(torso.CFrame)
+				local s = torso.Size
+				local from = body * Vector3.new(k * s.X * 0.515, -s.Y * 0.02, s.Z * 0.5)
+				local mate, ahead = gun.horses[i - 2], stood[i - 2]
+				local to
+				if mate and ahead and mate.torso then
+					to = ahead
+						* h.root.CFrame:ToObjectSpace(torso.CFrame)
+						* Vector3.new(k * s.X * 0.515, -s.Y * 0.02, -s.Z * 0.45)
+				else
+					local side = if i % 2 == 1 then -GunDrill.TEAM_X else GunDrill.TEAM_X
+					to = limber * (bar + Vector3.new(side + k * 0.8, 0, 0))
+				end
+				local long = (to - from).Magnitude
+				trace.Size = Vector3.new(0.09, 0.09, math.max(long, 0.05))
+				table.insert(parts, trace)
+				table.insert(cframes, CFrame.lookAt(from, to) * CFrame.new(0, 0, -long / 2))
+			else
+				table.insert(parts, trace)
+				table.insert(cframes, HIDDEN)
+			end
+		end
+	end
+
+	-- The men, and what they hold.
+	local men: { [number]: Man } = {}
+	for place = 1, 7 do
+		local m = plan.men[place]
+		local tool, held = nil :: string?, HIDDEN
+		if m and m.frame then
+			local f = m.frame
+			local root = on(f.x, f.z, f.yaw) * CFrame.new(0, GunClips.STAND, 0)
+			local joints: { CFrame } = {}
+			for j, pose in f.joints do
+				joints[j] = toCFrame(pose)
+			end
+			men[place] = { root = root, joints = joints }
+			if f.what and f.held then
+				tool, held = f.what, root * toCFrame(f.held)
+			end
+		elseif m and m.seat and kit.seats[m.seat] then
+			local seat = kit.seats[m.seat]
+			local by = if seat.on == "limber" then limber else carriage
+			local flat = if seat.on == "limber" then limber else base
+			local joints: { CFrame } = {}
+			for j, pose in GunClips.sample(seat.clip, "any", 0).joints do
+				joints[j] = toCFrame(pose)
+			end
+			men[place] = {
+				root = CFrame.new(by * seat.at + Vector3.new(0, SEAT_UP, 0))
+					* flat.Rotation
+					* CFrame.Angles(0, math.rad(seat.yaw), 0),
+				joints = joints,
+			}
+		elseif m and m.horse then
+			local h, cf = gun.horses[m.horse], stood[m.horse]
+			if h and cf then
+				men[place] = { root = Horses.seat(h, cf) * RIDER_UP }
+			end
+		end
+		local slot = `tool{place}`
+		if tool then
+			local id = if tool == "round" and canister then "gun_canister" else TOOLS[tool]
+			put(slot, held, id)
+		elseif gun.pieces[slot] then
+			put(slot, HIDDEN)
+		end
+	end
+	return {
+		men = men,
+		muzzle = barrel * CFrame.new(kit.muzzle),
+		vent = barrel * CFrame.new(kit.vent),
+	}
+end
+
+return Guns

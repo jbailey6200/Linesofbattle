@@ -221,18 +221,10 @@ function GunDrill.loadTime(since: number, reload: number): number
 	return math.min(RECOIL_TIME + (t - RECOIL_TIME) * (whole - RECOIL_TIME) / (real - RECOIL_TIME), whole)
 end
 
--- The clip `since` seconds after the shot was ordered, and how far into it: firing, then loading.
-function GunDrill.firing(since: number, reload: number): (string, number)
-	if since < GunClips.SHOT then
-		return "fire", since
-	end
-	return "load", GunDrill.loadTime(since, reload)
-end
-
 function GunDrill.plan(state: State, gun: Gun): Plan
-	local since: number? = state.since
-	local clip = "load"
-	local t: number = GunClips.seconds("load") -- standing ready, loaded
+	local fired = state.since ~= nil
+	local since: number = state.since or 0
+	local clip: string, t: number = "load", GunClips.seconds("load") -- standing ready, loaded
 	local r, last = way(true, gun.towBehind, state.side)
 	local far: number, speed: number = last, 0
 	local backed = 0
@@ -240,15 +232,22 @@ function GunDrill.plan(state: State, gun: Gun): Plan
 	if state.phase == "Limbered" then
 		clip, t, far, teamHome = "unlimber", 0, 0, false
 	elseif state.phase == "Unlimbering" then
-		clip, t = "unlimber", math.min(state.t, GunDrill.CHANGE)
+		clip = "unlimber"
+		t = math.min(state.t, GunDrill.CHANGE)
 	elseif state.phase == "Limbering" then
-		clip, t, teamHome = "unlimber", math.max(GunDrill.CHANGE - state.t, 0), false
+		clip, teamHome = "unlimber", false
+		t = math.max(GunDrill.CHANGE - state.t, 0)
 		r, last = way(false, gun.towBehind, state.side)
 		local seconds = GunDrill.CHANGE - UNHOOKED - BACKED
 		local u, v = drive(state.t / seconds, seconds)
 		far, speed, backed = last * u, last * v, PAST * smooth((state.t - seconds) / BACKED)
-	elseif since ~= nil then
-		clip, t = GunDrill.firing(since, state.reload)
+	elseif fired then
+		if since < GunClips.SHOT then
+			clip = "fire"
+			t = since
+		else
+			t = GunDrill.loadTime(since, state.reload)
+		end
 	end
 	if state.phase == "Unlimbering" or (state.phase == "Unlimbered" and state.t < TEAM_SECONDS - GunDrill.CHANGE) then
 		local t0 = if state.phase == "Unlimbering" then state.t else state.t + GunDrill.CHANGE
