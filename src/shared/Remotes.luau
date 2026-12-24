@@ -38,6 +38,7 @@ export type Name =
 	| "LobbyTest"
 	| "RegimentLook"
 	| "Lobby"
+	| "SetSetting"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -67,7 +68,8 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle
 	{ name = "LobbyTest", class = "RemoteEvent" }, -- C→S, "gold" | "day": test tools (Studio or TEST_TOOLS only)
 	{ name = "RegimentLook", class = "RemoteEvent" }, -- S→all, (regimentId, look?): a regiment changed hands mid-battle
-	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote" (LobbyService); 3 per 2 s
+	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote", "march" (LobbyService); 3 per 2 s
+	{ name = "SetSetting", class = "RemoteEvent" }, -- C→S, (key, value): save one of Config/Settings (DataService); 5 per 2 s
 }
 
 local FOLDER = "Remotes"
