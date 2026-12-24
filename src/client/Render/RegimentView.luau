@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local LineOfSight = require(ReplicatedStorage.Shared.Sim.LineOfSight)
 local Horses = require(script.Parent.Horses)
 
 local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD blocks)
@@ -27,7 +28,8 @@ local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 -- What the drawn men walk round: the field's tree trunks and
 -- houses, as the server's Sim has them.
 local TREES = Current.obstacles()
-local WORLD = Steer.world(table.clone(TREES), if Current.grid ~= nil then (Current :: any).grid() else nil)
+local MAP_GRID = if Current.grid ~= nil then (Current :: any).grid() else nil
+local WORLD = Steer.world(table.clone(TREES), MAP_GRID)
 
 local RegimentView = {}
 
@@ -81,6 +83,7 @@ export type View = {
 	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
 	closingAt: number, -- when men last fell: the others close the gap at their own moments
 	offSpotShots: number, -- shots not drawn because the man was still walking to his spot
+	walledShots: number, -- shots held: a building between the man and the target (Dec 24)
 }
 
 -- Set by SoldierRenderer: a man of this view has just fallen at `where` (ragdoll him and return
@@ -147,6 +150,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		lastNow = 0,
 		loco = {},
 		offSpotShots = 0,
+		walledShots = 0,
 		closingAt = -math.huge,
 	}
 	if role == "Cavalry" then
@@ -523,6 +527,9 @@ function RegimentView.update(
 						if Locomotion.offSpot(st) > 3 then
 							-- Still walking to his spot: no flash from a man visibly off it.
 							view.offSpotShots += 1
+						elseif aim and LineOfSight.wallBetween(MAP_GRID, cf.X, cf.Z, aim.X, aim.Z) then
+							-- Dec 24: a building between him and the target: he holds (no flash, no ball).
+							view.walledShots += 1
 						elseif onShot then
 							local look = cf.LookVector -- his musket's way (turned toward the target)
 							onShot((cf * CFrame.new(0.6, 1.3, -3.2)).Position, math.atan2(look.X, look.Z))

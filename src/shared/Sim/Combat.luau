@@ -14,6 +14,8 @@
 
 local Arcs = require("./Arcs")
 local Ballistics = require("./Ballistics")
+local Grid = require("./Grid")
+local LineOfSight = require("./LineOfSight")
 local Men = require("./Men")
 local RegimentSim = require("./RegimentSim")
 local Rng = require("./Rng")
@@ -28,6 +30,7 @@ local Combat = {}
 Combat.LANE = 0.8 -- studs a firing man's line must clear a friend by (item 22)
 Combat.LANE_AHEAD = 8 -- studs ahead of him that are checked for friends
 local LEAN_STEPS = 20 -- a rear-rank man leans up to ±10° (1° steps) for a clear line
+local WALL_TRIES = 6 -- marks a man behind a building tries before he holds
 
 export type Modifiers = {
 	cover: number?, -- 7B.4, 1 = none
@@ -35,12 +38,14 @@ export type Modifiers = {
 	offense: number?, -- any other offensive multiplier (skills, fire by command)
 	longShot: boolean?, -- fire now: men fire out to the weapon's max range, not its effective range
 	slots: { number }?, -- only these men fire (Loose: aimed shots man by man); default the firing ranks
+	grid: Grid.Grid?, -- the map: a man with a building between him and his mark holds (Dec 24)
 }
 
 export type VolleyResult = {
 	hits: number,
 	victims: { number },
 	shooters: number,
+	walled: number, -- men who held because a building stood between them and every mark they had
 	p: number,
 	band: SimTypes.Band,
 	range: number,
@@ -111,7 +116,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	local range = RegimentSim.distance(shooter.x, shooter.z, cx, cz)
 	local band = Arcs.band(target, shooter.x, shooter.z, balance)
 	local base = Combat.baseHit(range, weapon.maxRange, balance)
-	local result: VolleyResult = { hits = 0, victims = {}, shooters = 0, p = 0, band = band, range = range }
+	local result: VolleyResult = { hits = 0, victims = {}, shooters = 0, walled = 0, p = 0, band = band, range = range }
+	local grid = if LineOfSight.hasBuildings(m.grid) then m.grid else nil
 	-- Range by man (Dec 22): each man fires only at a mark within range of him, and his ball's
 	-- chance goes by his own distance; the rest hold their shot.
 	local manRange = if m.longShot then weapon.maxRange else weapon.effectiveRange
@@ -196,6 +202,7 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 			local toCentre = RegimentSim.headingTo(from.x, from.z, ax, az)
 			local aim = toCentre
 			local bestOff = math.huge
+			local mark: Man? = nil
 			for _, e in men do
 				if not e.down then
 					local h = RegimentSim.headingTo(from.x, from.z, e.x, e.z)
@@ -203,9 +210,40 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 					if off < bestOff and math.abs(RegimentSim.angleDiff(h, fireFacing)) <= half then
 						local d = RegimentSim.distance(from.x, from.z, e.x, e.z)
 						if d <= manRange then
-							aim, bestOff = h, off
+							aim, bestOff, mark = h, off, e
 						end
 					end
+				end
+			end
+			-- Dec 24 (Jeremy: "they just shouldn't shoot at all if the building is in between them
+			-- and opponent"): a building between him and his mark: the nearest man in his cone he
+			-- can see (a few tries), else he holds his shot.
+			if grid and mark and LineOfSight.wallBetween(grid, from.x, from.z, mark.x, mark.z) then
+				mark = nil
+				type Seen = { man: Man, d: number }
+				local near: { Seen } = {}
+				for _, e in men do
+					if not e.down then
+						local d = RegimentSim.distance(from.x, from.z, e.x, e.z)
+						local h = RegimentSim.headingTo(from.x, from.z, e.x, e.z)
+						if d <= manRange and math.abs(RegimentSim.angleDiff(h, fireFacing)) <= half then
+							table.insert(near, { man = e, d = d })
+						end
+					end
+				end
+				table.sort(near, function(a: Seen, b: Seen): boolean
+					return a.d < b.d
+				end)
+				for k = 1, math.min(#near, WALL_TRIES) do
+					local e = near[k].man
+					if not LineOfSight.wallBetween(grid, from.x, from.z, e.x, e.z) then
+						mark, aim = e, RegimentSim.headingTo(from.x, from.z, e.x, e.z)
+						break
+					end
+				end
+				if mark == nil then
+					result.walled += 1
+					continue
 				end
 			end
 			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the
@@ -224,13 +262,14 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 			result.shooters += 1
 			local heading = aim + (rng:next() + rng:next() - 1) * errRad
 			local dx, dz = RegimentSim.forward(heading)
-			-- Walk the line of flight, nearest first.
+			-- Walk the line of flight, nearest first; a ball that strays into a wall stops there.
+			local reach = LineOfSight.wallAt(grid, from.x, from.z, dx, dz, weapon.maxRange) or weapon.maxRange
 			local along: { Hit } = {}
 			for _, e in men do
 				if not e.down then
 					local px, pz = e.x - from.x, e.z - from.z
 					local t = px * dx + pz * dz
-					if t > 0 and t <= weapon.maxRange then
+					if t > 0 and t <= reach then
 						local lx, lz = px - dx * t, pz - dz * t
 						if lx * lx + lz * lz <= radius2 then
 							table.insert(along, { man = e, t = t })

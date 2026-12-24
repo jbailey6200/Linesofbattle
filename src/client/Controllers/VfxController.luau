@@ -20,6 +20,8 @@ local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local LineOfSight = require(ReplicatedStorage.Shared.Sim.LineOfSight)
+local MAP_GRID = if Current.grid ~= nil then (Current :: any).grid() else nil
 local ShotTrails = require(script.Parent.Parent.Render.ShotTrails)
 
 local VfxController = {}
@@ -526,7 +528,14 @@ function VfxController.streak(fromId: number, pos: Vector3, facing: number)
 	local range = if target
 		then math.max(20, (Vector3.new(target.X, 0, target.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude)
 		else 100
-	local x, z = ShotTrails.miss(a.rng, pos.X, pos.Z, facing, a.spread, range)
+	local x, z, d = ShotTrails.miss(a.rng, pos.X, pos.Z, facing, a.spread, range)
+	-- Dec 24: a ball that strays into a building stops at its wall.
+	if d > 1e-3 then
+		local wall = LineOfSight.wallAt(MAP_GRID, pos.X, pos.Z, (x - pos.X) / d, (z - pos.Z) / d, d)
+		if wall then
+			x, z = pos.X + (x - pos.X) / d * wall, pos.Z + (z - pos.Z) / d * wall
+		end
+	end
 	launch(muzzle, Vector3.new(x, Current.height(x, z) + 0.2, z), true)
 end
 

@@ -112,6 +112,63 @@ function LineOfSight.detail(
 	return if minClear < los.partialClearance then "partial" else "clear", "none", 0
 end
 
+-- Grids that have a building cell at all (looked up once per grid).
+local withBuildings: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+function LineOfSight.hasBuildings(grid: Grid.Grid?): boolean
+	if grid == nil then
+		return false
+	end
+	local known = withBuildings[grid]
+	if known == nil then
+		known = false
+		for _, t in grid.terrain do
+			if t == "building" then
+				known = true
+				break
+			end
+		end
+		withBuildings[grid] = known
+	end
+	return known
+end
+
+--[[
+	Dec 24 (Jeremy: "some shoot through buildings"): how far along the line from (ax, az), heading
+	(dx, dz) (a unit vector), the first building cell is, within `length` studs; nil if none. Sampled
+	every half cell from WALL_START out (a man standing at a wall's foot still fires past it).
+	Buildings only: not woods, smoke, ground or friends.
+]]
+LineOfSight.WALL_START = 2
+
+function LineOfSight.wallAt(grid: Grid.Grid?, ax: number, az: number, dx: number, dz: number, length: number): number?
+	if grid == nil or not LineOfSight.hasBuildings(grid) then
+		return nil
+	end
+	local step = grid.cell * 0.5
+	local t = LineOfSight.WALL_START
+	while t <= length do
+		if Grid.terrainAt(grid, ax + dx * t, az + dz * t) == "building" then
+			return t
+		end
+		t += step
+	end
+	return nil
+end
+
+-- Does a building stand between (ax, az) and (bx, bz)?
+function LineOfSight.wallBetween(grid: Grid.Grid?, ax: number, az: number, bx: number, bz: number): boolean
+	if grid == nil or not LineOfSight.hasBuildings(grid) then
+		return false
+	end
+	local dx, dz = bx - ax, bz - az
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-6 then
+		return false
+	end
+	return LineOfSight.wallAt(grid, ax, az, dx / len, dz / len, len) ~= nil
+end
+
 function LineOfSight.check(
 	grid: Grid.Grid?,
 	ax: number,

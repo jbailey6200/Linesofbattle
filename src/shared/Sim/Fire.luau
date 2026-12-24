@@ -26,6 +26,7 @@ local Combat = require("./Combat")
 local Cover = require("./Cover")
 local Disorder = require("./Disorder")
 local Formations = require("./Formations")
+local LineOfSight = require("./LineOfSight")
 local Men = require("./Men")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
@@ -59,7 +60,21 @@ Fire.CLOSE_ANYWAY = 60 -- studs (by man): a bot this close fires however few of 
 	fire once this is at least half: an enemy off on a flank 135 studs away used to stand and shoot
 	with hardly anyone able to hit.
 ]]
+-- Looked up at most every REACH_CACHE seconds per regiment and target (it walks every man's line).
+Fire.REACH_CACHE = 0.5
+local reachCache: { [Regiment]: { target: number, at: number, share: number } } = setmetatable({}, { __mode = "k" }) :: any
+
 function Fire.reachShare(state: BattleState, r: Regiment, target: Regiment): number
+	local c = reachCache[r]
+	if c and c.target == target.id and state.time >= c.at and state.time - c.at < Fire.REACH_CACHE then
+		return c.share
+	end
+	local share = Fire.reachShareNow(state, r, target)
+	reachCache[r] = { target = target.id, at = state.time, share = share }
+	return share
+end
+
+function Fire.reachShareNow(state: BattleState, r: Regiment, target: Regiment): number
 	local balance = state.balance
 	local range = balance.weapons[r.weapon].effectiveRange
 	local slots = Arcs.firingSlots(r, balance)
@@ -79,7 +94,12 @@ function Fire.reachShare(state: BattleState, r: Regiment, target: Regiment): num
 	local n = 0
 	for _, slot in slots do
 		local from = positions[slot]
-		if from and Arcs.aimPoint(from, r.facing, half, range, men) ~= nil then
+		local ax, az = nil, nil
+		if from then
+			ax, az = Arcs.aimPoint(from, r.facing, half, range, men)
+		end
+		-- (Dec 24) a man with a building in his way can't reach.
+		if from and ax and az and not LineOfSight.wallBetween(state.grid, from.x, from.z, ax, az) then
 			n += 1
 		end
 	end
@@ -153,7 +173,7 @@ local function volley(
 	hooks: Hooks,
 	group: { number }?,
 	share: number?
-): () -> ()
+): (() -> ())?
 	local balance = state.balance
 	local cx, cz = RegimentSim.center(target)
 	local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
@@ -171,7 +191,14 @@ local function volley(
 		offense = hill * (if close then balance.command.closeAim else 1) * Disorder.fire(r, state.time, balance),
 		longShot = r.fireNow == true,
 		slots = group,
+		grid = state.grid,
 	})
+	if result.shooters == 0 and result.walled > 0 then
+		-- Every man who would fire has a building in his way: no volley, no reload spent (a look
+		-- again in a second, not every tick).
+		r.reload = math.max(r.reload, 1)
+		return nil
+	end
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
 	-- A little spread in every reload (Balance volley.reloadJitter): two lines don't stay locked in
@@ -253,6 +280,13 @@ function Fire.record(
 		return
 	end
 	local files = math.min(RegimentSim.liveFiles(r), math.ceil(r.strength / 2))
+	if r.formation ~= "Square" then
+		-- Only part fired (men out of their cone, or behind a building): a narrower bank.
+		local firing = #Arcs.firingSlots(r, state.balance)
+		if firing > 0 then
+			files = math.max(1, math.ceil(files * math.clamp(shooters / firing, 0.25, 1)))
+		end
+	end
 	local facing = r.facing
 	if r.formation == "Square" then
 		local cx, cz = RegimentSim.center(target)
@@ -296,7 +330,10 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 			if r.commandFireAt ~= nil and state.time >= (r.commandFireAt :: number) then
 				r.commandFireAt = nil
 				if target then
-					table.insert(landing, volley(state, r, target, true, hooks))
+					local land = volley(state, r, target, true, hooks)
+					if land then
+						table.insert(landing, land)
+					end
 				end
 			elseif
 				target
@@ -320,9 +357,15 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 				if ready then
 					if r.formation == "Loose" then
 						local group, share = Fire.skirmishers(state, r)
-						table.insert(landing, volley(state, r, target, false, hooks, group, share))
+						local land = volley(state, r, target, false, hooks, group, share)
+						if land then
+							table.insert(landing, land)
+						end
 					else
-						table.insert(landing, volley(state, r, target, false, hooks))
+						local land = volley(state, r, target, false, hooks)
+						if land then
+							table.insert(landing, land)
+						end
 					end
 				end
 			end
