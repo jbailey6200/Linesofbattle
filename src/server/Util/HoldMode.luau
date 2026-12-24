@@ -72,12 +72,15 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 	if LobbyMode.on() then
 		-- The camp's 5 v 5: line bots, and each marching player's own unit type (HoldMode.lobbyRoles).
 		local specs = LobbyRules.roster(Map.STARTS, strength, tiers, Lobby :: any, HoldMode.lobbyRoles, HORSE)
+		local players = {}
+		for _, stars in HoldMode.lobbyTiers or {} do
+			table.insert(players, stars)
+		end
+		local botSize = Experience.botSize(players)
 		for _, spec in specs :: { any } do
 			local stars = HoldMode.lobbyTiers and HoldMode.lobbyTiers[spec.id]
-			if stars then
-				spec.tiers = stars
-				spec.strength = Experience.men(spec.role or "Line", stars.Size)
-			end
+			spec.tiers = stars
+			spec.strength = Experience.men(spec.role or "Line", if stars then stars.Size else botSize)
 		end
 		return specs
 	end

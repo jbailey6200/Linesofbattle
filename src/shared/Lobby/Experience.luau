@@ -2,8 +2,8 @@
 --[[
 	Experience (docs/lobby-panels.md "Experience"): each unit type a player owns is a regiment that gains
 	experience in battle. Experience earns stars; the player places each star on one of the
-	regiment's six skills: Size (Config/Experience.men) and five of Config/StatTiers, tier 1 to 5,
-	which the panel shows as 1 to 5 stars. Every skill starts at one star, so 24 more can be earned. Pure (Lune and Roblox): the server
+	regiment's six skills: Size (1 to 3 stars, Config/Experience.men) and five of Config/StatTiers
+	(tier 1 to 5, shown as stars). Every skill starts at one star, so 22 more can be earned. Pure (Lune and Roblox): the server
 	checks and changes it (ProgressionService), the designer only shows it.
 ]]
 
@@ -32,14 +32,32 @@ function Experience.new(unit: string): Regiment
 	return { xp = 0, stars = stars }
 end
 
+-- The most stars a skill can have.
+function Experience.top(unit: string, stat: string): number
+	return if stat == "Size" then #(Config.men :: any)[unit] else Experience.MAX_TIER
+end
+
 function Experience.maxStars(unit: string): number
-	return #Experience.stats(unit) * (Experience.MAX_TIER - 1)
+	local n = 0
+	for _, stat in Experience.stats(unit) do
+		n += Experience.top(unit, stat) - 1
+	end
+	return n
 end
 
 -- Men in the regiment with this many Size stars.
 function Experience.men(unit: string, size: number?): number
 	local men = (Config.men :: any)[unit]
 	return men[math.clamp(size or 1, 1, #men)]
+end
+
+-- The bots' Size stars: the marching players' average, so a battle's bots grow with its players.
+function Experience.botSize(players: { { [string]: number } }): number
+	local sum = 0
+	for _, stars in players do
+		sum += stars.Size or 1
+	end
+	return if #players == 0 then 1 else math.floor(sum / #players + 0.5)
 end
 
 -- What star number n costs.
@@ -81,7 +99,7 @@ function Experience.place(reg: Regiment, unit: string, stat: any): (boolean, str
 	if type(stat) ~= "string" or table.find(Experience.stats(unit), stat) == nil then
 		return false, "stat"
 	end
-	if reg.stars[stat] >= Experience.MAX_TIER then
+	if reg.stars[stat] >= Experience.top(unit, stat) then
 		return false, "maxed"
 	end
 	if Experience.free(reg, unit) < 1 then
@@ -124,7 +142,7 @@ function Experience.repair(raw: any, unit: string): Regiment
 	if type(raw.stars) == "table" then
 		for _, stat in Experience.stats(unit) do
 			local n = raw.stars[stat]
-			if type(n) == "number" and n == math.floor(n) and n >= 1 and n <= Experience.MAX_TIER then
+			if type(n) == "number" and n == math.floor(n) and n >= 1 and n <= Experience.top(unit, stat) then
 				out.stars[stat] = n
 			end
 		end
@@ -156,7 +174,9 @@ end
 -- The panel's words for a skill at a tier: what it does, what it gives now, and with one more star.
 function Experience.describe(unit: string, stat: string, tier: number): (string, string, string?)
 	if stat == "Size" then
-		local more = if tier < Experience.MAX_TIER then `Next star: {Experience.men(unit, tier + 1)} men.` else nil
+		local more = if tier < Experience.top(unit, stat)
+			then `Next star: {Experience.men(unit, tier + 1)} men.`
+			else nil
 		return WORDS.Size.does, `Now {Experience.men(unit, tier)} men.`, more
 	end
 	local now = if tier <= 1 then "No bonus yet." else `Now {gain(unit, stat, tier)}.`

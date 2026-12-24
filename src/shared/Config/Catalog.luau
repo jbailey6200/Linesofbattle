@@ -17,6 +17,7 @@
 	off). Cavalry keep their two pack uniforms. Pure data (Lune and Roblox).
 ]]
 
+local FlagEmblems = require("./FlagEmblems")
 local Lobby = require("./Economy")
 local Palette = require("./Palette")
 
@@ -82,7 +83,7 @@ Catalog.UNITS = table.freeze({
 		hats = FOOT_HATS,
 		coats = FOOT_COATS,
 		extras = FOOT_EXTRAS,
-		men = 40,
+		men = 25,
 	}),
 	Light = table.freeze({
 		name = "Light infantry",
@@ -91,7 +92,7 @@ Catalog.UNITS = table.freeze({
 		hats = FOOT_HATS,
 		coats = FOOT_COATS,
 		extras = FOOT_EXTRAS,
-		men = 40,
+		men = 10,
 	}),
 	Cavalry = table.freeze({
 		name = "Cavalry",
@@ -100,7 +101,7 @@ Catalog.UNITS = table.freeze({
 		hats = table.freeze({ "hat_cav_shako", "hat_cav_bearskin" }),
 		coats = table.freeze({}),
 		extras = table.freeze({}),
-		men = 30,
+		men = 10,
 	}),
 }) :: { [string]: UnitDef }
 
@@ -330,7 +331,7 @@ add({
 	colours = 2,
 })
 
--- Flag emblems, built from parts (no pictures: emblems that need pictures wait).
+-- Flag emblems. Muskets, sabres, lozenge and roundel can be built from parts; the rest need the sheet.
 add({ id = "emb_none", kind = "emblem", name = "None", price = 0, free = true, shop = false })
 add({ id = "emb_muskets", kind = "emblem", name = "Crossed muskets", price = 0, free = true, shop = false })
 add({ id = "emb_diamond", kind = "emblem", name = "Lozenge", price = 0, free = true, shop = false })
@@ -350,6 +351,28 @@ add({
 	free = false,
 	shop = true,
 })
+
+if FlagEmblems.SHEET ~= "" then
+	for _, e in
+		{
+			{ "emb_grenade", "Flaming grenade" },
+			{ "emb_lion", "Lion" },
+			{ "emb_horse", "Horse" },
+			{ "emb_stag", "Stag" },
+			{ "emb_crown", "Crown" },
+			{ "emb_sun", "Sun" },
+			{ "emb_star", "Star" },
+			{ "emb_anchor", "Anchor" },
+			{ "emb_laurel", "Laurel wreath" },
+			{ "emb_oak", "Oak branch" },
+			{ "emb_tower", "Castle tower" },
+			{ "emb_horn", "Hunting horn" },
+			{ "emb_cannon", "Cannon" },
+		}
+	do
+		add({ id = e[1], kind = "emblem", name = e[2], price = Lobby.PRICES.emblem, free = false, shop = true })
+	end
+end
 
 Catalog.ITEMS = table.freeze(items)
 Catalog.ORDER = table.freeze(order) -- every id, in shop order

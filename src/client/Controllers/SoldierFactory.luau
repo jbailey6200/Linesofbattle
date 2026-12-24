@@ -17,6 +17,7 @@ local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
+local FlagEmblems = require(ReplicatedStorage.Shared.Config.FlagEmblems)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
@@ -1397,6 +1398,34 @@ local function drawPattern(holder: Instance, cloths: { BasePart }, flag: Flag)
 	end
 end
 
+-- A picture emblem (Config/FlagEmblems): one clear piece per segment it covers, each showing its own
+-- strip of the sheet's cell on both faces, so it bends with the cloth. Read rightly from either side.
+local function drawPicture(holder: Instance, cloths: { BasePart }, cell: { number }, colour: Color3)
+	local s = FlagEmblems.SIZE
+	for k, cloth in cloths do
+		local middle = k - 2 -- the segment's middle from the flag's middle
+		local from, to = math.max(middle - 0.5, -s / 2), math.min(middle + 0.5, s / 2)
+		if to > from then
+			local at = CFrame.new((from + to) / 2 - middle, 0, 0)
+			local strip = overlay(holder, cloth, Vector3.new(to - from, s, 0.09), at, colour, "FlagEmblem")
+			strip.Transparency = 1
+			for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
+				-- How far into the cell this strip starts, from its left as seen on this face.
+				local start = if face == Enum.NormalId.Back then from + s / 2 else s / 2 - to
+				local t = Instance.new("Texture")
+				t.Face = face
+				t.Texture = FlagEmblems.SHEET
+				t.Color3 = colour
+				t.StudsPerTileU = s * FlagEmblems.ACROSS
+				t.StudsPerTileV = s * FlagEmblems.ACROSS
+				t.OffsetStudsU = cell[1] * s + start
+				t.OffsetStudsV = cell[2] * s
+				t.Parent = strip
+			end
+		end
+	end
+end
+
 -- The emblem in the middle of the flag (segment 2), built from parts (Config/Catalog "emb_").
 local function drawEmblem(holder: Instance, cloth: BasePart, id: string, colour: Color3)
 	if id == "emb_muskets" or id == "emb_swords" then
@@ -1508,7 +1537,12 @@ local function attachFlag(rig: Rig, look: Look, recipe: Flag?)
 	end
 	if recipe then
 		drawPattern(holder, cloths, recipe)
-		drawEmblem(holder, cloths[2], recipe.emblem, recipe.emblemColour)
+		local cell = FlagEmblems.cell(recipe.emblem)
+		if cell then
+			drawPicture(holder, cloths, cell, recipe.emblemColour)
+		else
+			drawEmblem(holder, cloths[2], recipe.emblem, recipe.emblemColour)
+		end
 	end
 end
 

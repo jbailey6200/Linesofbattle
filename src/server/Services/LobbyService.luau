@@ -31,6 +31,7 @@ local LobbyMode = require(ServerScriptService.Server.Util.LobbyMode)
 local MapBuilder = require(ServerScriptService.Server.Util.MapBuilder)
 local RateLimiter = require(ServerScriptService.Server.Util.RateLimiter)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 
 local LobbyService = {}
 
@@ -186,16 +187,9 @@ local function play(player: Player)
 	-- A fresh regiment at his side's camp (joining never inherits a beaten one), of his own unit type.
 	local shop: any = services.ShopService
 	local role = if shop then shop.unitOf(player) else r.role
-	local men = r.startingStrength :: number
-	for _, o in state.regiments do -- the battle's own size for that kind (bots are line foot)
-		if (o.role == "Cavalry") == (role == "Cavalry") and o.role ~= "Artillery" then
-			men = o.startingStrength
-			break
-		end
-	end
-	if role == "Cavalry" and r.role ~= "Cavalry" and men == r.startingStrength then
-		men = Lobby.horseStrength
-	end
+	local progress: any = services.ProgressionService
+	local stars = if progress then progress.starsOf(player, role) else nil
+	local men = Experience.men(role, if stars then stars.Size else nil)
 	Respawn.fresh(state, r, { role = role, strength = men })
 	services.ReplicationService.setRole(r.id, r.role, #r.alive)
 	services.OrderService.command(player, id)

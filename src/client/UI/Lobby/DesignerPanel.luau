@@ -203,7 +203,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	-- ── Left: customization ─────────────────────────────────────────────────────────────────
 	local rail = box(left, "Rail")
 	local pieces = Kit.scroller(left, UDim2.fromOffset(100, 150)) -- the coats, hats or kit
-	local flags = box(left, "FlagPieces")
+	local flags = Kit.scroller(left, UDim2.fromOffset(100, 150)) -- patterns, then emblems
 	local chips = box(left, "Parts")
 	local dyes = box(left, "Dyes")
 	local undo = Kit.button(left, "Undo", "navy", UDim2.fromOffset(90, 44))
@@ -480,9 +480,19 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(b, x, y, w, h)
 		Kit.stroke(b, if chosen then Kit.GOLD_ICON else Kit.BRASS, if chosen then 4 else 1)
 		b.Parent = flags
-		FlagView.draw(b, flag)
+		if item.kind == "emblem" then
+			-- Only the middle of the flag, so the emblem fills the card.
+			b.ClipsDescendants = true
+			local near = box(b, "Near")
+			near.AnchorPoint = Vector2.new(0.5, 0.5)
+			near.Position = UDim2.fromScale(0.5, 0.5)
+			near.Size = UDim2.fromOffset(h * 1.25 * 3 / 1.95, h * 1.25)
+			FlagView.draw(near, flag)
+		else
+			FlagView.draw(b, flag)
+		end
 		if not LobbyState.owns(item.id) then
-			Kit.lock(b, 16)
+			Kit.lock(b, if item.kind == "emblem" then 11 else 16)
 		end
 		b.Activated:Connect(function()
 			local new = copy(working)
@@ -495,21 +505,32 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end)
 	end
 
+	-- The patterns, or the emblems while the Emblem part is picked.
+	local flagsFor = ""
 	local function paintFlags(w: number)
 		Kit.clear(flags)
 		local f = working.flag
-		local pw = math.floor((w - 4 - 3 * 6) / 4)
+		local showing = if slot.flag == "emblem" then "emblem" else "pattern"
+		if showing ~= flagsFor then
+			flagsFor = showing
+			flags.CanvasPosition = Vector2.zero
+		end
+		if showing == "emblem" then
+			local across = 6
+			local ew = math.floor((w - 12 - (across - 1) * 6) / across)
+			for i, item in Catalog.ofKind("emblem") do
+				local shown =
+					{ pattern = "pat_plain", colours = f.colours, emblem = item.id, emblemColour = f.emblemColour }
+				local x, y = (i - 1) % across * (ew + 6) + 2, (i - 1) // across * (ew + 6) + 2
+				flagCard(item, f.emblem == item.id, x, y, ew, ew, shown)
+			end
+			return
+		end
+		local pw = math.floor((w - 4 - 2 * 6) / 3)
 		for i, item in Catalog.ofKind("pattern") do
 			local shown = { pattern = item.id, colours = f.colours, emblem = "emb_none", emblemColour = 1 }
-			local x, y = (i - 1) % 4 * (pw + 6) + 2, (i - 1) // 4 * 54 + 2
+			local x, y = (i - 1) % 3 * (pw + 6) + 2, (i - 1) // 3 * 54 + 2
 			flagCard(item, f.pattern == item.id, x, y, pw, 48, shown)
-		end
-		local emblems = Catalog.ofKind("emblem")
-		local ew = math.floor((w - 4 - (#emblems - 1) * 6) / #emblems)
-		for i, item in emblems do
-			local shown =
-				{ pattern = "pat_plain", colours = f.colours, emblem = item.id, emblemColour = f.emblemColour }
-			flagCard(item, f.emblem == item.id, (i - 1) * (ew + 6) + 2, 112, ew, 38, shown)
 		end
 	end
 
@@ -525,9 +546,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			if n >= 3 then
 				table.insert(out, "third")
 			end
-			if working.flag.emblem ~= "emb_none" then
-				table.insert(out, "emblem")
-			end
+			table.insert(out, "emblem")
 			return out
 		end
 		local worn = LookRules.slots(working)
@@ -729,6 +748,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			row.button.BackgroundTransparency = if stat == picked then 0.6 else 1
 			for k, star in row.stars do
 				local lit = k <= reg.stars[stat]
+				star.Visible = k <= Experience.top(unit, stat)
 				if star:IsA("ImageLabel") then
 					star.ImageColor3 = if lit then Color3.new(1, 1, 1) else Color3.fromRGB(70, 56, 40)
 					star.ImageTransparency = if lit then 0 else 0.55
@@ -739,7 +759,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		local does, now, next_ = Experience.describe(unit, picked, reg.stars[picked])
 		detail.Text = `{does}\n{now}{if next_ then "\n" .. next_ else ""}`
-		local canPlace = free > 0 and reg.stars[picked] < Experience.MAX_TIER
+		local canPlace = free > 0 and reg.stars[picked] < Experience.top(unit, picked)
 		placeStar.Visible = canPlace
 		placeStar.Text = if free > 1 then `Add a star ({free} left)` else "Add a star"
 		earn.Text = if free > 0
@@ -836,7 +856,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local px, pw = 12 + RAIL + 10, lw - RAIL - 34
 		place(rail, 12, 14, RAIL, body - 28)
 		place(pieces, px, 14, pw, 148 + taller)
-		place(flags, px, 14 + taller / 2, pw, 154)
+		place(flags, px, 14, pw, 148 + taller)
 		place(chips, px, 169 + taller, pw, 36)
 		place(dyes, px, 211 + taller, pw, 112)
 		place(undo, px, body - 54, 96, 42)

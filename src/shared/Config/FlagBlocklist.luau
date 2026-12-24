@@ -22,6 +22,10 @@ local RULES: { Rule } = {
 	-- A white disc on red: the frame of the Nazi flag. No emblem of ours is a hate symbol, but a
 	-- white roundel on red with anything inside reads as it, so the roundel can't be white on red.
 	{ why = "white disc on red", pattern = "*", fields = { "red" }, emblem = "emb_roundel", emblemFamily = "white" },
+	-- A rayed red sun on white: the Rising Sun flag.
+	{ why = "red sun on white", pattern = "*", fields = { "white" }, emblem = "emb_sun", emblemFamily = "red" },
+	-- A white rayed sun on blue: a real party's and country's emblem.
+	{ why = "white sun on blue", pattern = "*", fields = { "blue" }, emblem = "emb_sun", emblemFamily = "white" },
 	-- The Confederate battle flag: a blue saltire on red.
 	{ why = "blue saltire on red", pattern = "pat_saltire", fields = { "red", "blue" }, emblem = "*" },
 	-- The black-white-red imperial tricolour, used as a stand-in for banned flags.

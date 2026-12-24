@@ -2,11 +2,13 @@
 --[[
 	FlagView: a regiment flag drawn with frames, the same geometry as the bearers' flag in battle
 	(SoldierFactory drawPattern / drawEmblem: three segments, the pole on the left). Used by the
-	designer's flag tab and the shop's flag piece cards. No pictures: patterns and emblems are frames.
+	designer's flag tab and the shop's flag piece cards. Patterns are frames, emblems come from the sheet
+	(Config/FlagEmblems) or are frames too.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FlagEmblems = require(ReplicatedStorage.Shared.Config.FlagEmblems)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 
 local FlagView = {}
@@ -90,7 +92,22 @@ function FlagView.draw(into: GuiObject, flag: any)
 	box(cloth, 0, -0.93, 3, 0.1, GOLD, 0, 3)
 	local e = flag.emblem
 	local ec = dye(flag.emblemColour)
-	if e == "emb_muskets" or e == "emb_swords" then
+	local cell = FlagEmblems.cell(e)
+	if cell then
+		local px = FlagEmblems.CELL
+		local i = Instance.new("ImageLabel")
+		i.Name = "Emblem"
+		i.BackgroundTransparency = 1
+		i.AnchorPoint = Vector2.new(0.5, 0.5)
+		i.Position = UDim2.fromScale(0.5, 0.5)
+		i.Size = UDim2.fromScale(FlagEmblems.SIZE / 3, FlagEmblems.SIZE / 1.95)
+		i.Image = FlagEmblems.SHEET
+		i.ImageRectOffset = Vector2.new(cell[1] * px, cell[2] * px)
+		i.ImageRectSize = Vector2.new(px, px)
+		i.ImageColor3 = ec
+		i.ZIndex = 4
+		i.Parent = cloth
+	elseif e == "emb_muskets" or e == "emb_swords" then
 		for _, side in { -1, 1 } do
 			local w = if e == "emb_swords" then 0.06 else 0.09
 			box(cloth, 0, 0, w, 1.45, ec, -side * 32, 4)

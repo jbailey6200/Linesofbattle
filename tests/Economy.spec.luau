@@ -183,7 +183,7 @@ return function(t: TestKit.Kit)
 		t.it("a new regiment has one star in each skill and none to place", function()
 			for _, unit in { "Line", "Light", "Cavalry" } do
 				local reg = Experience.new(unit)
-				t.expect(Experience.maxStars(unit)).toBe(24)
+				t.expect(Experience.maxStars(unit)).toBe(22)
 				t.expect(Experience.free(reg, unit)).toBe(0)
 				local ok, why = Experience.place(reg, unit, Experience.stats(unit)[1])
 				t.expect(ok).toBe(false)
@@ -194,19 +194,19 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		t.it("stars cost more each time, and stop at 24", function()
+		t.it("stars cost more each time, and stop at 22", function()
 			local n, into, cost = Experience.earned(99, "Line")
 			t.expect(n).toBe(0)
 			t.expect(into).toBe(99)
 			t.expect(cost).toBe(100)
 			t.expect((Experience.earned(100, "Line"))).toBe(1)
 			t.expect((Experience.earned(235, "Line"))).toBe(2)
-			local all, _, none = Experience.earned(12060, "Line")
-			t.expect(all).toBe(24)
+			local all, _, none = Experience.earned(10285, "Line")
+			t.expect(all).toBe(22)
 			t.expect(none).toBe(nil)
-			t.expect((Experience.earned(12059, "Line"))).toBe(23)
+			t.expect((Experience.earned(10284, "Line"))).toBe(21)
 			t.expect(Experience.title(0, "Line")).toBe("Raw")
-			t.expect(Experience.title(12060, "Line")).toBe("Elite")
+			t.expect(Experience.title(10285, "Line")).toBe("Elite")
 		end)
 		t.it("places only earned stars, on known skills, up to 5", function()
 			local reg = Experience.new("Line")
@@ -244,11 +244,20 @@ return function(t: TestKit.Kit)
 		t.it("Size stars add men, and never past the table", function()
 			for _, unit in { "Line", "Light", "Cavalry" } do
 				t.expect(Experience.men(unit, nil)).toBe(Catalog.UNITS[unit].men)
-				for tier = 2, 5 do
+				t.expect(Experience.top(unit, "Size")).toBe(3)
+				for tier = 2, 3 do
 					t.expect(Experience.men(unit, tier) > Experience.men(unit, tier - 1)).toBe(true)
 				end
-				t.expect(Experience.men(unit, 99)).toBe(Experience.men(unit, 5))
+				t.expect(Experience.men(unit, 99)).toBe(Experience.men(unit, 3))
+				local full = { xp = 99999, stars = { Size = 3 } }
+				t.expect(select(2, Experience.place(Experience.repair(full, unit), unit, "Size"))).toBe("maxed")
+				t.expect(Experience.repair({ xp = 99999, stars = { Size = 4 } }, unit).stars.Size).toBe(1)
 			end
+		end)
+		t.it("bots take the players' average size", function()
+			t.expect(Experience.botSize({})).toBe(1)
+			t.expect(Experience.botSize({ { Size = 3 } })).toBe(3)
+			t.expect(Experience.botSize({ { Size = 1 }, { Size = 3 } })).toBe(2)
 		end)
 		t.it("stars reach the battle through Sim/Stats", function()
 			local reg = Experience.new("Line")
@@ -475,6 +484,13 @@ return function(t: TestKit.Kit)
 				emblem = "emb_none",
 				emblemColour = 1,
 			}) ~= nil).toBe(true)
+			-- A rayed red sun on white, and a white one on blue; gold on blue is fine.
+			for _, c in { { 19, 1 }, { 15, 19 } } do
+				local f = { pattern = "pat_plain", colours = { c[1], 1, 1 }, emblem = "emb_sun", emblemColour = c[2] }
+				t.expect(FlagRules.blocked(f) ~= nil).toBe(true)
+			end
+			local gold = { pattern = "pat_plain", colours = { 15, 1, 1 }, emblem = "emb_sun", emblemColour = 7 }
+			t.expect(FlagRules.blocked(gold)).toBe(nil)
 			-- The same pieces in other colours are fine.
 			t.expect(FlagRules.blocked({
 				pattern = "pat_bands",
