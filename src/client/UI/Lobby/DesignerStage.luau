@@ -89,12 +89,9 @@ local function hideCrowd()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if character and root and root:IsA("BasePart") and (root.Position - SPOT).Magnitude < HIDE_NEAR then
 			for _, d in character:GetDescendants() do
-				if d:IsA("BasePart") then
-					d.LocalTransparencyModifier = 1
-					hidden[d] = true
-				elseif d:IsA("Decal") then
-					d.LocalTransparencyModifier = 1
-					hidden[d] = true
+				if d:IsA("BasePart") or d:IsA("Decal") then
+					(d :: any).LocalTransparencyModifier = 1
+					hidden[d :: any] = true
 				elseif d:IsA("Humanoid") and names[d] == nil then
 					names[d] = d.DisplayDistanceType
 					d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
