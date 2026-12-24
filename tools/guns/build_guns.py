@@ -107,7 +107,7 @@ def barrel(name):
     # Down the bore as well: the end of the skin turns in, so a man in front sees a dark mouth.
     line = [(x - t, 0, 0, r) for x, r in b["profile"]]
     m.tube(line + [(face[0] - t + 0.02, 0, 0, b["bore"])], "brass", 14, 0)
-    m.tube([(face[0] - t + 0.05, 0, 0, b["bore"]), (face[0] - t + 0.1, 0, 0, b["bore"] * 0.98)], "black", 14, 0)
+    m.tube([(face[0] - t - 0.3, 0, 0, b["bore"] * 1.04), (face[0] - t + 0.1, 0, 0, b["bore"])], "black", 14, 0)
     m.tube([(0, -8.1, b["low"], 1.8), (0, 8.1, b["low"], 1.8)], "brass", 10)
     m.tube([(0, -4.9, b["low"], 2.5), (0, 4.9, b["low"], 2.5)], "brass", 10)  # their shoulders
     m.tube([(4.6 - t if name == "british" else 3.2 - t, 0, -b["profile"][11][1] - 0.18, 0.55), (4.6 - t if name == "british" else 3.2 - t, 0, -b["profile"][11][1] + 0.4, 0.55)], "black", 6)  # the vent
@@ -208,8 +208,8 @@ def british():
     for x, h0, h1 in ((-42, 13.6, 25.6), (-61, 6.0, 17.6)):
         m.box(x - 1, x + 1, -4.6, 4.6, h0, h1, "iron", 0)
     m.side([(-74, 0), (-82, 0), (-86.4, 3.2), (-86.4, 6.8), (-81.5, 9.4), (-74, 12.4), (-74, 11.6), (-81.5, 8.6), (-85.6, 6.3), (-85.6, 3.6), (-81.6, 0.8), (-74, 0.8)], 0, 9.0, "iron", 0)
-    m.rod((-44, 1.8, 26), (-79, 1.8, 11.6), 0.95, "iron", 0.7)
-    m.loop([(-45, -5.2, 26.6), (-45, 7.6, 26.6)], 0.55, "iron")
+    m.rod((-44, 1.8, 24.8), (-79, 1.8, 10.7), 0.95, "iron", 0.7)
+    m.loop([(-45, -5.2, 24.8), (-45, 7.6, 24.8)], 0.55, "iron")
     m.eye(-89.2, 0, 5.4, 2.7, 0.8, "iron")
     return m
 
@@ -248,7 +248,7 @@ def austrian():
         for x, h in ((-13, 31), (-36, 23.6), (6, 36)):
             m.side([(x - 1.2, h - 1.2), (x + 1.2, h - 1.2), (x + 1.2, h + 1.2), (x - 1.2, h + 1.2)], s * 9.2, 1.1, "iron", 0.3, 0.014)
         # Hooks for the drag ropes, ahead and at the toe, and the lever that shifts the trail.
-        m.loop([(11, s * 9, 37), (12, s * 11.6, 37), (9.4, s * 12.4, 35.4), (8.6, s * 11, 34.4)], 0.6, "iron")
+        m.loop([(11, s * 7.8, 37), (12, s * 11.6, 37), (9.4, s * 12.4, 35.4), (8.6, s * 11, 34.4)], 0.6, "iron")
         m.loop([(-104, s * 9.4, 5), (-105, s * 12.4, 5), (-102.4, s * 13, 4), (-101.4, s * 11.8, 3.4)], 0.6, "iron")
         m.loop([(-109, s * 7.4, 9), (-111, s * 7.4, 13), (-116, s * 7.4, 14)], 0.6, "iron")
         # The bench's side board, and the foot rail hung from it on straps.
@@ -259,16 +259,18 @@ def austrian():
             m.loop([(x, s * 7.4, top + 3), (x, s * 10.6, top + 3)], 0.4, "leather", 4)
         m.rod((-38, s * 10.6, 16.6), (-96, s * 10.6, -1.0 + 0.6), 0.9, "wood", sides=6)
     for x0, x1, h0, h1 in ((8, 13, 33, 40), (-36, -31, 21, 29), (-68, -64, 10.5, 18), (-113, -103, 1.4, 7.6)):
-        m.box(x0, x1, -6.2, 6.2, h0, h1, "wood")
+        half = 7.1 + max(0, -x0) * 0.012  # the planks open to the back
+        m.box(x0, x1, -half, half, h0, h1, "wood")
     bench(m, [(-38, 33.2), (-58, 27.1), (-78, 21), (-97, 15.2)], 7.4)
+    m.side([(-5, 33.6), (-5, 31.4), (-25, 27.4), (-25, 29.6)], 0, 13.4, "wood", 0.2)  # its bed
     # The wedge under the breech, iron along its foot, and the screw that pushes it.
     m.side([(-6, 33), (-6, 35), (-23, 38.6), (-23, 29)], 0, 7.4, "wood", 0.3)
     m.side([(-23, 37.6), (-23.8, 37.6), (-23.8, 29), (-23, 29)], 0, 7.8, "iron", 0)
     m.rod((-23, 0, 32.6), (-30, 0, 31), 0.9, "steel", sides=8)
     m.loop([(-29.4, -3.4, 31.2), (-29.4, 3.4, 31.2)], 0.55, "iron")
-    m.box(-111, -105, -3.2, 3.2, 7.6, 8.4, "iron", 0)
+    m.box(-111, -105, -3.2, 3.2, 7.2, 8.4, "iron", 0)
     m.eye(-108, 0, 8.6, 2.3, 0.7, "iron")  # the limber's spike comes up through here
-    m.eye(-118, 0, 5.4, 2.2, 0.55, "iron")
+    m.eye(-114.8, 0, 5.4, 2.4, 0.55, "iron")
     return m
 
 
@@ -299,8 +301,8 @@ def french():
     m.side([(-6, 34.2), (-6, 32.2), (-30, 32.0), (-30, 34.4)], 0, 8.4, "wood")
     m.rod((-26, 0, 21), (-26, 0, 32.4), 1.0, "steel", sides=8)
     m.loop([(-26, -4, 25), (-26, 4, 25)], 0.5, "iron")
-    m.box(-28, -24, -5.6, 5.6, 27, 29, "iron")
-    m.box(-83, -72, -5, 5, 8.4, 9.2, "iron", 0)
+    m.box(-28, -24, -6.6, 6.6, 27, 29, "iron")
+    m.box(-83, -72, -5, 5, 8.0, 9.2, "iron", 0)
     m.eye(-79, 0, 9.6, 2.9, 0.8, "iron")  # the pintle's hole, ringed with iron
     return m
 
@@ -327,13 +329,13 @@ def limber_british():
     for s in (-13, 0, 13):  # the futchells, from the axle to the splinter bar
         m.side([(-9, 32.4), (-9, 36), (27, 35.4), (27, 32.4)], s, 3.2, "wood")
     m.box(25, 29, -30, 31, 32.6, 36, "wood")
-    m.box(9.4, 21, -20, 20, 36, 37, "wood", 0)  # the footboard
+    m.box(9.4, 21, -20, 20, 35.2, 36.6, "wood", 0)  # the footboard
     for s in (-1, 1):
         a, b = sorted((s * 3.2, s * 22.4))
-        chest(m, -9, 9, a, b, 36, 50)
+        chest(m, -9, 9, a, b, 35.4, 50)
         m.eye(30, s * 13 - 8.4 if s < 0 else -9, 34, 1.3, 0.4, "iron")
-    m.box(-9.6, -1, -2.8, 2.8, 36, 44, "wood")
-    m.box(-10, -0.6, -3.1, 3.1, 44, 44.9, "steel", 0)
+    m.box(-9.6, -1, -2.8, 2.8, 35.4, 44, "wood")
+    m.box(-10, -0.6, -3.1, 3.1, 43.7, 44.9, "steel", 0)
     for s in (3.5, 29.5):  # the shafts rise and bend in to the horse's shoulders
         m.tube([(20, s, -34, 1.7), (38, s, -35, 1.9), (70, s, -40, 1.7), (108, s, -44, 1.35)], "wood", 6)
         m.rod((92, s, 42), (94, s, 42.4), 2.0, "iron")
@@ -381,7 +383,7 @@ def limber_french():
     m.rod((0, 0, 30), (0, 0, 38.5), 1.35, "iron", 0.8)  # the pintle
     for s in (-1, 1):
         m.side([(-22, 25), (-22, 28), (24, 27.4), (24, 24.4)], s * 9, 3.2, "wood", 0.35, 0.12)
-        m.loop([(2, s * 13.4, 32), (2, s * 13.4, 36), (-3, s * 13.4, 36), (-3, s * 13.4, 32)], 0.45, "iron")
+        m.loop([(2, s * 13.4, 30.2), (2, s * 13.4, 36), (-3, s * 13.4, 36), (-3, s * 13.4, 30.2)], 0.45, "iron")
         m.rod((25, s * 24, 28), (2, s * 22, 23), 0.6, "iron", sides=5)
     m.box(-24, -20.4, -16, 16, 27.4, 30.2, "wood")  # the sweep bar the trail slides on
     m.box(23, 26.8, -29, 29, 26.6, 30, "wood")
@@ -436,7 +438,7 @@ def portfire():
     m.tube([(-8, 0, 0, 0.75), (22, 0, 0, 0.65)], "maple", 6)
     m.tube([(21, 0, 0, 0.9), (24, 0, 0, 0.9)], "iron", 6)
     m.tube([(23, 0, 0, 0.55), (33, 0, 0, 0.5)], "paper", 6)
-    m.tube([(33, 0, 0, 0.6), (34.4, 0, 0, 0.25)], "red", 6)
+    m.tube([(32.7, 0, 0, 0.6), (34.4, 0, 0, 0.25)], "red", 6)
     return m
 
 
@@ -444,7 +446,7 @@ def round_shot():
     """A 6-pound ball strapped to its powder bag."""
     m = Mesh()
     m.tube([(6.2, 0, 0, 0.4), (5.6, 0, 0, 1.2), (4.2, 0, 0, 1.75), (2.9, 0, 0, 1.45), (2.4, 0, 0, 1.2)], "iron", 9)
-    m.tube([(2.9, 0, 0, 1.6), (1.6, 0, 0, 1.6)], "maple", 9)
+    m.tube([(3.4, 0, 0, 1.6), (1.4, 0, 0, 1.6)], "maple", 9)
     m.tube([(1.6, 0, 0, 1.5), (-5.6, 0, 0, 1.55), (-6.6, 0, 0, 0.8), (-7.6, 0, 0, 0.9)], "red", 9)
     return m
 
@@ -452,8 +454,8 @@ def round_shot():
 def canister():
     """A tin of 41 small balls on its powder bag."""
     m = Mesh()
-    m.tube([(6.6, 0, 0, 1.55), (6.5, 0, 0, 1.75), (0.4, 0, 0, 1.75)], "steel", 9)
-    m.tube([(0.4, 0, 0, 1.6), (-0.8, 0, 0, 1.6)], "maple", 9)
+    m.tube([(6.6, 0, 0, 1.55), (6.5, 0, 0, 1.75), (0.2, 0, 0, 1.75)], "steel", 9)
+    m.tube([(0.5, 0, 0, 1.6), (-1.0, 0, 0, 1.6)], "maple", 9)
     m.tube([(-0.8, 0, 0, 1.5), (-6.6, 0, 0, 1.55), (-7.6, 0, 0, 0.8), (-8.4, 0, 0, 0.9)], "red", 9)
     return m
 

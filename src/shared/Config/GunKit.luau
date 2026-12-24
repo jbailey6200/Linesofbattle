@@ -40,8 +40,8 @@ GunKit.items = {
 	},
 	gun_austrian_carriage = {
 		mesh = "",
-		size = Vector3.new(6.8400, 4.1362, 12.3345),
-		middle = Vector3.new(0.0000, 1.9544, 4.7003),
+		size = Vector3.new(6.8400, 4.1362, 12.0645),
+		middle = Vector3.new(0.0000, 1.9544, 4.5652),
 	},
 	gun_austrian_wheel = {
 		mesh = "",
