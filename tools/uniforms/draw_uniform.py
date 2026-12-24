@@ -13,7 +13,10 @@ The Pants picture also covers the torso, underneath the Shirt, which is what let
 keep their own colours while the Shirt is dyed. It relies on Roblox drawing half-transparent
 clothing over the part's colour: check that in Studio before anything is built on it.
 
-    python tools/uniforms/draw_uniform.py out_dir
+    python tools/uniforms/draw_uniform.py out_dir [cut ...]
+
+Cuts (CUTS below; the first is the default): lapels, closed-single, closed-double. A cut is a different
+pair of pictures; colours never are. A cut with "black belts" differs only in its Pants picture.
 
 How it is painted: each body part is one strip that wraps right round it (front, left, back, right),
 so folds, belts and cuffs carry on across the corners. A HEIGHT layer holds folds, straps, seams and
@@ -39,6 +42,17 @@ W, H, K = 585, 559, 4  # template size, and how much larger we paint
 
 WHITE, BRASS, BLACK = (236, 233, 224), (222, 172, 66), (36, 35, 38)
 BASE = "base"  # shows the body part's own colour: the coat on torso and arms, the trousers on legs
+
+
+# How a coat is made up: rows of buttons on a closed front (0 = lapels), fringed shoulder wings,
+# a buttoned flap on the cuff.
+CUTS = {
+    "lapels": {"rows": 0, "wings": True, "flap": True},
+    "closed-single": {"rows": 1, "wings": False, "flap": False},
+    "closed-double": {"rows": 2, "wings": False, "flap": False},
+    "greatcoat": {"rows": 2, "wings": False, "flap": False, "long": True},  # its skirts are models (hats.py)
+}
+BELTS = {"": WHITE, "-black-belts": (44, 42, 44), "-no-belts": None}  # none: under a sash or cuirass
 
 
 def facing(v=0.9):
@@ -142,8 +156,8 @@ class Strip:
         d = np.minimum(np.abs(xx - x % self.w), self.w - np.abs(xx - x % self.w)) ** 2 + (yy - y) ** 2
         self.hgt += np.sqrt(np.clip(r * r - d, 0, None)) * K * 0.75
 
-    def belt(self, pts, width=9):
-        self.lay(self.path(pts, width), WHITE, up=1.1, bevel=0.8, shadow=0.55, drop=2.0, keep=0.15)
+    def belt(self, pts, width=9, colour=WHITE):
+        self.lay(self.path(pts, width), colour, up=1.1, bevel=0.8, shadow=0.55, drop=2.0, keep=0.15)
         P = np.array(pts, float)
         for side in (-1, 1):  # a stitched groove just inside each edge
             off = []
@@ -207,8 +221,83 @@ def plain(sheets, box, draw, shade_on_fixed=False):
             sheet[y:y + h, x:x + w] = cuts["F"]
 
 
+def lapels(s, f):
+    """Lapels buttoned back, white piping, the waistcoat in the cutaway below."""
+    s.lay(s.poly((f - 8, 92), (f + 8, 92), (f + 38, 129), (f - 38, 129)), WHITE, up=-0.8, shadow=0)
+    s.seam([(f, 94), (f, 128)])
+    for y in (103, 112, 121):
+        s.button(f, y, 1.8)
+    for d in (-1, 1):
+        edge = [(f, 9), (f + d * 40, 9), (f + d * 43, 24), (f + d * 36, 60), (f + d * 24, 94), (f, 96)]
+        s.lay(s.poly(*edge), WHITE, up=0.7, bevel=0.6)
+        inner = [(f, 9), (f + d * 38.4, 9), (f + d * 41.2, 24), (f + d * 34.4, 60), (f + d * 22.8, 92.6), (f, 94.4)]
+        s.lay(s.poly(*inner), facing(), up=0.7, bevel=0.6, shadow=0)
+        for i in range(7):
+            y = 18 + i * 11.4
+            x = f + d * float(np.interp(y, [9, 24, 60, 94], [34, 36, 29.5, 18]))
+            s.hgt -= 0.5 * K * s.path([(x - d * 3, y), (x - d * 12, y + 0.6)], 0.8)  # buttonhole
+            s.button(x, y, 2.3)
+    s.seam([(f, 10), (f, 95)])
+    s.dark *= 1 - 0.35 * s.path([(f + 0.6, 10), (f + 0.6, 95)], 1.2)
+
+
+def closed_front(s, f, rows, long=False):
+    """Buttoned to the waist: the left side laps over the right, piped, and the skirts hang closed."""
+    edge = f - (6 if rows == 1 else 17)  # where the overlapping side ends
+    s.lay(s.poly((edge, 8), (edge + 60, 8), (edge + 60, 129), (edge, 129)), BASE, up=0.8, bevel=0.5, shadow=0.55, keep=1)
+    s.lay(s.path([(edge, 8), (edge, 129)], 1.7), facing(1.0), up=0.5, bevel=0.4, shadow=0.35, keep=0)
+    if not long:
+        s.lay(s.path([(-1, 126.8), (385, 126.8)], 3.2), facing(1.0), up=0.5, bevel=0.4, shadow=0.3, keep=0)
+    s.seam([(-1, 98), (385, 98)])  # the waist
+    # the chest pads out over the ribs; cloth strains a little at each button
+    for d in (-1, 1):
+        s.fold([(f + d * 44, 14), (f + d * 50, 34), (f + d * 40, 58)], 0.8, 3.6)
+    for i in range(8):
+        y = 16 + i * 11
+        for d in ((0,) if rows == 1 else (-1, 1)):
+            x = f + d * float(np.interp(y, [16, 50, 93], [19, 17, 11]))
+            s.fold([(x + 3, y), (x + 10, y + 1.2), (x + 17, y + 3.4)], 0.3, 1.5)
+            if rows == 2:
+                s.fold([(x - 3, y), (x - 9, y + 1.2), (x - 15, y + 3.4)], 0.25, 1.5)
+            s.hgt -= 0.45 * K * s.path([(x - 4.5, y), (x + 4.5, y)], 0.7)
+            s.button(x, y, 2.4)
+
+
+def tails(s, b):
+    """The short tails behind, and the pocket flaps."""
+    # back: turnbacks in the facings, waist buttons, the pleats of the tails
+    for d in (-1, 1):
+        s.lay(s.poly((b + d * 1, 104), (b + d * 20, 129), (b + d * 1, 129)), facing(), up=0.5, bevel=0.5, shadow=0.35, keep=0.5)
+    for d in (-1, 1):
+        for i, x in enumerate((13, 24)):
+            s.fold([(b + d * x, 97), (b + d * (x + 1), 114), (b + d * (x + 3), 132)], 1.1, 2.0)
+        s.button(b + d * 13, 99, 2.7)
+    s.dark *= 1 - 0.5 * s.path([(b, 98), (b, 128)], 1.4)
+    # pocket flaps low on the hips
+    for cx in (160, 352):
+        s.lay(s.poly((cx - 17, 111), (cx + 17, 111), (cx + 18, 121), (cx, 124), (cx - 18, 121)), BASE, up=0.7, bevel=0.5)
+        for x in (-12, 0, 12):
+            s.button(cx + x, 119, 1.8)
+
+
+def crossbelts(s, f, b, belts):
+    # over each shoulder, across the chest, round the opposite hip, up the back
+    s.belt([(113, 0), (0, 100), (-32, 107), (-64, 100), (-177, 0)], colour=belts)
+    s.belt([(15, 0), (128, 100), (160, 107), (192, 100), (305, 0)], colour=belts)
+    # brass plate where they cross
+    plate = s.mask(lambda d, p: d.rounded_rectangle(p([(f - 7, 35), (f + 7, 52)]), radius=2 * K, fill=255))
+    s.lay(plate, BRASS, up=1.0, bevel=0.7, shadow=0.6, keep=0)
+    s.hgt -= 0.5 * K * (s.disc(f, 43.5, 4.6) - s.disc(f, 43.5, 3.4))
+    s.hgt += 0.4 * K * s.disc(f, 43.5, 1.8)
+    # cartridge box on the right hip at the back (strip x runs left to right as seen from behind)
+    x0 = b + 22
+    s.lay(s.poly((x0, 92), (x0 + 36, 92), (x0 + 36, 117), (x0, 117)), BLACK, up=1.6, bevel=0.8, shadow=0.7, drop=2.5, keep=0)
+    s.lay(s.poly((x0 - 1, 91), (x0 + 37, 91), (x0 + 36, 109), (x0 + 18, 113), (x0, 109)), (50, 48, 50), up=1.0, bevel=0.6, shadow=0.6, keep=0.3)
+    s.lay(s.disc(x0 + 18, 102, 4.6), BRASS, up=0.8, bevel=0.8, shadow=0.5, keep=0)
+
+
 # ---- the coat. Strip x: front 0-128, left side 128-192, back 192-320, right side 320-384
-def torso():
+def torso(cut, belts):
     s = Strip(384, 128, 11)
     f, b = 64, 256  # centre of the front and of the back
     # cloth pulled in at the waist and out over the hips, right round the man
@@ -227,52 +316,22 @@ def torso():
     for d in (-1, 1):
         s.seam([(b + d * 58, 18), (b + d * 44, 40), (b + d * 24, 72), (b + d * 13, 98)])
 
-    # front: lapels buttoned back, white piping, the waistcoat in the cutaway below
-    s.lay(s.poly((f - 8, 92), (f + 8, 92), (f + 38, 129), (f - 38, 129)), WHITE, up=-0.8, shadow=0)
-    s.seam([(f, 94), (f, 128)])
-    for y in (103, 112, 121):
-        s.button(f, y, 1.8)
-    for d in (-1, 1):
-        edge = [(f, 9), (f + d * 40, 9), (f + d * 43, 24), (f + d * 36, 60), (f + d * 24, 94), (f, 96)]
-        s.lay(s.poly(*edge), WHITE, up=0.7, bevel=0.6)
-        inner = [(f, 9), (f + d * 38.4, 9), (f + d * 41.2, 24), (f + d * 34.4, 60), (f + d * 22.8, 92.6), (f, 94.4)]
-        s.lay(s.poly(*inner), facing(), up=0.7, bevel=0.6, shadow=0)
-        for i in range(7):
-            y = 18 + i * 11.4
-            x = f + d * float(np.interp(y, [9, 24, 60, 94], [34, 36, 29.5, 18]))
-            s.hgt -= 0.5 * K * s.path([(x - d * 3, y), (x - d * 12, y + 0.6)], 0.8)  # buttonhole
-            s.button(x, y, 2.3)
-    s.seam([(f, 10), (f, 95)])
-    s.dark *= 1 - 0.35 * s.path([(f + 0.6, 10), (f + 0.6, 95)], 1.2)
+    if cut["rows"]:
+        closed_front(s, f, cut["rows"], cut.get("long"))
+    else:
+        lapels(s, f)
 
-    # back: turnbacks in the facings, waist buttons, the pleats of the tails
-    for d in (-1, 1):
-        s.lay(s.poly((b + d * 1, 104), (b + d * 20, 129), (b + d * 1, 129)), facing(), up=0.5, bevel=0.5, shadow=0.35, keep=0.5)
-    for d in (-1, 1):
-        for i, x in enumerate((13, 24)):
-            s.fold([(b + d * x, 97), (b + d * (x + 1), 114), (b + d * (x + 3), 132)], 1.1, 2.0)
-        s.button(b + d * 13, 99, 2.7)
-    s.dark *= 1 - 0.5 * s.path([(b, 98), (b, 128)], 1.4)
-    # pocket flaps low on the hips
-    for cx in (160, 352):
-        s.lay(s.poly((cx - 17, 111), (cx + 17, 111), (cx + 18, 121), (cx, 124), (cx - 18, 121)), BASE, up=0.7, bevel=0.5)
-        for x in (-12, 0, 12):
-            s.button(cx + x, 119, 1.8)
+    if cut.get("long"):  # a greatcoat: a half belt buttoned across the back, no turnbacks
+        s.lay(s.poly((b - 40, 95), (b + 40, 95), (b + 40, 108), (b - 40, 108)), BASE, up=1.0, bevel=0.6, shadow=0.6)
+        for x in (-33, 33):
+            s.button(b + x, 101.5, 2.7)
+        for x in (-24, -9, 9, 24):
+            s.fold([(b + x, 109), (b + x * 1.1, 118), (b + x * 1.2, 132)], 1.1, 2.2)
+    else:
+        tails(s, b)
 
-    # crossbelts: over each shoulder, across the chest, round the opposite hip, up the back
-    s.belt([(113, 0), (0, 100), (-32, 107), (-64, 100), (-177, 0)])
-    s.belt([(15, 0), (128, 100), (160, 107), (192, 100), (305, 0)])
-    # brass plate where they cross
-    plate = s.mask(lambda d, p: d.rounded_rectangle(p([(f - 7, 35), (f + 7, 52)]), radius=2 * K, fill=255))
-    s.lay(plate, BRASS, up=1.0, bevel=0.7, shadow=0.6, keep=0)
-    s.hgt -= 0.5 * K * (s.disc(f, 43.5, 4.6) - s.disc(f, 43.5, 3.4))
-    s.hgt += 0.4 * K * s.disc(f, 43.5, 1.8)
-    # cartridge box on the right hip at the back (strip x runs left to right as seen from behind)
-    x0 = b + 22
-    s.lay(s.poly((x0, 92), (x0 + 36, 92), (x0 + 36, 117), (x0, 117)), BLACK, up=1.6, bevel=0.8, shadow=0.7, drop=2.5, keep=0)
-    s.lay(s.poly((x0 - 1, 91), (x0 + 37, 91), (x0 + 36, 109), (x0 + 18, 113), (x0, 109)), (50, 48, 50), up=1.0, bevel=0.6, shadow=0.6, keep=0.3)
-    s.lay(s.disc(x0 + 18, 102, 4.6), BRASS, up=0.8, bevel=0.8, shadow=0.5, keep=0)
-
+    if belts:
+        crossbelts(s, f, b, belts)
     # standing collar, piped, open at the throat over a black stock
     s.lay(s.poly((-1, -1), (385, -1), (385, 9), (-1, 9)), WHITE, up=0.6, bevel=0.5, shadow=0.5, keep=0)
     s.lay(s.poly((-1, -1), (385, -1), (385, 7.8), (-1, 7.8)), facing(), up=0.6, bevel=0.5, shadow=0, keep=0)
@@ -280,8 +339,16 @@ def torso():
     return s.finish(TORSO)
 
 
+def wing(s, a, b, j):
+    """A shoulder wing with a fringe, from strip x a to b."""
+    for x in np.arange(a + 2, b, 2.6):
+        s.lay(s.path([(x, 6), (x + j(0.4), 15 + j(0.7))], 1.9), facing(1.0), up=0.5, bevel=0.4, shadow=0.25, drop=1, keep=0)
+    s.lay(s.poly((a, -1), (b, -1), (b, 7), (a, 7)), facing(0.8), up=1.0, bevel=0.9, shadow=0.5, keep=0)
+    s.lay(s.path([(a, 7), (b, 7)], 1.5), facing(1.0), up=0.5, bevel=0.4, shadow=0.4, keep=0)
+
+
 # ---- a limb. Strip x: front 0-64, left side 64-128, back 128-192, right side 192-256
-def arm(outer, seed):
+def arm(outer, seed, cut):
     """outer: strip x of the middle of the side facing away from the body."""
     s = Strip(256, 128, seed)
     r = s.rng
@@ -296,21 +363,23 @@ def arm(outer, seed):
     for x in (44, 108, 172, 236):
         s.fold([(x + j(6), 66), (x - 6 + j(5), 76), (x + 5 + j(5), 88)], 0.8, 2.8)
     s.seam([(160, 12), (158, 50), (160, 82)])
-    # shoulder wing with a white fringe, all round but the side against the body
+    # shoulder wing, all round but the side against the body
     a, b = outer - 92, outer + 92
-    for x in np.arange(a + 2, b, 2.6):
-        s.lay(s.path([(x, 6), (x + j(0.4), 15 + j(0.7))], 1.9), facing(1.0), up=0.5, bevel=0.4, shadow=0.25, drop=1, keep=0)
-    s.lay(s.poly((a, -1), (b, -1), (b, 7), (a, 7)), facing(0.8), up=1.0, bevel=0.9, shadow=0.5, keep=0)
-    s.lay(s.path([(a, 7), (b, 7)], 1.5), facing(1.0), up=0.5, bevel=0.4, shadow=0.4, keep=0)
-    # cuff: facings, piped, with a buttoned flap on the outside
+    if cut["wings"]:
+        wing(s, a, b, j)
+    # cuff: facings, piped, with a buttoned flap on the outside or two plain buttons
     s.lay(s.poly((-1, 85), (257, 85), (257, 129), (-1, 129)), facing(1.0), up=1.1, bevel=0.6, shadow=0.0, keep=0.1)
     s.dark *= 1 - 0.4 * blur(s.path([(-1, 83.5), (257, 83.5)], 2), K)
     s.lay(s.poly((-1, 86.4), (257, 86.4), (257, 129), (-1, 129)), facing(0.8), up=1.0, bevel=0.6, shadow=0, keep=0.1)
     s.fold([(10, 96), (40, 99), (70, 95)], 0.35, 2)
-    s.lay(s.poly((outer - 9, 81), (outer + 9, 81), (outer + 9, 105), (outer - 9, 105)), facing(1.0), up=0.8, bevel=0.5)
-    s.lay(s.poly((outer - 7.8, 82.2), (outer + 7.8, 82.2), (outer + 7.8, 103.8), (outer - 7.8, 103.8)), BASE, up=0.6, bevel=0.5, shadow=0, keep=0.3)
-    for y in (86, 93, 100):
-        s.button(outer, y, 2.0, facing(1.0))
+    if cut["flap"]:
+        s.lay(s.poly((outer - 9, 81), (outer + 9, 81), (outer + 9, 105), (outer - 9, 105)), facing(1.0), up=0.8, bevel=0.5)
+        s.lay(s.poly((outer - 7.8, 82.2), (outer + 7.8, 82.2), (outer + 7.8, 103.8), (outer - 7.8, 103.8)), BASE, up=0.6, bevel=0.5, shadow=0, keep=0.3)
+        for y in (86, 93, 100):
+            s.button(outer, y, 2.0, facing(1.0))
+    else:
+        for x in (-5, 5):
+            s.button(outer + x, 100, 2.0, facing(1.0))
     s.lay(s.poly((-1, 110.4), (257, 110.4), (257, 129), (-1, 129)), facing(1.0), up=0.5, bevel=0.4, shadow=0, keep=0.2)
     s.alpha[112 * K:] = 0
     return s
@@ -355,19 +424,20 @@ def fill(colour):
     return lambda s: s.lay(np.ones_like(s.hgt), colour, up=0, shadow=0)
 
 
-def paint():
+def paint(cut_name="lapels", belts=WHITE):
     shirt, pants = (np.zeros((H, W, 4), np.uint8) for _ in range(2))
-    for sheet, cuts in zip((shirt, pants), torso()):
+    cut = CUTS[cut_name]
+    for sheet, cuts in zip((shirt, pants), torso(cut, belts)):
         paste(sheet, TORSO, cuts)
 
     def shoulders(s):  # from above: the coat, with the belts going over
-        for x in (15, 113):
-            s.belt([(x, -2), (x, 66)])
+        for x in (15, 113) if belts else ():
+            s.belt([(x, -2), (x, 66)], colour=belts)
     plain((shirt, pants), (231, 8, 128, 64), shoulders)
 
     # outer side: the man's right limbs face out on R (strip 224), his left ones on L (strip 96)
     for faces, outer, x, seed in ((RIGHT, 224, 217, 5), (LEFT, 96, 308, 6)):
-        paste(shirt, faces, arm(outer, seed).finish(faces)[0])
+        paste(shirt, faces, arm(outer, seed, cut).finish(faces)[0])
 
         def strap(s):
             fill(facing(0.8))(s)
@@ -382,9 +452,13 @@ def paint():
 def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    shirt, pants = paint()
-    shirt.save(out / "shirt-line-infantry.png")
-    pants.save(out / "pants-line-infantry.png")
+    for cut in sys.argv[2:] or CUTS:
+        name = "line-infantry" if cut == "lapels" else cut
+        for suffix, belts in BELTS.items():
+            shirt, pants = paint(cut, belts)
+            if suffix != "-black-belts":  # same Shirt as with white belts
+                shirt.save(out / f"shirt-{name}{suffix}.png")
+            pants.save(out / f"pants-{name}{suffix}.png")
 
 
 if __name__ == "__main__":

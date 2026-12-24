@@ -1,0 +1,13 @@
+{
+ "triangles": 1295,
+ "pieces": {
+  "fixed": 340,
+  "tartan": 96,
+  "cord": 64,
+  "tartan_2": 32,
+  "felt": 615,
+  "plume": 116,
+  "facing": 32
+ },
+ "full_triangles": 16194
+}
