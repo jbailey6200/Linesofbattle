@@ -1,0 +1,40 @@
+shirt-line-infantry 75cb8d43-552c-43e6-bc0e-a3b85b2bcf80
+pants-line-infantry 35681613-08d0-401e-956e-790cef574f83
+shirt-closed-single 30b6086f-6f05-4884-9c32-9bc25d5e15af
+pants-closed-single e73436d5-d7ff-4aee-a86b-eaeb0087ca29
+shirt-closed-double 23923a99-f64a-4e47-9a1e-b102052ca55d
+pants-closed-double a823d01f-7e39-40bc-892a-258732dc5534
+shirt-greatcoat 658937bb-cfdd-474f-a3f7-6d56dafa0ecb
+pants-greatcoat 4d66fed7-3e9f-4084-bec8-7d9b66353b1b
+model bearskin af61a57d-45f7-4a56-8b58-a68ae04a0581
+model bicorne 105a6e40-f073-421c-98d9-a0d397f76f62
+model cuirass e25cd032-0538-4cd2-8b46-22db63f991fc
+model double-sash 4df18033-cd81-45c0-86b0-6c4e2e802ebf
+model dragoon-helmet 0fce8467-c15f-4c11-af67-a18f0ae83e5a
+model field-cap 5534860a-37dd-4d28-ad63-be89d8a50e32
+model fur-crested-helmet ca08db82-3ecc-4011-a23c-25ece0587cb6
+model greatcoat bfc0dfb0-8e64-4780-9e8c-c723944d1209
+model grenadier 7214ef18-e37d-4240-a92e-607cc67b418e
+model highland-bonnet 46a31e96-4e3b-45a6-8be8-3ca1eb0cd22c
+model knapsack c65a7737-16a1-4890-b5e6-fb52d61cdae0
+model round-hat 22253e0e-9246-495b-ad1e-0c50b343eef1
+model sash 16f6d291-6097-46ea-a205-b77222d8d014
+model shako-scooped c8694d30-7eb9-4e9e-bad4-cb2b5c7c3cbb
+model shako-straight 079282d3-e7f3-4dd8-9a53-f8567de202fd
+model tricorne ba7ca1b5-a9a5-4a22-8ecc-5b01349dba10
+texture bearskin 2d940bc4-7ba7-4f89-a525-9db1d253ef3a
+texture bicorne f13bf5a8-96f8-4e3e-a791-38fcf0886f2a
+texture cuirass 8e5bd6d6-4176-4561-8c1e-35ba22c54004
+texture double-sash 59b2e84a-30db-432f-a0ee-dbec6f46042d
+texture dragoon-helmet 347f647a-c585-4e68-b7fc-45ad07e237d5
+texture field-cap 2c3df9ce-3eca-465b-90c8-10ad45eb280a
+texture fur-crested-helmet 285bdf9a-981d-4d8c-bef4-9e099605f97d
+texture greatcoat 132a0889-32bd-4789-88c7-928cbe0bee1f
+texture grenadier eedab786-5ebc-41af-9ab6-535078ea878d
+texture highland-bonnet 718c7efe-c82c-467b-ae13-f6fb2b4d41b0
+texture knapsack 7b17c62d-f288-4c64-b095-c508a5ee351f
+texture round-hat 168f6e47-e885-4c7c-b352-b814b36dd373
+texture sash 8fb91c63-2d06-4850-b145-790f8031374f
+texture shako-scooped c1252f20-222b-403f-b3e5-97fa8e8512c8
+texture shako-straight 16075626-7031-4365-bd94-087f9a92878f
+texture tricorne e0649b13-2796-46b2-8304-b0bfc604f75c
