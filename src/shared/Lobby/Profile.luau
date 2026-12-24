@@ -3,9 +3,10 @@
 	Profile (docs/schema.md): the saved data of one player, its version and its migrations. Pure
 	(Lune and Roblox). DataService stores it; only the server's services change it.
 
-	Version 2 (Dec 23, the lobby):
+	Version 3 (Dec 24, the new uniform set): as version 2, but a foot look also has a coat cut and
+	worn kit, and dyes for the new pieces (cords, belts, blanket, sash...), Looks/LookRules:
 	{
-		dataVersion = 2,
+		dataVersion = 3,
 		gold = 0,                               -- whole number, never negative (EconomyService)
 		owned = { [itemId] = true },            -- bought or earned items (Config/Catalog ids)
 		unit = "Line",                          -- chosen unit type
@@ -16,7 +17,7 @@
 		battles = { [battleKey] = unixTime },   -- battles already paid (idempotent pay)
 		createdAt = 0, lastSeen = 0,
 	}
-	Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
+	Version 2 (Dec 23, the lobby) had foot looks of a hat and five dyes only. Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
 	= "YYYY-MM-DD" }, stats = { kills }, purchases.
 ]]
 
@@ -39,7 +40,7 @@ export type Data = {
 
 local Profile = {}
 
-Profile.VERSION = 2
+Profile.VERSION = 3
 
 function Profile.default(now: number?): Data
 	local looks = {}
@@ -104,6 +105,27 @@ local migrations: { [number]: (any) -> any } = {
 		end
 		new.dataVersion = 2
 		return new
+	end,
+	-- 2 -> 3: the new uniform set. Every foot look keeps its hat (hat_shako is now the flared shako,
+	-- hat_bicorne and hat_tricorne the new bicorne and tricorne, so bought hats stay bought) and its
+	-- dyes, and puts on the lapelled coat with cross-belts and knapsack, as the old flat uniform had
+	-- its belts painted on. New slots get LookRules.SLOT_DEFAULTS when the look is repaired.
+	[2] = function(old: any): any
+		if type(old.looks) == "table" then
+			for unit, look in old.looks do
+				local def = Catalog.UNITS[unit]
+				if type(look) == "table" and def and #def.coats > 0 then
+					if look.coat == nil then
+						look.coat = "coat_lapelled"
+					end
+					if look.extras == nil then
+						look.extras = table.clone(LookRules.FOOT_EXTRAS)
+					end
+				end
+			end
+		end
+		old.dataVersion = 3
+		return old
 	end,
 }
 

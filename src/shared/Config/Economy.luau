@@ -18,6 +18,8 @@ Lobby.PRICES = table.freeze({
 	unit_cavalry = 20000,
 	dye = 1500,
 	hat = 4000,
+	coat = 4000, -- the new uniform set (Config/UniformKit): coat cuts but the lapelled one
+	extra = 4000, -- worn kit: sash, double sash (cross-belts and knapsack are free)
 	emblem = 1000, -- emblems and the paid field patterns ("flag pieces")
 })
 

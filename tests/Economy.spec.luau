@@ -141,7 +141,7 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Profile: migration", function()
-		t.it("version 1 (the plan's draft) moves to version 2", function()
+		t.it("version 1 (the plan's draft) moves to the current version", function()
 			local old = {
 				dataVersion = 1,
 				gold = 1234,
@@ -152,7 +152,7 @@ return function(t: TestKit.Kit)
 			}
 			local data, ok = Profile.migrate(old, 5)
 			t.expect(ok).toBe(true)
-			t.expect(data.dataVersion).toBe(2)
+			t.expect(data.dataVersion).toBe(Profile.VERSION)
 			t.expect(data.gold).toBe(1234)
 			t.expect(data.owned.hat_bicorne).toBe(true)
 			t.expect(data.owned.not_an_item).toBe(nil)
@@ -356,12 +356,14 @@ return function(t: TestKit.Kit)
 			t.expect(select(2, LookRules.validate("hello", "Line", {}, true))).toBe("shape")
 			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Artillery", {}, true))).toBe("unit")
 		end)
-		t.it("drops slots the uniform doesn't have (no plume on a bicorne, no dyes for cavalry)", function()
+		t.it("drops slots the uniform doesn't have (no plume on a field cap, no dyes for cavalry)", function()
+			-- (Dec 24: the new set's bicorne has a plume; the field cap has none, and no belts are worn.)
 			local look: any = LookRules.default("Line")
-			look.hat = "hat_bicorne"
+			look.hat = "hat_field_cap"
+			look.extras = {}
 			look.dyes.plume = 14
 			look.dyes.belts = 3
-			local clean = LookRules.validate(look, "Line", { hat_bicorne = true }, true) :: any
+			local clean = LookRules.validate(look, "Line", {}, true) :: any
 			t.expect(clean.dyes.plume).toBe(nil)
 			t.expect(clean.dyes.belts).toBe(nil)
 			local cav: any = LookRules.default("Cavalry")

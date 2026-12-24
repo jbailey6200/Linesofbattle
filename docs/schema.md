@@ -22,13 +22,13 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 - A load that fails in a live server: the player plays on a default copy that is never saved
   (Player attribute `ProfileReadOnly`). Data from a newer version is never written over.
 
-## Profile, version 2
+## Profile, version 3
 
 ```lua
 {
-	dataVersion = 2,
+	dataVersion = 3,
 	gold = 0,                               -- whole number >= 0 (EconomyService is the only writer)
-	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, pat_, emb_
+	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, coat_, kit_, pat_, emb_
 	unit = "Line",                          -- chosen unit type: Line | Light | Cavalry
 	looks = { Line = Look, Light = Look, Cavalry = Look },
 	calendar = { day = 0, lastClaim = -1 }, -- login reward: last day claimed (0..7), UTC day number
@@ -38,9 +38,12 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 	createdAt = 0, lastSeen = 0,
 }
 -- Look (Looks/LookRules):
--- { hat = "hat_shako",
---   dyes = { coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9 }, -- palette 1..24; only the
---                                                    -- slots the hat's uniform has (none for cavalry)
+-- { coat = "coat_lapelled",                         -- foot: coat cut (nil for cavalry)
+--   hat = "hat_shako",
+--   extras = { "kit_belts", "kit_knapsack" },       -- foot: worn kit, Catalog order; {} for cavalry
+--   dyes = { coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9, cord = 19, belts = 19, blanket = 21 },
+--                                                    -- palette 1..24; only the slots the worn pieces
+--                                                    -- have (LookRules.slots; none for cavalry)
 --   flag = { pattern = "pat_hoist", colours = { 1, 9, 19 }, emblem = "emb_muskets", emblemColour = 7 } }
 ```
 
@@ -52,3 +55,9 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 
 - **1 → 2:** version 1 was the plan's draft (bible 5.2): `activeRole` → `unit`, `calendar.lastClaim`
   `"YYYY-MM-DD"` → UTC day number, `stats.kills` → `kills.total`; gold, owned and purchases kept.
+- **2 → 3 (Dec 24, the new uniform set):** each foot look gets `coat = "coat_lapelled"` and
+  `extras = { "kit_belts", "kit_knapsack" }` (the old flat uniform had its belts painted on); hat and
+  dyes are kept. Hat ids keep their meaning in the new set: `hat_shako` → the flared shako,
+  `hat_bicorne` → bicorne, `hat_tricorne` → tricorne, so a bought hat stays owned. Slots the look
+  didn't have (cords, belts, blanket...) get `LookRules.SLOT_DEFAULTS` on repair. Cavalry looks are
+  unchanged.
