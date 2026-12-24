@@ -7,7 +7,7 @@ All pieces share one scale: 55.25 in is 5.6 studs. In a man's hands they are dra
 
 `tools/arms/check_arms.py` looks for loose parts, open edges and inside-out faces in the finished files: run it after
 every change to a model. On Dec 24 it found parts that did not touch the rest on most guns; all 36 files pass now.
-Of the first 13, nine changed and need another upload: the six guns, side_sabre, side_heavy_sword, eq_cartridge_box.
+Of the first 13, nine changed and were uploaded again the same day: the six guns, side_sabre, side_heavy_sword, eq_cartridge_box.
 
 | Item | Real piece | Length | Photo | Triangles |
 | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Of the first 13, nine changed and need another upload: the six guns, side_sabre,
 | eq_boots | Hessian boots | | from descriptions, not traced | 608 |
 | eq_drill_book | A calf-bound drill manual of the time | | from descriptions, not traced | 284 |
 
-## The second set (Dec 24, not uploaded, not in Config/Arms yet)
+## The second set (uploaded privately Dec 24, not in Config/Arms yet)
 
 Several real models of each type, `tools/arms/catalog.py`. Smithsonian numbers are National Museum of American
 History, all CC0. The pennons on the lances are drawn, not traced. Two rows were added at the end of the finish

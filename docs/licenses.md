@@ -17,6 +17,30 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 | 11326199539 | Bloody Borodino 1812 Irish & Swiss Expansion Kit | EddieOff1c1al | https://create.roblox.com/store/asset/11326199539 | 2026-12-21 | none found (0 scripts in the pack) | `Assets/Coats/coat_swiss_line`: the 19 coat pieces of the pack's first white-coat, red-facings figure, stored per limb | Creator Store, free; in Jeremy's inventory | 3D mesh pieces (D26). Extracted with `tools/intake/coatpieces.luau` |
 | 12488727148 | Bloody Austerlitz 1805 Austrian NPC Pack | EddieOff1c1al | https://create.roblox.com/store/asset/12488727148 | 2026-12-21 | none found (0 scripts) | `Assets/Coats/coat_austrian_line`: 32 coat pieces (white coat, gold and bronze kit) | Creator Store, free; in Jeremy's inventory | Side 2's coat for now |
 | 11780670985 | Bloody Austerlitz 1805 Grenadiers NPC Pack | EddieOff1c1al | https://create.roblox.com/store/asset/11780670985 | 2026-12-21 | none found (0 scripts) | `Assets/Coats/coat_grenadier`: 39 coat pieces of the pack's most common figure | Creator Store, free; in Jeremy's inventory | Its head pieces (the grenadier cap) were left out; a later hat intake |
+| 10748731996 | Napoleonic Starter Pack | ChrisCoder100 (not verified) | https://create.roblox.com/store/asset/10748731996 | 2026-12-22 | 2 scripts (deleted) | its buildings, for the Take and Hold village (Jeremy, Dec 22: "You can use assets I already own from starter pack for buildings") | Creator Store, free, marked public domain; whole description "This is free", no credits | Other folders carry other groups' names ("Strasbourg Bonuses", "18e Models", "Veneration"): not used. The Buildings folder has no such marks, but its origin isn't proven. The raw pack stays out of this repo |
+| 6660077455 | Napoleonic stuff | rafalt12222 | https://create.roblox.com/store/asset/6660077455 | 2026-12-21 | 40 scripts (deleted) | not used yet | in Jeremy's inventory | |
+| 1976811421 | New Napoleonic Mesh Hats | CheetahSp33d | https://create.roblox.com/store/asset/1976811421 | 2026-12-21 | 6 scripts (deleted) | not used yet | in Jeremy's inventory | |
+| 8094124941 | Napoleonic Flag | CT5461 | https://create.roblox.com/store/asset/8094124941 | 2026-12-21 | 4 scripts (deleted) | not used yet | in Jeremy's inventory | |
+| 14867170695 | e | vividinsecta | https://create.roblox.com/store/asset/14867170695 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 1 figure |
+| 17358496374 | Model | vividinsecta | https://create.roblox.com/store/asset/17358496374 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 2 figures |
+| 77736455292000 | Ballista Bullet Whizz (1) AvA | D4RKCR3W | https://create.roblox.com/store/asset/77736455292000 | 2026-12-22 | audio (no scripts) | near-miss hiss of a musket ball passing the camera (item 9, VfxController) | Creator Store, free | played by id, not inserted; off since Dec 22 (WHIZ empty) until "lines" may use it |
+| 76818267001119 | Ballista Bullet Whizz (2) AvA | D4RKCR3W | https://create.roblox.com/store/asset/76818267001119 | 2026-12-22 | audio (no scripts) | second near-miss variant | Creator Store, free | played by id, not inserted; off since Dec 22 (WHIZ empty) until "lines" may use it |
+| 130729359112925 | Musket Single Shot Close | ruqyv | https://create.roblox.com/store/asset/130729359112925 | not checked | audio | near musket shot (VfxController) | **to check** | the only close gunshot |
+| 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | not checked | audio | far musket shot (VfxController) | **to check** | |
+| 1842279455 | Tenor Drum Sounds (b) | APM Music | https://create.roblox.com/store/asset/1842279455 | not checked | audio | march drum (VfxController) | "licensed for Roblox" (code comment); **to check** | |
+| 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | not checked | audio | marching feet (VfxController) | **to check** | |
+| 15372617280 | Large Mustache | TheCactusOverlord | https://create.roblox.com/store/asset/15372617280 | not checked | none (code comment) | moustache mesh 15372482767 | **to check** | |
+| 15059784032 | Mustache | The_ChickenMan08 | https://create.roblox.com/store/asset/15059784032 | not checked | none (code comment) | moustache mesh 15059729581 | **to check** | |
+
+## Before the game goes public
+
+- **Horse 3381058398:** its maker asks for credit. No credit is in the game or its description yet.
+- **ForgeGUI art** (`docs/ui/forge`: HUD, camp icons, flag emblems) came from the free tier. A paid pack is needed first, and this repo goes private (Jeremy, Dec 22).
+- **Rows marked "to check":** open the asset page, note the terms and the date.
+
+## Made for this game (no licence needed)
+
+Uniform set (`tools/uniforms`), weapons and finishes (`tools/arms`, each traced from a real piece: docs/arms-models.md), Jeremy's own skull picture.
 
 ## How to fill a row
 
@@ -27,12 +51,3 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 - **Scripts removed**: "none found", or the list of Script / LocalScript / ModuleScript names removed.
 - **What it is used for**: for example "horse mesh, cavalry near LOD".
 - **Licence / free-to-use status**: "Creator Store, free" or the exact terms on the page.
-| 10748731996 | Napoleonic Starter Pack | ChrisCoder100 (not verified) | https://create.roblox.com/store/asset/10748731996 | 2026-12-22 | 2 scripts (deleted) | its buildings, for the Take and Hold village (Jeremy, Dec 22: "You can use assets I already own from starter pack for buildings") | Creator Store, free, marked public domain; whole description "This is free", no credits | Other folders carry other groups' names ("Strasbourg Bonuses", "18e Models", "Veneration"): not used. The Buildings folder has no such marks, but its origin isn't proven. The raw pack stays out of this repo |
-| 6660077455 | Napoleonic stuff | rafalt12222 | https://create.roblox.com/store/asset/6660077455 | 2026-12-21 | 40 scripts (deleted) | not used yet | in Jeremy's inventory | |
-| 1976811421 | New Napoleonic Mesh Hats | CheetahSp33d | https://create.roblox.com/store/asset/1976811421 | 2026-12-21 | 6 scripts (deleted) | not used yet | in Jeremy's inventory | |
-| 8094124941 | Napoleonic Flag | CT5461 | https://create.roblox.com/store/asset/8094124941 | 2026-12-21 | 4 scripts (deleted) | not used yet | in Jeremy's inventory | |
-| 8587336685 | ACS 2.0.1 Napoleonic Muskets | Emoji222OfficerEmoji | https://create.roblox.com/store/asset/8587336685 | 2026-12-21 | 10 scripts (deleted) | not used yet; meshes only would be usable | in Jeremy's inventory | gun-kit add-on |
-| 14867170695 | e | vividinsecta | https://create.roblox.com/store/asset/14867170695 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 1 figure |
-| 17358496374 | Model | vividinsecta | https://create.roblox.com/store/asset/17358496374 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 2 figures |
-| 77736455292000 | Ballista Bullet Whizz (1) AvA | D4RKCR3W | https://create.roblox.com/store/asset/77736455292000 | 2026-12-22 | audio (no scripts) | near-miss hiss of a musket ball passing the camera (item 9, VfxController) | Creator Store, free | played by id, not inserted; off since Dec 22 (WHIZ empty) until "lines" may use it |
-| 76818267001119 | Ballista Bullet Whizz (2) AvA | D4RKCR3W | https://create.roblox.com/store/asset/76818267001119 | 2026-12-22 | audio (no scripts) | second near-miss variant | Creator Store, free | played by id, not inserted; off since Dec 22 (WHIZ empty) until "lines" may use it |

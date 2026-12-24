@@ -152,7 +152,9 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 				task.spawn(services.DataService.saveNow, session)
 			end
 			local fresh = services.DataService.get(player)
-			if fresh and kills > 0 then
+			-- Never from a session that isn't saved (his data didn't load): its count starts at 0 and would
+			-- replace his real place on the board.
+			if fresh and kills > 0 and session and not session.readOnly then
 				task.spawn(services.LeaderboardService.submit, userId, fresh.kills.total, fresh.kills.week, weekId)
 			end
 			out[player] = paid :: any

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Dial = require(script.Parent.Dial)
 local DialHud = require(script.Parent.DialHud)
@@ -249,7 +250,7 @@ function BeltHud.redrawDial(st: DialState)
 		return
 	end
 	local v = dialView(st)
-	local reloadSeconds = 20 -- about a musket's; the heart shows whole seconds left
+	local reloadSeconds = Catalog.reloadSeconds(st.view and st.view.role) -- the heart shows whole seconds left
 	local action, word, dim = Dial.heart(v, st.reload, (1 - st.reload) * reloadSeconds)
 	if d.kind == "small" then
 		PhoneSmallHud.update(d, v, st.reload, st.men, st.full)

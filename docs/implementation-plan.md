@@ -1,5 +1,7 @@
 # Regiments: implementation plan
 
+> **Superseded. Written Dec 21; don't build from it.** Wrong now: 8 v 8 (it is 5 v 5, at most 4 people a side), 80/40/30 men (40/20/20), morale (off), the 10% power limit (five tiers), levels 0-10 (20 stars), Deploy screen (camp countdown), ProfileStore (our own SessionStore), tinted shirts and painted flags as written, tickets on objectives (points). Current: README, "Which document to trust".
+
 *Draft 5, final for now: revised after a Sonnet review, a Fable review (40 findings fixed) and an Opus review (30 findings fixed); adds battlefield systems (7B), assets (8B), the customizer (9B), the flag designer (9C), maps (10B) and experience and buffs (11B).*
 
 How to build the game in [Regiments: full game plan](https://claude.ai/artifact/SzhFqVao755Gxc6HMQyGtH), step by step. It follows Jeremy's Roblox skill (`/mnt/project-files/roblox-game-skill/`, all 24 files read for this plan) and fresh research from Dec 21, 2026. Where this plan departs from the skill, it says so and why.

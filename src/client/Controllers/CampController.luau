@@ -550,7 +550,11 @@ local function update()
 		l.words.Text = if os.clock() < l.sureUntil then L.LeaveSure else L.Leave
 	end
 	local h = humans()
-	local playOpen = battle and left > Lobby.lastPlaySeconds
+	-- Left this battle a moment ago: Play opens again after the respawn time (LobbyService).
+	local again = me:GetAttribute("PlayAgainAt")
+	local wait = if battle and type(again) == "number" then again - now else 0
+	local inTime = battle and left > Lobby.lastPlaySeconds
+	local playOpen = inTime and wait <= 0
 	local room = h[1] < Lobby.maxPerSide or h[2] < Lobby.maxPerSide
 	if gatePrompt then
 		gatePrompt.Enabled = playOpen and room and not onField
@@ -572,6 +576,8 @@ local function update()
 		local players = Strings.format(L.Players, { a = h[1], b = h[2] })
 		if playOpen then
 			p.under.Text = `{modeAndMap()} · {players}`
+		elseif inTime then
+			p.under.Text = Strings.format(L.PlayAgain, { time = clock(wait) })
 		else
 			p.under.Text = Strings.format(L.NoPlay, { time = clock(left + Lobby.campSeconds) })
 		end

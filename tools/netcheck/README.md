@@ -1,5 +1,7 @@
 # Two-client check (M1 task 1.3)
 
+> All runs below are from Dec 21, before the camp, 5 v 5 and the R15 soldiers. Run it again before trusting them.
+
 A place with the whole game plus a small harness, to check that two clients see the same battle.
 
 ```

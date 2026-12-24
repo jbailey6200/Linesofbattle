@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
+local BattleMode = require(ReplicatedStorage.Shared.Sim.BattleMode)
 local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TakeAndHold = require(ReplicatedStorage.Shared.Config.TakeAndHold)
@@ -100,11 +101,11 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 	return specs
 end
 
--- Changes a battle's config (Sim/Battle) to this mode's.
+-- Changes a battle's config (Sim/Battle) to this mode's: the village's grid always, nodes only in
+-- Take and Hold (the camp's vote may have chosen Standard).
 function HoldMode.battle(config: any)
-	if on and LobbyMode.holdNow() then
-		config.grid = Map.grid()
-		config.hold = Objectives.new(Map.NODES, TakeAndHold)
+	if on then
+		BattleMode.apply(config, Map, TakeAndHold, LobbyMode.holdNow())
 	end
 end
 

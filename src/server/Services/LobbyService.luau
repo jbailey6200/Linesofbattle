@@ -10,6 +10,7 @@
 	    "play": in camp during a battle, Play offered (not the last 2 minutes), room on a side
 	      (LobbyRules.canPlay): a fresh regiment at the side's camp in place of the lowest-id bot.
 	    "leave": on the field during a battle: back to camp, a bot takes his regiment where it stands.
+	      "play" in the same battle then waits out the respawn time (Player attribute PlayAgainAt).
 	    "vote", choice id: MatchService counts it while the vote is open.
 	    "busy", boolean: a camp panel (shop, designer) is open; at the march out he stays in camp.
 	  A refused request sets the Player attribute LobbyRefused (why), for checks.
@@ -45,6 +46,7 @@ local limiter = RateLimiter.new(Lobby.requests :: any)
 local bodies: { [Player]: Model } = {}
 local loading: { [Player]: boolean } = {}
 local waitUntil: { [Player]: number } = {}
+local left: { [Player]: { at: number, round: number } } = {} -- who left the battle now on, and when
 local spawns = Camp.spawns()
 local nextSpawn = 0
 
@@ -172,6 +174,12 @@ local function play(player: Player)
 		refuse(player, "notBattle")
 		return
 	end
+	local gone = left[player]
+	local again = LobbyRules.playAgainAt(gone and gone.at, gone and gone.round, loop.round, Respawn.SECONDS)
+	if again and Workspace:GetServerTimeNow() < again then
+		refuse(player, "wait")
+		return
+	end
 	local rules = services.MatchService.lobbyRules()
 	local isOwned = services.OrderService.isOwned
 	local inBattle = services.OrderService.regimentOf(player) ~= nil
@@ -205,6 +213,12 @@ local function leave(player: Player)
 		return
 	end
 	services.OrderService.command(player, nil) -- the bot takes it where it stands
+	local loop = services.MatchService.lobby()
+	if loop then
+		local at = Workspace:GetServerTimeNow()
+		left[player] = { at = at, round = loop.round }
+		player:SetAttribute("PlayAgainAt", at + Respawn.SECONDS) -- the camp's strip counts it down
+	end
 end
 
 local function onRequest(player: Player, action: any, arg: any)
@@ -245,6 +259,7 @@ function LobbyService.start()
 		bodies[player] = nil
 		loading[player] = nil
 		waitUntil[player] = nil
+		left[player] = nil
 	end)
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt: number)

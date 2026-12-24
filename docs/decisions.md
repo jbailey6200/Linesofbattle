@@ -64,3 +64,25 @@ Departures from the bible (`implementation-plan.md`) and from the roblox-game sk
 | D51 | Audit rerun (V1, V2 against 93ea253). Fix 5 had two holes: a regiment stopped at contact that got a second move to the far side counted as withdrawing and walked through; and a Shift-drag out of melee (an append with nothing queued) skipped the withdrawal cost. Now a withdrawal is only a move (or first waypoint) that goes away from every enemy in contact; a move toward one is stopped at contact whatever came before. A withdrawing regiment falls back facing the enemy (a drift, as in Follow) and turns at the end, so it no longer wheels about through the enemy. Fix 6: no charge while changing formation (a square or column formed mid-charge), and a regiment that breaks drops its formation change. | Regressions "5b" and "6b" (all three fail without the fix); V2: no charge accepted while forming; V1: through-move stays at z 36, Shift-drag out pays −10. |
 | D52 | One-scene look (Jeremy Dec 21). The officer is the player's own avatar on foot (infantry), free to walk under Roblox's third-person camera (V: the old overhead camera); clicking the ground places the line, a drag faces it, with a per-man pale gold preview. The first real ground is HillField (terrain hill, trees, haze, clouds) built by MapService; the drawing follows its height while the Sim still fights flat. Soldiers are drawn as full-size R6 men 2x further apart along the front than the Sim's 2.5-stud files (Formations.DRAW_SPREAD, used by every drawing: men, preview, flashes, smoke, hit areas), so the drawn footprint is wider than the Sim's and flanks or cover near the ends won't line up exactly; the real spacing is to be settled once the look is approved (it shifts cannon balance). Volleys roll along the line with per-shot flash, glow, sparks and lingering smoke; men fall one at a time. | Studio screenshots in docs/screenshots (scene-*). |
 | D53 | Take and Hold (Jeremy Dec 22), a second mode beside Standard, on when the place's Workspace attribute GameMode is "TakeAndHold". It replaces the bible's tickets with objective drain (7.6, 7.7) by his rules: one main node worth 2 and others worth 1, only the difference scores each tick, a node is held by a banner that was raised (nobody has to stay) and scores for neither side while both are in it, regiments come back at a camp or a held node with no enemy near. First map Millfield: mirrored north and south (a spec checks the grid cell by cell), buildings from code. Within a tick the regiments and AI sides take turns going first in this mode, because always going second won about 60% of 192 computer matches. Points to win 250 and a 25:00 limit (Jeremy Dec 22; computer matches average 14:09 at 240 and 15:08 at 260) on the map's light rolling hills (Jeremy Dec 22: the flat first version was "too flat"). Rules, numbers and what the client must show: docs/take-and-hold.md. | tests/Objectives.spec.luau, tests/Millfield.spec.luau, tools/holdtest.luau; tools/standardtest gives the same Standard matches as before. |
+
+## Jeremy's rulings since D53 (Central time)
+
+No longer true above: D2 (ProfileStore: we use our own `Util/SessionStore`), D26 (pack coats), D30 (standard R6 on foot), D35 (no camp, Deploy 45 s), D36 (the charge cooldown is 30 s now), D43 (morale is off).
+
+| # | Ruling | When |
+|---|---|---|
+| D54 | Morale off: troops stay till they're gone. Five tiers a stat; all-5 beats all-1 about 80%. | Dec 22, 2:11 and 1:14 AM |
+| D55 | Men walk unless told to run; a stamina bar. | Dec 22, 5:51 PM |
+| D56 | Troops slower and heavier; no turning on a dime. | Dec 23, 1:24 AM |
+| D57 | AI decisions shelved; build and test the unit types. | Dec 23, 7:49 AM |
+| D58 | Lobby is a field camp in the battle server: vote, 1-minute countdown, Play for late joiners, login reward, kills board, shop as button and place. | Dec 23, 10:38 AM |
+| D59 | Always 5 v 5, at least one bot a side; you look like your avatar in camp. | Dec 23, 10:43 AM |
+| D60 | Men within 45 degrees all aim at the target's centre. No shooting through buildings. A red skull for each man your regiment kills, from Jeremy's own picture. | Dec 23, 8:02, 9:17 and 9:34 PM |
+| D61 | The regiment window is its own popup, with experience and customization. | Dec 23, 8:12 PM |
+| D62 | Everything is 40 or 20 men; no size stars. | Dec 23, 10:41 PM |
+| D63 | Arms: a "!" on a holder with something new. Equipment is a main earner. | Dec 23, 10:45 and 11:04 PM |
+| D64 | Every weapon is modelled from one real piece. | Dec 24, 1:13 AM |
+
+## Audit fixes, Dec 24 (feature/audit-fixes)
+
+A voted deathmatch plays on the village's own grid (houses stop men and balls) and runs 15:00. Play after Leave waits the 20 s respawn time in the same battle. The Fire countdown uses the unit's own weapon (rifle 40 s). Horse no longer plays the foot's drum and footsteps. A session whose data didn't load no longer writes the kills board.

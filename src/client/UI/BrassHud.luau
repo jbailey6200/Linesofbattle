@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrassLayout = require(script.Parent.BrassLayout)
 local Icons = require(script.Parent.Icons)
@@ -310,7 +311,7 @@ local function buildPlate(h: Handles, k: number, l: BrassLayout.Layout): Plate
 	return plate
 end
 
-local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number)
+local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSeconds: number)
 	local changed = p.item == nil or (p.item :: any).icon ~= it.icon
 	p.item = it
 	p.glow.Visible = it.on == true
@@ -332,7 +333,7 @@ local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number)
 	p.name.Text = it.label
 	-- Loading: Fire counts its seconds down over a faint icon.
 	local loading = it.id == "FireNow" and loaded < 1
-	p.wait.Text = if loading then tostring(math.max(1, math.ceil((1 - loaded) * 20))) else ""
+	p.wait.Text = if loading then tostring(math.max(1, math.ceil((1 - loaded) * reloadSeconds))) else ""
 	local fade = if it.dim then 0.5 else 0
 	p.icon.ImageTransparency = if loading then 0.8 else fade
 	p.name.TextTransparency = fade
@@ -568,7 +569,7 @@ local function rebuild(h: Handles)
 	end
 	for k, it in list do
 		h.plates[k].frame.Visible = h.platesShown
-		setPlate(h.plates[k], it, h.loaded)
+		setPlate(h.plates[k], it, h.loaded, Catalog.reloadSeconds(h.view and h.view.role))
 	end
 	-- The plate under the mouse changed its words (Charge turning "Too Tired"): the parchment follows.
 	local at = h.tipAt
@@ -645,8 +646,8 @@ function BrassHud.card(
 		h.men, h.full = men, full
 		BrassHud.men(h)
 	end
-	local seconds = math.ceil((1 - reload) * 20)
-	if seconds ~= math.ceil((1 - h.loaded) * 20) then
+	local whole = Catalog.reloadSeconds(h.view and h.view.role)
+	if math.ceil((1 - reload) * whole) ~= math.ceil((1 - h.loaded) * whole) then
 		h.loaded = reload
 		rebuild(h)
 	end

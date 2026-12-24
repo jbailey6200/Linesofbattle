@@ -182,6 +182,7 @@ local Strings = {
 		Waiting = "Waiting for players",
 		Play = "Play",
 		NoPlay = "Too late to join: next battle in {time}",
+		PlayAgain = "You can march out again in {time}",
 		Full = "Both sides are full",
 		Leave = "Leave battle",
 		LeaveSure = "Back to camp?",

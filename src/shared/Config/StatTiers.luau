@@ -10,7 +10,7 @@
 	- Reload: multiplies the reload time (lower is faster).
 	- Discipline: multiplies formation-change, turning and disorder time (faster forming, turning
 	  and re-forming).
-	- Stamina: multiplies fatigue gained (fatigue isn't in the Sim yet: no effect today).
+	- Stamina: multiplies the stamina spent (Sim/Stamina, Sim/Charge).
 	- Bayonet: multiplies melee and charge hits dealt (cavalry: Charge).
 	Target (Jeremy): line v line standing and firing on open ground, all tier 5 v all tier 1, the
 	tier-5 side wins about 80%; tiers 2, 3, 4 v 1 about 58, 66, 73% (tools/tiertest).
