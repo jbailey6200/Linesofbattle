@@ -390,15 +390,15 @@ local function setPlate(p: Plate, it: BrassLayout.Item, loaded: number, reloadSe
 		p.key.ImageTransparency = fade
 		p.keyText.TextTransparency = fade
 		-- After a gamepad: Roblox's picture of its button, or the button's name on the key.
-		local picture = if pad and it.pad then padPicture(it.pad) else ""
+		local glyph = if pad and it.pad then padPicture(it.pad) else ""
 		local words = if pad and it.pad then padWords(it.pad) else it.key
 		if p.glyph then
-			p.glyph.Visible = picture ~= ""
-			p.glyph.Image = picture
+			p.glyph.Visible = glyph ~= ""
+			p.glyph.Image = glyph
 			p.glyph.ImageTransparency = fade
 		end
 		p.keyText.Text = words or ""
-		p.key.Visible = words ~= nil and picture == ""
+		p.key.Visible = words ~= nil and glyph == ""
 		-- "Enter" needs a wider tab than a letter.
 		local wide = if #(words or "") > 2 then 2.1 elseif #(words or "") > 1 then 1.3 else 1
 		p.key.Size = UDim2.fromOffset(p.keyW * wide, p.key.Size.Y.Offset)
