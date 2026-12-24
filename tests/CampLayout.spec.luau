@@ -23,7 +23,7 @@ return function(t: TestKit.Kit)
 			for _, s in SCREENS do
 				local w, h, touch = s[1], s[2], s[3]
 				for _, invite in { true, false } do
-					local l = CampLayout.new(w, h, touch, 4, 4, invite)
+					local l = CampLayout.new(w, h, touch, 3, 4, invite)
 					local fixed: { any } = { l.clock, l.under, l.gold, l.settings, l.march, l.result, l.notice }
 					if l.invite then
 						table.insert(fixed, l.invite)
@@ -59,7 +59,7 @@ return function(t: TestKit.Kit)
 
 		t.it("makes every button a thumb's size", function()
 			for _, s in SCREENS do
-				local l = CampLayout.new(s[1], s[2], s[3], 4, 4, true)
+				local l = CampLayout.new(s[1], s[2], s[3], 3, 4, true)
 				for _, r in { l.play, l.march, l.settings, l.invite :: any, l.panels[1], l.cards[1] } do
 					t.expect(r.w >= 44 and r.h >= 44).toBe(true)
 				end

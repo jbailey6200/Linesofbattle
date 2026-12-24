@@ -120,12 +120,36 @@ function MatchService.lobbyRules(): any
 	return lobbyRules
 end
 
+local offers: { LobbyRules.Choice } = {} -- what this camp votes on
+local function draw(n: number): number
+	return rng:NextInteger(1, n)
+end
+-- A new camp: three choices drawn afresh.
+local function newOffer()
+	offers = LobbyRules.offer(Lobby.choices :: any, Lobby.offers, Workspace:GetAttribute("MatchMap") :: any, draw)
+	-- Studio checks only: these choices instead ("3,5,9").
+	local dev = Workspace:GetAttribute("DevVoteOffer")
+	if RunService:IsStudio() and type(dev) == "string" then
+		offers = {}
+		for _, c in Lobby.choices :: any do
+			if table.find(string.split(dev, ","), tostring(c.id)) then
+				table.insert(offers, c)
+			end
+		end
+	end
+	local ids = {}
+	for _, c in offers do
+		table.insert(ids, tostring(c.id))
+	end
+	Workspace:SetAttribute("VoteOffer", table.concat(ids, ","))
+end
+
 local function publishLobby()
 	local l = loop :: LobbyRules.Loop
 	Workspace:SetAttribute("MatchWaiting", l.waiting)
 	Workspace:SetAttribute("MatchResultsUntil", l.resultsUntil)
 	Workspace:SetAttribute("VoteOpen", voteOpen)
-	for id, n in LobbyRules.tally(votes, Lobby.choices :: any) do
+	for id, n in LobbyRules.tally(votes, offers) do
 		Workspace:SetAttribute(`Vote{id}`, n)
 	end
 	publish()
@@ -137,7 +161,7 @@ function MatchService.vote(player: Player, choice: any): boolean
 	if l == nil then
 		return false
 	end
-	if LobbyRules.vote(votes, player, choice, Lobby.choices :: any, voteOpen) then
+	if LobbyRules.vote(votes, player, choice, offers, voteOpen) then
 		player:SetAttribute("Vote", choice)
 		publishLobby()
 		return true
@@ -266,9 +290,7 @@ end
 
 local decided: any = nil -- the vote's winner, from its close to the march out
 local function decide(): any
-	return LobbyRules.winner(votes, Lobby.choices :: any, function(n: number): number
-		return rng:NextInteger(1, n)
-	end)
+	return LobbyRules.winner(votes, offers, draw)
 end
 
 local function marchOut()
@@ -387,6 +409,7 @@ local function endBattle(o: MatchRules.Outcome, state: any)
 	table.clear(idle)
 	LobbyRules.battleOver(l, now(), lobbyRules)
 	matchState = "Camp"
+	newOffer()
 	endsAt = l.endsAt
 	publishLobby()
 	local progression = services.ProgressionService
@@ -412,6 +435,7 @@ local function startLobby()
 	matchState = "Camp"
 	endsAt = l.endsAt
 	Workspace:SetAttribute("MatchMode", nil)
+	newOffer()
 	publishLobby()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		votes[player] = nil

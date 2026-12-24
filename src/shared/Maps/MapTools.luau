@@ -23,7 +23,14 @@ export type Building = {
 }
 -- A hedge, wall or fence. out: the direction it protects against (radians, as a facing), for men
 -- standing on the other side of it.
-export type Line = { kind: "hedge" | "wall" | "fence", x1: number, z1: number, x2: number, z2: number, out: number }
+export type Line = {
+	kind: "hedge" | "wall" | "fence" | "earthwork",
+	x1: number,
+	z1: number,
+	x2: number,
+	z2: number,
+	out: number,
+}
 export type Spot = { x: number, z: number, facing: number }
 
 MapTools.NORTH, MapTools.SOUTH, MapTools.WEST, MapTools.EAST = 0, math.pi, math.pi / 2, -math.pi / 2 -- north is +z, so east is -x
@@ -41,7 +48,7 @@ export type Wood = { x: number, z: number, rx: number, rz: number } -- an ellips
 
 export type Tree = { x: number, z: number, s: number, look: number } -- look: which of three kinds
 export type Plant = {
-	kind: "bush" | "fern" | "grass" | "flowers" | "rock",
+	kind: "bush" | "fern" | "grass" | "flowers" | "rock" | "wheat" | "snowbush",
 	x: number,
 	z: number,
 	s: number,
@@ -59,6 +66,11 @@ export type Spec = {
 	orchard: { x1: number, x2: number, z1: number, z2: number, step: number }?,
 	gardens: (b: Building) -> boolean, -- bushes and flowers behind this house?
 	wet: ((x: number, z: number) -> boolean)?, -- nothing grows here
+	looks: { number }?, -- the tree looks (BuildingKit.tree) this map has for 1, 2 and 3
+	plants: { [string]: any }?, -- another plant for a kind, or false for none
+	crops: { { x1: number, x2: number, z1: number, z2: number } }?, -- wheat fields: looks only, on whole tens
+	wooded: ((x: number, z: number) -> number)?, -- instead of `woods`: over 0 in a wood, the share of its trees
+	woodStep: number?, -- studs between a wood's trees (21)
 	terrain: ((x: number, z: number) -> Grid.Terrain?)?, -- a cell's ground, before roads and woods
 }
 
@@ -110,6 +122,46 @@ function MapTools.smooth(t: number): number
 	return c * c * (3 - 2 * c)
 end
 
+-- Is (x, z) in one of the southern half's fields, or its mirror?
+function MapTools.inFields(fields: any, x: number, z: number): boolean
+	local az = -math.abs(z)
+	for _, f in fields or {} do
+		if x > f.x1 and x < f.x2 and az > f.z1 and az < f.z2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Hills on the southern half (and their mirror): level out to `top` studs, down to nothing at `foot`.
+export type Hill = { x: number, z: number, top: number, foot: number, h: number }
+function MapTools.hills(hills: { Hill }, x: number, z: number): number
+	local sz = -math.abs(z)
+	local h = 0
+	for _, hill in hills do
+		local d = math.sqrt((x - hill.x) ^ 2 + (sz - hill.z) ^ 2)
+		h += hill.h * MapTools.smooth((hill.foot - d) / (hill.foot - hill.top))
+	end
+	return h
+end
+
+-- Where a side's regiments stand at the start, the middle first (room for eight 40-man lines), and its
+-- camps: the same on every map.
+function MapTools.startLines(): { Spot }
+	local out: { Spot } = {}
+	for _, x in { -60, 60, -180, 180, -300, 300, -420, 420 } do
+		table.insert(out, { x = x, z = -500, facing = MapTools.NORTH })
+	end
+	return out
+end
+function MapTools.camps(): { Spot }
+	return {
+		{ x = 0, z = -530, facing = MapTools.NORTH },
+		{ x = -300, z = -520, facing = MapTools.NORTH },
+		{ x = 300, z = -520, facing = MapTools.NORTH },
+	}
+end
+
 -- Distance from (x, z) to the nearest road's edge; under 0 on the road.
 function MapTools.toRoad(roads: { Road }, x: number, z: number): number
 	local az = -math.abs(z)
@@ -153,6 +205,9 @@ function MapTools.finish(map: any, spec: Spec)
 		return MapTools.toRoad(spec.roads, x, z)
 	end
 	local function woodDepth(x: number, z: number): number
+		if spec.wooded then
+			return spec.wooded(x, z)
+		end
 		return MapTools.woodDepth(spec.woods, x, z)
 	end
 	local function wet(x: number, z: number): boolean
@@ -191,7 +246,8 @@ function MapTools.finish(map: any, spec: Spec)
 		local south: { Tree } = {}
 		local function add(x: number, z: number, s: number, look: number?)
 			local a = hash(math.round(x), math.round(z))
-			table.insert(south, { x = x, z = z, s = s, look = look or 1 + math.floor(a * 2.999) })
+			local l = look or 1 + math.floor(a * 2.999)
+			table.insert(south, { x = x, z = z, s = s, look = if spec.looks then spec.looks[l] else l })
 		end
 		local function free(x: number, z: number): boolean
 			return z < -6 and not wet(x, z) and toRoad(x, z) > 6 and not formsUp(x, z) and not built(x, z, 8)
@@ -199,13 +255,14 @@ function MapTools.finish(map: any, spec: Spec)
 		for _, t in spec.lone do
 			add(t.x, t.z, t.s)
 		end
-		local STEP = 21
-		for i = -28, 28 do
-			for j = -22, -1 do
+		local STEP = spec.woodStep or 21
+		for i = -588 // STEP, 588 // STEP do
+			for j = -462 // STEP, -1 do
 				local a, b = hash(i, j)
 				local x, z = (i + (a - 0.5) * 0.8) * STEP, (j + (b - 0.5) * 0.8) * STEP
 				-- (thinner towards the edge)
-				if woodDepth(x, z) > 0.04 + 0.25 * b * b and not wet(x, z) and toRoad(x, z) > 6 then
+				local least = if spec.wooded then b * 0.999 else 0.04 + 0.25 * b * b
+				if woodDepth(x, z) > least and not wet(x, z) and toRoad(x, z) > 6 then
 					add(x, z, 0.8 + 0.6 * a)
 				end
 			end
@@ -255,6 +312,15 @@ function MapTools.finish(map: any, spec: Spec)
 	local function grow(): { Plant }
 		local south: { Plant } = {}
 		local function add(kind: any, x: number, z: number, s: number, turn: number)
+			if spec.plants and spec.plants[kind] ~= nil then
+				kind = spec.plants[kind]
+				if not kind then
+					return
+				end
+			end
+			if MapTools.inFields(spec.crops, x, z) then
+				return
+			end
 			if z < -3 and not wet(x, z) and toRoad(x, z) > 3 and not built(x, z, 2) and map.dirt(x, z) == 0 then
 				table.insert(south, { kind = kind, x = x, z = z, s = s, turn = turn * math.pi * 2 })
 			end
@@ -328,6 +394,13 @@ function MapTools.finish(map: any, spec: Spec)
 				end
 			end
 		end
+		for _, f in spec.crops or {} do
+			for x = f.x1 + 7.5, f.x2 - 7.5, 15 do
+				for z = f.z1 + 7.5, f.z2 - 7.5, 15 do
+					table.insert(south, { kind = "wheat", x = x, z = z, s = 1, turn = 0 } :: Plant)
+				end
+			end
+		end
 		return MapTools.mirrored(south, {}, function(p: Plant): Plant
 			return { kind = p.kind, x = p.x, z = -p.z, s = p.s, turn = -p.turn }
 		end)
@@ -370,7 +443,10 @@ function MapTools.finish(map: any, spec: Spec)
 			end
 		end
 		for _, l in map.LINES :: { Line } do
-			local cover: Grid.CoverType = if l.kind == "wall" then "wall" else "hedge"
+			local cover: Grid.CoverType = if l.kind == "wall"
+				then "wall"
+				elseif l.kind == "earthwork" then "earthwork"
+				else "hedge"
 			local length = math.max(math.abs(l.x2 - l.x1), math.abs(l.z2 - l.z1))
 			for k = 0, length / CELL - 1 do
 				local t = (k + 0.5) * CELL / length

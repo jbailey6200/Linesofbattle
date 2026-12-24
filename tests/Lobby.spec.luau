@@ -8,11 +8,12 @@ local KillTally = require("../src/shared/Lobby/KillTally")
 local Lobby = require("../src/shared/Config/Lobby")
 local LobbyRules = require("../src/shared/Sim/LobbyRules")
 local Millfield = require("../src/shared/Maps/Millfield")
-local Rivercross = require("../src/shared/Maps/Rivercross")
 local Objectives = require("../src/shared/Sim/Objectives")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local Respawn = require("../src/shared/Sim/Respawn")
+local Rng = require("../src/shared/Sim/Rng")
 local SimpleBots = require("../src/shared/Sim/SimpleBots")
+local Strings = require("../src/shared/Strings")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 local TestKit = require("./lib/TestKit")
 
@@ -397,10 +398,40 @@ return function(t: TestKit.Kit)
 			t.expect(LobbyRules.voteOpen(loop, 5, R.voteClosesAt)).toBe(false)
 		end)
 
-		t.it("every choice is a real one: a mode the game has on a map in the build", function()
+		t.it("every choice is a real one: a mode the game has on a map that has what it needs", function()
+			local maps: any = {
+				FrozenLake = require("../src/shared/Maps/FrozenLake"),
+				Millfield = Millfield,
+				Pinewood = require("../src/shared/Maps/Pinewood"),
+				Ridge = require("../src/shared/Maps/Ridge"),
+				Rivercross = require("../src/shared/Maps/Rivercross"),
+			}
 			for _, c in choices do
 				t.expect(c.mode == "TakeAndHold" or c.mode == "Standard").toBe(true)
-				t.expect(c.map == Millfield.NAME or c.map == Rivercross.NAME).toBe(true)
+				t.expect(maps[c.map].NAME).toBe(c.map)
+				t.expect((Strings :: any).Lobby.Maps[c.map] ~= nil).toBe(true)
+			end
+		end)
+
+		t.it("a camp is offered three choices on different maps, not the last one, one a Take and Hold", function()
+			local rng = Rng.new(5)
+			local seen: { [number]: boolean } = {}
+			for _ = 1, 300 do
+				local offer = LobbyRules.offer(choices, Lobby.offers, "Ridge", function(n)
+					return Rng.int(rng, 1, n)
+				end)
+				t.expect(#offer).toBe(3)
+				local maps: { [string]: boolean } = {}
+				local hold = false
+				for _, c in offer do
+					t.expect(maps[c.map] == nil and c.map ~= "Ridge").toBe(true)
+					maps[c.map], seen[c.id] = true, true
+					hold = hold or c.mode == "TakeAndHold"
+				end
+				t.expect(hold).toBe(true)
+			end
+			for _, c in choices do
+				t.expect(seen[c.id] == true).toBe(c.map ~= "Ridge")
 			end
 		end)
 	end)

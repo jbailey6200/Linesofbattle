@@ -135,3 +135,7 @@ Free packs chosen for those models, both published by Roblox in the Creator Stor
 What both maps share is in `Maps/MapTools`. The camp votes for a mode on a map (`Config/Lobby.choices`). When the vote closes, `MapService.use` changes `Maps/Current`, builds the new ground and sets the workspace attribute `BattleMap`, which clients follow. Read `Current.NODES` and the rest when needed, or work them out again in `Current.changed`.
 
 Bots, 20 matches (`CAMP_MAP=Rivercross lune run tools/camptest`): 10 wins each side, about 15 minutes, but 12 of the 20 losers scored under 25 points: whoever takes both large crossings runs away with it.
+
+## Ridge, Pinewood, Frozen Lake
+
+Jeremy approved the sketches (`docs/pics/maps`) on Dec 24. The Ridge is line infantry's: one long hill, its three nodes on the crest. Pinewood is light infantry's: lanes a line fits, woods and footpaths between them. The Frozen Lake is cavalry's: open snow, the ice slow (`ford` cells) and bare. A map's `THEME` holds its ground colours and its light; the client puts the light on when he takes the field, for the camp has its own. Tree looks 4 to 8 (firs, autumn oaks, a bare tree) are always built from parts.

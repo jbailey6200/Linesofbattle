@@ -24,13 +24,20 @@ local Lobby = {
 	half = 110, -- the clearing is about 220 x 220 studs
 	requests = { maxRequests = 3, windowSeconds = 2 }, -- Play, Leave, Vote and March now, per player
 	voteClosesAt = 10, -- seconds left in the countdown when the vote closes
-	-- The vote's choices (docs/lobby-panels.md): each mode on each map (Maps/Current.MAPS). A row of
-	-- cards a mode.
+	-- What the vote draws from (docs/lobby-panels.md): each mode on each map (Maps/Current.MAPS). Each
+	-- camp is offered this many of them, on different maps (LobbyRules.offer).
+	offers = 3,
 	choices = table.freeze({
 		table.freeze({ id = 1, mode = "TakeAndHold", map = "Millfield" }),
-		table.freeze({ id = 3, mode = "TakeAndHold", map = "Rivercross" }),
 		table.freeze({ id = 2, mode = "Standard", map = "Millfield" }),
+		table.freeze({ id = 3, mode = "TakeAndHold", map = "Rivercross" }),
 		table.freeze({ id = 4, mode = "Standard", map = "Rivercross" }),
+		table.freeze({ id = 5, mode = "TakeAndHold", map = "Ridge" }),
+		table.freeze({ id = 6, mode = "Standard", map = "Ridge" }),
+		table.freeze({ id = 7, mode = "TakeAndHold", map = "Pinewood" }),
+		table.freeze({ id = 8, mode = "Standard", map = "Pinewood" }),
+		table.freeze({ id = 9, mode = "TakeAndHold", map = "FrozenLake" }),
+		table.freeze({ id = 10, mode = "Standard", map = "FrozenLake" }),
 	}),
 }
 

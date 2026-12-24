@@ -3,7 +3,7 @@
 	camptest (Dec 24): whole battles exactly as the field camp runs them with nobody but bots, 5 v 5
 	SimpleBots on Millfield or another map (BattleService, HoldMode, MatchService), without a server.
 	  lune run tools/camptest [hold | standard] [seeds = 3] [first seed = 1]
-	  CAMP_MAP=Rivercross for the other map.
+	  CAMP_MAP=Ridge (or another) for another map than Millfield.
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
@@ -25,6 +25,9 @@ local Melee = require("../src/shared/Sim/Melee")
 local Maps = {
 	Millfield = require("../src/shared/Maps/Millfield") :: any,
 	Rivercross = require("../src/shared/Maps/Rivercross") :: any,
+	Ridge = require("../src/shared/Maps/Ridge") :: any,
+	Pinewood = require("../src/shared/Maps/Pinewood") :: any,
+	FrozenLake = require("../src/shared/Maps/FrozenLake") :: any,
 }
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local SimpleBots = require("../src/shared/Sim/SimpleBots")

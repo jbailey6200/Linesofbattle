@@ -152,21 +152,11 @@ Rivercross.NODES = table.freeze({
 Rivercross.ROW = table.freeze({ 3, 1, 2, 4 })
 Rivercross.ICONS = table.freeze({ "star", "star", "house", "house" })
 
-Rivercross.CAMPS = table.freeze(MapTools.sides({
-	{ x = 0, z = -530, facing = NORTH },
-	{ x = -300, z = -520, facing = NORTH },
-	{ x = 300, z = -520, facing = NORTH },
-}))
--- Where a side's regiments stand at the start, the middle first: room for eight 40-man lines.
-local SOUTH_STARTS: { Spot } = {}
-for _, x in { -60, 60, -180, 180, -300, 300, -420, 420 } do
-	table.insert(SOUTH_STARTS, { x = x, z = -500, facing = NORTH })
-end
-Rivercross.STARTS = table.freeze(MapTools.sides(SOUTH_STARTS))
+Rivercross.CAMPS = table.freeze(MapTools.sides(MapTools.camps()))
+Rivercross.STARTS = table.freeze(MapTools.sides(MapTools.startLines()))
 
 -- ── Ground ───────────────────────────────────────────────────────────────────────────────────
 
--- Hills on the southern half (and their mirror): level out to `top` studs, down to nothing at `foot`.
 local HILLS = {
 	{ x = -340, z = -120, top = 20, foot = 130, h = 9 }, -- looks down on the stone bridge and the narrow ford
 	{ x = 345, z = -150, top = 20, foot = 140, h = 10 }, -- ... on the broad ford and the plank bridge
@@ -184,10 +174,7 @@ local function land(x: number, z: number): number
 		+ 0.9 * math.sin(x / 35) * math.cos(sz / 43)
 	local ridge = (sz + 432) / 55
 	h += (8 - 3 * math.cos(x / 90)) * math.exp(-ridge * ridge / 2)
-	for _, hill in HILLS do
-		local d = math.sqrt((x - hill.x) ^ 2 + (sz - hill.z) ^ 2)
-		h += hill.h * smooth((hill.foot - d) / (hill.foot - hill.top))
-	end
+	h += MapTools.hills(HILLS, x, z)
 	return BANK + (h - BANK) * smooth((toWater(x, z) - 14) / 90)
 end
 

@@ -404,6 +404,95 @@ KINDS.windmill = function(m: Maker, w: number, _d: number, _look: number)
 	end
 end
 
+-- An old round watch tower, its top fallen in.
+KINDS.tower = function(m: Maker, w: number, _d: number, _look: number)
+	local upright = turnZ(math.pi / 2)
+	local base = w - 3
+	add(m, "Tower", "Cylinder", { 24, base, base }, { 0, 10, 0 }, STONE, "Cobblestone", upright, true)
+	add(m, "Band", "Cylinder", { 1, base + 1, base + 1 }, { 0, 12, 0 }, PALE_STONE, "Slate", upright)
+	for k = 0, 6 do
+		local a = k * math.pi / 4
+		local h = 5.5 - k * 0.7
+		add(
+			m,
+			"Broken",
+			"Block",
+			{ base * 0.36, h, 2 },
+			{ math.sin(a) * (base / 2 - 1), 22 + h / 2, math.cos(a) * (base / 2 - 1) },
+			STONE,
+			"Cobblestone",
+			turnY(a)
+		)
+	end
+	door(m, 0, base / 2 - 0.1, 3.2, 6.2, { 70, 52, 38 })
+	add(m, "Rubble", "Block", { 3, 2, 2.4 }, { base * 0.45, 0.6, base * 0.4 }, STONE, "Cobblestone", turnY(0.5))
+end
+
+-- A signal beacon: a fire basket on a tall frame.
+KINDS.beacon = function(m: Maker, w: number, _d: number, _look: number)
+	local out = w / 2 - 2
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			add(m, "Leg", "Block", { 0.9, 20, 0.9 }, { x * out, 9, z * out }, TIMBER, "Wood", nil, true)
+		end
+	end
+	for _, y in { 6, 13, 18.6 } do
+		add(m, "Floor", "Block", { w - 2.6, 0.5, w - 2.6 }, { 0, y, 0 }, WOOD, "WoodPlanks", nil, y < 7)
+	end
+	add(m, "Basket", "Cylinder", { 2.6, 4.4, 4.4 }, { 0, 20.4, 0 }, IRON, "Metal", turnZ(math.pi / 2))
+	for k = 0, 3 do
+		add(m, "Wood", "Block", { 4.6, 0.8, 0.8 }, { 0, 21.8 + k * 0.3, 0 }, WOOD, "Wood", turnY(k * 0.8))
+	end
+end
+
+-- A wayside shrine: a stone pillar with a little roofed niche.
+KINDS.shrine = function(m: Maker, w: number, d: number, _look: number)
+	w = math.min(w, d)
+	add(m, "Step", "Block", { w - 1.5, 1.6, w - 1.5 }, { 0, 0.2, 0 }, STONE, "Cobblestone", nil, true)
+	add(m, "Pillar", "Block", { 3.4, 9, 3 }, { 0, 5, 0 }, PALE_STONE, "Slate", nil, true)
+	add(m, "Niche", "Block", { 2, 2.8, 0.3 }, { 0, 7, 1.5 }, { 52, 60, 78 }, "SmoothPlastic")
+	roof(m, 4.6, 4.2, 9.5, 2, 0, PALE_STONE, "Slate", { 104, 76, 58 }, "WoodPlanks", true)
+	add(m, "Cross", "Block", { 0.4, 2.4, 0.4 }, { 0, 12.6, 0 }, IRON, "Metal")
+	add(m, "Cross", "Block", { 1.4, 0.4, 0.4 }, { 0, 13, 0 }, IRON, "Metal")
+end
+
+-- Sawn trunks in a stack.
+KINDS.logs = function(m: Maker, w: number, d: number, _look: number)
+	local thick = 2.6
+	local row = math.floor((d - 2) / thick)
+	for y = 0, 2 do
+		for k = 1, row - y do
+			local z = (k - (row - y + 1) / 2) * thick
+			local tone = 6 * ((k + y) % 3)
+			add(
+				m,
+				"Log",
+				"Cylinder",
+				{ w - 2, thick, thick },
+				{ 0, 1.1 + y * 2.2, z },
+				{ 112 + tone, 86 + tone, 60 + tone },
+				"Wood",
+				nil,
+				true
+			)
+		end
+	end
+end
+
+-- A small stone chapel with a bell gable.
+KINDS.chapel = function(m: Maker, w: number, d: number, _look: number)
+	body(m, w - 2, d - 2, 11, 0, PALE_STONE, "Cobblestone")
+	roof(m, w - 2, d - 2, 11, 7, 0, PALE_STONE, "Cobblestone", { 70, 72, 80 }, "Slate", true)
+	add(m, "Bellcote", "Block", { 4, 7, 2 }, { 0, 19, d / 2 - 2 }, PALE_STONE, "Cobblestone")
+	add(m, "Bell", "Block", { 1.6, 2, 2.2 }, { 0, 20, d / 2 - 2 }, { 150, 118, 58 }, "Metal")
+	add(m, "Cross", "Block", { 0.4, 3, 0.4 }, { 0, 24, d / 2 - 2 }, IRON, "Metal")
+	add(m, "Cross", "Block", { 1.6, 0.4, 0.4 }, { 0, 24.4, d / 2 - 2 }, IRON, "Metal")
+	door(m, 0, d / 2 - 1, 3.6, 6.8, { 78, 52, 38 })
+	for _, side in { -1, 1 } do
+		add(m, "Pane", "Block", { 0.4, 5, 1.8 }, { side * (w / 2 - 1), 6, 0 }, { 62, 74, 98 }, "SmoothPlastic")
+	end
+end
+
 -- Every part of one building, standing on ground of this height.
 function BuildingKit.building(b: Placed, ground: number): { Part }
 	local parts: { Part } = {}
@@ -436,6 +525,22 @@ function BuildingKit.line(l: Line, height: (x: number, z: number) -> number): { 
 		if l.kind == "wall" then
 			add(m, "Wall", "Block", { step + 0.3, 4.4, 1.6 }, { 0, 0.6, 0 }, STONE, "Cobblestone", tilt, true)
 			add(m, "Coping", "Block", { step + 0.3, 0.4, 2 }, { 0, 3, 0 }, PALE_STONE, "Slate", tilt)
+		elseif l.kind == "earthwork" then
+			-- A bank of earth with turf on it, and stakes toward the enemy.
+			add(m, "Bank", "Block", { step + 0.4, 4.6, 4.4 }, { 0, 0.6, 0 }, { 104, 82, 58 }, "Ground", tilt, true)
+			add(m, "Turf", "Block", { step + 0.4, 0.6, 5 }, { 0, 3, 0 }, { 112, 122, 62 }, "Grass", tilt)
+			for _, x in { -step / 4, step / 4 } do
+				add(
+					m,
+					"Gabion",
+					"Cylinder",
+					{ 3, 2.6, 2.6 },
+					{ x, 3.6, 0 },
+					{ 138, 108, 70 },
+					"WoodPlanks",
+					turnZ(math.pi / 2)
+				)
+			end
 		elseif l.kind == "hedge" then
 			local wide = 2.6 + 0.5 * math.sin(k * 2.4)
 			add(m, "Hedge", "Block", { step + 0.6, 4, wide }, { 0, 0.8, 0 }, LEAF, "Grass", tilt)
@@ -507,6 +612,9 @@ local CROWNS = {
 	{ { 0, 13, 0, 10 }, { 0.5, 18, 0.4, 8.5 }, { -0.3, 22.5, 0, 6 } },
 }
 local TRUNKS = { 16, 12, 18 }
+-- Looks 4 and up have no pack model: a fir, a fir with snow on it, autumn oaks (rust, gold) and a bare tree.
+local FIR = { { 5.5, 11 }, { 10, 9 }, { 14.5, 7 }, { 19, 4.4 } } -- a skirt's height and width
+local AUTUMN: { [number]: Color } = { [6] = { 168, 92, 40 }, [7] = { 196, 146, 52 } }
 
 -- A tree from parts, for a map's { x, z, s, look }: used until a pack's model stands in for it.
 function BuildingKit.tree(t: { x: number, z: number, s: number, look: number? }, ground: number): { Part }
@@ -514,10 +622,40 @@ function BuildingKit.tree(t: { x: number, z: number, s: number, look: number? },
 	local look = t.look or 1
 	local s = t.s
 	local m = maker(parts, t.x, ground, t.z, (t.x * 0.37 + t.z * 0.61) % (math.pi * 2))
+	if look == 4 or look == 5 then
+		add(m, "Trunk", "Block", { 1.8 * s, 18 * s, 1.8 * s }, { 0, 8 * s, 0 }, BARK, "Wood")
+		for k, c in FIR do
+			local dark: Color = { 34 + k * 5, 62 + k * 6, 42 + k * 3 }
+			local color: Color = if look == 5 and k > 1 then { 226, 232, 236 } else dark
+			add(m, "Leaves", "Ball", { c[2] * s, 6.6 * s, c[2] * s }, { 0, c[1] * s, 0 }, color, "Grass")
+		end
+		return parts
+	elseif look == 8 then
+		add(m, "Trunk", "Block", { 1.6 * s, 15 * s, 1.6 * s }, { 0, 6.5 * s, 0 }, BARK, "Wood")
+		for k = 0, 3 do
+			local a = k * 1.7
+			add(
+				m,
+				"Branch",
+				"Block",
+				{ 0.7 * s, 9 * s, 0.7 * s },
+				{ math.sin(a) * 2.6 * s, (12 + k * 1.4) * s, math.cos(a) * 2.6 * s },
+				BARK,
+				"Wood",
+				times(turnY(a), turnX(0.7))
+			)
+		end
+		return parts
+	end
+	local autumn = AUTUMN[look]
+	if autumn then
+		look = 1
+	end
 	local tall = TRUNKS[look] * s
 	add(m, "Trunk", "Block", { 2.2 * s, tall, 2.2 * s }, { 0, tall / 2 - 1, 0 }, BARK, "Wood")
 	local k = math.floor(math.abs(t.x * 3 + t.z)) % 3
-	local leaf: Color = { LEAVES[look][1] + k * 5, LEAVES[look][2] + k * 4, LEAVES[look][3] }
+	local base = autumn or LEAVES[look]
+	local leaf: Color = { base[1] + k * 5, base[2] + k * 4, base[3] }
 	for _, c in CROWNS[look] do
 		add(m, "Leaves", "Ball", { c[4] * s, c[4] * s, c[4] * s }, { c[1] * s, c[2] * s, c[3] * s }, leaf, "Grass")
 	end
@@ -529,7 +667,14 @@ function BuildingKit.plant(p: { kind: string, x: number, z: number, s: number, t
 	local parts: { Part } = {}
 	local m = maker(parts, p.x, ground, p.z, p.turn)
 	local s = p.s
-	if p.kind == "bush" then
+	if p.kind == "wheat" then
+		for _, z in { -3.75, 3.75 } do
+			add(m, "Wheat", "Block", { 15, 2.8, 5.4 }, { 0, 1, z }, { 214, 176, 82 }, "Grass")
+		end
+	elseif p.kind == "snowbush" then
+		add(m, "Bush", "Ball", { 5 * s, 3.6 * s, 5 * s }, { 0, 0.8 * s, 0 }, { 74, 84, 66 }, "Grass")
+		add(m, "Snow", "Ball", { 4.4 * s, 2.4 * s, 4.4 * s }, { 0, 1.9 * s, 0 }, { 238, 242, 246 }, "Snow")
+	elseif p.kind == "bush" then
 		add(m, "Bush", "Ball", { 6 * s, 5 * s, 6 * s }, { 0, 1.6 * s, 0 }, { 60, 88, 46 }, "Grass")
 		add(m, "Bush", "Ball", { 4 * s, 4 * s, 4 * s }, { 2.4 * s, 1.2 * s, 1 * s }, { 70, 98, 50 }, "Grass")
 	elseif p.kind == "fern" then

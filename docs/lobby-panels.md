@@ -4,8 +4,10 @@ Part of the approved lobby (`lobby-design.md`). Pictures in `docs/pics/lobby/`. 
 amounts are first guesses and live in one config file.
 
 ## Vote
-Three cards on screen and at the map table. Real choices only: each mode with each map that is in the
-build. Fewer than three possible choices means fewer cards.
+Three cards on screen and at the map table: three of `Lobby.choices` (each mode on each map), drawn afresh
+for every camp, on different maps, never the one just fought on, and one Take and Hold at least
+(`LobbyRules.offer`; workspace attribute `VoteOffer`). In Studio, attribute `DevVoteOffer` ("3,5,9") offers
+those instead.
 
 ## Saving
 Per player: gold, owned items, look per unit type, chosen unit type, login day and last claim (UTC day),

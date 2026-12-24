@@ -60,16 +60,13 @@ function CampLayout.new(w: number, h: number, touch: boolean, cards: number, pan
 	local half = block - 10 * k - cx
 	local uw = math.min(440 * k, 2 * half)
 	out.under = { x = cx - uw / 2, y = top + 46 * k, w = uw, h = 22 * k }
-	-- Two cards a row (a mode's maps); with more rows than one they are lower.
-	local rows, across = math.max(1, math.ceil(cards / 2)), math.clamp(cards, 1, 2)
-	local cw = math.min(204 * k, (2 * half - (across - 1) * gap) / across)
-	local ch = math.max((if rows > 1 then 48 else 58) * k, MIN)
-	local x0 = cx - (across * cw + (across - 1) * gap) / 2
+	local cw = math.min(204 * k, (2 * half - (cards - 1) * gap) / math.max(cards, 1))
+	local ch = math.max(58 * k, MIN)
+	local x0 = cx - (cards * cw + (cards - 1) * gap) / 2
 	for i = 1, cards do
-		local col, row = (i - 1) % 2, (i - 1) // 2
-		table.insert(out.cards, { x = x0 + col * (cw + gap), y = top + 72 * k + row * (ch + 6 * k), w = cw, h = ch })
+		table.insert(out.cards, { x = x0 + (i - 1) * (cw + gap), y = top + 72 * k, w = cw, h = ch })
 	end
-	local my = top + 72 * k + rows * ch + (rows - 1) * 6 * k + 8 * k
+	local my = top + 72 * k + ch + 8 * k
 	local mh = math.max(46 * k, MIN)
 	out.march = { x = cx - 120 * k, y = my, w = 240 * k, h = mh }
 	out.result = { x = cx - 130 * k, y = my + mh + 8 * k, w = 260 * k, h = 58 * k }

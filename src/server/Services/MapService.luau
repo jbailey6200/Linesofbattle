@@ -27,18 +27,29 @@ local Y_MIN = -12 -- terrain cells from here to the map's Y_MAX, or 24 (heights 
 local CHUNK = 64
 local SURFACE_LIFT = 2
 
+-- A map's THEME colour ({ r, g, b }), or `other`.
+local function rgb(c: any, other: Color3): Color3
+	return if c then Color3.fromRGB(c[1], c[2], c[3]) else other
+end
+
 local function buildTerrain()
 	local terrain = Workspace.Terrain
 	pcall(function()
 		(terrain :: any).Decoration = true -- grass blades
 	end)
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 128, 62))
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(104, 84, 62))
+	local theme: any = Map.THEME or {}
+	terrain:SetMaterialColor(Enum.Material.Grass, rgb(theme.grass, Color3.fromRGB(96, 128, 62)))
+	terrain:SetMaterialColor(Enum.Material.Ground, rgb(theme.ground, Color3.fromRGB(104, 84, 62)))
+	terrain:SetMaterialColor(Enum.Material.Snow, rgb(theme.snow, Color3.fromRGB(232, 238, 244)))
+	terrain:SetMaterialColor(Enum.Material.Ice, rgb(theme.ice, Color3.fromRGB(160, 196, 216)))
+	local cover: Enum.Material = (Enum.Material :: any)[theme.top or "Grass"]
 	local cells = math.floor(Map.HALF * 2 / RES)
 	local ny = ((Map.Y_MAX or 24) - Y_MIN) // RES
 	-- (men stand on Map.height: a bridge's roadway; the terrain is the bed under it)
 	local groundAt: (number, number) -> number = Map.ground or Map.height
 	local water: number? = Map.WATER
+	local inRiver: (x: number, z: number) -> boolean = Map.inRiver
+	local surface: ((x: number, z: number) -> string?)? = Map.surface
 	if water then
 		terrain.WaterColor = Color3.fromRGB(62, 92, 98)
 		terrain.WaterTransparency = 0.35
@@ -64,8 +75,12 @@ local function buildTerrain()
 					-- raycasts), so write 2 lower: the surface then sits on Map.height, where the
 					-- soldiers, preview, smoke and officer are placed.
 					local h = groundAt(x, z) - SURFACE_LIFT
-					local wet = if water and Map.inRiver(x, z) then water - SURFACE_LIFT else Y_MIN
-					local top = if Map.dirt(x, z) > 0.5 then Enum.Material.Ground else Enum.Material.Grass
+					local wet = if water ~= nil and inRiver(x, z) then water - SURFACE_LIFT else Y_MIN
+					local other = if surface ~= nil then surface(x, z) else nil
+					local top = if other ~= nil
+						then (Enum.Material :: any)[other]
+						elseif Map.dirt(x, z) > 0.5 then Enum.Material.Ground
+						else cover
 					for j = 1, ny do
 						local bottom = Y_MIN + (j - 1) * RES
 						local occ = math.clamp((h - bottom) / RES, 0, 1)
@@ -148,6 +163,8 @@ local function buildEdgeWalls()
 	end
 end
 
+-- The plain day. A map's own light (THEME) is put on by each client when he takes the field
+-- (CampController), for the camp has its own.
 local function setLighting()
 	Lighting.ClockTime = 14.2
 	Lighting.Brightness = 2.2

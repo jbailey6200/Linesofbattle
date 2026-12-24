@@ -15,13 +15,22 @@
 
 local RunService = game:GetService("RunService")
 
+local FrozenLake = require("./FrozenLake")
 local HillField = require("./HillField")
 local Millfield = require("./Millfield")
+local Pinewood = require("./Pinewood")
+local Ridge = require("./Ridge")
 local Rivercross = require("./Rivercross")
 local TestGround = require("./TestGround")
 
 -- The Take and Hold maps the vote offers (Config/Lobby.choices), by name.
-local MAPS: { [string]: any } = { Millfield = Millfield, Rivercross = Rivercross }
+local MAPS: { [string]: any } = {
+	Millfield = Millfield,
+	Rivercross = Rivercross,
+	Ridge = Ridge,
+	Pinewood = Pinewood,
+	FrozenLake = FrozenLake,
+}
 
 local mode = workspace:GetAttribute("GameMode")
 local listeners: { () -> () } = {}
