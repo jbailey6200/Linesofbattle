@@ -13,7 +13,9 @@
 ]]
 
 local Battle = require("./Battle")
+local Charge = require("./Charge")
 local Fire = require("./Fire")
+local Formations = require("./Formations")
 local Objectives = require("./Objectives")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -114,6 +116,19 @@ local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regi
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 end
 
+-- What a player left it with that a bot never uses: hold fire, Square, Follow, a kept facing
+-- (Dec 24: a regiment left holding its fire stood silent for the rest of the battle).
+local function takeOver(state: BattleState, r: Regiment)
+	r.following = false
+	r.holdFacing = false
+	if r.holdFire then
+		Battle.order(state, r.id, { kind = "FireMode", holdFire = false })
+	end
+	if (r.formingTo or r.formation) == "Square" then
+		Battle.order(state, r.id, { kind = "Formation", formation = Formations.openFor(r.role) })
+	end
+end
+
 -- One side's bots: who goes to which point.
 local function plan(bots: Bots, state: BattleState, side: number, list: { Regiment })
 	local hold = state.hold
@@ -125,6 +140,12 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 			-- enemy while its sticky target stood 190 studs off, out of range, and never fired).
 			if r.assignedTargetId ~= enemy.id then
 				Battle.order(state, r.id, { kind = "Target", targetId = enemy.id })
+			end
+			-- Horse a player left can't shoot: in reach it charges, or it would stand there (Dec 24).
+			if r.role == "Cavalry" and Charge.check(state, r, enemy) then
+				bots.goals[r.id] = nil
+				Battle.order(state, r.id, { kind = "Charge", targetId = enemy.id })
+				continue
 			end
 			local near = d <= Fire.CLOSE_ANYWAY -- this close it fires anyway; no closer (no walking into them)
 			if d <= SimpleBots.CLOSE and (near or Fire.reachShare(state, r, enemy) >= 0.5) then
@@ -167,6 +188,7 @@ function SimpleBots.step(bots: Bots, state: BattleState)
 		local list = sides[r.side]
 		r.cautiousFire = not bots.isHuman(r.id) or nil
 		if list and not bots.isHuman(r.id) and able(r) and r.charge == nil and r.brawl == nil then
+			takeOver(state, r)
 			table.insert(list, r)
 		elseif not able(r) or bots.isHuman(r.id) then
 			bots.goals[r.id] = nil -- a player has it, or it is down: forget its march

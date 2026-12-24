@@ -63,6 +63,12 @@ local function forget(state: BattleState, id: number)
 		if o.assignedTargetId == id then
 			o.assignedTargetId = nil
 		end
+		-- A charge at it is over too: a locked one would follow it to its camp, across the map.
+		if o.chargeTargetId == id or (o.charge and o.charge.targetId == id) then
+			o.charge = nil
+			o.charging = false
+			o.chargeTargetId = nil
+		end
 	end
 end
 

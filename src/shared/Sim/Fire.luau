@@ -199,6 +199,12 @@ local function volley(
 		r.reload = math.max(r.reload, 1)
 		return nil
 	end
+	if result.shooters == 0 and group and not commanded then
+		-- Not one of these skirmishers bears on it: no shot, so no smoke and no bang (Dec 24, the
+		-- audit's blanks). Their turn passes as if they had fired, so the pace of fire is the same.
+		r.reload = balance.weapons[r.weapon].reload * r.stats.reload * (share or 1)
+		return nil
+	end
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
 	local crossfire = Morale.inCrossfire(target, r.id, dirX, dirZ, state.time, balance)
 	-- A little spread in every reload (Balance volley.reloadJitter): two lines don't stay locked in
@@ -322,7 +328,7 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 
 			local weapon = balance.weapons[r.weapon]
 			local found, inArc = Targeting.update(state, r, weapon.maxRange)
-			if not inArc then
+			if not inArc or (found and Targeting.beyondCone(r, found, balance)) then
 				Targeting.autoFace(state, r, weapon.maxRange, dt, found)
 			end
 			local target = if inArc then found else nil

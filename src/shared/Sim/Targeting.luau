@@ -243,6 +243,17 @@ function Targeting.update(state: BattleState, r: Regiment, maxRange: number): (R
 	return settle(best)
 end
 
+-- Loose order picks targets over a wide arc, but its men bear on a narrower cone: is `e` in between,
+-- where hardly a man can fire? Then the regiment turns to it as if it were out of the arc (Dec 24).
+function Targeting.beyondCone(r: Regiment, e: Regiment, balance: SimTypes.Balance): boolean
+	if r.formation ~= "Loose" then
+		return false
+	end
+	local cx, cz = RegimentSim.center(e)
+	local off = RegimentSim.angleDiff(RegimentSim.headingTo(r.x, r.z, cx, cz), r.facing)
+	return math.abs(off) > Arcs.manHalfAngle(r, balance)
+end
+
 -- Auto-face (7B.1): turn toward `toward` (the target outside the arc), or the nearest visible enemy.
 function Targeting.autoFace(state: BattleState, r: Regiment, maxRange: number, dt: number, toward: Regiment?)
 	local balance = state.balance
