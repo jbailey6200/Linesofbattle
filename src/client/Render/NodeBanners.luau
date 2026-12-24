@@ -3,15 +3,19 @@
 	NodeBanners: the cloth on each node's flagpole in Take and Hold (docs/take-and-hold.md).
 	One banner a node, STRIPS thin parts wide, so it can wave. It takes the colour of the side whose
 	banner is on the pole and glides up and down between the server's updates. Banners far from the
-	camera hang still in the wind; only their height follows.
+	camera hang still in the wind; only their height follows. With the player's SideColors setting on, the
+	red side's cloth is orange. BattleSound hears each flag move.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local BuildingKit = require(ReplicatedStorage.Shared.Maps.BuildingKit)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
+local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 
 local NodeBanners = {}
 
@@ -21,10 +25,21 @@ local THICK = 0.12
 local WAVE = 0.8 -- studs the free end swings
 local STILL = 500 -- studs from the camera past which it doesn't wave
 local COLORS = { Color3.fromHex("A3211B"), Color3.fromHex("24449C") }
+local ORANGE = Color3.fromHex("E07A1F") -- instead of red (the SideColors setting)
 
-type Banner = { parts: { BasePart }, x: number, z: number, ground: number, side: number, up: number, still: boolean }
+type Banner = {
+	parts: { BasePart },
+	x: number,
+	z: number,
+	ground: number,
+	side: number,
+	color: Color3?,
+	up: number,
+	still: boolean,
+}
 local banners: { [number]: Banner } = {}
 local folder: Folder? = nil
+local orange = false -- the player's SideColors setting
 
 function NodeBanners.build()
 	if folder then
@@ -50,6 +65,11 @@ function NodeBanners.build()
 	end
 	f.Parent = Workspace
 	folder = f
+	local function follow()
+		orange = SoundPlayer.setting("SideColors") == true
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal("SettingSideColors"):Connect(follow)
+	follow()
 end
 
 -- Every frame: whose cloth hangs at node `id` and how high (0..1).
@@ -58,12 +78,14 @@ function NodeBanners.set(id: number, side: number, up: number, now: number, eye:
 	if b == nil then
 		return
 	end
-	if side ~= b.side then
-		b.side = side
+	BattleSound.flag(id, side, up, Vector3.new(b.x, b.ground + BuildingKit.BANNER_LOW, b.z))
+	local color = if side == 1 and orange then ORANGE else COLORS[side]
+	if side ~= b.side or color ~= b.color then
+		b.side, b.color = side, color
 		for _, p in b.parts do
 			p.Transparency = if side == 0 then 1 else 0
-			if side ~= 0 then
-				p.Color = COLORS[side]
+			if color then
+				p.Color = color
 			end
 		end
 	end

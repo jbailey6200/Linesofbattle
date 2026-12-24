@@ -180,7 +180,7 @@ local function onEvents(b: buffer)
 					p.z + meta.originZ,
 					p.facing,
 					files * Formations.FILE_SPACING * (p.spacing or 1) * Formations.DRAW_SPREAD, -- as drawn
-					files
+					rec.shooters or p.strength
 				)
 			end
 		elseif rec.kind == "RoundShot" then
@@ -223,6 +223,25 @@ local function onEvents(b: buffer)
 			end
 		elseif rec.kind == "Charge" then
 			controllers.LabelController.charge(rec)
+			local c, foe = lastPoses[rec.regiment], lastPoses[rec.target]
+			if c then
+				local mounted = false
+				for _, r in meta.regiments do
+					if r.id == rec.regiment then
+						mounted = r.role == "Cavalry"
+					end
+				end
+				local to = foe or c
+				controllers.VfxController.charge(
+					rec.what,
+					mounted,
+					c.x + meta.originX,
+					c.z + meta.originZ,
+					to.x + meta.originX,
+					to.z + meta.originZ,
+					math.ceil(c.strength / 2) * Formations.FILE_SPACING * (c.spacing or 1) * Formations.DRAW_SPREAD
+				)
+			end
 			if rec.what == "start" then
 				for _, player in Players:GetPlayers() do
 					if player.Character and player:GetAttribute("RegimentId") == rec.regiment then

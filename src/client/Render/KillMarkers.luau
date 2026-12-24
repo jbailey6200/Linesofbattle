@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 local KillQueue = require(script.Parent.KillQueue)
 local SkullShape = require(script.Parent.SkullShape)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
+local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 
 local KillMarkers = {}
 
@@ -195,6 +196,7 @@ function KillMarkers.pop(at: Vector3)
 	m.scale.Scale = 0.3
 	m.group.GroupTransparency = 0
 	m.gui.Enabled = true
+	SoundPlayer.play("killTick")
 end
 
 --[[
