@@ -26,6 +26,11 @@ local RULES: { Rule } = {
 	{ why = "red sun on white", pattern = "*", fields = { "white" }, emblem = "emb_sun", emblemFamily = "red" },
 	-- A white rayed sun on blue: a real party's and country's emblem.
 	{ why = "white sun on blue", pattern = "*", fields = { "blue" }, emblem = "emb_sun", emblemFamily = "white" },
+	-- A black eagle or a black cross-shaped medal on red or white: too near the Nazi and imperial ones.
+	{ why = "black eagle on red", pattern = "*", fields = { "red" }, emblem = "emb_eagle", emblemFamily = "black" },
+	{ why = "black eagle on white", pattern = "*", fields = { "white" }, emblem = "emb_eagle", emblemFamily = "black" },
+	{ why = "black medal on red", pattern = "*", fields = { "red" }, emblem = "emb_medal", emblemFamily = "black" },
+	{ why = "black medal on white", pattern = "*", fields = { "white" }, emblem = "emb_medal", emblemFamily = "black" },
 	-- The Confederate battle flag: a blue saltire on red.
 	{ why = "blue saltire on red", pattern = "pat_saltire", fields = { "red", "blue" }, emblem = "*" },
 	-- The black-white-red imperial tricolour, used as a stand-in for banned flags.

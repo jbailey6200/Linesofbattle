@@ -355,19 +355,26 @@ add({
 if FlagEmblems.SHEET ~= "" then
 	for _, e in
 		{
+			{ "emb_lances", "Crossed lances" },
+			{ "emb_cannon", "Cannon" },
 			{ "emb_grenade", "Flaming grenade" },
 			{ "emb_lion", "Lion" },
 			{ "emb_horse", "Horse" },
 			{ "emb_stag", "Stag" },
+			{ "emb_eagle", "Crowned eagle" },
+			{ "emb_drum", "Drum" },
+			{ "emb_horn", "Hunting horn" },
+			{ "emb_shako", "Shako" },
+			{ "emb_helmet", "Plumed helmet" },
+			{ "emb_baton", "Marshal's baton" },
+			{ "emb_medal", "Medal" },
 			{ "emb_crown", "Crown" },
-			{ "emb_sun", "Sun" },
 			{ "emb_star", "Star" },
+			{ "emb_sun", "Sun" },
 			{ "emb_anchor", "Anchor" },
+			{ "emb_tower", "Castle tower" },
 			{ "emb_laurel", "Laurel wreath" },
 			{ "emb_oak", "Oak branch" },
-			{ "emb_tower", "Castle tower" },
-			{ "emb_horn", "Hunting horn" },
-			{ "emb_cannon", "Cannon" },
 		}
 	do
 		add({ id = e[1], kind = "emblem", name = e[2], price = Lobby.PRICES.emblem, free = false, shop = true })
