@@ -149,7 +149,7 @@ local SOUNDS: { [string]: Def } = {
 
 	-- ── Hand to hand ──
 	steel = sound({
-		ids = { BUILT_IN .. "swordslash.wav" }, -- check in Studio
+		ids = { "rbxassetid://9119072660", "rbxassetid://9119072674" }, -- sword on metal (Pro Sound Effects); not heard yet
 		volume = 0.35,
 		pitch = { 0.85, 1.2 },
 		reach = { 16, 170 },
@@ -189,8 +189,14 @@ local SOUNDS: { [string]: Def } = {
 	}),
 
 	-- ── Charges ──
-	-- EMPTY: a short cavalry charge call on a bugle, about 3 s.
-	chargeHorse = sound({ ids = {}, volume = 0.7, reach = { 40, 500 }, max = 2, gap = 1.5, rank = 3, seconds = 5 }),
+	chargeHorse = sound({
+		ids = { "rbxassetid://1838998408" },
+		volume = 0.7,
+		reach = { 40, 500 },
+		gap = 6,
+		rank = 3,
+		seconds = 7,
+	}), -- "Bugle Charge" (APM), 7 s; not heard yet
 	-- EMPTY: 20 to 40 men yelling as they go in, about 3 s (a drum roll under it is welcome).
 	chargeFoot = sound({
 		ids = {},
@@ -241,8 +247,8 @@ local SOUNDS: { [string]: Def } = {
 		rank = 3,
 		seconds = 1,
 	}),
-	-- EMPTY: the battle begins. A short drum roll or bugle call, 2 to 3 s.
-	battleStart = sound({ ids = {}, volume = 0.6, rank = 3, gap = 2, seconds = 5 }),
+	-- The battle begins: a drum roll (APM), its first 5 s; not heard yet.
+	battleStart = sound({ ids = { "rbxassetid://1842251033" }, volume = 0.6, rank = 3, gap = 2, seconds = 5 }),
 	victory = sound({
 		ids = { BUILT_IN .. "victory.wav" }, -- check in Studio; better: a fife or bugle fanfare
 		volume = 0.6,
@@ -251,9 +257,8 @@ local SOUNDS: { [string]: Def } = {
 		seconds = 8,
 	}),
 	defeat = sound({
-		ids = { BUILT_IN .. "bass.wav" }, -- check in Studio; better: a slow muffled drum
+		ids = { "rbxassetid://9045918379" }, -- "Seconds Til Defeat (sting)" (APM); not heard yet
 		volume = 0.5,
-		pitch = { 0.6, 0.6 },
 		rank = 3,
 		gap = 3,
 		seconds = 6,

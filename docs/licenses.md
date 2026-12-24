@@ -29,6 +29,11 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 | 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | not checked | audio | far musket shot (`musketMid`, `musketFar`) | **to check** | |
 | 1842279455 | Tenor Drum Sounds (b) | APM Music | https://create.roblox.com/store/asset/1842279455 | not checked | audio | march drum (`marchDrum`) | "licensed for Roblox" (code comment); **to check** | |
 | 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | not checked | audio | marching feet (`marchFeet`) | **to check** | |
+| 9119072660 | Shield Clang As Hit Metal Sword Hubcap (0.7 s) | APMOfficial or ProSoundEffects | https://create.roblox.com/store/asset/9119072660 | 2026-12-24 | audio | steel in a fight | Creator Store, free; loaded in Studio, no terms shown | played by id |
+| 9119072674 | Shield Clang As Hit Metal Sword Hubcap (1.3 s) | APMOfficial or ProSoundEffects | https://create.roblox.com/store/asset/9119072674 | 2026-12-24 | audio | steel in a fight | Creator Store, free; loaded in Studio, no terms shown | played by id |
+| 1838998408 | Bugle Charge | APMOfficial | https://create.roblox.com/store/asset/1838998408 | 2026-12-24 | audio | cavalry charge | Creator Store, free; loaded in Studio, no terms shown | played by id |
+| 1842251033 | Drum roll (9.2 s) | APMOfficial | https://create.roblox.com/store/asset/1842251033 | 2026-12-24 | audio | the battle begins | Creator Store, free; loaded in Studio, no terms shown | played by id |
+| 9045918379 | Seconds Til Defeat (sting) | APMOfficial | https://create.roblox.com/store/asset/9045918379 | 2026-12-24 | audio | defeat | Creator Store, free; loaded in Studio, no terms shown | played by id |
 | 15372617280 | Large Mustache | TheCactusOverlord | https://create.roblox.com/store/asset/15372617280 | not checked | none (code comment) | moustache mesh 15372482767 | **to check** | |
 | 15059784032 | Mustache | The_ChickenMan08 | https://create.roblox.com/store/asset/15059784032 | not checked | none (code comment) | moustache mesh 15059729581 | **to check** | |
 

@@ -16,11 +16,9 @@ Nobody has listened to any of this yet: volumes, reaches and the built-in stand-
 
 | Slot | Clip to find |
 |---|---|
-| chargeHorse | cavalry charge call on a bugle, about 3 s |
 | chargeFoot | 20 to 40 men yelling as they go in, about 3 s, a drum roll under it is welcome |
 | shout | one man's shout or grunt in a fight, 2 to 4 different clips |
 | hoofWalk, hoofTrot, hoofGallop | loops: a troop of horses on grass at each gait (one clip may serve all three) |
-| battleStart | short drum roll or bugle call, 2 to 3 s |
 | cheer | crowd of men cheering, 3 to 5 s |
 | wind | loop, 30 s or longer: light wind over fields, a few birds |
 | campFire | loop, 10 s or longer: a camp fire crackling |
@@ -42,16 +40,17 @@ Nobody has listened to any of this yet: volumes, reaches and the built-in stand-
 | hoofWalk / Trot / Gallop | loops at the nearest moving horse, by its speed | EMPTY |
 | hoofBeat | single beats, only while that gait's loop is empty | stand-in: collide |
 | horseFall | a rider and his horse go down | stand-in: collide, slow |
-| steel, thrust, butt | a blow lands in a fight within 170 studs: uneven, more often with more men | stand-in: swordslash, swordlunge, collide |
+| steel, thrust, butt | a blow lands in a fight within 170 studs: uneven, more often with more men | steel: 9119072660, 9119072674; stand-in: swordlunge, collide |
 | shout | with about one blow in four | EMPTY |
 | fall | about one in three of the men who fall near you, quiet | stand-in: collide, slow |
-| chargeFoot, chargeHorse | a charge is ordered | EMPTY |
+| chargeFoot | foot is ordered to charge | EMPTY |
+| chargeHorse | horse is ordered to charge | bugle, 1838998408 |
 | unsheath | the same moment: the officer's sword | stand-in: unsheath |
 | impact | a charge strikes home (with dust, and a shake when near) | stand-in: impact_explosion_03, fast |
 | killTick | with each kill skull | stand-in: clickfast |
 | countdown | each of the last 5 seconds: before the march out, of deployment, of the battle | stand-in: button |
-| battleStart | the battle begins | EMPTY |
-| victory, defeat | the result, for a player who fought | stand-in: victory, bass (slow) |
+| battleStart | the battle begins | drum roll, 1842251033 |
+| victory, defeat | the result, for a player who fought | stand-in: victory; defeat: 9045918379 |
 | cheer | with victory | EMPTY |
 | respawn | your regiment is back on the field | stand-in: unsheath, slow |
 | stake | light infantry's stakes go in: four knocks | stand-in: collide |

@@ -23,7 +23,8 @@ Replaces the earlier draft of this file. Pictures: `docs/pics/lobby/` (layout ta
 5. **Back to camp**, all together, next countdown starts.
 
 - **Joining halfway:** arrive in camp; the strip and battle board show map, mode, score, time. Play puts
-  you on the side with fewer players, with a fresh regiment at that side's camp, replacing a bot. In
+  you with your friends when there is room, else on the side with fewer players, with a fresh regiment at that
+  side's camp, replacing a wiped-out bot or the weakest. In
   the last 2 minutes there is no Play, only the time to the next battle.
 - **Leaving early:** a button in the battle menu returns you to camp; a bot takes over your regiment.
 - Dying or being wiped out keeps today's battle rules; it does not send you to camp.

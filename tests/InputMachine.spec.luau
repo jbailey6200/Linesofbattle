@@ -123,20 +123,23 @@ return function(t: TestKit.Kit)
 			t.expect(order.facing).toBeNear(0, 1e-6)
 		end)
 
-		t.it("spacing stays normal: the wheel and the phone's + do nothing (Dec 24: spread lines won for free)", function()
-			local m = InputMachine.new(1)
-			m.selected = 1
-			InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5, 1)
-			InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 1)
-			InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
-			t.expect(#InputMachine.open(m, 1)).toBe(0)
-			t.expect(m.open).toBe(1)
-			local out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, 2)
-			t.expect((out[2] :: any).order.files).toBe(21)
-			InputMachine.togglePosition(m)
-			t.expect(#InputMachine.open(m, 1)).toBe(0)
-			t.expect(m.open).toBe(1)
-		end)
+		t.it(
+			"spacing stays normal: the wheel and the phone's + do nothing (Dec 24: spread lines won for free)",
+			function()
+				local m = InputMachine.new(1)
+				m.selected = 1
+				InputMachine.setRegimentPosition(m, { x = 0, z = 0 }, 0, 80, 5, 1)
+				InputMachine.pointerDown(m, { x = 0, y = 0 }, { x = 0, z = 40 }, GROUND, 1)
+				InputMachine.pointerMove(m, { x = 80, y = 0 }, { x = -100, z = 40 })
+				t.expect(#InputMachine.open(m, 1)).toBe(0)
+				t.expect(m.open).toBe(1)
+				local out = InputMachine.pointerUp(m, { x = -100, z = 40 }, GROUND, false, 2)
+				t.expect((out[2] :: any).order.files).toBe(21)
+				InputMachine.togglePosition(m)
+				t.expect(#InputMachine.open(m, 1)).toBe(0)
+				t.expect(m.open).toBe(1)
+			end
+		)
 
 		t.it("touch: a finger on the ground turns the camera and draws nothing until Position is armed", function()
 			local m = InputMachine.new(1)
