@@ -99,3 +99,12 @@ guesses for Jeremy to rule on; `robux` in the config is only for the pictures (t
 ## Specs
 Vote count and ties, save and load, claim once a day and missed days, weekly reset, gold can't go negative, buying
 twice, wearing something not owned, bad ids from the client, receipt replay.
+
+## Around the battle (`pics/recommended/`, drawn from the code outside Studio, 3D previews left blank)
+- `UI/CampLayout` places the camp's strip; `CampController` draws it: vote cards with each mode's rule, March now, Play, "Star ready" on the Regiment button, Settings, Invite, and a notice while a save hasn't loaded.
+- `UI/ResultsModel` turns `BattlePay` into the results card's words and layout, `UI/ResultsCard` draws it. The camp's strip hides while it is open; it closes by itself after 20 s.
+- `UI/Teach` picks the first battles' prompt, `TutorialController` runs it, `UI/PromptLine` draws it over the order plates. Only for a player with less experience than about three battles give.
+- `UI/SideColors` gives every side colour and side name in the HUD, red or orange (`SettingSideColors`).
+- `Lobby/SettingsPanel` opens in camp and, from the cog beside the map, in a battle.
+- `UI/Toast` says why a request was refused when no open panel does (`Strings.Reply`).
+- The shop also has a Sets tab, and a Gold tab once the gold packs have product ids. `Lobby/ShopModel` holds its layout, words and button states.
