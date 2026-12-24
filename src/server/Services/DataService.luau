@@ -120,7 +120,7 @@ function DataService.isTester(player: Player): boolean
 			on = Lobby.TESTER_FREE,
 			studio = RunService:IsStudio(),
 			ordinary = workspace:GetAttribute("DevOrdinary") == true,
-			creatorType = game.CreatorType.Name,
+			creatorType = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User",
 			creatorId = game.CreatorId,
 		},
 		player.UserId,
