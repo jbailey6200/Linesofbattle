@@ -23,12 +23,12 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 | 8094124941 | Napoleonic Flag | CT5461 | https://create.roblox.com/store/asset/8094124941 | 2026-12-21 | 4 scripts (deleted) | not used yet | in Jeremy's inventory | |
 | 14867170695 | e | vividinsecta | https://create.roblox.com/store/asset/14867170695 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 1 figure |
 | 17358496374 | Model | vividinsecta | https://create.roblox.com/store/asset/17358496374 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 2 figures |
-| 77736455292000 | Ballista Bullet Whizz (1) AvA | D4RKCR3W | https://create.roblox.com/store/asset/77736455292000 | 2026-12-22 | audio (no scripts) | near-miss hiss of a musket ball passing the camera (item 9, VfxController) | Creator Store, free | played by id, not inserted; off since Dec 22 (WHIZ empty) until "lines" may use it |
-| 76818267001119 | Ballista Bullet Whizz (2) AvA | D4RKCR3W | https://create.roblox.com/store/asset/76818267001119 | 2026-12-22 | audio (no scripts) | second near-miss variant | Creator Store, free | played by id, not inserted; off since Dec 22 (WHIZ empty) until "lines" may use it |
-| 130729359112925 | Musket Single Shot Close | ruqyv | https://create.roblox.com/store/asset/130729359112925 | not checked | audio | near musket shot (VfxController) | **to check** | the only close gunshot |
-| 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | not checked | audio | far musket shot (VfxController) | **to check** | |
-| 1842279455 | Tenor Drum Sounds (b) | APM Music | https://create.roblox.com/store/asset/1842279455 | not checked | audio | march drum (VfxController) | "licensed for Roblox" (code comment); **to check** | |
-| 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | not checked | audio | marching feet (VfxController) | **to check** | |
+| 77736455292000 | Ballista Bullet Whizz (1) AvA | D4RKCR3W | https://create.roblox.com/store/asset/77736455292000 | 2026-12-22 | audio (no scripts) | near-miss hiss of a musket ball passing the camera (`ballWhiz` in Sound/SoundBank) | Creator Store, free | played by id, not inserted; off since Dec 22 (`ballWhiz` empty) until "lines" may use it |
+| 76818267001119 | Ballista Bullet Whizz (2) AvA | D4RKCR3W | https://create.roblox.com/store/asset/76818267001119 | 2026-12-22 | audio (no scripts) | second near-miss variant | Creator Store, free | played by id, not inserted; off since Dec 22 (`ballWhiz` empty) until "lines" may use it |
+| 130729359112925 | Musket Single Shot Close | ruqyv | https://create.roblox.com/store/asset/130729359112925 | not checked | audio | near musket shot (`musketNear` in Sound/SoundBank) | **to check** | the only close gunshot |
+| 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | not checked | audio | far musket shot (`musketMid`, `musketFar`) | **to check** | |
+| 1842279455 | Tenor Drum Sounds (b) | APM Music | https://create.roblox.com/store/asset/1842279455 | not checked | audio | march drum (`marchDrum`) | "licensed for Roblox" (code comment); **to check** | |
+| 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | not checked | audio | marching feet (`marchFeet`) | **to check** | |
 | 15372617280 | Large Mustache | TheCactusOverlord | https://create.roblox.com/store/asset/15372617280 | not checked | none (code comment) | moustache mesh 15372482767 | **to check** | |
 | 15059784032 | Mustache | The_ChickenMan08 | https://create.roblox.com/store/asset/15059784032 | not checked | none (code comment) | moustache mesh 15059729581 | **to check** | |
 
@@ -37,6 +37,26 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 - **Horse 3381058398:** its maker asks for credit. No credit is in the game or its description yet.
 - **ForgeGUI art** (`docs/ui/forge`: HUD, camp icons, flag emblems) came from the free tier. A paid pack is needed first, and this repo goes private (Jeremy, Dec 22).
 - **Rows marked "to check":** open the asset page, note the terms and the date.
+
+## Built into the Roblox client (no licence needed)
+
+Files that ship with every Roblox client, played by `rbxasset://` path. Nothing is uploaded or copied. They can change or go with a client update; a missing one is silent. All are stand-ins, to be checked in Studio (docs/sound.md).
+
+| File (`rbxasset://sounds/`) | Used for (`src/client/Sound/SoundBank.luau`) |
+|---|---|
+| swordslash.wav | steel |
+| swordlunge.wav | thrust, flagUp, flagDown |
+| unsheath.wav | unsheath, respawn |
+| impact_explosion_03.mp3 | impact, cannonNear, cannonMid |
+| bass.wav | defeat, cannonFar |
+| collide.wav | butt, fall, horseFall, hoofBeat, stake |
+| snap.mp3 | reload |
+| clickfast.wav | killTick, uiClick, uiOpen, uiClose |
+| button.wav | countdown, uiConfirm, uiDeny |
+| electronicpingshort.wav | pointTaken, pointLost, uiCoin, uiStar |
+| victory.wav | victory, uiReward |
+
+Particle textures `rbxasset://textures/particles/smoke_main.dds` and `fire_main.dds` (VfxController) are built in too.
 
 ## Made for this game (no licence needed)
 
