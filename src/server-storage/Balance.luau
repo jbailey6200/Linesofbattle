@@ -48,7 +48,7 @@ local Balance = {
 
 	movement = {
 		-- The run. Dec 23 (weight): Line 12, Light 14 (were 13, 16); Jeremy Dec 21 had 8/10/12/6.
-		speeds = { Line = 12, Light = 14, Cavalry = 19, Artillery = 10 },
+		speeds = { Line = 12, Light = 14, Cavalry = 19, Artillery = 14 },
 		columnSpeedMult = 1.15, -- Dec 23: was 1.3 (a column only a little quicker than a line)
 		squareSpeedMult = 0.3,
 		wheelThresholdDeg = 30,
@@ -166,6 +166,12 @@ local Balance = {
 		pMin = 0.01,
 		pMax = 0.30,
 		volleyMoraleMax = 30,
+	},
+
+	artillery = { -- horse artillery (Dec 24): it limbers up to move and unlimbers to fire (Sim/Battery)
+		limberSeconds = 6, -- either way
+		swapSeconds = 5, -- a loaded gun told to take the other shot draws its charge first
+		turnOnly = 12, -- studs: guns in action given a move this short only turn to its facing
 	},
 
 	roundShot = {

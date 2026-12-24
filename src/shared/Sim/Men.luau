@@ -14,6 +14,7 @@
 	from the battle's Rng, so adding men changes no other random draw.
 ]]
 
+local Battery = require("./Battery")
 local Formations = require("./Formations")
 local Locomotion = require("./Locomotion")
 local RegimentSim = require("./RegimentSim")
@@ -136,13 +137,15 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 		r.men = fresh
 		return
 	end
+	-- (Limbering up, the drivers go the length of the battery: they ride it.)
+	local snap = if Battery.is(r.formation) then Men.SNAP * 5 else Men.SNAP * 2
 	local cap = Locomotion.cap(pace(r, speed))
 	for slot = 1, #r.alive do
 		local p = spots[slot]
 		local s = men[slot]
 		if p == nil then
 			men[slot] = nil
-		elseif s == nil or math.abs(s.x - p.x) + math.abs(s.z - p.z) > Men.SNAP * 2 then
+		elseif s == nil or math.abs(s.x - p.x) + math.abs(s.z - p.z) > snap then
 			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
 			men[slot] = Locomotion.new(x, z, r.facing, horse)
 		else

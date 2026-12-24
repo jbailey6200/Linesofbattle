@@ -5,6 +5,10 @@
 	line (a reverse slope stops canister: the ball still skips over), howitzer shells every 20 s (80 to 400 studs), inside the
 	gun's ±30° arc. Sight is checked from each gun.
 
+	- Only guns in action fire (Battery): not limbered, nor while limbering up or unlimbering.
+	- A player says round shot or canister (r.shot, Jeremy Dec 24); told canister, the guns hold their
+	  fire beyond its range. Bots' guns (no order) take canister inside its range by themselves.
+	- A gun short of men loads slower (Battery.loadRate).
 	- Round shot needs sight, except into a reverse slope (the target 10+ studs behind the crest that
 	  hides it), where the ball mostly skips over: kill chance ×0.3. Dead ground can't be targeted.
 	- Shells ignore sight; into dead ground they are ×0.7 accurate (kill chance), reverse slopes normal.
@@ -12,6 +16,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Battery = require("./Battery")
 local Combat = require("./Combat")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
@@ -35,24 +40,22 @@ export type ApplyHits = (
 
 -- Gun k of a battery stands (k - (guns + 1) / 2) × 12 studs along its front.
 function Artillery.gunPosition(r: Regiment, k: number): (number, number)
-	local guns = #r.gunReload
-	return RegimentSim.toWorld(r, (k - (guns + 1) / 2) * 12, 0)
+	return RegimentSim.toWorld(r, Battery.gunX(k, #r.gunReload), 0)
 end
 
-local function gunCrewed(r: Regiment, k: number): boolean
-	for slot = 4 * k - 3, 4 * k do
-		if r.alive[slot] then
-			return true
-		end
+-- The load ordered: a person's guns take round shot until told otherwise; a bot's choose (nil).
+function Artillery.shot(state: BattleState, r: Regiment): SimTypes.Shot?
+	if r.shot == nil and state.isHuman ~= nil and state.isHuman(r.id) then
+		return "round"
 	end
-	return false
+	return r.shot
 end
 
 type Choice = { target: Regiment, killMult: number, range: number, errorMult: number }
 
 -- Picks gun k's target: the assigned one if it can reach it, else the nearest in arc and range that
 -- this gun type can reach, with its modifiers.
-local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz: number): Choice?
+local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz: number, shot: SimTypes.Shot?): Choice?
 	local balance = state.balance
 	local half = balance.arcs.gunHalfDeg * math.pi / 180
 	local howitzer = r.gunType == "howitzer"
@@ -65,6 +68,9 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 			local d = RegimentSim.distance(gx, gz, cx, cz)
 			local onHill = Targeting.ground(state, gx, gz) - Targeting.ground(state, cx, cz) >= balance.height.hill
 			local range = balance.roundShot.range * (if onHill then balance.height.gunRange else 1)
+			if shot == "canister" and not howitzer then
+				range = balance.canister.range
+			end
 			local heading = RegimentSim.headingTo(gx, gz, cx, cz)
 			local inArc = math.abs(RegimentSim.angleDiff(heading, r.facing)) <= half
 			-- The Target order's regiment comes first whenever this gun can reach it (7B.2).
@@ -81,6 +87,9 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 					killMult = 1
 				elseif reverseSlope then
 					killMult = balance.defilade.reverseSlopeBall
+				end
+				if shot == "canister" and not howitzer and killMult ~= nil and killMult < 1 then
+					killMult = nil -- (canister needs a clear line)
 				end
 				if killMult ~= nil then
 					best = {
@@ -107,8 +116,23 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 		if active then
 			-- A standing battery with no enemy in its arc slowly traverses toward the nearest one in
 			-- range (Dec 22: the AI's guns stood facing the gap between the lines and never fired).
-			if not r.holdFacing and not r.marching and r.move == nil then
-				local enemy = Targeting.nearest(state, r, balance.roundShot.range, nil)
+			local ready = Battery.inAction(r)
+			local turnTo = r.turnTo
+			if turnTo ~= nil and ready then
+				local diff = RegimentSim.angleDiff(turnTo, r.facing)
+				local stepMax = balance.roundShot.traverseDegPerSec * math.pi / 180 * dt
+				r.facing = (r.facing + math.clamp(diff, -stepMax, stepMax)) % (2 * math.pi)
+				if math.abs(diff) <= stepMax then
+					r.turnTo = nil
+				end
+			elseif ready and not r.holdFacing and not r.marching and r.move == nil then
+				local enemy: Regiment? = nil
+				for _, e in state.regiments do
+					if e.id == r.assignedTargetId and e.side ~= r.side and Targeting.canBeTargeted(e) then
+						enemy = e -- the Target order's comes first
+					end
+				end
+				enemy = enemy or Targeting.nearest(state, r, balance.roundShot.range, nil)
 				if enemy then
 					local cx, cz = RegimentSim.center(enemy)
 					local diff = RegimentSim.angleDiff(RegimentSim.headingTo(r.x, r.z, cx, cz), r.facing)
@@ -118,13 +142,18 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 					end
 				end
 			end
+			ready = ready and not state.inMelee[r.id] -- (hand to hand at the guns, nobody serves them)
+			local shotKind = Artillery.shot(state, r)
+			local full = math.ceil(r.startingStrength / #r.gunReload)
+			local posts = Battery.posts(r.alive, r.startingStrength, #r.gunReload)
 			for k = 1, #r.gunReload do
-				if not (r.marching or r.move ~= nil) then -- guns load standing, like muskets (Fire.luau)
-					r.gunReload[k] = math.max(0, r.gunReload[k] - dt)
+				local crew = Battery.crew(posts[k])
+				if ready and not (r.marching or r.move ~= nil) then -- guns load standing, like muskets (Fire.luau)
+					r.gunReload[k] = math.max(0, r.gunReload[k] - dt * Battery.loadRate(crew, full))
 				end
-				if r.gunReload[k] <= 0 and gunCrewed(r, k) and not r.holdFire and not r.marching then
+				if ready and r.gunReload[k] <= 0 and crew > 0 and not r.holdFire and not r.marching then
 					local gx, gz = Artillery.gunPosition(r, k)
-					local choice = choose(state, r, k, gx, gz)
+					local choice = choose(state, r, k, gx, gz, shotKind)
 					if choice then
 						local target = choice.target
 						local extra: Combat.ShotExtra =
@@ -143,9 +172,9 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 							}, dirX, dirZ)
 							local event: SimTypes.Event = { kind = "Shell", from = r.id, to = target.id, hits = kills }
 							table.insert(state.events, event)
-							r.gunReload[k] = balance.shell.reload
-						elseif d <= balance.canister.range and choice.killMult >= 1 then
-							-- Inside 120 studs with a clear line, the gun switches to canister (7B.15).
+							r.gunReload[k] = balance.shell.reload * r.stats.reload
+						elseif shotKind ~= "round" and d <= balance.canister.range and choice.killMult >= 1 then
+							-- (Left to choose, a gun takes canister inside 120 studs with a clear line, 7B.15.)
 							local blast = Combat.canister(gx, gz, target, state.rng, balance, extra)
 							local kills = 0
 							if blast then
@@ -166,7 +195,7 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 								heading = math.atan2(dirX, dirZ),
 							}
 							table.insert(state.events, event)
-							r.gunReload[k] = balance.roundShot.interval
+							r.gunReload[k] = balance.roundShot.interval * r.stats.reload
 						else
 							local shot = Combat.roundShot(gx, gz, target, state.rng, balance, nil, extra)
 							if shot then
@@ -191,7 +220,7 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 								}
 								table.insert(state.events, event)
 							end
-							r.gunReload[k] = balance.roundShot.interval
+							r.gunReload[k] = balance.roundShot.interval * r.stats.reload
 						end
 					end
 				end

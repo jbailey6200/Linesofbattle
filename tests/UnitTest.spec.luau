@@ -40,11 +40,11 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("UnitTest requests", function()
-		t.it("takes only Line, Light and Cavalry", function()
+		t.it("takes only Line, Light, Cavalry and Artillery", function()
 			t.expect(UnitTest.kind("Line")).toBe("Line")
 			t.expect(UnitTest.kind("Light")).toBe("Light")
 			t.expect(UnitTest.kind("Cavalry")).toBe("Cavalry")
-			t.expect(UnitTest.kind("Artillery")).toBe(nil)
+			t.expect(UnitTest.kind("Artillery")).toBe("Artillery")
 			t.expect(UnitTest.kind("line")).toBe(nil)
 			t.expect(UnitTest.kind(1)).toBe(nil)
 			t.expect(UnitTest.kind(nil)).toBe(nil)

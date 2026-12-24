@@ -9,6 +9,7 @@
 	- Charge, Target: an enemy regiment id (0 = nearest for Charge, clear for Target).
 	- Follow, HoldFacing, AutoCountercharge: 0 off, 1 on.
 	- FireMode: 1 hold fire, 0 fire at will.
+	- Shot (guns): 1 canister, 0 round shot.
 	- Formation: an index into SnapshotCodec.FORMATIONS.
 	Refill, Garrison and AutoSkirmish come with their systems; until then they are refused.
 ]]
@@ -44,7 +45,7 @@ local FORMATIONS_BY_ROLE: { [string]: { string } } = {
 	Line = { "Line", "Column", "Square" },
 	Light = { "Loose", "Column" }, -- Jeremy Dec 23: skirmishers, no square (stakes instead)
 	Cavalry = { "Line", "Column", "Wedge" },
-	Artillery = {},
+	Artillery = { "Limbered", "Unlimbered" },
 }
 
 local function regiment(state: any, id: number): any
@@ -153,6 +154,7 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 		or kind == "AutoCountercharge"
 		or kind == "Stakes"
 		or kind == "Pace"
+		or kind == "Shot"
 	then
 		local on = toggle(arg)
 		if on == nil then
@@ -166,6 +168,11 @@ function OrderRules.toSim(wire: any, ctx: Context): (any?, Reason?)
 			return { kind = "Follow", on = on }
 		elseif kind == "HoldFacing" then
 			return { kind = "HoldFacing", on = on }
+		elseif kind == "Shot" then
+			if r.role ~= "Artillery" then
+				return nil, "cannotOrder"
+			end
+			return { kind = "Shot", shot = if on then "canister" else "round" }
 		elseif kind == "Stakes" then
 			if r.role ~= "Light" then
 				return nil, "cannotOrder"
