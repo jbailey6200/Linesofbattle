@@ -39,6 +39,7 @@ local BACK = 23 -- studs: the camera backs off no further, or it stands in the f
 -- The lens widens for the tall ones, so the camera never backs into the fire.
 type Fit = { tall: number, wide: number, middle: number, right: number, lens: number }
 local FOOT: Fit = { tall = 7.4, wide = 5.2, middle = 3.6, right = 0, lens = 34 }
+local ARMED: Fit = { tall = 9.2, wide = 5.6, middle = 4.4, right = 0, lens = 38 } -- his musket across him, all of it
 local HORSE: Fit = { tall = 13.6, wide = 8.5, middle = 6.2, right = 0, lens = 46 }
 -- From his boots to the top of the pole.
 local FLAG: Fit = { tall = 12.8, wide = 7.4, middle = 6, right = 1.6, lens = 44 }
@@ -160,7 +161,7 @@ function DesignerStage.dress(look: any, unit: string, flag: boolean, holding: st
 	end
 	bearer = flag
 	showing = holding
-	fit = if flag then FLAG elseif mounted then HORSE else FOOT
+	fit = if flag then FLAG elseif mounted then HORSE elseif holding then ARMED else FOOT
 	local r = rig
 	if r and (r.mounted == true) ~= mounted then
 		SoldierFactory.release(r) -- up or down from a horse: a man who stands as he should
