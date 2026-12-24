@@ -75,7 +75,9 @@ local function buildTerrain()
 					-- raycasts), so write 2 lower: the surface then sits on Map.height, where the
 					-- soldiers, preview, smoke and officer are placed.
 					local h = groundAt(x, z) - SURFACE_LIFT
-					local wet = if water ~= nil and inRiver(x, z) then water - SURFACE_LIFT else Y_MIN
+					-- (Water draws its surface where it is written, unlike the ground: raycast in Studio,
+					-- Dec 24. Written 2 lower like the ground, it lay under the fords' beds.)
+					local wet = if water ~= nil and inRiver(x, z) then water else Y_MIN
 					local other = if surface ~= nil then surface(x, z) else nil
 					local top = if other ~= nil
 						then (Enum.Material :: any)[other]
