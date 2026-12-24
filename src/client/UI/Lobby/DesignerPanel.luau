@@ -798,7 +798,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			b.TextYAlignment = Enum.TextYAlignment.Bottom
 			local limit = b:FindFirstChildOfClass("UITextSizeConstraint")
 			if limit then
-				limit.MaxTextSize = 16
+				limit.MaxTextSize = if #g.name > 5 then 13 else 16 -- ("Uniform" was cut on a phone)
 			end
 			local pad = b:FindFirstChildOfClass("UIPadding") :: UIPadding
 			pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 7), UDim.new(0, 6)
@@ -1034,13 +1034,13 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(bar, 16, 48, cw, 12)
 		place(progress, 16, 62, cw, 22)
 		for i, row in rows do
-			place(row.button, 10, 90 + (i - 1) * (34 + taller / 10), rw - 20, 32)
-			place(row.name, 6, 4, cw - 108, 24)
+			place(row.button, 10, 90 + (i - 1) * (30 + taller / 10), rw - 20, 29)
+			place(row.name, 6, 2, cw - 108, 24)
 			for k, star in row.stars do
-				place(star, rw - 20 - 108 + (k - 1) * 21, 5, 21, 21)
+				place(star, rw - 20 - 108 + (k - 1) * 21, 4, 21, 21)
 			end
 		end
-		place(detail, 16, 266 + taller / 2, cw, 66 + taller / 2)
+		place(detail, 16, 244 + taller / 2, cw, 88 + taller / 2) -- four lines, readable on a phone
 		effect.Position, effect.Size = detail.Position, detail.Size
 		place(placeStar, 14, body - 54, rw - 28, 42)
 		place(earn, 14, body - 50, rw - 28, 34)

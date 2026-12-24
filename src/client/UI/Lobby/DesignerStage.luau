@@ -39,8 +39,8 @@ local BACK = 23 -- studs: the camera backs off no further, or it stands in the f
 type Fit = { tall: number, wide: number, middle: number, right: number, lens: number }
 local FOOT: Fit = { tall = 7.4, wide = 5.2, middle = 3.6, right = 0, lens = 34 }
 local HORSE: Fit = { tall = 13.6, wide = 8.5, middle = 6.2, right = 0, lens = 46 }
--- From his knees to the top of the pole, so the colours are large.
-local FLAG: Fit = { tall = 9.4, wide = 7.4, middle = 6.55, right = 1.6, lens = 44 }
+-- From his boots to the top of the pole.
+local FLAG: Fit = { tall = 12.8, wide = 7.4, middle = 6, right = 1.6, lens = 44 }
 
 local opening: GuiObject? = nil
 local rig: SoldierFactory.Rig? = nil
