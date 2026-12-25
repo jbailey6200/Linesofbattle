@@ -1,9 +1,12 @@
 --!strict
 --[[
 	Respawn (Jeremy Dec 22, Standard mode): a regiment is out of the battle only when every man of it
-	is down, and SECONDS later it comes back whole at one of its side's camps. No regiment is
-	refilled before that; its commander may pull it back whenever he likes. Losses are what counts
-	(Battle takes each death off the side's tickets, the Standard mode's loss limit).
+	is down, and SECONDS later it comes back whole at one of its side's camps; its commander may pull it
+	back whenever he likes. Losses are what counts (Battle takes each death off the side's tickets, the
+	Standard mode's loss limit), and fresh men never give any back.
+	Filling up (Jeremy Dec 25, of the campaign's: "Might should implement that in multiplayer matches"): with
+	state.refill, a regiment under half its men that stands quiet at its own camp is whole again after
+	REFILL.seconds. Marching, firing, being hit or an enemy near starts the wait again.
 	In Take and Hold it may also come back at a node its side holds with no enemy near (Objectives).
 	Off unless the battle is given camps (tests, the tutorial and the tools fight to the end).
 ]]
@@ -30,6 +33,15 @@ local Respawn = {}
 
 Respawn.SECONDS = 20
 Respawn.CAMP_ROOM = 70 -- studs: a camp with one of its own standing this near is taken last
+
+-- The numbers of filling up at a camp (BattleMode hands them to every match but the campaign's, which has its own).
+Respawn.REFILL = table.freeze({
+	under = 0.5, -- share of its men: under this it can be filled up
+	near = 60, -- studs from the camp
+	clear = 200, -- studs: no enemy within this
+	quiet = 10, -- seconds since it was last hit
+	seconds = 15, -- it stands there this long
+})
 
 local function seconds(state: BattleState): number
 	return if state.hold then state.hold.rules.respawnSeconds else Respawn.SECONDS
@@ -83,11 +95,15 @@ local function forget(state: BattleState, id: number)
 	end
 end
 
-local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp, as: As?)
+-- here: it is made whole where it stands, in the formation it is in if it is a battery.
+local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp, as: As?, here: boolean?)
 	local changed = as ~= nil and as.role ~= r.role
 	local given = as ~= nil and as.arms ~= nil
 	local arms: any = if given then (as :: As).arms elseif changed then nil else r.arms
-	local x, z = Ordnance.site(if arms then arms.gun else nil, camp.x, camp.z, state.balance, state.grid)
+	local x, z = camp.x, camp.z
+	if not here then
+		x, z = Ordnance.site(if arms then arms.gun else nil, x, z, state.balance, state.grid)
+	end
 	local fresh = RegimentSim.new({
 		id = r.id,
 		side = r.side,
@@ -97,9 +113,11 @@ local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp, as
 		armTiers = if given then (as :: As).armTiers elseif changed then nil else r.armTiers,
 		gunType = if changed or given then nil else r.gunType, -- (its arms name its gun)
 		guns = if not changed and #r.gunReload > 0 then #r.gunReload else nil,
-		formation = if (if as then as.role else r.role) == "Artillery"
-				and not (if given then GunNames.isMortar((as :: any).arms.gun) else r.gunType == "mortar")
-			then "Limbered"
+		formation = if here and r.role == "Artillery"
+			then r.formation
+			elseif (if as then as.role else r.role) == "Artillery" and not (if given
+				then GunNames.isMortar((as :: any).arms.gun)
+				else r.gunType == "mortar") then "Limbered"
 			else nil, -- (on the road)
 		strength = if as then as.strength else r.startingStrength,
 		x = x,
@@ -138,12 +156,68 @@ function Respawn.fresh(state: BattleState, r: Regiment, as: As?): boolean
 	return true
 end
 
--- Whole again where it stands (a campaign battle's worn regiment, back at its camp: Campaign/Scenario).
+-- Whole again where it stands, its player's standing orders and its stakes kept (a worn regiment back at its
+-- camp: refill below, and Campaign/Scenario).
 function Respawn.fill(state: BattleState, r: Regiment)
-	local holdFire = r.holdFire
+	local holdFire, shot, stakes, node = r.holdFire, r.shot, r.stakes, r.respawnNode
 	forget(state, r.id)
-	comeBack(state, r, { x = r.x, z = r.z, facing = r.facing } :: any, nil)
-	r.holdFire = holdFire
+	comeBack(state, r, { x = r.x, z = r.z, facing = r.facing } :: any, nil, true)
+	r.holdFire, r.shot, r.stakes, r.respawnNode = holdFire, shot, stakes, node
+end
+
+-- Few enough men to be filled up (the bots go back for it too, SimpleBots).
+function Respawn.worn(state: BattleState, r: Regiment): boolean
+	local rules = state.refill
+	return rules ~= nil and state.camps ~= nil and r.strength > 0 and r.strength < rules.under * r.startingStrength
+end
+
+-- May this worn regiment stand here and wait for fresh men?
+local function mayFill(state: BattleState, r: Regiment, rules: any): boolean
+	if
+		r.move ~= nil
+		or r.charge ~= nil
+		or r.brawl ~= nil
+		or r.formingTo ~= nil
+		or r.moraleState == "Broken"
+		or r.moraleState == "Spent"
+		or state.time - r.lastUnderFireAt < rules.quiet
+	then
+		return false
+	end
+	local cx, cz = RegimentSim.center(r)
+	local home = false
+	for _, camp in (state.camps :: any)[r.side] or {} do
+		home = home or RegimentSim.distance(cx, cz, camp.x, camp.z) <= rules.near
+	end
+	if not home then
+		return false
+	end
+	for _, o in state.regiments do
+		if o.side ~= r.side and RegimentSim.isAlive(o) then
+			local ox, oz = RegimentSim.center(o)
+			if RegimentSim.distance(cx, cz, ox, oz) <= rules.clear then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Once a second: the worn regiments waiting at their camps.
+local function refill(state: BattleState)
+	local rules = state.refill
+	if rules == nil or state.tick % 10 ~= 0 then
+		return
+	end
+	for _, r in state.regiments do
+		if not (Respawn.worn(state, r) and mayFill(state, r, rules)) then
+			r.refillAt = nil
+		elseif r.refillAt == nil then
+			r.refillAt = state.time + rules.seconds
+		elseif state.time >= r.refillAt then
+			Respawn.fill(state, r)
+		end
+	end
 end
 
 -- Every tick: note the regiments wiped out, bring back those whose time has come.
@@ -151,6 +225,7 @@ function Respawn.step(state: BattleState)
 	if state.camps == nil then
 		return
 	end
+	refill(state)
 	for _, r in state.regiments do
 		if r.goneAt == nil then
 			if r.strength <= 0 then

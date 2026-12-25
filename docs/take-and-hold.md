@@ -139,3 +139,13 @@ Bots, 20 matches (`CAMP_MAP=Rivercross lune run tools/camptest`): 10 wins each s
 ## Ridge, Pinewood, Frozen Lake
 
 Jeremy approved the sketches (`docs/pics/maps`) on Dec 24. The Ridge is line infantry's: one long hill, its three nodes on the crest. Pinewood is light infantry's: lanes a line fits, woods and footpaths between them. The Frozen Lake is cavalry's: open snow, the ice slow (`ford` cells) and bare. A map's `THEME` holds its ground colours and its light; the client puts the light on when he takes the field, for the camp has its own. Tree looks 4 to 8 (firs, autumn oaks, a bare tree) are always built from parts.
+
+## Filling up at camp
+
+Jeremy, Dec 25, of the campaign's rule: "Yeah that makes sense. Might should implement that in multiplayer matches." In both modes a regiment under half its men that stands at one of its own camps is whole again after 15 s (`Respawn.REFILL`: within 60 studs of the camp, no enemy within 200, not hit for 10 s). Marching, firing at an enemy that near, being hit or changing formation starts the wait again. It is for every unit type; the two fixed mortars can't walk back, the small one can.
+
+- The men lost stay lost: each death has already come off the side's limit in a deathmatch, and nothing is given back.
+- The way back is what it costs: a camp is 200 to 300 studs behind a side's own places, and a wiped-out regiment is back in 20 s, in Take and Hold often at a place nearer the fight.
+- Bots under 30% of their men with no enemy within 130 studs go back for it (`Balance.bots.refill`). Under 25% a regiment can't move a banner anyway.
+- The player is told (UI/FreshMen) when he falls under half, when the wait begins, when it is broken off and when he is whole. `RegimentFresh<id>` on the Workspace is the server time he is whole.
+- Campaign battles keep their own rule (docs/campaigns.md).

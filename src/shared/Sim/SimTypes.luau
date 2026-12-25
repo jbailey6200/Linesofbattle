@@ -106,6 +106,7 @@ export type Regiment = {
 	stakes: { x: number, z: number, facing: number, half: number }?, -- light infantry's row (Stakes)
 	staking: { on: boolean, doneAt: number }?, -- planting it, or taking it up
 	goneAt: number?, -- wiped out at (battle time), waiting to come back (Respawn)
+	refillAt: number?, -- worn and standing at its camp: whole again at (battle time; Respawn.REFILL)
 	respawnNode: number?, -- Take and Hold: the node its player wants to come back at (0: a camp)
 	braced: boolean, -- for the label ("BRACED")
 	autoCountercharge: boolean,
@@ -236,6 +237,7 @@ export type BattleState = {
 	lost: { number }, -- soldiers each side has lost so far (colours not counted)
 	kills: { [number]: number }?, -- men each regiment has killed so far, by its id (the camp's result)
 	camps: { { Camp } }?, -- per side; nil: a wiped-out regiment stays gone
+	refill: any?, -- Respawn.REFILL: worn regiments are filled up at their camps; nil: never
 	hold: Hold?, -- Take and Hold; nil: every other mode
 	orders: { { regimentId: number, kind: string, order: any } },
 	events: { Event },
@@ -559,6 +561,7 @@ export type Balance = {
 		runBeyond: number,
 		runAbove: number,
 		runUntil: number,
+		refill: { own: number, away: number },
 		charge: {
 			within: number,
 			reloading: number,

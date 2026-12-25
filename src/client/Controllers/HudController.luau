@@ -22,7 +22,11 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
+local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
 local Banner = require(script.Parent.Parent.UI.Banner)
+local FreshMen = require(script.Parent.Parent.UI.FreshMen)
+local Toast = require(script.Parent.Parent.UI.Toast)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local BrassHud = require(script.Parent.Parent.UI.BrassHud)
 -- Either HUD answers the same calls (UIConfig.HUD).
@@ -425,6 +429,38 @@ local function buildBanner(screen: ScreenGui)
 	}
 end
 
+-- My worn regiment and its camp (UI/FreshMen). A campaign battle has its own rule and words.
+local fresh = FreshMen.new()
+local function freshMen(info: any, own: any)
+	if Workspace:GetAttribute("MatchState") ~= "Battle" or Workspace:GetAttribute("MatchMode") == "Campaign" then
+		fresh = FreshMen.new()
+		return
+	end
+	local pose = if type(own) == "number" then controllers.SnapshotController.poses()[own] else nil
+	if info == nil or pose == nil then
+		return
+	end
+	for _, r in info.regiments do
+		if r.id == own then
+			local at = Workspace:GetAttribute(`RegimentFresh{own}`)
+			local left = if type(at) == "number" then math.max(0, at - Workspace:GetServerTimeNow()) else nil
+			local gun = if r.arms then r.arms.gun else nil
+			local key = FreshMen.step(fresh, {
+				id = own,
+				men = pose.strength,
+				full = (r.slots or 2) - 2,
+				under = Respawn.REFILL.under,
+				left = left,
+				fixed = gun ~= nil and GunNames.isMortar(gun) and not GunNames.isCarried(gun),
+			})
+			if key then
+				local words = Strings.format((Strings.FreshMen :: any)[key], { n = math.ceil(left or 0) })
+				Toast.show(words, if key == "GoBack" then 7 else 4)
+			end
+		end
+	end
+end
+
 -- The match banner (10.1), four times a second (its own Heartbeat: it must keep counting down
 -- in Deploy and Results, whatever the render loop is doing).
 local updateCalls = 0
@@ -449,6 +485,7 @@ function HudController.update()
 			end
 		end
 	end
+	freshMen(info, own)
 	-- My regiment is wiped out: when it comes back (the server sets the moment).
 	local backAt = if type(own) == "number" then Workspace:GetAttribute(`RegimentBack{own}`) else nil
 	local backIn = if type(backAt) == "number" then backAt - Workspace:GetServerTimeNow() else nil

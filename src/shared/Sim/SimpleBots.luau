@@ -28,6 +28,7 @@ local Grid = require("./Grid")
 local Objectives = require("./Objectives")
 local Ordnance = require("./Ordnance")
 local RegimentSim = require("./RegimentSim")
+local Respawn = require("./Respawn")
 local SimTypes = require("./SimTypes")
 local Stakes = require("./Stakes")
 local Targeting = require("./Targeting")
@@ -477,6 +478,38 @@ local function battery(bots: Bots, state: BattleState, r: Regiment): boolean
 	return true
 end
 
+-- Worn, and nobody on it: back to the nearest camp to be filled up (Balance.bots.refill, Respawn.REFILL), a little apart
+-- from the others there. Once on the way it goes on unless an enemy is on it. Returns whether that is what it does.
+local function goBack(bots: Bots, state: BattleState, r: Regiment): boolean
+	local b = state.balance.bots.refill
+	if not Respawn.worn(state, r) or r.strength >= b.own * r.startingStrength or Battery.fixed(r) then
+		return false
+	end
+	local enemy, d = nearestEnemy(state, r, b.away)
+	if enemy and d <= b.away then
+		return false
+	end
+	local best: SimTypes.Camp? = nil
+	local bestD = math.huge
+	for _, camp in (state.camps :: any)[r.side] do
+		local far = RegimentSim.distance(r.x, r.z, camp.x, camp.z)
+		if far < bestD then
+			best, bestD = camp, far
+		end
+	end
+	if best == nil then
+		return false
+	end
+	if r.role == "Artillery" and r.formation ~= "Limbered" then
+		if r.formingTo == nil then
+			Battle.order(state, r.id, { kind = "Formation", formation = "Limbered" })
+		end
+		return true
+	end
+	send(bots, state, r, best.x + ((r.id - 1) // 2 % 3 - 1) * 28, best.z)
+	return true
+end
+
 -- What a player left it with that a bot never uses: hold fire, Square, Follow, a kept facing
 -- (Dec 24: a regiment left holding its fire stood silent for the rest of the battle).
 local function takeOver(state: BattleState, r: Regiment)
@@ -496,6 +529,9 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 	local hold = state.hold
 	local sent: { [number]: number } = {} -- node id -> bots sent there this look
 	for _, r in list do
+		if goBack(bots, state, r) then
+			continue
+		end
 		if r.role == "Light" and light(bots, state, r) then
 			continue
 		end

@@ -701,6 +701,13 @@ local Strings = {
 		Resets = "Starts again Monday, in {time}",
 	},
 
+	FreshMen = { -- a worn regiment filled up at its camp (UI/FreshMen)
+		GoBack = "Few men left. Fall back to your camp, where you started, and fresh men join.",
+		Wait = "Fresh men join in {n} s. Stand still and hold your fire.",
+		Broken = "No fresh men yet. Stand still at your camp, with no enemy near.",
+		Whole = "Your regiment is back to full strength.",
+	},
+
 	Brigade = { -- several regiments of your own (a campaign battle; BrigadeController)
 		Men = "{n} men",
 		BackIn = "Back in {n} s",
@@ -798,6 +805,7 @@ return table.freeze({
 	Shop = Strings.Shop,
 	Reward = Strings.Reward,
 	Board = Strings.Board,
+	FreshMen = Strings.FreshMen,
 	Brigade = Strings.Brigade,
 	Campaign = Strings.Campaign,
 	format = format,

@@ -54,6 +54,7 @@ export type Config = {
 	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds)
 	tickets: number?, -- each side's tickets (default: Balance.tickets)
 	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
+	refill: any?, -- Respawn.REFILL: a worn regiment is filled up at its camp (nil: never)
 	respawnAs: ((state: BattleState, r: Regiment) -> { role: string, strength: number, stats: any? }?)?, -- (Respawn)
 	hold: SimTypes.Hold?, -- Take and Hold: Objectives.new(map.NODES, Config/TakeAndHold)
 }
@@ -80,6 +81,7 @@ function Battle.new(config: Config): BattleState
 		lost = { 0, 0 },
 		kills = {},
 		camps = config.camps,
+		refill = config.refill,
 		hold = config.hold,
 		orders = {},
 		events = {},

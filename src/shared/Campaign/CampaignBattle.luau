@@ -37,6 +37,7 @@ function CampaignBattle.override(def: any, isHuman: ((number) -> boolean)?): ((c
 		for k, v in own do
 			config[k] = v
 		end
+		config.refill = nil -- (the scenario fills up its player's regiments itself: Scenario.REFIT)
 		config.respawnAs = nil -- (nobody changes his unit type when he comes back)
 		slot.ctx = ctx
 	end,
@@ -90,7 +91,7 @@ function CampaignBattle.leftovers(def: any): { [string]: string | boolean }
 		out[name] = false
 	end
 	for _, line in def.regiments do
-		for _, name in { "RegimentBack", "Stakes", "Staking" } do
+		for _, name in { "RegimentBack", "RegimentFresh", "Stakes", "Staking" } do
 			out[`{name}{line.id}`] = false
 		end
 	end

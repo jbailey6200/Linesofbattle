@@ -6,6 +6,10 @@
 	  CAMP_MAP=Ridge (or another) for another map than Millfield.
 	  CAMP_HORSE=1 for a horse regiment a side (bots ride it as they do one its player left).
 	  CAMP_GUNS=twelve (or another of Config/GunNames): that gun for the batteries, which come back with it.
+	  CAMP_REFILL=off: worn regiments aren't filled up at camp; "clear=160,seconds=20": other numbers (Respawn.REFILL).
+	  CAMP_ONE=Cavalry (or another unit type): regiment 1 is a player's of that type, who never goes back for men, or
+	  with CAMP_YOYO=1 does under half every time; the line ends with its kills and losses.
+	  CAMP_BACK=1 (or 2): only that side's bots go back to be filled up; 0: neither.
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
@@ -69,6 +73,9 @@ local SEEDS = tonumber(process.args[2]) or 3
 local FIRST = tonumber(process.args[3]) or 1
 local HORSE = process.env.CAMP_HORSE == "1"
 local GUNS = process.env.CAMP_GUNS
+local BACK = tonumber(process.env.CAMP_BACK)
+local ONE = process.env.CAMP_ONE
+local YOYO = process.env.CAMP_YOYO == "1"
 local ROLES = { "Line", "Light", "Cavalry", "Artillery" }
 
 local function nobody(_: number): boolean
@@ -87,6 +94,9 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	if HORSE then -- a horse regiment a side, as a player's that a bot has taken over
 		roles = roles or {}
 		roles[1], roles[2] = "Cavalry", "Cavalry"
+	end
+	if ONE then
+		roles = bots.campRoles({ [1] = ONE }, Lobby.regimentsPerSide)
 	end
 	local specs = LobbyRules.roster(Map.STARTS, 40, { 1, 1 }, Lobby :: any, roles, 20)
 	for _, spec in specs :: { any } do -- (HoldMode.roster)
@@ -111,7 +121,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		camps = Map.CAMPS,
 		respawnAs = if bots.respawnRole
 			then function(state: any, r: any): any
-				if HORSE and r.role == "Cavalry" or GUNS and r.role == "Artillery" then
+				if ONE and r.id == 1 or HORSE and r.role == "Cavalry" or GUNS and r.role == "Artillery" then
 					return nil
 				end
 				local as = bots.respawnRole(state, r, nobody)
@@ -120,6 +130,48 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			else nil,
 	}
 	BattleMode.apply(config, Map, rules, HOLD)
+	local refill = process.env.CAMP_REFILL
+	if refill == "off" then
+		config.refill = nil
+	elseif refill then
+		config.refill = table.clone(config.refill)
+		for k, v in string.gmatch(refill, "(%w+)=([%d%.]+)") do
+			config.refill[k] = tonumber(v)
+		end
+	end
+	if BACK or ONE then -- groups of bots on their own: some fall back to be filled up, some don't
+		local groups: { { bots: any, own: number, away: number } } = {}
+		local function group(has: (number) -> boolean, own: number, away: number)
+			table.insert(groups, {
+				bots = SimpleBots.new(function(id: number): boolean
+					return not has(id)
+				end),
+				own = own,
+				away = away,
+			})
+		end
+		local usual = B.bots.refill
+		for side = 1, 2 do
+			group(function(id: number): boolean
+				return (id - 1) % 2 + 1 == side and not (ONE and id == 1)
+			end, if BACK and side ~= BACK then 0 else usual.own, usual.away)
+		end
+		if ONE then
+			group(function(id: number): boolean
+				return id == 1
+			end, if YOYO then 0.5 else 0, 60)
+		end
+		config.ai = function(state: any)
+			for _, g in groups do
+				B.bots.refill = { own = g.own, away = g.away }
+				SimpleBots.step(g.bots, state)
+			end
+			B.bots.refill = usual
+			for _, r in state.regiments do
+				r.cautiousFire = true
+			end
+		end
+	end
 	local s = Battle.new(config)
 	local watch = MatchRules.newWatch()
 	watch.battleSeconds = BattleMode.seconds(if HOLD then "TakeAndHold" else "Standard", TakeAndHold.battleSeconds)
@@ -131,11 +183,18 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	local places: { [string]: number } = {} -- regiment-seconds by role
 	local kills: { [string]: number }, lost: { [string]: number } = {}, {}
 	local role: { [number]: string } = {}
+	local ownKills, ownLost = 0, 0
+	local filled, fresh, away = 0, 0, 0 -- regiments filled up, the men that joined them, seconds waited at camp
 	local o: any = nil
 	while o == nil do
 		for _, r in s.regiments do
 			role[r.id] = r.role
 			places[r.role] = (places[r.role] or 0) + B.tickSeconds
+		end
+		local before: { [number]: number } = {}
+		for _, r in s.regiments do
+			before[r.id] = r.strength
+			away += if r.refillAt then B.tickSeconds else 0
 		end
 		for _, e in Battle.step(s) :: { any } do
 			if e.kind == "Volley" then
@@ -145,10 +204,15 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 				if e.cause == "volley" then
 					volleyDead += 1
 				end
+				ownLost += if e.regiment == 1 then 1 else 0
 				if e.by then
+					ownKills += if e.by == 1 then 1 else 0
 					kills[role[e.by]] = (kills[role[e.by]] or 0) + 1
 				end
 				lost[role[e.regiment]] = (lost[role[e.regiment]] or 0) + 1
+			elseif e.kind == "Respawn" and before[e.regiment] > 0 then
+				filled += 1
+				fresh += (Battle.regiment(s, e.regiment) :: any).strength - before[e.regiment]
 			elseif e.kind == "Charge" then
 				if e.what == "start" then
 					if role[e.regiment] == "Cavalry" then
@@ -223,7 +287,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	end
 	print(
 		string.format(
-			"seed %d: side %d by %s at %d:%02d, %s; lost %d-%d; first shot %d s; charges foot %d horse %d, clashes %d; volleys %d%%; frozen %d, longest %d s; ran %d%%; kills/lost %s (%d s)",
+			"seed %d: side %d by %s at %d:%02d, %s; lost %d-%d; first shot %d s; charges foot %d horse %d, clashes %d; volleys %d%%; frozen %d, longest %d s; ran %d%%; filled up %d (%d men, waited %d s); kills/lost %s; regiment 1 %d/%d (%d s)",
 			seed,
 			o.winner,
 			o.reason,
@@ -240,7 +304,12 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			frozen,
 			longest,
 			100 * ran / math.max(marched, 1),
+			filled,
+			fresh,
+			away,
 			table.concat(by, ", "),
+			ownKills,
+			ownLost,
 			os.clock() - clock
 		)
 	)
@@ -252,6 +321,8 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	add("horse", horse)
 	add("clashes", clashes)
 	add("frozen", frozen)
+	add("filled", filled)
+	add("fresh", fresh)
 	add("lost", (s.lost[1] + s.lost[2]) / 2)
 	add("volley", 100 * volleyDead / math.max(dead, 1))
 	sum.longest = math.max(sum.longest or 0, longest)
@@ -261,7 +332,7 @@ local function avg(k: string): number
 end
 print(
 	string.format(
-		"AVERAGE of %d: %.1f min, wins %d-%d, %d to the clock, lost %.0f a side, first shot %.0f s, charges foot %.1f horse %.1f, clashes %.1f, volleys %.0f%%, frozen %.1f (longest %d s)",
+		"AVERAGE of %d: %.1f min, wins %d-%d, %d to the clock, lost %.0f a side, first shot %.0f s, charges foot %.1f horse %.1f, clashes %.1f, volleys %.0f%%, frozen %.1f (longest %d s), filled up %.1f (%.0f men)",
 		SEEDS,
 		avg("minutes"),
 		sum.won1 or 0,
@@ -274,7 +345,9 @@ print(
 		avg("clashes"),
 		avg("volley"),
 		avg("frozen"),
-		sum.longest or 0
+		sum.longest or 0,
+		avg("filled"),
+		avg("fresh")
 	)
 )
 for _, name in ROLES do

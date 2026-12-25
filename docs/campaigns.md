@@ -35,9 +35,9 @@ Reserve 200. Enemy lines of 27 at each front place at once and again at 1:15; th
 At a new stage, the places no later stage needs go to the enemy (`giveUp`): his regiments march on instead of standing there, and none of yours comes back to life there.
 How hard (Dec 25 evening, 12 seeds each): `idle` won 2, `one` (the script with only the first regiment) won 9, 1.4 stars; `fight` (both) won 10, 1.8 stars. So using both mostly earns stars, not the win; it was 6 against 11 before worn regiments could be filled up.
 
-## Filling up a worn regiment (campaign battles only)
+## Filling up a worn regiment (campaign battles)
 
-A player's regiment under half its men (`Scenario.REFIT`), standing still within 60 studs of one of its camps, or of a later stage's place (the lodge), with no enemy within 160, is filled up there (`Respawn.fill`). Its men lost still count against the reserve. Before, a player worn to a handful had no way back but to be wiped out, while bot allies were filled up at camp. It is an exception to the rule of Dec 22 (no refill until wiped out), which still holds in every camp battle. A note tells the player once each time a regiment falls under half; `refit` in the config is the place in words.
+A player's regiment under half its men (`Scenario.REFIT`), standing still within 60 studs of one of its camps, or of a later stage's place (the lodge), with no enemy within 160, is filled up there (`Respawn.fill`). Its men lost still count against the reserve. Before, a player worn to a handful had no way back but to be wiped out, while bot allies were filled up at camp. Jeremy said yes to it on Dec 25 and asked for it in multiplayer matches too: those have their own rule (docs/take-and-hold.md, "Filling up at camp"). A note tells the player once each time a regiment falls under half; `refit` in the config is the place in words.
 
 ## Attacks
 
