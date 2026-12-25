@@ -54,6 +54,8 @@ pictures (maple, ivory): the first 13 models look the same with either version.
 | side_sabre_french | French light cavalry sabre, year XI | 34.6 in blade | Proantic | 646 |
 | side_cuirassier | French cuirassier sword, year XIII | 45 in (the usual length; the seller gives none) | Proantic | 556 |
 | side_sabre_officer | American infantry officer's sabre, 1805 to 1815 | 36.6 in | Smithsonian AF*33676 | 626 |
+| side_briquet | French infantry sabre (briquet), year IX to XI | 28.7 in, blade 23.2 in | Blüchermuseum Kaub, museum-digital 7188 | 1,012 |
+| eq_briquet_scabbard | its scabbard, leather with brass ends | 24.2 in | the same photo | 272 |
 | lance_french | French ball lance, model 1807 | 2.51 m | Bertrand Malvaux | 444 |
 | lance_british | British lance, 1821 | 2.75 m | National Army Museum | 628 |
 
@@ -67,3 +69,5 @@ Made in `tools/anim` (`export.py`, `export_fight.py`, `export_ride.py`), played 
   `lance_` item plays them (`SoldierFactory.riderClip`). Both lances are in Config/Arms.
 - `PistolKeys`: draw, ready, aim, fire, reload, stow on foot; all but reload mounted. `SoldierFactory.sidearm(rig, id)`
   puts the pistol in his hand; `PistolClips` says when a rider draws, fires and puts it back.
+- `HandKeys` (`tools/anim/hand.py`): the infantry sabre on foot. It hangs at his left hip and nothing goes on the
+  muzzle; for a charge or hand to hand he slings his musket, draws, and plays each musket clip's twin (`HandClips`).

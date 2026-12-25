@@ -1,7 +1,8 @@
 --!strict
 --[[
 	ArmsKit (tools/arms, Config/ArmsKit): puts the arms models in a soldier's hands. SoldierFactory calls
-	ArmsKit.musket when it dresses a man on foot and ArmsKit.sabre when he mounts.
+	ArmsKit.musket when it dresses a man on foot and ArmsKit.sabre when he mounts. An infantry sabre hangs at
+	his hip (hang), and ArmsKit.draw puts it in his fist and the musket on his back.
 
 	- Each weapon is one mesh, and all share one small picture a finish. A mesh is made once
 	  (AssetService:CreateMeshPartAsync) and cloned. Nothing waits for it: until it is there, or if it
@@ -48,6 +49,26 @@ local IN_FIST = Vector3.new(0, 0.25, -0.2)
 -- knapsack hid it.)
 local THIGH = CFrame.fromMatrix(Vector3.new(0.62, 0.45, -0.05), Vector3.new(1, 0, 0), Vector3.new(0, 0, -1))
 local OVER_COAT = Vector3.new(0.17, 0, 0) -- a greatcoat's skirt covers the thigh: outside it (model attribute LongCoat)
+
+-- An infantry sabre (WeaponStats `hand`): in its scabbard at his left hip, from the lower torso's middle, the
+-- hilt forward, the point down and back (tools/anim/hand.py HIP).
+local SCABBARD = { side_briquet = "eq_briquet_scabbard" } :: { [string]: string }
+local HIP: CFrame
+do
+	local back = Vector3.new(0.04, 0.6, -0.8).Unit
+	local up = Vector3.new(0, 0.8, 0.6)
+	up = (up - back * up:Dot(back)).Unit
+	HIP = CFrame.fromMatrix(Vector3.new(-1.22, 0.3, -0.62), up:Cross(back), up, back)
+end
+-- His musket slung while the sabre is out: across his back, muzzle up behind the right shoulder; its grip from
+-- the upper torso's middle, behind the knapsack if he wears one (model attribute Knapsack).
+local ACROSS = CFrame.fromMatrix(
+	Vector3.zero,
+	Vector3.new(0.78, -0.62, 0).Unit,
+	Vector3.new(0, 0, 1),
+	Vector3.new(-0.62, -0.78, 0).Unit
+)
+local SLUNG, SLUNG_PACK = Vector3.new(-0.9, -0.65, 0.67), Vector3.new(-0.9, -0.65, 1.29)
 
 -- The size a gun and the blade on its end are drawn at.
 function ArmsKit.gunSize(id: string): number
@@ -146,6 +167,124 @@ function ArmsKit.preload()
 			template(id)
 		end
 	end
+	for _, id in SCABBARD do
+		template(id)
+	end
+end
+
+local function weld(name: string, to: BasePart, part: BasePart, at: CFrame): Weld
+	local w = Instance.new("Weld")
+	w.Name = name
+	w.Part0, w.Part1, w.C0 = to, part, at
+	w.Parent = part
+	return w
+end
+
+-- The same place on a model drawn at another scale.
+local function scaled(at: CFrame, scale: number): CFrame
+	return CFrame.new(at.Position * scale) * at.Rotation
+end
+
+-- The joint of the infantry sabre he wears, or nil.
+function ArmsKit.hand(model: Model): Motor6D?
+	local sabre = model:FindFirstChild("HandSabre")
+	return if sabre then sabre:FindFirstChild("Hand Grip") :: Motor6D? else nil
+end
+
+--[[
+	His infantry sabre in his fist and the musket slung (out), or the sabre in its scabbard and the musket on
+	its grip. Returns what is needed to bring the two there smoothly: the sabre's place in his fist as it was
+	at the hip, and the sling's weld with its place before and after. Nothing if he is so already.
+]]
+export type Sling = { weld: Weld, from: CFrame, to: CFrame }
+function ArmsKit.draw(model: Model, out: boolean): (CFrame?, Sling?)
+	local sabre = model:FindFirstChild("HandSabre")
+	if sabre == nil or not sabre:IsA("BasePart") then
+		return nil, nil
+	end
+	local grip = sabre:FindFirstChild("Hand Grip") :: Motor6D
+	local hip = sabre:FindFirstChild("HipWeld") :: Weld
+	local gun = model:FindFirstChild("Musket") :: BasePart?
+	local gunGrip = model:FindFirstChild("Musket Grip", true) :: Motor6D?
+	local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+	local sling = gun and gun:FindFirstChild("Sling") :: Weld?
+	if not out then
+		grip.Enabled, hip.Enabled = false, true
+		grip.Transform = CFrame.identity
+		if sling then
+			sling:Destroy()
+		end
+		if gunGrip then
+			gunGrip.Enabled = true
+		end
+		return nil, nil
+	end
+	if grip.Enabled then
+		return nil, nil
+	end
+	local hand = grip.Part0 :: BasePart
+	local from = hand.CFrame:ToObjectSpace(sabre.CFrame) * grip.C1 -- (C0 is nothing)
+	hip.Enabled, grip.Enabled = false, true
+	if gun == nil or gunGrip == nil or torso == nil then
+		return from, nil
+	end
+	local scale = model:GetScale()
+	local item = Config.items[gun:GetAttribute("Arm") :: string]
+	local middle = if item then item.middle * ArmsKit.gunSize(gun:GetAttribute("Arm") :: string) else Vector3.zero
+	local at = CFrame.new(if model:GetAttribute("Knapsack") then SLUNG_PACK else SLUNG) * ACROSS * CFrame.new(middle)
+	local was = torso.CFrame:ToObjectSpace(gun.CFrame)
+	gunGrip.Enabled = false
+	return from, { weld = weld("Sling", torso, gun, was), from = was, to = scaled(at, scale) }
+end
+
+-- No infantry sabre on him.
+function ArmsKit.unhand(model: Model)
+	ArmsKit.draw(model, false)
+	for _, name in { "HandSabre", "Scabbard" } do
+		local p = model:FindFirstChild(name)
+		if p then
+			p:Destroy()
+		end
+	end
+end
+
+-- An infantry sabre in its scabbard at his hip. True once it is there; nil: no mesh, he fights with the
+-- issue bayonet; false: on its way.
+local function hang(model: Model, id: string, finish: string?): boolean?
+	local case = SCABBARD[id]
+	local hip = model:FindFirstChild("LowerTorso")
+	local hand = model:FindFirstChild("RightHand")
+	if case == nil or not (hip and hip:IsA("BasePart") and hand and hand:IsA("BasePart")) then
+		return nil
+	end
+	if
+		already(model:FindFirstChild("HandSabre"), id, finish)
+		and already(model:FindFirstChild("Scabbard"), case, finish)
+	then
+		ArmsKit.draw(model, false)
+		return true
+	end
+	ArmsKit.unhand(model)
+	local scale = model:GetScale()
+	local ready, readyCase = template(id), template(case)
+	if ready == nil or readyCase == nil then
+		return if coming(id) or coming(case) then false else nil
+	end
+	for name, which in { HandSabre = id, Scabbard = case } :: { [string]: string } do
+		local p = make(which, name, finish, ArmsKit.SIZE * scale, nil) :: MeshPart
+		local middle = Config.items[which].middle * ArmsKit.SIZE
+		weld("HipWeld", hip, p, scaled(HIP * CFrame.new(middle), scale))
+		if name == "HandSabre" then
+			local grip = Instance.new("Motor6D")
+			grip.Name = "Hand Grip"
+			grip.Enabled = false
+			grip.Part0, grip.Part1 = hand, p
+			grip.C1 = CFrame.new(-middle * scale)
+			grip.Parent = p
+		end
+		p.Parent = model
+	end
+	return true
 end
 
 --[[
@@ -161,6 +300,7 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 		return
 	end
 	waiting[model] = nil
+	ArmsKit.draw(model, false) -- the musket on its grip while it is changed
 	local scale, size = model:GetScale(), ArmsKit.gunSize(id)
 	-- Our mesh's middle, seen from the grip in the old musket's own axes.
 	local place = CFrame.new(BARREL + (item.middle - Vector3.new(0, BARREL_UP, 0)) * size)
@@ -198,6 +338,25 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 	local gun = model:FindFirstChild("Musket") :: BasePart?
 	local fixed = model:FindFirstChild("Bayonet")
 	local stats = WeaponStats.get(id)
+	-- An infantry sabre hangs at his hip, and nothing goes on the muzzle.
+	local bladeStats = WeaponStats.get(blade)
+	if bladeStats and bladeStats.hand then
+		local worn = hang(model, blade, carried.finish)
+		if worn ~= nil then
+			if fixed then
+				fixed:Destroy()
+			end
+			if not worn then
+				waiting[model] = function()
+					ArmsKit.musket(model, grip, oldGrip, carried, done)
+				end
+			end
+			return
+		end
+		blade = "side_bayonet"
+	else
+		ArmsKit.unhand(model)
+	end
 	if gun and stats and stats.bayonet == false then
 		if fixed then
 			fixed:Destroy() -- this gun takes none (a fowler, most rifles)

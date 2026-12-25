@@ -836,7 +836,8 @@ function RegimentView.update(
 							end
 						end
 						if clipName then
-							SoldierFactory.playClip(rig, clipName, math.clamp(clipU, 0, 1), now, marching)
+							clipName, clipU = SoldierFactory.handClip(rig, clipName, clipU, now)
+							SoldierFactory.playClip(rig, clipName :: string, math.clamp(clipU, 0, 1), now, marching)
 						end
 					end
 					if clipName == nil then

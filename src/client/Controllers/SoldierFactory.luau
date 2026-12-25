@@ -20,6 +20,7 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local FlagEmblems = require(ReplicatedStorage.Shared.Config.FlagEmblems)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
+local HandClips = require(script.Parent.Parent.Render.Anim.HandClips)
 local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local UniformAssets = require(ReplicatedStorage.Shared.Config.UniformAssets)
@@ -112,6 +113,8 @@ export type Rig = {
 	mounted: boolean?, -- cavalry: on a horse (musket stowed, sabre out)
 	sabreGrip: Motor6D?, -- cavalry: the sabre's (or lance's) joint from the right hand
 	pistolGrip: Motor6D?, -- a pistol's joint from the right hand (SoldierFactory.sidearm)
+	hand: HandClips.Hand?, -- on foot with an infantry sabre: drawing it or sheathing it
+	sling: ArmsKit.Sling?, -- his musket on its way to his back
 	disarmed: boolean?, -- serving a gun: his musket put by
 	sidearm: string?, -- the pistol in his hand (Config/ArmsKit id), his other weapon stowed
 	oldGrip: CFrame, -- the grip on the old musket, which the clips were made for (ArmsKit)
@@ -623,6 +626,10 @@ end
 
 -- The joint a one-handed clip moves.
 local function handGrip(rig: Rig, name: string): Motor6D?
+	if KeyClips.isHand(name) then
+		local grip = ArmsKit.hand(rig.model)
+		return if grip and grip.Enabled then grip else nil
+	end
 	return if KeyClips.isPistol(name) then rig.pistolGrip else rig.sabreGrip
 end
 
@@ -644,6 +651,41 @@ local function clipState(rig: Rig): any
 		rig.clip = state
 	end
 	return state
+end
+
+-- An infantry sabre drawn or put back, blending from where it and his musket are.
+local function drawHand(rig: Rig, out: boolean, now: number)
+	local from, sling = ArmsKit.draw(rig.model, out)
+	rig.sling = sling
+	if from then
+		local state = clipState(rig)
+		for j, m in state.motors do
+			state.from[j] = if m then m.Transform else CFrame.identity
+		end
+		state.sabreFrom = from
+		state.changedAt = now
+	end
+end
+
+--[[
+	The clip a man on foot plays in place of `name`: if he wears an infantry sabre, its own for a charge and
+	hand to hand, and drawing it before and sheathing it after (HandClips).
+]]
+function SoldierFactory.handClip(rig: Rig, name: string, u: number, now: number): (string, number)
+	local grip = ArmsKit.hand(rig.model)
+	if grip == nil then
+		return name, u
+	end
+	local hand = rig.hand or HandClips.new()
+	rig.hand = hand
+	local clip, at, out = HandClips.clip(hand, name, u, now)
+	if out ~= grip.Enabled then
+		if out then
+			clipState(rig).name = clip -- (drawHand sets the blend)
+		end
+		drawHand(rig, out, now)
+	end
+	return clip, at
 end
 
 function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number, upperOnly: boolean)
@@ -671,6 +713,13 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		end
 	end
 	local k = math.clamp((now - state.changedAt) / AnimConfig.BLEND, 0, 1)
+	local sling = rig.sling
+	if sling then
+		sling.weld.C0 = sling.from:Lerp(sling.to, k)
+		if k >= 1 then
+			rig.sling = nil
+		end
+	end
 	local oneHanded = KeyClips.isOneHanded(name)
 	local last = #KeyClips.JOINTS
 	for j, jointName in KeyClips.JOINTS do
@@ -757,6 +806,10 @@ function SoldierFactory.clipOff(rig: Rig)
 		return
 	end
 	state.name = ""
+	if rig.hand then
+		rig.hand = nil -- too far to be seen drawing: the sabre goes straight back
+		drawHand(rig, false, 0)
+	end
 	if state.rod then
 		(state.rod :: BasePart).Transparency = 1
 	end
@@ -1982,6 +2035,7 @@ function SoldierFactory.dress(
 	if kitCustom == nil then
 		UniformKit.clear(rig.model) -- (a pooled rig may have worn it)
 	end
+	rig.model:SetAttribute("Knapsack", kitCustom ~= nil and table.find(kitCustom.kit, "knapsack") ~= nil)
 	rig.model:SetAttribute("LongCoat", kitCustom ~= nil and table.find(kitCustom.kit, "greatcoat") ~= nil)
 	if custom then
 		-- The player's own look: his coat, facings and trousers on the body parts as well.
@@ -2056,6 +2110,10 @@ function SoldierFactory.dress(
 		carried = arms or carried
 	end
 	rig.carried = carried
+	rig.hand, rig.sling = nil, nil
+	if bearer or not flat then
+		ArmsKit.unhand(rig.model)
+	end
 	if rig.mounted and rig.r15 and rig.sabreGrip then
 		ArmsKit.sabre(rig.model, rig.sabreGrip :: Motor6D, carried or {}) -- (dressed again in the saddle)
 	end
@@ -2063,6 +2121,9 @@ function SoldierFactory.dress(
 		local grip = rig.model:FindFirstChild("Musket Grip", true)
 		if grip and grip:IsA("Motor6D") and flat then
 			local his: ArmsKit.Carried = carried or { musket = if light then "wpn_rifle" else "wpn_musket_line" }
+			if bearer then
+				his = { musket = his.musket, finish = his.finish } :: ArmsKit.Carried -- (he holds the pole: no sabre)
+			end
 			ArmsKit.musket(rig.model, grip, rig.oldGrip, his, function(base: CFrame)
 				rig.rodBase = base
 				for i = #rig.parts, 1, -1 do -- (the old musket is gone)
@@ -2314,6 +2375,8 @@ function SoldierFactory.sidearm(rig: Rig, id: string?): boolean
 end
 
 function SoldierFactory.release(rig: Rig)
+	rig.hand, rig.sling = nil, nil
+	ArmsKit.draw(rig.model, false)
 	SoldierFactory.disarm(rig, false)
 	SoldierFactory.sidearm(rig, nil)
 	SoldierFactory.mount(rig, false)

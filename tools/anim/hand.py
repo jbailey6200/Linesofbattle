@@ -1,0 +1,40 @@
+"""Infantry sabre on foot (the arms' side_briquet: grip in the fist, blade along -Z, edge down), the musket slung on his back.
+Twins of fight.py's clips, same lengths and moments of contact, so the brawl picks them the same way: charge, guard, cut
+(for the thrust), stab (for the butt stroke), parry, hit; and draw, played backwards to sheathe it."""
+import fight
+HIP=(-1.22,-.50,-.62); HANG=(-.04,-.60,.80); HANG_UP=(0,.80,.60)   # the hilt at his left hip, the blade down and back (ArmsKit.HIP)
+SH=(-1.30,-.48,-.50)       # his left hand on the scabbard
+def poses(s,st,rein):
+    B=dict(yaw=22,waist=(-7,4,0),head=(-2,0),footR=(.46,-3,-.66),footL=(-.42,-3,.58),footYawR=4,footYawL=42,poleR=(1,-.6,.3),poleL=(-1,-.3,.5),root=(0,-.14,0))
+    f=lambda **k: st(**{**B,**k})
+    run=lambda i,up: ({k:v for k,v in fight.ST['r%d'%i].items() if k not in('poleR','poleL','yaw','waist')}|dict(yaw=0,waist=(-14,-12,0),poleR=(1,-.2,.3),poleL=(-1,-.3,.5)),(1.86,.80+up,-.80),(-.04,.93,-.36),(0,.34,.94),SH)
+    out={
+     'hguard': (f(),(.92,.10,-1.42),(-.20,.60,-.78),(0,.78,.6),SH),
+     'hbreath':(f(root=(0,-.17,0),waist=(-8,4,0)),(.92,.04,-1.42),(-.20,.62,-.76),(0,.78,.6),SH),
+     # the cut: up over the right shoulder, down across his man to the left
+     'hhigh':  (f(root=(0,-.10,.10),waist=(2,-26,-5),head=(-2,4)),(1.92,1.72,-.10),(.06,.62,.78),(0,1,-.6),SH),
+     'hover':  (f(root=(0,-.18,-.18),waist=(-10,-8,-4)),(1.55,1.45,-1.20),(.02,.82,-.55),(0,.5,.8),SH),
+     'hcut':   (f(root=(0,-.32,-.42),waist=(-22,14,2),head=(6,0),footR=(.46,-3,-1.25)),(.52,.52,-1.92),(-.30,-.22,-.93),(0,1,0),SH),
+     'hlow':   (f(root=(0,-.32,-.42),waist=(-24,30,3),head=(4,2),footR=(.46,-3,-1.25)),(-.12,-.28,-1.72),(-.72,-.50,-.48),(0,1,0),SH),
+     # the stab: drawn back beside him, then his whole weight behind the point
+     'hback':  (f(root=(0,-.18,.14),waist=(-2,-30,0),head=(0,2)),(1.35,.30,-.42),(-.14,.06,-1),(0,1,0),SH),
+     'hstab':  (f(root=(0,-.36,-.48),waist=(-18,22,0),head=(8,0),footR=(.46,-3,-1.35)),(.45,.80,-2.10),(-.05,-.05,-1),(0,1,0),SH),
+     'hparry': (f(root=(0,-.14,.10),waist=(2,2,3),head=(0,-3)),(.95,.52,-1.30),(-.80,.55,-.22),(.2,.8,.5),SH),
+     'hhit':   (f(root=(.06,-.22,.36),waist=(16,-16,-9),head=(20,12),footL=(-.42,-3,.95)),(1.35,-.10,-.75),(.42,.72,-.40),(0,.4,.9),(-1.25,-.20,-.60)),
+     'hhit2':  (f(root=(.03,-.26,.24),waist=(-12,-8,-4),head=(-16,6)),(1.15,-.10,-1.05),(.10,.70,-.60),(0,.6,.8),SH),
+     # out of the scabbard, across his body and up
+     'hgrasp': (f(yaw=4,waist=(-10,44,2),head=(-14,14),poleR=(.2,-.3,-1)),HIP,HANG,HANG_UP,(-1.38,-.62,-.18)),
+     'hpull':  (f(yaw=6,waist=(-6,26,0),head=(-6,8),poleR=(.8,-.2,-1)),(-.10,.42,-1.55),(-.62,-.62,.42),(0,.6,.8),SH),
+    }
+    for i in range(6): out['hr%d'%i]=run(i,0 if i%3 else .08)
+    return out
+q=fight.q
+CL={
+ 'hand_charge':[(i*q,'hr%d'%(i%6)) for i in range(7)],
+ 'hand_guard':[(0,'hguard'),(1,'hbreath'),(2,'hguard')],
+ 'hand_cut':[(0,'hguard'),(.26,'hhigh'),(.33,'hhigh'),(.39,'hover'),(.47,'hcut'),(.60,'hlow'),(.70,'hlow'),(1.05,'hguard')],
+ 'hand_stab':[(0,'hguard'),(.28,'hback'),(.36,'hback'),(.49,'hstab'),(.68,'hstab'),(1.0,'hback'),(1.3,'hguard')],
+ 'hand_parry':[(0,'hguard'),(.2,'hparry'),(.36,'hparry'),(.72,'hguard')],
+ 'hand_hit':[(0,'hguard'),(.12,'hhit'),(.4,'hhit2'),(.85,'hguard')],
+ 'hand_draw':[(0,'hgrasp'),(.12,'hgrasp'),(.34,'hpull'),(.60,'hr0')],
+}

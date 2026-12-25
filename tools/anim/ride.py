@@ -51,8 +51,8 @@ def lead(names):
         v=tips[max(i,1)]-tips[max(i,1)-1]
         R[n]=(*R[n][:3],tuple(-nrm(v)),R[n][4])
 lead(['windR','cutR','endR']); lead(['windL','cutL'])
-import lance, pistol   # the same riders with a lance, and pistols on foot and mounted
-for m in (lance,pistol): R.update(m.poses(s,st,REIN)); CL.update(m.CL)
+import lance, pistol, hand   # the same riders with a lance, pistols on foot and mounted, the infantry sabre
+for m in (lance,pistol,hand): R.update(m.poses(s,st,REIN)); CL.update(m.CL)
 cur=['ride_sit']
 def frame(t):
     K=CL[cur[0]]; i=max(j for j in range(len(K)) if K[j][0]<=t+1e-9); a=K[i]; b=K[min(i+1,len(K)-1)]

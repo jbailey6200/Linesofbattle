@@ -9,6 +9,8 @@
 	Ragdolls only run on this client; nobody else sees the same tumble, which is fine for a cosmetic.
 ]]
 
+local ArmsKit = require(script.Parent.ArmsKit)
+
 local Ragdoll = {}
 
 local TAG = "RagdollJoint"
@@ -32,8 +34,8 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, stren
 		end
 	end
 	for _, m in model:GetDescendants() do
-		if m:IsA("Motor6D") and m.Name == "Musket Grip" then
-			m.Enabled = false -- he drops it
+		if m:IsA("Motor6D") and (m.Name == "Musket Grip" or m.Name == "Hand Grip") then
+			m.Enabled = false -- he drops it (a sabre in its scabbard, or a slung musket, stays on him)
 		elseif m:IsA("Motor6D") and m.Part0 and m.Part1 then
 			local a0 = Instance.new("Attachment")
 			a0.Name = TAG
@@ -108,6 +110,7 @@ function Ragdoll.restore(rig: Rig)
 			d.AssemblyAngularVelocity = Vector3.zero
 		end
 	end
+	ArmsKit.draw(rig.model, false) -- his sabre back in its scabbard, his musket off his back
 end
 
 return Ragdoll
