@@ -27,6 +27,7 @@ export type Input = {
 	draw: boolean?,
 	commanded: string?, -- the unit type he commanded in it (nil: his profile's unit)
 	rate: number?, -- gold: 1, or less on a private server
+	killsBy: { [string]: number }?, -- KillTally.by: the same kills by what made them
 	pointsTaken: number?, -- objectives his regiment took
 	-- For the result screen only:
 	mode: string?,
@@ -79,6 +80,7 @@ function BattleEnd.settle(data: any, input: Input): Result?
 		share = input.share,
 		seconds = input.seconds,
 		kills = input.kills,
+		killsBy = input.killsBy,
 		unit = unit,
 		pointsTaken = input.pointsTaken,
 		won = input.won,

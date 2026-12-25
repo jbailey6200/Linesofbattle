@@ -14,6 +14,7 @@ export type Input = {
 	share: number, -- of the battle, commanded (0..1)
 	seconds: number, -- commanded
 	kills: number,
+	killsBy: { [string]: number }?, -- the same kills by what made them (KillTally.kind); left out: all by `unit`
 	unit: string?, -- the type he commanded (default Line)
 	pointsTaken: number?,
 	won: boolean,
@@ -56,7 +57,11 @@ function Pay.lines(input: Input, pay: any?): { Line }
 			table.insert(lines, { reason = reason, amount = amount, xp = got })
 		end
 	end
-	line("kills", math.min(p.killCap, count(input.kills) * (p.perKill[input.unit or "Line"] or p.perKill.Line)))
+	local worth = 0
+	for kind, n in input.killsBy or { [input.unit or "Line"] = input.kills } do
+		worth += count(n) * (p.perKill[kind] or p.perKill.Line)
+	end
+	line("kills", math.min(p.killCap, worth))
 	line("points", math.min(p.pointsCap, count(input.pointsTaken) * p.perPointTaken))
 	line("finish", p.finish * share)
 	if input.won then

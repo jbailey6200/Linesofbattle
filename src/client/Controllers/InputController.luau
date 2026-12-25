@@ -782,6 +782,8 @@ local function enemiesInReach(reach: number): { number }
 	return ids
 end
 
+local UPHILL = 1.2 -- round shot carries this much further from a hill (Balance.height.gunRange)
+
 -- How far each button's order reaches: muskets out to their longest shot (a third past the
 -- effective range the HUD uses), the guns by their load (the server's numbers).
 local function choiceReach(action: TargetChoice.Action): number
@@ -1034,6 +1036,13 @@ local function press(id: string, arg: any?)
 		local result = TargetChoice.press(choice, id :: any, enemiesInReach(choiceReach(id :: any)), os.clock())
 		if result.kind == "choose" then
 			hint(chooseHint(), 3)
+		elseif result.kind == "none" then
+			local nearest, gap = nearestByGap()
+			if nearest == nil then
+				hint((Strings.Belt :: any).NoEnemy, 1.5)
+			elseif id == "Canister" or gap > choiceReach("Round") * UPHILL then
+				hint((Strings.Belt :: any).TooFar, 1.5)
+			end
 		end
 	else
 		TargetChoice.close(choice)

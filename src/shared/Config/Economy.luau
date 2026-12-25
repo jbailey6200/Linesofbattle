@@ -39,11 +39,11 @@ Lobby.PRICES = table.freeze({
 
 -- Battle pay, paid on the server at the end of a battle (ProgressionService.matchEnded), in gold and in experience
 -- for the regiment type commanded. Jeremy, Dec 24: "based on kills mostly", with some for wins and points taken.
--- perKill makes a usual battle pay about 160 for kills whatever the type: in whole bot battles of 15 minutes a line
--- regiment kills about 111 men, light infantry 26, horse about 290 (tools/camptest). Artillery is not measured (no
--- player has a battery yet).
+-- perKill makes a usual battle pay about 150 for kills whatever the type. In whole bot battles of 15 to 20 minutes
+-- (tools/camptest) a line regiment kills about 85 to 110 men, light infantry 22 to 26, horse
+-- about 290, a battery of cannon about 100 and one of mortars about 56.
 Lobby.PAY = table.freeze({
-	perKill = table.freeze({ Line = 1.5, Light = 6, Cavalry = 0.6, Artillery = 1.5 }) :: { [string]: number },
+	perKill = table.freeze({ Line = 1.5, Light = 6, Cavalry = 0.6, Artillery = 1.5, Mortar = 3 }) :: { [string]: number },
 	killCap = 300, -- kills pay at most this much a battle
 	finish = 20, -- for finishing, by the share of the battle he commanded
 	perPointTaken = 10, -- each objective his regiment took ...

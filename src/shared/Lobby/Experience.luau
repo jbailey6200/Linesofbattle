@@ -140,6 +140,14 @@ local WORDS: { [string]: { does: string, gain: string } } = {
 	Stamina = { does = "Tires more slowly.", gain = "% less tired" },
 }
 
+-- A battery's own words, where a skill does something else for guns (Sim/Artillery, Battery).
+local GUN_WORDS: { [string]: string } = {
+	Aim = "The guns are laid truer.",
+	Reload = "The guns are loaded sooner.",
+	Bayonet = "Gunners and guards fight harder at the guns.",
+	Discipline = "Limbers up and goes into action quicker.",
+}
+
 -- One decimal at most, and none when it is whole ("1.3", "10").
 local function number(n: number): string
 	return (string.gsub(string.format("%.1f", n), "%.0$", ""))
@@ -158,7 +166,8 @@ end
 function Experience.describe(unit: string, stat: string, tier: number, seconds: number?): (string, string, string?)
 	local now = if tier <= 1 and stat ~= "Reload" then "No bonus yet." else `Now {gain(unit, stat, tier, seconds)}.`
 	local next_ = if tier < Experience.MAX_TIER then `Next star: {gain(unit, stat, tier + 1, seconds)}.` else nil
-	return WORDS[stat].does, now, next_
+	local does = if unit == "Artillery" then GUN_WORDS[stat] or WORDS[stat].does else WORDS[stat].does
+	return does, now, next_
 end
 
 return table.freeze(Experience)

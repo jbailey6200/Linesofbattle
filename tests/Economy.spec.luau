@@ -350,7 +350,26 @@ return function(t: TestKit.Kit)
 			t.expect(kills("Light", 20)).toBe(120)
 			t.expect(kills("Cavalry", 200)).toBe(120)
 			t.expect(kills(nil, 80)).toBe(120)
+			t.expect(kills("Artillery", 100)).toBe(150)
+			t.expect(kills("Mortar", 50)).toBe(150)
 			t.expect(kills("Line", 5000)).toBe(Lobby.PAY.killCap)
+		end)
+		t.it("each kill is priced by what made it, not by what he led last", function()
+			local tally = KillTally.new()
+			KillTally.step(tally, { { id = 1, side = 1, killed = 100, role = "Cavalry" } }, { [1] = 77 })
+			KillTally.step(tally, { { id = 1, side = 1, killed = 10, role = "Light" } }, { [1] = 77 })
+			local guns = { id = 1, side = 1, killed = 5, role = "Artillery", gunType = "mortar" }
+			KillTally.step(tally, { guns }, { [1] = 77 })
+			t.expect(tally.by[77]).toEqual({ Cavalry = 100, Light = 10, Mortar = 5 })
+			local lines = Pay.lines({
+				share = 0,
+				seconds = 900,
+				kills = 115,
+				killsBy = tally.by[77],
+				unit = "Light",
+				won = false,
+			})
+			t.expect(lines[1].amount).toBe(60 + 60 + 15)
 		end)
 		t.it("finishing and winning go by the share commanded; kills and points are his own, whole", function()
 			local by: { [string]: number } = {}

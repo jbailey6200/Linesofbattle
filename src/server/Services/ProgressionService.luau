@@ -176,6 +176,7 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 					share = KillTally.share(tally, userId),
 					seconds = KillTally.seconds(tally, userId),
 					kills = kills,
+					killsBy = tally.by[userId],
 					won = winner == side,
 					draw = winner == 0,
 					rate = if private() then Lobby.PAY.privateRate else 1,

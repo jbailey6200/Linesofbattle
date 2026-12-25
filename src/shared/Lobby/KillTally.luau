@@ -16,6 +16,7 @@ local Objectives = require("../Sim/Objectives")
 export type Tally = {
 	seen: { [number]: number }, -- regiment id -> kills already credited
 	kills: { [number]: number }, -- user id -> kills
+	by: { [number]: { [string]: number } }, -- user id -> kills by what made them (KillTally.kind), which prices them
 	ticks: { [number]: number }, -- user id -> ticks commanded
 	side: { [number]: number }, -- user id -> side of the regiment last commanded
 	total: number, -- ticks seen
@@ -31,6 +32,7 @@ function KillTally.new(dt: number?): Tally
 	return {
 		seen = {},
 		kills = {},
+		by = {},
 		ticks = {},
 		side = {},
 		total = 0,
@@ -39,6 +41,11 @@ function KillTally.new(dt: number?): Tally
 		points = {},
 		dt = dt or 0.1,
 	}
+end
+
+-- What a regiment's kills are paid as (Economy PAY.perKill): its unit type, or "Mortar" for a battery of them.
+function KillTally.kind(r: any): string
+	return if r.gunType == "mortar" then "Mortar" else r.role or "Line"
 end
 
 -- This tick's events (Sim/Battle state.events): who fell, the volleys, the banners raised.
@@ -90,6 +97,9 @@ function KillTally.step(t: Tally, regiments: { any }, ownerOf: { [number]: numbe
 			t.side[owner] = r.side
 			if now > before then
 				t.kills[owner] = (t.kills[owner] or 0) + (now - before)
+				local by, kind = t.by[owner] or {}, KillTally.kind(r)
+				by[kind] = (by[kind] or 0) + (now - before)
+				t.by[owner] = by
 			end
 		end
 		t.seen[r.id] = now
