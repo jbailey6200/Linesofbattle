@@ -4,6 +4,8 @@
 local Bouts = require("../src/client/Render/Anim/Bouts")
 local Brawl = require("../src/shared/Sim/Brawl")
 local Drawn = require("./lib/Drawn")
+local HillField = require("../src/shared/Maps/HillField")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local TestKit = require("./lib/TestKit")
 
 local N: { [string]: number } = { Line = 40, Cavalry = 20 }
@@ -76,6 +78,45 @@ return function(t: TestKit.Kit)
 				camera = { x = 0, y = 20, z = 45 },
 			})
 			t.expect(#log.steps).toBe(0)
+		end)
+
+		t.it("a wiped-out regiment stands up whole at its camp, not where it fell", function()
+			local wiped, back, wrong, standing = false, nil :: number?, 0, 0
+			Drawn.battle({
+				regiments = {
+					{ id = 1, side = 1, strength = 40, x = 0, z = -110, facing = 0, holdFire = true },
+					{ id = 2, side = 2, strength = 40, x = 0, z = 60, facing = math.pi, holdFire = true },
+				},
+				orders = {},
+				camps = HillField.CAMPS,
+				seconds = 26,
+				least = 3,
+				camera = { x = 40, y = 12, z = 40 },
+				each = function(s: any, now: number)
+					if not wiped and now > 1 then
+						wiped = true
+						for slot = 1, #s.regiments[2].alive do
+							RegimentSim.kill(s.regiments[2], slot)
+						end
+					end
+				end,
+				drawn = function(views: { any }, _: any, now: number)
+					if now < 5 then
+						return
+					end
+					standing = 0
+					for slot, rig in views[2].rigs do
+						if views[2].mask[slot] and not views[2].fallen[slot] then
+							standing += 1
+							back = back or now
+							wrong += if math.abs(rig.root.Position.Z) < 300 then 1 else 0
+						end
+					end
+				end,
+			})
+			t.expect(back ~= nil).toBe(true)
+			t.expect(standing).toBe(42)
+			t.expect(wrong).toBe(0)
 		end)
 
 		t.it("a crowd pushed apart is moved no faster than GIVE_WAY, and does come apart", function()

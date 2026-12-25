@@ -809,14 +809,17 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			if mask and #mask == v.slots then
 				local files = pose.files or 0
 				local spacing = pose.spacing or 1
+				local risen = false
 				local changed = formation ~= v.formation or files ~= v.files or spacing ~= v.spacing
 				for i = 1, v.slots do
 					if mask[i] ~= v.mask[i] then
 						changed = true
-						break
+						risen = risen or mask[i]
 					end
 				end
-				if changed then
+				-- (Who is alive comes at once, the regiments 0.2 s behind: one that comes back at its camp is still
+				-- drawn where it was wiped out, and its men don't get up there.)
+				if changed and not (risen and pose.strength == 0) then
 					RegimentView.relayout(v, formation, mask, clock, files, spacing)
 				end
 			end

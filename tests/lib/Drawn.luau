@@ -263,23 +263,32 @@ export type Log = { least: number, frames: number, steps: { Step }, marks: any }
 	longer than `least` studs in one frame.
 	camera: where it stands; onScreen: what it sees (all of it, unless given).
 ]]
-function Drawn.battle(opts: {
-	regiments: { any },
-	orders: { { id: number, order: any } },
-	seconds: number,
-	seed: number?,
-	least: number,
-	camera: { x: number, y: number, z: number }?,
-	onScreen: ((at: any) -> boolean)?,
-	each: ((state: any, now: number) -> ())?,
-	fps: number?,
-}): Log
+function Drawn.battle(
+	opts: {
+		regiments: { any },
+		orders: { { id: number, order: any } },
+		seconds: number,
+		seed: number?,
+		least: number,
+		camera: { x: number, y: number, z: number }?,
+		onScreen: ((at: any) -> boolean)?,
+		each: ((state: any, now: number) -> ())?,
+		drawn: ((views: { any }, poses: any, now: number) -> ())?, -- after every frame
+		camps: any?, -- where the wiped out come back (Respawn)
+		fps: number?,
+	}
+): Log
 	local world = Drawn.world()
 	local at = opts.camera or { x = 40, y = 12, z = 50 }
 	world.camera.CFrame = CFrame.new(at.x, at.y, at.z)
 	world.onScreen = opts.onScreen or world.onScreen
-	local s =
-		Battle.new({ seed = opts.seed or 1, balance = Balance, statTiers = StatTiers, regiments = opts.regiments })
+	local s = Battle.new({
+		seed = opts.seed or 1,
+		balance = Balance,
+		statTiers = StatTiers,
+		camps = opts.camps,
+		regiments = opts.regiments,
+	})
 	local roster = {}
 	for _, r in s.regiments do
 		table.insert(roster, { id = r.id, side = r.side, slots = #r.alive, role = r.role })
@@ -318,6 +327,13 @@ function Drawn.battle(opts: {
 			end
 			local events = Battle.step(s)
 			local snap = SnapshotBuilder.snapshot(s, options)
+			for _, e in events do
+				if e.kind == "Respawn" then -- (ReplicationService.whole: who is alive goes out at once)
+					for i, r in s.regiments do
+						masks[r.id] = table.clone(s.regiments[i].alive)
+					end
+				end
+			end
 			for i, r in snap.regiments do
 				if masks[r.id] == nil then
 					masks[r.id] = table.clone(s.regiments[i].alive)
@@ -345,6 +361,9 @@ function Drawn.battle(opts: {
 		end
 		world.renderer.update(dt, poses, masks, info)
 		world.steps.frame(log, views, now, sees)
+		if opts.drawn then
+			opts.drawn(views, poses, now)
+		end
 	end
 	return log
 end
