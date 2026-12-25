@@ -32,8 +32,8 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, stren
 		end
 	end
 	for _, m in model:GetDescendants() do
-		if m:IsA("Motor6D") and m.Name == "Musket Grip" then
-			m.Enabled = false -- he drops it
+		if m:IsA("Motor6D") and (m.Name == "Musket Grip" or m.Name == "Hand Grip") then
+			m.Enabled = false -- he drops it (a sabre in its scabbard, or a slung musket, stays on him)
 		elseif m:IsA("Motor6D") and m.Part0 and m.Part1 then
 			local a0 = Instance.new("Attachment")
 			a0.Name = TAG
@@ -91,8 +91,12 @@ end
 -- Puts a ragdolled rig back to its pooled state (joints on, only the root anchored, no collisions).
 function Ragdoll.restore(rig: Rig)
 	for _, d in rig.model:GetDescendants() do
-		if d.Name == TAG then
-			d:Destroy()
+		if d.Name == TAG or d.Name == "Sling" then
+			d:Destroy() -- (Sling: ArmsKit's, his musket off his back)
+		elseif d:IsA("Weld") and d.Name == "HipWeld" then
+			d.Enabled = true -- an infantry sabre back in its scabbard, out of his fist
+		elseif d.Name == "Hand Grip" and d:IsA("Motor6D") then
+			d.Enabled = false
 		elseif d:IsA("Motor6D") then
 			d.Enabled = true
 			d.Transform = CFrame.identity

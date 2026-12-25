@@ -23,6 +23,7 @@ local BOOT_ORDER: { string } = {
 	"BattleService",
 	"TutorialService",
 	"LobbyService", -- the field camp (Take and Hold), before MatchService starts its loop
+	"CampaignService", -- campaign battles (Config/Campaigns), a pause in the camp's loop
 	"MatchService",
 }
 

@@ -178,6 +178,8 @@ function ArmsModel.card(s: State, slot: string): Card?
 		end
 	elseif stats.plug then
 		note = "No firing while it is fixed"
+	elseif stats.hand then
+		note = "Instead of a bayonet"
 	elseif slot == "blade" then
 		local gun = WeaponStats.get(s.worn.musket)
 		if gun and gun.bayonet == false then

@@ -99,6 +99,7 @@ All pistols were weapons of a few yards, so Range and Accuracy sit near the bott
 | Sword bayonet | Baker sword bayonet | 73 | 70 | 16 | cut and thrust |
 | Long bayonet | Austrian pioneer sword bayonet | 73 | 70 | 16 | cut and thrust |
 | Plug bayonet | Plug bayonet, ivory grip | 64 | 70 | 18 | thrust |
+| Foot sabre | French infantry sabre (briquet), year IX/XI | 27 | 50 | 96 | chop |
 | Curved sabre | British 1796 light cavalry sabre | 36 | 60 | 85 | cut |
 | Hussar sabre | French light cavalry sabre, year XI | 37 | 63 | 75 | cut, some point |
 | Heavy sword | British 1796 heavy cavalry sword | 37 | 60 | 69 | cut |
@@ -112,6 +113,7 @@ Every Kill score is an estimate. The writers of the time agreed that the point k
 - **Bayonets.** Reach is the line musket’s 55 inches plus the blade, so a man on foot with a fixed bayonet out-reaches every sword. That is why formed infantry held off horse.
 - **Plug bayonet.** It is pushed into the muzzle, so the musket cannot fire while it is fixed. That is its real difference, and it should be its rule.
 - **Sword bayonets.** The longest bayonets and they can cut, but the weight at the muzzle spoils the aim while fixed (an estimate from the period complaint, no figure).
+- **Foot sabre (briquet).** 28.8 inches overall and under 2 lb, with a short hatchet point. Its owners used it mostly to cut brush. It is carried instead of a bayonet: a musket line charged with sabres in hand wins 2 fights in 100 against 22 with bayonets, but riflemen whose gun takes no bayonet do a little better with it than with the butt (40 fights each). Sources: [measurements](https://sevenswords.uk/french-briquet/).
 - **Curved sabre (1796 light).** “The finest cutting sword ever manufactured in quantity”: quick, but cuts maim more often than they kill.
 - **Cuirassier sword: the deadliest sword.** A long straight thrusting blade (38 1/4 inches, just under 3 lb). The thrust killed more often; it is slower than a sabre.
 - **Heavy sword (1796 heavy).** Heavy and a poor thruster (troopers later ground its hatchet point to a spear point). On these numbers it is the weakest trooper’s sword.
@@ -423,7 +425,7 @@ As today: Pieces and Colours chips become Pieces and Stats, so the stat strip ta
 - Cavalry earns 0.6 a kill, because in eight bot battles a horse regiment brought down about 290 men against a line’s 134.
 - Cannon earn 1.5 a kill and mortars 3: in bot battles on three maps a battery of cannon brought down about 100 men a battle (42 battles) and one of mortars about 56 (33 battles).
 - Rifles on line infantry (30 fights each): standing at 200 studs a line of rifles beats a line of muskets every time without losing a man; at 100 studs it loses 9 in 10; a musket line that marches in to 90 studs wins nearly every time.
-- Not built: a briquet sabre for foot (needs a new model), and the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
+- Not built: the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
 
 - Pack odds (Jeremy, Dec 25): 30% Cracked, 65% Standard, 5% Fine, no Masterwork. A Masterwork is only made by combining: from packs alone about 19 packs for a line musket, 38 for a Baker and 75 for the double rifle, or 8 for whichever weapon gets there first. A Fine weapon is guaranteed within 5 packs, which lifts the real Fine rate to about 9%.
 

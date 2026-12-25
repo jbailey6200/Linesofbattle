@@ -35,13 +35,13 @@ def clip(t0,t1,fps):
     return fr,err
 SLOW=('lance_sit','pistol_ready','ride_pistol_ready','pistol_reload')   # 10 frames a second are enough
 CL={k:(0,v[-1][0],10 if k in SLOW else 20) for k,v in ride.CL.items()}
-FILES={'RideKeys':lambda n:n.startswith('ride_') and 'pistol' not in n,'LanceKeys':lambda n:n.startswith('lance_'),'PistolKeys':lambda n:'pistol' in n}   # a script holds 200,000 letters at most
+FILES={'RideKeys':lambda n:n.startswith('ride_') and 'pistol' not in n,'LanceKeys':lambda n:n.startswith('lance_'),'PistolKeys':lambda n:'pistol' in n,'HandKeys':lambda n:n.startswith('hand_')}   # a script holds 200,000 letters at most
 f=lambda x:('%.3f'%x).rstrip('0').rstrip('.').replace('-0.','-.').replace('0.','.',1) if abs(x)<1 and abs(x)>=.0005 else (('%.3f'%x).rstrip('0').rstrip('.') if abs(x)>=.0005 else '0')
 def fmt(x):
     s='%.3f'%x; s=s.rstrip('0').rstrip('.'); return '0' if s in('-0','') else s
 if __name__=='__main__':
   for name,want in FILES.items():
-    L=['--!strict','-- Keyframes with a one-handed weapon: riders with sabre, lance or pistol, and pistols on foot (the weapon on a Sabre Grip joint from RightHand, C0 = C1 = identity, blade along -Z) made in Blender/Python from docs/rig/soldier-rig.json (musket scaled 0.82).','-- Each frame: per joint in JOINTS order {x,y,z,qx,qy,qz,qw} = Motor6D.Transform. rod: ramrod centre and','-- axis in the Musket root space, or false. cart: paper cartridge shown in the right hand.','local D: any = {}','D.MUSKET_SCALE = %.2f'%MS,'D.ROD_LENGTH = %.3f'%drill.ROD_L,'D.JOINTS = { '+', '.join('"%s"'%j for j in ORDER)+' }','D.clips = {}']
+    L=['--!strict','-- Keyframes with a one-handed weapon: riders with sabre, lance or pistol, pistols on foot, and the infantry sabre (the weapon on a Sabre Grip joint from RightHand, C0 = C1 = identity, blade along -Z) made in Blender/Python from docs/rig/soldier-rig.json (musket scaled 0.82).','-- Each frame: per joint in JOINTS order {x,y,z,qx,qy,qz,qw} = Motor6D.Transform. rod: ramrod centre and','-- axis in the Musket root space, or false. cart: paper cartridge shown in the right hand.','local D: any = {}','D.MUSKET_SCALE = %.2f'%MS,'D.ROD_LENGTH = %.3f'%drill.ROD_L,'D.JOINTS = { '+', '.join('"%s"'%j for j in ORDER)+' }','D.clips = {}']
     for n,(a,b,fps) in ((n,v) for n,v in CL.items() if want(n)):
         ride.cur[0]=n; fr,e=clip(a,b,fps); print(n,len(fr),'round trip error %.1e'%e)
         L.append('D.clips.%s = { fps = %d, seconds = %.2f, frames = {'%(n,fps,b-a))

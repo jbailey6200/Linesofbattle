@@ -41,6 +41,7 @@ export type Name =
 	| "RegimentLook"
 	| "Lobby"
 	| "SetSetting"
+	| "Campaign"
 
 local CLASSES: { { name: Name, class: string } } = {
 	{ name = "Snapshot", class = "UnreliableRemoteEvent" }, -- S→all, 10 Hz (6.2)
@@ -74,6 +75,7 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "RegimentLook", class = "RemoteEvent" }, -- S→all, (regimentId, look?, role?, slots?, arms?, armTiers?): a regiment changed hands mid-battle, or came back as another
 	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote", "march", "busy" (LobbyService)
 	{ name = "SetSetting", class = "RemoteEvent" }, -- C→S, (key, value): save one of Config/Settings (DataService); 5 per 2 s
+	{ name = "Campaign", class = "RemoteEvent" }, -- C→S, ("start", campaignId, battleId); S→one, ("refused", why) (CampaignService)
 }
 
 local FOLDER = "Remotes"

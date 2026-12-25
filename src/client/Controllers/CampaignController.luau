@@ -1,0 +1,427 @@
+--!strict
+--[[
+	CampaignController (docs/campaigns.md): the campaign's screens. Only while the server runs the camp
+	(Workspace LobbyOn).
+	- In camp (MatchState Camp, commanding nothing): a "Campaign" button at the left edge. It opens the
+	  campaign card: each campaign's battles in order, battle 1 "Free" with its briefing and Play, the rest
+	  "Coming soon". Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
+	  as ("refused", why) and shows as a toast.
+	- In a campaign battle (MatchMode Campaign, commanding a regiment): a plate at the top left with the
+	  battle's name, its goal and the time left to hold (Workspace CampaignName, CampaignGoal,
+	  CampaignEndsAt).
+	- At its end: the result card (Player attribute CampaignResult, JSON): won or lost and why, the stars
+	  and their lines, and the time until he is back in camp.
+	Drawn from attributes four times a second. Frames from the ForgeGUI sheet when it is there.
+]]
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
+local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Sheet = require(script.Parent.Parent.UI.Sheet)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local TimeWords = require(script.Parent.Parent.UI.TimeWords)
+local Toast = require(script.Parent.Parent.UI.Toast)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
+
+local CampaignController = {}
+
+local L: any = Strings.Campaign
+local FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+local BODY = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular)
+local CREAM = Color3.fromHex("EFE6D0")
+local INK = Color3.fromHex("3A2412")
+local NAVY = Color3.fromHex("1C2433")
+local GOLD = Color3.fromHex("E2B84E")
+local GREY = Color3.fromHex("8C8478")
+local RESULTS_SECONDS = 12 -- CampaignService.RESULTS_SECONDS
+
+local remote: RemoteEvent? = nil
+local parts: any = nil
+local chosen: { campaign: string, battle: string }? = nil
+local resultAt = 0
+local shownResult: string? = nil
+
+local function touch(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		or Workspace:GetAttribute("DevTouchLayout") == true
+end
+
+local function scale(h: number): number
+	return if touch() then math.clamp(h / 390, 0.85, 1.6) else math.clamp(h / 560, 0.9, 1.8)
+end
+
+local function skin(o: ImageLabel | ImageButton, name: string, corner: number, plain: Color3)
+	if Sheet.has(name) then
+		Sheet.slice(o, name, corner)
+	else
+		o.BackgroundColor3 = plain
+		o.BackgroundTransparency = 0.05
+		local s = Instance.new("UIStroke")
+		s.Color = Theme.Belt.Brass
+		s.Thickness = 2
+		s.Parent = o
+	end
+end
+
+local function label(parent: Instance, size: number, color: Color3?, font: Font?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.FontFace = font or FONT
+	l.TextSize = size
+	l.TextColor3 = color or CREAM
+	l.TextWrapped = true
+	l.Text = ""
+	l.Size = UDim2.fromScale(1, 1)
+	l.Parent = parent
+	return l
+end
+
+local function box(o: GuiObject, x: number, y: number, w: number, h: number)
+	o.Position = UDim2.fromOffset(math.round(x), math.round(y))
+	o.Size = UDim2.fromOffset(math.round(w), math.round(h))
+end
+
+local function button(
+	parent: Instance,
+	frame: string,
+	words: string,
+	size: number,
+	press: () -> ()
+): (ImageButton, TextLabel)
+	local b = Instance.new("ImageButton")
+	b.AutoButtonColor = true
+	skin(b, frame, 12, if frame == "buttonRed" then Color3.fromHex("97302B") else NAVY)
+	b.Parent = parent
+	local l = label(b, size)
+	l.Position = UDim2.fromScale(0.06, 0.12)
+	l.Size = UDim2.fromScale(0.88, 0.76)
+	l.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = math.round(size)
+	limit.Parent = l
+	l.Text = words
+	b.Activated:Connect(function()
+		UiSound.play("click")
+		press()
+	end)
+	return b, l
+end
+
+local function attr(name: string): any
+	return Workspace:GetAttribute(name)
+end
+
+local function mine(): any
+	return Players.LocalPlayer:GetAttribute("RegimentId")
+end
+
+-- ── The campaign card ────────────────────────────────────────────────────────────────────────
+
+local function fillCard()
+	local p = parts
+	if p == nil then
+		return
+	end
+	for _, c in p.list:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local k = p.k
+	local pick = chosen
+	local y = 0
+	for _, campaign in Campaigns.LIST do
+		local head = label(p.list, 17 * k, INK)
+		head.TextXAlignment = Enum.TextXAlignment.Left
+		head.Text = campaign.name
+		box(head, 0, y, p.listW, 24 * k)
+		y += 24 * k
+		local blurb = label(p.list, 12 * k, INK, BODY)
+		blurb.TextXAlignment = Enum.TextXAlignment.Left
+		blurb.Text = campaign.blurb or ""
+		box(blurb, 0, y, p.listW, 32 * k)
+		y += 36 * k
+		for i, b in campaign.battles do
+			local row = Instance.new("TextButton")
+			row.AutoButtonColor = not b.planned
+			row.Text = ""
+			row.BackgroundColor3 = if pick and pick.battle == b.id
+				then Color3.fromHex("D9C9A0")
+				else Color3.fromHex("E8DCB8")
+			row.BackgroundTransparency = 0.2
+			row.BorderSizePixel = 0
+			box(row, 0, y, p.listW, 30 * k)
+			row.Parent = p.list
+			local name = label(row, 14 * k, if b.planned then GREY else INK)
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.Text = `{i}. {b.name}`
+			box(name, 8 * k, 0, p.listW * 0.65, 30 * k)
+			local tag = label(row, 12 * k, if b.planned then GREY else Color3.fromHex("2F6B3A"))
+			tag.TextXAlignment = Enum.TextXAlignment.Right
+			tag.Text = if b.planned then L.Soon elseif b.free then L.Free else ""
+			box(tag, p.listW * 0.6, 0, p.listW * 0.4 - 8 * k, 30 * k)
+			if not b.planned then
+				row.Activated:Connect(function()
+					UiSound.play("click")
+					chosen = { campaign = campaign.id, battle = b.id }
+					fillCard()
+				end)
+			end
+			y += 34 * k
+		end
+		y += 8 * k
+	end
+	p.list.CanvasSize = UDim2.fromOffset(0, math.round(y))
+	local def = if pick then Campaigns.battle(pick.campaign, pick.battle) else nil
+	p.brief.Text = if def and def.briefing then table.concat(def.briefing, "\n\n") else ""
+	p.play.Visible = def ~= nil
+end
+
+local function openCard(on: boolean)
+	local p = parts
+	if p == nil then
+		return
+	end
+	if on and chosen == nil then
+		local c = Campaigns.LIST[1]
+		chosen = if c then { campaign = c.id, battle = c.battles[1].id } else nil
+	end
+	p.card.Visible = on
+	if on then
+		fillCard()
+	end
+end
+
+-- ── Building ─────────────────────────────────────────────────────────────────────────────────
+
+local function build(parent: Frame, w: number, h: number)
+	for _, c in parent:GetChildren() do
+		c:Destroy()
+	end
+	local k = scale(h)
+	-- In camp: the button at the left edge, under the middle.
+	local open = button(parent, "buttonNavy", L.Button, 15 * k, function()
+		openCard(not (parts and parts.card.Visible))
+	end)
+	open.Name = "CampaignButton"
+	box(open, 8 * k, h * 0.42, 118 * k, math.max(44, 46 * k))
+
+	-- The card.
+	local cw, ch = math.min(560 * k, w - 24 * k), math.min(360 * k, h - 24 * k)
+	local card = Instance.new("ImageLabel")
+	card.Name = "CampaignCard"
+	skin(card, "panelParchment", 16 * k, Color3.fromHex("E8DCB8"))
+	box(card, (w - cw) / 2, (h - ch) / 2, cw, ch)
+	card.Visible = false
+	card.Parent = parent
+	local pad = 18 * k
+	local listW = cw * 0.46 - pad
+	local list = Instance.new("ScrollingFrame")
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = math.round(6 * k)
+	list.ScrollBarImageColor3 = INK
+	box(list, pad, pad, listW + 8 * k, ch - 2 * pad)
+	list.Parent = card
+	local brief = label(card, 13 * k, INK, BODY)
+	brief.TextXAlignment = Enum.TextXAlignment.Left
+	brief.TextYAlignment = Enum.TextYAlignment.Top
+	box(brief, cw * 0.5, pad + 4 * k, cw * 0.5 - pad, ch - 2 * pad - 60 * k)
+	local play = button(card, "buttonRed", L.Play, 18 * k, function()
+		if chosen and remote then
+			remote:FireServer("start", chosen.campaign, chosen.battle)
+			openCard(false)
+		end
+	end)
+	box(play, cw * 0.5, ch - pad - 46 * k, cw * 0.3, math.max(44, 46 * k))
+	local close = button(card, "buttonNavy", L.Close, 14 * k, function()
+		openCard(false)
+	end)
+	box(close, cw * 0.82, ch - pad - 46 * k, cw * 0.18 - pad, math.max(44, 46 * k))
+
+	-- In battle: the plate at the top left, under Roblox's menu.
+	local plate = Instance.new("ImageLabel")
+	plate.Name = "CampaignPlate"
+	skin(plate, "panelNavy", 10 * k, NAVY)
+	box(plate, 8 * k, 56 * k, 250 * k, 78 * k)
+	plate.Visible = false
+	plate.Parent = parent
+	local plateName = label(plate, 15 * k, GOLD)
+	plateName.TextXAlignment = Enum.TextXAlignment.Left
+	box(plateName, 12 * k, 6 * k, 226 * k, 20 * k)
+	local plateGoal = label(plate, 11 * k, CREAM, BODY)
+	plateGoal.TextXAlignment = Enum.TextXAlignment.Left
+	plateGoal.TextYAlignment = Enum.TextYAlignment.Top
+	box(plateGoal, 12 * k, 27 * k, 226 * k, 30 * k)
+	local plateTime = label(plate, 13 * k, CREAM)
+	plateTime.TextXAlignment = Enum.TextXAlignment.Left
+	box(plateTime, 12 * k, 56 * k, 226 * k, 18 * k)
+
+	-- The result card.
+	local rw, rh = math.min(360 * k, w - 24 * k), 230 * k
+	local result = Instance.new("ImageLabel")
+	result.Name = "CampaignResult"
+	skin(result, "panelParchment", 16 * k, Color3.fromHex("E8DCB8"))
+	box(result, (w - rw) / 2, (h - rh) / 2, rw, rh)
+	result.Visible = false
+	result.Parent = parent
+	local title = label(result, 28 * k, INK)
+	box(title, 0, 14 * k, rw, 36 * k)
+	local why = label(result, 13 * k, INK, BODY)
+	box(why, 16 * k, 52 * k, rw - 32 * k, 22 * k)
+	local stars = label(result, 30 * k, GOLD)
+	box(stars, 0, 76 * k, rw, 36 * k)
+	local lines = label(result, 12 * k, INK, BODY)
+	lines.TextYAlignment = Enum.TextYAlignment.Top
+	box(lines, 24 * k, 116 * k, rw - 48 * k, 72 * k)
+	local back = label(result, 11 * k, INK, BODY)
+	box(back, 0, rh - 30 * k, rw, 18 * k)
+
+	parts = {
+		k = k,
+		open = open,
+		card = card,
+		list = list,
+		listW = listW,
+		brief = brief,
+		play = play,
+		plate = plate,
+		plateName = plateName,
+		plateGoal = plateGoal,
+		plateTime = plateTime,
+		result = result,
+		title = title,
+		why = why,
+		stars = stars,
+		lines = lines,
+		back = back,
+	}
+end
+
+-- ── Every quarter second ─────────────────────────────────────────────────────────────────────
+
+local function decode(raw: any): any?
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local ok, v = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	return if ok and type(v) == "table" then v else nil
+end
+
+local function update()
+	local p = parts
+	if p == nil then
+		return
+	end
+	local inCampaign = attr("MatchMode") == "Campaign"
+	local inCamp = attr("MatchState") == "Camp" and mine() == nil
+	p.open.Visible = inCamp
+	if not inCamp and p.card.Visible then
+		openCard(false)
+	end
+	local raw = Players.LocalPlayer:GetAttribute("CampaignResult")
+	local res = if inCampaign then decode(raw) else nil
+	if res and raw ~= shownResult then
+		shownResult = raw :: any
+		resultAt = os.clock()
+	end
+	p.result.Visible = res ~= nil
+	p.plate.Visible = inCampaign and mine() ~= nil and res == nil
+	if p.plate.Visible then
+		local endsAt = attr("CampaignEndsAt")
+		local left = if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
+		p.plateName.Text = tostring(attr("CampaignName") or "")
+		p.plateGoal.Text = tostring(attr("CampaignGoal") or "")
+		p.plateTime.Text = Strings.format(L.HoldOut, { time = TimeWords.clock(left) })
+	end
+	if res then
+		local def = if type(res.campaign) == "string" and type(res.battle) == "string"
+			then Campaigns.battle(res.campaign, res.battle)
+			else nil
+		p.title.Text = if res.won then L.Won else L.Lost
+		p.why.Text = L.Reasons[res.reason] or ""
+		local n = if type(res.stars) == "number" then res.stars else 0
+		p.stars.Text = string.rep("★", n) .. string.rep("☆", 3 - n)
+		local out = {}
+		for i, line in L.StarLines do
+			local text = Strings.format(line, { bonus = if def and def.stars then def.stars.bonusText or "" else "" })
+			local got = type(res.lines) == "table" and res.lines[i] == true
+			table.insert(out, (if got then "✓ " else "– ") .. text)
+		end
+		p.lines.Text = table.concat(out, "\n")
+		p.back.Text =
+			Strings.format(L.Back, { time = TimeWords.clock(math.max(0, RESULTS_SECONDS - (os.clock() - resultAt))) })
+	end
+end
+
+function CampaignController.init(_controllers: { [string]: any }) end
+
+function CampaignController.start()
+	task.spawn(function()
+		if not Lobby.onFor(Workspace:GetAttribute("GameMode"), Workspace:GetAttribute("Lobby")) then
+			return
+		end
+		if Workspace:GetAttribute("LobbyOn") ~= true then
+			Workspace:GetAttributeChangedSignal("LobbyOn"):Wait()
+		end
+		local r = Remotes.event("Campaign")
+		remote = r
+		r.OnClientEvent:Connect(function(what: any, why: any)
+			if what == "refused" then
+				Toast.show(L.Refused[why] or L.Refused.unknown)
+			end
+		end)
+		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
+		local s = Instance.new("ScreenGui")
+		s.Name = "Campaign"
+		s.ResetOnSpawn = false
+		s.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		s.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+		s.DisplayOrder = 13 -- over the camp's strip (12)
+		local frame = Instance.new("Frame")
+		frame.Name = "Root"
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.Parent = s
+		s.Parent = playerGui
+		local shape = ""
+		local function again()
+			local size = frame.AbsoluteSize
+			local key = `{size.X}x{size.Y}:{touch()}`
+			if size.X < 10 or key == shape then
+				return
+			end
+			shape = key
+			local wasOpen = parts and parts.card.Visible
+			build(frame, size.X, size.Y)
+			if wasOpen then
+				openCard(true)
+			end
+			update()
+		end
+		frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(again)
+		again()
+		local elapsed = 0
+		RunService.Heartbeat:Connect(function(dt: number)
+			elapsed += dt
+			if elapsed >= 0.25 then
+				elapsed = 0
+				update()
+			end
+		end)
+	end)
+end
+
+return CampaignController

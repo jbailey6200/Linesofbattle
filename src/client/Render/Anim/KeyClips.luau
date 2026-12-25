@@ -2,14 +2,15 @@
 --[[
 	KeyClips: plays the soldier clips made in tools/anim (DrillKeys: port, aim, fire, reload;
 	FightKeys: charge, guard, thrust, parry, butt, hit; KneelKeys: light infantry on one knee; RideKeys:
-	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted; SceneKeys:
-	the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
+	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted; HandKeys: the
+	infantry sabre on foot; SceneKeys: the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
 	KeyClips.JOINTS order, to write to each Motor6D.Transform, plus the ramrod and cartridge.
 
 	Frames are turned into CFrames once per clip, on first use.
 ]]
 local DrillKeys = require("./DrillKeys")
 local FightKeys = require("./FightKeys")
+local HandKeys = require("./HandKeys")
 local KneelKeys = require("./KneelKeys")
 local LanceKeys = require("./LanceKeys")
 local PistolKeys = require("./PistolKeys")
@@ -27,6 +28,7 @@ local SOURCES = {
 	RideKeys,
 	LanceKeys,
 	PistolKeys,
+	HandKeys,
 	SceneKeys1,
 	SceneKeys2,
 	SceneKeys3,
@@ -95,9 +97,14 @@ function KeyClips.isPistol(name: string): boolean
 	return string.find(name, "pistol_", 1, true) ~= nil
 end
 
+-- An infantry sabre on foot, the musket slung.
+function KeyClips.isHand(name: string): boolean
+	return string.sub(name, 1, 5) == "hand_"
+end
+
 -- These drive a sabre, lance or pistol on its own joint in the last slot, not the musket.
 function KeyClips.isOneHanded(name: string): boolean
-	return KeyClips.isRide(name) or KeyClips.isPistol(name)
+	return KeyClips.isRide(name) or KeyClips.isPistol(name) or KeyClips.isHand(name)
 end
 
 function KeyClips.seconds(name: string): number
