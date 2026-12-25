@@ -170,8 +170,8 @@ local function open(state: State, d: Man, a: Man, now: number, x: number?, z: nu
 end
 
 -- The clip of the man in `role`: a sword has its own.
-local function clipOf(scene: string, role: string, m: Man): string
-	return if m.blade then `hand_{scene}_{role}` else `{scene}_{role}`
+local function clipOf(scene: string, role: string, blade: boolean?): string
+	return if blade then `hand_{scene}_{role}` else `{scene}_{role}`
 end
 
 -- Which of the scenes suit the weapons of the men in it.
@@ -269,7 +269,7 @@ function Bouts.slay(state: State, key: number, now: number): (boolean, number)
 	state.of[key] = nil
 	b.men.d = nil :: any
 	state.dying[key] = {
-		clip = clipOf(name, "d", dead),
+		clip = clipOf(name, "d", dead.blade),
 		since = b.since,
 		seconds = s.seconds,
 		blow = b.since + (s.kill :: number),
@@ -299,7 +299,7 @@ function Bouts.clip(state: State, key: number, now: number): (string?, number)
 	if b.scene then
 		for role, m in b.men do
 			if m.key == key then
-				return clipOf(b.scene, role, m), math.clamp((now - b.since) / SceneList.SCENES[b.scene].seconds, 0, 1)
+				return clipOf(b.scene, role, m.blade), math.clamp((now - b.since) / SceneList.SCENES[b.scene].seconds, 0, 1)
 			end
 		end
 	end
