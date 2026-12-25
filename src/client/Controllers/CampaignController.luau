@@ -28,6 +28,8 @@ local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
+local Scenario = require(ReplicatedStorage.Shared.Campaign.Scenario)
+local Waves = require(ReplicatedStorage.Shared.Campaign.Waves)
 local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
@@ -50,15 +52,20 @@ local ALARM = Color3.fromHex("FF8A70")
 local STAR = Color3.fromRGB(255, 226, 150)
 local GREY = Color3.fromHex("8C8478")
 local CARD_TOP = 54 -- px: under Roblox's buttons and the player list's, on touch
-local RESULTS_SECONDS = 12 -- CampaignService.RESULTS_SECONDS
+local RESULTS_SECONDS = 20 -- CampaignService.RESULTS_SECONDS
 
 local remote: RemoteEvent? = nil
 local parts: any = nil
+local TOAST_AT = 0.6 -- above the prompt line, which shows the goal at the same time
+local controllers: { [string]: any } = {}
 local dim: ScreenGui? = nil -- behind the card and the result: takes the taps meant for neither
 local chosen: { campaign: string, battle: string }? = nil
 local resultAt = 0
 local shownResult: string? = nil
 local goal: string? = nil -- the goal he has been shown
+local wave: string? = nil -- the attack he has been told of
+local worn: { [number]: boolean } = {} -- my regiments he has been told are worn
+local onward: { campaign: string, battle: string }? = nil -- what the result card's red button starts
 local warned: string? = nil -- the fallen crossing he has been told of
 
 local function touch(): boolean
@@ -142,6 +149,19 @@ end
 
 -- ── The campaign card ────────────────────────────────────────────────────────────────────────
 
+-- What each star is for, in this battle.
+local function starLines(def: any): { string }
+	local s = def.stars or {}
+	local out: { string } = {}
+	for i, line in L.StarLines do
+		out[i] = Strings.format(line, {
+			men = math.floor((s.keepShare or 0.5) * def.reserve),
+			bonus = s.bonusText or "",
+		})
+	end
+	return out
+end
+
 local function fillCard()
 	local p = parts
 	if p == nil then
@@ -200,7 +220,11 @@ local function fillCard()
 	end
 	p.list.CanvasSize = UDim2.fromOffset(0, math.round(y))
 	local def = if pick then Campaigns.battle(pick.campaign, pick.battle) else nil
-	p.brief.Text = if def and def.briefing then table.concat(def.briefing, "\n\n") else ""
+	local text = if def and def.briefing then table.concat(def.briefing, "\n\n") else ""
+	if def and def.stars then
+		text ..= "\n\n" .. L.StarsFor .. "\n" .. table.concat(starLines(def), "\n")
+	end
+	p.brief.Text = text
 	p.briefBox.CanvasPosition = Vector2.zero
 	p.play.Visible = def ~= nil
 end
@@ -299,9 +323,12 @@ local function build(parent: Frame, w: number, h: number)
 	local plateTime = label(plate, 13 * k, CREAM)
 	plateTime.TextXAlignment = Enum.TextXAlignment.Left
 	box(plateTime, 12 * k, 56 * k, 226 * k, 18 * k)
+	local plateWave = label(plate, 11 * k, CREAM, BODY) -- beside the name: how many attacks have come
+	plateWave.TextXAlignment = Enum.TextXAlignment.Right
+	box(plateWave, 130 * k, 7 * k, 108 * k, 18 * k)
 
 	-- The result card.
-	local rw, rh = math.min(360 * k, w - 24 * k), 230 * k
+	local rw, rh = math.min(360 * k, w - 24 * k), 286 * k
 	local result = Instance.new("ImageLabel")
 	result.Name = "CampaignResult"
 	skin(result, "panelParchment", 16 * k, Color3.fromHex("E8DCB8"))
@@ -311,7 +338,7 @@ local function build(parent: Frame, w: number, h: number)
 	local title = label(result, 28 * k, INK)
 	box(title, 0, 14 * k, rw, 36 * k)
 	local why = label(result, 13 * k, INK, BODY)
-	box(why, 16 * k, 52 * k, rw - 32 * k, 22 * k)
+	box(why, 22 * k, 50 * k, rw - 44 * k, 36 * k)
 	-- Pictures, not letters: the font has no star and no tick.
 	local stars: { ImageLabel } = {}
 	local rows: { { words: TextLabel, tick: ImageLabel? } } = {}
@@ -321,10 +348,10 @@ local function build(parent: Frame, w: number, h: number)
 		if Sheet.has("star") then
 			Sheet.cut(star, "star")
 		end
-		box(star, rw / 2 + (i - 2) * 42 * k - 18 * k, 76 * k, 36 * k, 36 * k)
+		box(star, rw / 2 + (i - 2) * 42 * k - 18 * k, 90 * k, 36 * k, 36 * k)
 		star.Parent = result
 		stars[i] = star
-		local y = (118 + (i - 1) * 24) * k
+		local y = (132 + (i - 1) * 22) * k
 		local line = label(result, 12 * k, INK, BODY)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		box(line, 62 * k, y, rw - 80 * k, 20 * k)
@@ -336,8 +363,21 @@ local function build(parent: Frame, w: number, h: number)
 		)
 		rows[i] = { words = line, tick = tick }
 	end
+	local tall = math.max(44, 44 * k)
+	local go, goWords = button(result, "buttonRed", L.Again, 16 * k, function()
+		if onward and remote then
+			remote:FireServer("start", onward.campaign, onward.battle)
+		end
+	end)
+	box(go, 22 * k, rh - tall - 28 * k, (rw - 54 * k) * 0.58, tall)
+	local toCamp = button(result, "buttonNavy", L.ToCamp, 14 * k, function()
+		if remote then
+			remote:FireServer("leave")
+		end
+	end)
+	box(toCamp, 32 * k + (rw - 54 * k) * 0.58, rh - tall - 28 * k, (rw - 54 * k) * 0.42, tall)
 	local back = label(result, 11 * k, INK, BODY)
-	box(back, 0, rh - 30 * k, rw, 18 * k)
+	box(back, 0, rh - 26 * k, rw, 16 * k)
 
 	parts = {
 		k = k,
@@ -352,11 +392,13 @@ local function build(parent: Frame, w: number, h: number)
 		plateName = plateName,
 		plateGoal = plateGoal,
 		plateTime = plateTime,
+		plateWave = plateWave,
 		result = result,
 		title = title,
 		why = why,
 		stars = stars,
 		rows = rows,
+		goWords = goWords,
 		back = back,
 	}
 end
@@ -392,11 +434,14 @@ local function update()
 	if res and raw ~= shownResult then
 		shownResult = raw :: any
 		resultAt = os.clock()
+	elseif res == nil then
+		shownResult = nil -- (the next one may read the same)
 	end
 	p.result.Visible = res ~= nil
 	p.plate.Visible = inCampaign and mine() ~= nil and res == nil
 	if not p.plate.Visible then
-		goal = nil
+		goal, wave = nil, nil
+		table.clear(worn)
 	else
 		local endsAt = attr("CampaignEndsAt")
 		local left = if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
@@ -408,7 +453,38 @@ local function update()
 			Toast.show(now, 6)
 		end
 		goal = now
-		p.plateTime.Text = Strings.format(L.HoldOut, { time = TimeWords.clock(left) })
+		-- The attack that has just set out: where it is going, while there is time to be there.
+		local said = attr("CampaignWave")
+		local n, all, places = Waves.read(said, L.And)
+		p.plateWave.Text = if n then Strings.format(L.WaveCount, { n = n, all = all }) else ""
+		if n and said ~= wave then
+			wave = said
+			UiSound.play("deny")
+			Toast.show(
+				Strings.format(if n == all then L.LastWave else L.Wave, { n = n, all = all, places = places }),
+				6,
+				TOAST_AT
+			)
+		end
+		-- The regiment I command is under half: once, where it is filled up.
+		local id, refit = mine(), attr("CampaignRefit")
+		local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
+		if pose and type(refit) == "string" then
+			local full = 0
+			for _, r in (controllers.SnapshotController.info() or { regiments = {} }).regiments do
+				full = if r.id == id then (r.slots or 2) - 2 else full
+			end
+			local few = pose.strength > 0 and pose.strength < full * Scenario.REFIT
+			if few and not worn[id] then
+				Toast.show(Strings.format(L.Refit, { place = refit }), 7, TOAST_AT)
+			end
+			if pose.strength > 0 then
+				worn[id] = few
+			end
+		end
+		local timer = attr("CampaignTimer")
+		p.plateTime.Text =
+			Strings.format(if type(timer) == "string" then timer else L.HoldOut, { time = TimeWords.clock(left) })
 		-- A crossing the enemy holds: which, and how long is left to take it back.
 		local place, till = attr("CampaignFallen"), attr("CampaignFallenUntil")
 		local fallen = type(place) == "string" and type(till) == "number"
@@ -429,14 +505,27 @@ local function update()
 			then Campaigns.battle(res.campaign, res.battle)
 			else nil
 		p.title.Text = if res.won then L.Won else L.Lost
-		p.why.Text = L.Reasons[res.reason] or ""
+		local why = L.Reasons[res.reason] or ""
+		if res.reason == "fallen" and type(res.place) == "string" then
+			why = Strings.format(L.Reasons.fallenAt, { place = res.place })
+		elseif res.won and def and def.after then
+			why ..= " " .. def.after
+		end
+		p.why.Text = why
+		-- The red button: the next battle after a win, if he may play it; else this one again.
+		onward = if def then { campaign = res.campaign, battle = res.battle } else nil
+		p.goWords.Text = L.Again
+		local campaign, index = Campaigns.get(res.campaign), select(2, Campaigns.battle(res.campaign, res.battle))
+		if res.won and campaign and index and playable(campaign, index + 1) then
+			onward = { campaign = res.campaign, battle = campaign.battles[index + 1].id }
+			p.goWords.Text = L.Next
+		end
 		local n = if type(res.stars) == "number" then res.stars else 0
 		for i, star in p.stars do
 			star.ImageColor3 = if i <= n then STAR else GREY
 			star.ImageTransparency = if i <= n then 0 else 0.6
 		end
-		for i, line in L.StarLines do
-			local text = Strings.format(line, { bonus = if def and def.stars then def.stars.bonusText or "" else "" })
+		for i, text in if def then starLines(def) else {} do
 			local got = type(res.lines) == "table" and res.lines[i] == true
 			local row = p.rows[i]
 			row.words.Text = text
@@ -450,7 +539,9 @@ local function update()
 	end
 end
 
-function CampaignController.init(_controllers: { [string]: any }) end
+function CampaignController.init(c: { [string]: any })
+	controllers = c
+end
 
 function CampaignController.start()
 	task.spawn(function()

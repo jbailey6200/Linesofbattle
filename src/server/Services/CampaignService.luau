@@ -15,9 +15,10 @@
 	  (and checks him again: teleport data comes from the client). Alone, with no camp.
 	The end (Scenario.outcome, every tick): the battle holds still, his Player attribute CampaignResult
 	says how it went (JSON: campaign, battle, won, reason, stars, lines), and RESULTS_SECONDS later he is
-	back in camp (on a reserved server: back to a public one). Leaving the battle loses it.
+	back in camp (on a reserved server: back to a public one). From the result he can go at once ("leave"),
+	or start this battle again or the next ("start"). Leaving the battle loses it.
 	While it runs: Workspace CampaignEndsAt (server time it is won, or this stage of it ends),
-	CampaignName, CampaignGoal; and
+	CampaignName, CampaignGoal, CampaignTimer, CampaignWave (Campaign/Waves), CampaignRefit; and
 	CampaignFallen, CampaignFallenUntil while the enemy holds a crossing that must be taken back.
 	Not yet: saving the record (CampaignRules.record), pay, a pass, co-op.
 ]]
@@ -35,11 +36,12 @@ local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
 local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Scenario = require(ReplicatedStorage.Shared.Campaign.Scenario)
+local Waves = require(ReplicatedStorage.Shared.Campaign.Waves)
 local LobbyMode = require(game:GetService("ServerScriptService").Server.Util.LobbyMode)
 
 local CampaignService = {}
 
-CampaignService.RESULTS_SECONDS = 12
+CampaignService.RESULTS_SECONDS = 20
 CampaignService.RATE = 2 -- seconds between a player's requests
 
 local services: { [string]: any } = {}
@@ -53,6 +55,9 @@ type Run = {
 	ctx: Scenario.Ctx?,
 	over: boolean,
 	stage: number?, -- the stage last published
+	waves: { Waves.Wave },
+	wave: number, -- the attack last published
+	left: boolean?, -- back in camp already
 }
 local run: Run? = nil
 
@@ -72,6 +77,16 @@ local function publishStage(r: Run, time: number)
 		r.stage = index
 		Workspace:SetAttribute("CampaignEndsAt", Workspace:GetServerTimeNow() + stage.till - time)
 		Workspace:SetAttribute("CampaignGoal", stage.goal)
+		Workspace:SetAttribute("CampaignTimer", stage.timer)
+	end
+end
+
+-- The attack that has just set out, and where to.
+local function publishWave(r: Run, time: number)
+	local index = Waves.index(r.waves, time)
+	if index ~= r.wave then
+		r.wave = index
+		Workspace:SetAttribute("CampaignWave", Waves.write(r.waves, index))
 	end
 end
 
@@ -85,8 +100,8 @@ local function publishFallen(ctx: Scenario.Ctx, state: any)
 	end
 end
 
--- May he start this battle now; why not if not.
-local function check(player: Player, campaignId: any, battleId: any): (any?, string?)
+-- May he play this battle at all; why not if not.
+local function allowed(player: Player, campaignId: any, battleId: any): (any?, string?)
 	if type(campaignId) ~= "string" or type(battleId) ~= "string" then
 		return nil, "unknown"
 	end
@@ -99,6 +114,15 @@ local function check(player: Player, campaignId: any, battleId: any): (any?, str
 	if not ok then
 		return nil, why
 	end
+	return def, nil
+end
+
+-- ... and now.
+local function check(player: Player, campaignId: any, battleId: any): (any?, string?)
+	local def, why = allowed(player, campaignId, battleId)
+	if def == nil then
+		return nil, why
+	end
 	if not LobbyMode.on() or services.MatchService.getState() ~= "Camp" or run ~= nil then
 		return nil, "busy"
 	end
@@ -109,7 +133,12 @@ local function check(player: Player, campaignId: any, battleId: any): (any?, str
 end
 
 -- Back to camp, whatever happened: the battle gone, its attributes cleared, the camp's loop running.
-local function leave(r: Run)
+-- stays: he plays another one here at once (a reserved server doesn't send him back first).
+local function leave(r: Run, stays: boolean?)
+	if r.left then
+		return
+	end
+	r.left = true
 	local player = r.player
 	if player.Parent then
 		player:SetAttribute("CampaignResult", nil)
@@ -121,7 +150,7 @@ local function leave(r: Run)
 	end
 	services.MatchService.campaign(false)
 	run = nil
-	if reserved() and player.Parent then
+	if reserved() and player.Parent and not stays then
 		local ok, err = pcall(function()
 			local options = Instance.new("TeleportOptions")
 			options.ForcePublicServer = true
@@ -133,7 +162,7 @@ local function leave(r: Run)
 	end
 end
 
-local function finish(r: Run, won: boolean, reason: string, stars: number, lines: { boolean })
+local function finish(r: Run, won: boolean, reason: string, stars: number, lines: { boolean }, place: string?)
 	if r.over then
 		return
 	end
@@ -149,10 +178,12 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 				reason = reason,
 				stars = stars,
 				lines = lines,
+				place = place,
 			})
 		)
 	end
-	task.delay(CampaignService.RESULTS_SECONDS, leave, r)
+	-- (He left it himself: back to camp almost at once.)
+	task.delay(if reason == "left" then 3 else CampaignService.RESULTS_SECONDS, leave, r, false)
 end
 
 -- Builds the ground and starts the battle; false if he left the server meanwhile.
@@ -177,6 +208,12 @@ local function begin(r: Run): boolean
 	services.OrderService.brigade(player, CampaignBattle.playerRegiments(def))
 	services.MatchService.campaign(true, def.seconds) -- its clock, from now
 	Workspace:SetAttribute("CampaignName", def.name)
+	Workspace:SetAttribute("CampaignRefit", def.refit)
+	local names: { [number]: string } = {}
+	for _, n in Scenario.map(def).NODES :: { any } do
+		names[n.id] = n.name
+	end
+	r.waves = Waves.list(def, names)
 	publishStage(r, 0)
 	services.BattleService.setRunning(true)
 	return true
@@ -188,7 +225,16 @@ local function play(player: Player, campaignId: string, battleId: string, def: a
 		refuse(player, "busy")
 		return
 	end
-	local r: Run = { player = player, campaignId = campaignId, battleId = battleId, def = def, ctx = nil, over = false }
+	local r: Run = {
+		player = player,
+		campaignId = campaignId,
+		battleId = battleId,
+		def = def,
+		ctx = nil,
+		over = false,
+		waves = {},
+		wave = 0,
+	}
 	run = r
 	player:SetAttribute("CampaignResult", nil)
 	local ok, started = pcall(begin, r)
@@ -205,6 +251,11 @@ local function play(player: Player, campaignId: string, battleId: string, def: a
 end
 
 local function start(player: Player, campaignId: any, battleId: any)
+	-- From the result card: again, or the next one.
+	local before = run
+	if before and before.over and before.player == player and allowed(player, campaignId, battleId) then
+		leave(before, true)
+	end
 	local def, why = check(player, campaignId, battleId)
 	if def == nil then
 		refuse(player, why or "unknown")
@@ -244,6 +295,8 @@ function CampaignService.start()
 		last[player] = t
 		if action == "start" then
 			task.spawn(start, player, a, b)
+		elseif action == "leave" and run and run.over and run.player == player then
+			leave(run) -- his result card closed: no need to wait for it
 		end
 	end)
 	services.BattleService.onTick(function(state: any)
@@ -258,11 +311,12 @@ function CampaignService.start()
 		end
 		if state.tick % 5 == 0 then
 			publishStage(r, state.time)
+			publishWave(r, state.time)
 			publishFallen(r.ctx :: Scenario.Ctx, state)
 		end
 		local o = Scenario.outcome(r.ctx :: Scenario.Ctx, state)
 		if o then
-			finish(r, o.won, o.reason, o.stars, o.starLines)
+			finish(r, o.won, o.reason, o.stars, o.starLines, o.place)
 		end
 	end)
 	-- The way there failed after it was asked for (full, blocked, no network): he is still in camp.

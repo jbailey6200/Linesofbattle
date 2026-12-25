@@ -7,7 +7,7 @@
 	enemy's losses, when a crossing first fell; then the totals.
 	CAMPAIGN_PLAYER=idle: the player's regiment gets no orders at all, like a person who does nothing.
 	CAMPAIGN_PLAYER=fight: a simple person: goes to the crossing that needs him most, stands behind it to
-	fire, and charges an enemy on it; with several regiments he does it with each in turn. Idle should
+	fire, charges an enemy on it and goes back to be filled up when worn; with several regiments he does it with each in turn. Idle should
 	lose, fight should mostly win.
 	CAMPAIGN_PLAYER=one: as fight, but only ever with his first regiment (is switching worth it?).
 ]]
@@ -97,6 +97,26 @@ local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
 	end
 	local n = f.node
 	local cx, cz = RegimentSim.center(r)
+	-- Worn, and nobody near: back to be filled up (Scenario.REFIT).
+	if r.strength < Scenario.REFIT * r.startingStrength then
+		local far = true
+		for _, e in s.regiments do
+			far = far and not (e.side == 2 and able(e) and gap(e, cx, cz) < 200)
+		end
+		local spot, best = nil :: any, math.huge
+		for _, c in s.camps[1] do
+			if gap(r, c.x, c.z) < best then
+				spot, best = c, gap(r, c.x, c.z)
+			end
+		end
+		if far and spot and #nodes >= #mine then
+			if f.sent ~= "refit" then
+				f.sent, f.at = "refit", s.time
+				Battle.order(s, player, { kind = "Move", x = spot.x, z = spot.z, facing = 0 })
+			end
+			return
+		end
+	end
 	local target, near = nil :: any, 110
 	for _, e in s.regiments do
 		if e.side == 2 and able(e) then

@@ -17,9 +17,14 @@
 	    your side's battery always: it stands where it was sited and fires (the bots took it over the
 	    bridge);
 	    an ally worn under PULL_BACK of its men: it walks back to the nearest camp and is filled up
-	    there (a player does this himself; Respawn.fresh, as the camp's Play).
+	    there (Respawn.fresh, as the camp's Play).
+	- refit: a player does the same himself. One of his regiments under REFIT of its men, standing at a
+	  camp of his (or at a place of a later stage: the lodge) with no enemy near, is filled up there. In the
+	  field camp's battles nobody is (Jeremy, Dec 22); here he can't leave and join again.
 	- stage: a battle may be fought in stages (def.stages: "hold the front, then fall back to the
-	  lodge"). Only the nodes of the stage it is in can lose it; the ones given up no longer count.
+	  lodge"). Only the nodes of the stage it is in can lose it. The ones given up are the
+	  enemy's from then on: his regiments don't turn back for them (one stood at the sawmill to the end),
+	  and none of yours comes back to life there.
 	- outcome: won when the clock runs out, or when every wave is out and none of them can fight;
 	  lost when the reserve is spent, the enemy holds every crossing at once or keeps one
 	  too long. Stars as Campaigns says.
@@ -47,6 +52,9 @@ Scenario.BANK = 15 -- studs past the node's centre (the river's middle): on the 
 Scenario.HOME = 30 -- studs: an ally this near where it started is home
 Scenario.PULL_BACK = 0.25 -- share of its men: an ally this worn walks back to a camp and is filled up there
 Scenario.AT_CAMP = 40 -- studs from the camp: it is there
+Scenario.REFIT = 0.5 -- share of its men: a player's regiment under this can be filled up
+Scenario.REFIT_NEAR = 60 -- studs from the camp or the place
+Scenario.REFIT_CLEAR = 160 -- studs: no enemy within this
 Scenario.RESEND = 10 -- seconds before a march that stalled is ordered again
 Scenario.ENEMY_TICKETS = 1e9 -- the enemy has no loss limit: his waves are the limit
 
@@ -58,7 +66,7 @@ local MAPS: { [string]: any } = {
 	FrozenLake = require("../Maps/FrozenLake"),
 }
 
-export type Outcome = { won: boolean, reason: string, stars: number, starLines: { boolean } }
+export type Outcome = { won: boolean, reason: string, stars: number, starLines: { boolean }, place: string? }
 
 export type Ctx = {
 	def: any,
@@ -71,6 +79,7 @@ export type Ctx = {
 	worn: { [number]: boolean }, -- an ally on its way back to be filled up
 	sent: { [number]: { x: number, z: number, at: number } }, -- last march ordered, by regiment
 	bots: SimpleBots.Bots,
+	stage: number, -- the stage it was in last tick
 	fell: boolean, -- the enemy has held a crossing at some time, while it counted
 	since: { [number]: number }, -- node id -> when the enemy took it (battle time), while he holds it
 	state: BattleState?,
@@ -78,10 +87,13 @@ export type Ctx = {
 
 -- The stage the battle is in at `time`, and its number. A battle without stages is one: all its nodes
 -- until the end.
-function Scenario.stage(def: any, time: number): ({ nodes: { number }, till: number, goal: string? }, number)
+function Scenario.stage(
+	def: any,
+	time: number
+): ({ nodes: { number }, till: number, goal: string?, timer: string? }, number)
 	local stages = def.stages
 	if stages == nil then
-		return { nodes = def.nodes, till = def.seconds, goal = if def.briefing then def.briefing[1] else nil }, 1
+		return { nodes = def.nodes, till = def.seconds, goal = def.goal }, 1
 	end
 	for i, s in stages do
 		if time < s.till then
@@ -158,6 +170,7 @@ function Scenario.build(
 		worn = {},
 		sent = {},
 		bots = nil :: any,
+		stage = 1,
 		fell = false,
 		since = {},
 		state = nil,
@@ -239,6 +252,43 @@ local function march(ctx: Ctx, state: BattleState, r: Regiment, x: number, z: nu
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 end
 
+-- Once a second: a player's worn regiment standing where it can be filled up.
+local function refit(ctx: Ctx, state: BattleState)
+	local spots: { { x: number, z: number } } = {}
+	for _, c in (state.camps :: any)[1] or {} do
+		table.insert(spots, c)
+	end
+	local stage, index = Scenario.stage(ctx.def, state.time)
+	if index > 1 then
+		for _, id in stage.nodes do
+			table.insert(spots, nodeOf(state, id) :: any)
+		end
+	end
+	for _, r in state.regiments do
+		if
+			r.side == 1
+			and ctx.isHuman(r.id)
+			and r.role ~= "Artillery"
+			and able(r)
+			and r.strength < Scenario.REFIT * r.startingStrength
+			and r.move == nil
+			and r.charge == nil
+			and r.brawl == nil
+		then
+			local cx, cz = RegimentSim.center(r)
+			for _, spot in spots do
+				if
+					RegimentSim.distance(cx, cz, spot.x, spot.z) <= Scenario.REFIT_NEAR
+					and nearest(state, 2, cx, cz) > Scenario.REFIT_CLEAR
+				then
+					Respawn.fill(state, r)
+					break
+				end
+			end
+		end
+	end
+end
+
 -- Once a second: who the scenario keeps from the bots, and their marches.
 local function look(ctx: Ctx, state: BattleState)
 	for _, r in state.regiments do
@@ -307,11 +357,32 @@ local function look(ctx: Ctx, state: BattleState)
 	end
 end
 
+-- A new stage: what neither it nor a later one needs goes to the enemy.
+local function giveUp(ctx: Ctx, state: BattleState, index: number)
+	local hold = state.hold
+	if hold == nil then
+		return
+	end
+	for _, n in hold.nodes do
+		local needed = false
+		for i, s in ctx.def.stages or {} do
+			needed = needed or (i >= index and table.find(s.nodes, n.id) ~= nil)
+		end
+		if not needed then
+			n.banner, n.up, n.held = 2, 1, true
+		end
+	end
+end
+
 -- The Battle's ai hook, every tick.
 function Scenario.step(ctx: Ctx, state: BattleState)
 	local hold = state.hold
 	if hold then
-		local stage = Scenario.stage(ctx.def, state.time)
+		local stage, index = Scenario.stage(ctx.def, state.time)
+		if index ~= ctx.stage then
+			ctx.stage = index
+			giveUp(ctx, state, index)
+		end
 		for _, n in hold.nodes do
 			if Objectives.holder(n) == 2 and table.find(stage.nodes, n.id) then
 				ctx.fell = true
@@ -323,6 +394,7 @@ function Scenario.step(ctx: Ctx, state: BattleState)
 	end
 	if state.tick % SimpleBots.EVERY == 0 then
 		look(ctx, state)
+		refit(ctx, state)
 	end
 	SimpleBots.step(ctx.bots, state)
 end
@@ -388,13 +460,14 @@ function Scenario.outcome(ctx: Ctx, state: BattleState): Outcome?
 	local def = ctx.def
 	local reason: string? = nil
 	local won = false
+	local place: string? = nil
 	local node, left = Scenario.fallen(ctx, state)
 	if state.tickets[1] <= 0 then
 		reason = "reserve"
 	elseif def.loseIfAllHeld and allHeld(ctx, state) then
 		reason = "crossings"
 	elseif node ~= nil and left <= 0 then
-		reason = "fallen"
+		reason, place = "fallen", node.name
 	elseif state.time >= def.seconds then
 		reason, won = "held", true
 	elseif attackBroken(ctx, state) then
@@ -404,7 +477,7 @@ function Scenario.outcome(ctx: Ctx, state: BattleState): Outcome?
 		return nil
 	end
 	if not won then
-		return { won = false, reason = reason :: string, stars = 0, starLines = { false, false, false } }
+		return { won = false, reason = reason :: string, stars = 0, starLines = { false, false, false }, place = place }
 	end
 	local stars, lines = Scenario.stars(ctx, state)
 	return { won = true, reason = reason :: string, stars = stars, starLines = lines }

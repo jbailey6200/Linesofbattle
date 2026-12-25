@@ -138,6 +138,14 @@ function Respawn.fresh(state: BattleState, r: Regiment, as: As?): boolean
 	return true
 end
 
+-- Whole again where it stands (a campaign battle's worn regiment, back at its camp: Campaign/Scenario).
+function Respawn.fill(state: BattleState, r: Regiment)
+	local holdFire = r.holdFire
+	forget(state, r.id)
+	comeBack(state, r, { x = r.x, z = r.z, facing = r.facing } :: any, nil)
+	r.holdFire = holdFire
+end
+
 -- Every tick: note the regiments wiped out, bring back those whose time has come.
 function Respawn.step(state: BattleState)
 	if state.camps == nil then

@@ -15,10 +15,10 @@ Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and th
 
 Hold the stone bridge and the broad ford for 10:00. Your side: your line at the bridge, a bot line at the ford, bot light infantry beside the bridge, and a bot battery (gun_british, in action from the start) on the rise west of the bridge. Reserve 200 men (your side's tickets); wiped-out regiments come back at the hamlet behind the crossings, or at a crossing you hold.
 Lost if the reserve is spent, the enemy holds both crossings at once, or he keeps either one for 90 s (`loseIfHeldFor`; the plate counts it down, "Retake Broad ford: 1:12").
-Enemy (none come back): a line at each crossing at 0:15, again at 2:45, line and horse at the ford at 5:30, a line at each at 7:30. Enemy line regiments are 27 men (a tired pursuit). They wait out of sight at the north edge until their time.
-Stars: the win; lost at most 100 men; neither crossing ever fell.
+Enemy (none come back): a line at each crossing at once (contact at about 0:42), again at 1:45, line and horse at the ford at 5:00, a line at each at 7:20. Enemy line regiments are 27 men (a tired pursuit). Later waves wait out of sight at the north edge until their time.
+Stars: the win; lost at most 120 men (`keepShare` of the reserve); neither crossing ever fell.
 
-How hard (Dec 25, 12 seeds each): `CAMPAIGN_PLAYER=idle` (no orders at all) won 0; `CAMPAIGN_PLAYER=fight` (a simple script that goes where it is needed and charges) won 12, 1.3 stars on average. The first version lost only on both crossings at once and sent the second wave to the bridge alone: idle won 11 of 12.
+How hard (Dec 25 evening, 12 seeds each): `CAMPAIGN_PLAYER=idle` (no orders at all) won 0; `CAMPAIGN_PLAYER=fight` (a simple script that goes where it is needed, charges, and goes back to be filled up) won 11, 1.3 stars on average. The first version lost only on both crossings at once and sent the second wave to the bridge alone: idle won 11 of 12.
 With lines of 30 men the fighting script won 5 of 10. That is the knob for a harder battle.
 An enemy battery with the second wave was tried on the first version and lost 11 of 12.
 
@@ -31,8 +31,17 @@ Jeremy, Dec 25: "start with one regiment but maybe you command multiple as it go
 1. To 4:00: hold the crossroads and the sawmill. The enemy holding both at once, or either for 60 s, loses it.
 2. To 9:00: the front is given up. Fall back to the south lodge and hold it; the enemy keeping it 60 s loses it.
 
-Reserve 160. Enemy lines of 27: one at each front place at 0:10 and 0:25, again at 2:10, and two straight for the lodge at 3:20.
-How hard (Dec 25, 12 seeds each): `idle` won 2, `one` (the script with only the first regiment) won 6, `fight` (both) won 11, 1.8 stars on average.
+Reserve 200. Enemy lines of 27 at each front place at once and again at 1:15; then lines of 25: two straight for the lodge at 3:20 and one more at 4:50.
+At a new stage, the places no later stage needs go to the enemy (`giveUp`): his regiments march on instead of standing there, and none of yours comes back to life there.
+How hard (Dec 25 evening, 12 seeds each): `idle` won 2, `one` (the script with only the first regiment) won 9, 1.4 stars; `fight` (both) won 10, 1.8 stars. So using both mostly earns stars, not the win; it was 6 against 11 before worn regiments could be filled up.
+
+## Filling up a worn regiment (campaign battles only)
+
+A player's regiment under half its men (`Scenario.REFIT`), standing still within 60 studs of one of its camps, or of a later stage's place (the lodge), with no enemy within 160, is filled up there (`Respawn.fill`). Its men lost still count against the reserve. Before, a player worn to a handful had no way back but to be wiped out, while bot allies were filled up at camp. It is an exception to the rule of Dec 22 (no refill until wiped out), which still holds in every camp battle. A note tells the player once each time a regiment falls under half; `refit` in the config is the place in words.
+
+## Attacks
+
+Enemy regiments with the same `release` are one attack (`Campaign/Waves`). When it sets out the player gets a sound and a note, "Attack 2 of 4: Stone bridge and Broad ford", and the plate shows the count.
 
 Switching: tap the other regiment's men or its button at the left edge, or press 1 to 4, or the right stick on a gamepad. Orders go to that one from then on; the rest keep doing the last thing they were told, and no bot touches them. The officer stays where he is; press the button (or key) of the regiment you already command and he goes to it. Each regiment keeps the enemy it was told to fire on.
 Code: `OrderService.brigade` and the `SelectRegiment` remote (server), `BrigadeController` and `UI/BrigadeLayout` (buttons), `InputController` (the tap, keys, pad). `OrderService.regimentOf` is the one commanded now, `regimentsOf` all of them. With one regiment nothing changes.
@@ -41,7 +50,7 @@ Studio look, Dec 25: a whole battle at 60 fps, no errors; buttons, keys, the off
 
 ## Playing it
 
-In camp, the "Campaign" button at the left edge opens the campaign card: the battles, the briefing and Play. In battle the left ribbon is your reserve, and a plate shows the goal and the time to hold. At the end a card shows the result and stars for 12 s, then you are back in camp. Leaving the battle loses it.
+In camp, the "Campaign" button at the left edge opens the campaign card: the battles, the briefing and Play. In battle the left ribbon is your reserve, and a plate shows the goal and the time to hold. At the end a card shows the result, why, and what each star was for, with two buttons: "Next battle" (after a win, if he may play it) or "Play again", and "To camp". After 20 s it goes to camp by itself (3 s if he left). Leaving the battle loses it.
 
 - Studio: the battle is played in the same server, because Studio can't travel between servers. The place needs `GameMode` = "TakeAndHold" (the camp). The camp's clock and vote wait meanwhile, for everyone in that server. Changing the map takes a few seconds.
 - Live: Play sends the player to a server of his own (`TeleportOptions.ReservedServerId`, a new GUID) with the battle in his teleport data. That server checks him again, plays it, and sends him to a public server afterwards. Never tried: it needs a published place.
@@ -54,7 +63,10 @@ Code: `CampaignService` (server), `CampaignController` (screens), `Campaign/Camp
 | `CampaignEndsAt`, `CampaignName`, `CampaignGoal` | Workspace | Server time it is won (or its stage ends), its name, its goal now |
 | `Brigade` | Player | His regiments, "1,3", when he commands several; `RegimentId` is the one his orders go to |
 | `CampaignFallen`, `CampaignFallenUntil` | Workspace | The crossing the enemy holds, and the server time by which it must be retaken |
-| `CampaignResult` | Player | JSON for the result card: campaign, battle, won, reason, stars, lines |
+| `CampaignTimer` | Workspace | The words around the time, when the stage has its own ("Fall back in {time}") |
+| `CampaignWave` | Workspace | The attack that has set out: "2\|4\|Stone bridge,Broad ford" |
+| `CampaignRefit` | Workspace | Where a worn regiment is filled up, in words |
+| `CampaignResult` | Player | JSON for the result card: campaign, battle, won, reason, stars, lines, place (which one fell) |
 
 Studio look, Dec 25 (main c044ffa): a whole battle played, no errors, about 60 fps, camp clean afterwards. The battery at the bridge wasn't looked at closely.
 

@@ -7,9 +7,11 @@ local CampaignBattle = require("../src/shared/Campaign/CampaignBattle")
 local CampaignRules = require("../src/shared/Campaign/CampaignRules")
 local Campaigns = require("../src/shared/Config/Campaigns")
 local Objectives = require("../src/shared/Sim/Objectives")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local Scenario = require("../src/shared/Campaign/Scenario")
 local StatTiers = require("../src/shared/Config/StatTiers")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
+local Waves = require("../src/shared/Campaign/Waves")
 local TestKit = require("./lib/TestKit")
 
 local campaign = Campaigns.get("valley_road") :: any
@@ -201,6 +203,64 @@ return function(t: TestKit.Kit)
 			t.expect((Scenario.fallen(ctx, s) :: any).id).toBe(lodge.id)
 			s.time += rear.loseIfHeldFor
 			t.expect((Scenario.outcome(ctx, s) :: any).reason).toBe("fallen")
+		end)
+		t.it("what is given up goes to the enemy: nobody turns back for it or comes back to life there", function()
+			local s, ctx = begin()
+			local cross, lodge = s.hold.nodes[1], s.hold.nodes[3]
+			Scenario.step(ctx, s)
+			t.expect(Objectives.holder(cross)).toBe(1)
+			s.time = rear.stages[1].till
+			Scenario.step(ctx, s)
+			t.expect(Objectives.holder(cross)).toBe(2)
+			t.expect(Objectives.holder(lodge)).toBe(1)
+			t.expect(ctx.fell).toBe(false)
+			t.expect(Objectives.canRespawn(s, cross, 1)).toBe(false)
+		end)
+		t.it(
+			"a worn regiment is filled up at its camp, or at the lodge once it is time, never near an enemy",
+			function()
+				local s, ctx = begin()
+				local a, foe = Battle.regiment(s, mine[1]) :: any, Battle.regiment(s, 2) :: any
+				local function wear()
+					for slot = 1, 30 do
+						RegimentSim.kill(a, slot)
+					end
+				end
+				wear()
+				local few = a.strength
+				t.expect(few).toBeLessThan(a.startingStrength / 2)
+				local function at(x: number, z: number, time: number)
+					a.x, a.z, s.time = x, z, time
+					s.tick = 0
+					Scenario.step(ctx, s)
+				end
+				at(0, -30, 1) -- at the crossroads: no
+				t.expect(a.strength).toBe(few)
+				at(0, -285, 1) -- the lodge, too early
+				t.expect(a.strength).toBe(few)
+				at(-60, -450, 1) -- a camp
+				t.expect(a.strength).toBe(a.startingStrength)
+				t.expect(a.x).toBeNear(-60, 1)
+				wear()
+				foe.x, foe.z = 0, -200
+				at(0, -285, rear.stages[1].till) -- the lodge, an enemy at hand
+				t.expect(a.strength).toBe(few)
+				foe.z = 300
+				at(0, -285, rear.stages[1].till)
+				t.expect(a.strength).toBe(a.startingStrength)
+			end
+		)
+		t.it("names each attack and where it is going", function()
+			local names = { [1] = "Crossroads", [2] = "Sawmill", [4] = "South lodge" }
+			local waves = Waves.list(rear, names)
+			t.expect(Waves.index(waves, 0)).toBe(0)
+			t.expect(Waves.index(waves, rear.seconds)).toBe(#waves)
+			local n, all, places = Waves.read(Waves.write(waves, 1), " and ")
+			t.expect(n).toBe(1)
+			t.expect(all).toBe(#waves)
+			t.expect(places).toBe("Crossroads and Sawmill")
+			t.expect((Waves.read(nil, "")) == nil).toBe(true)
+			t.expect((Waves.read("nonsense", "")) == nil).toBe(true)
 		end)
 		t.it("a battle without stages is one stage: all its places, to the end", function()
 			local stage, index = Scenario.stage(def, 300)

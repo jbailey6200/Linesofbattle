@@ -16,8 +16,12 @@
 	  nodes          the map's node ids that are in play (the crossings); yours at the start
 	  loseIfAllHeld  the enemy holding every one of them at once loses the battle
 	  loseIfHeldFor  ... and so does his keeping any one of them this many seconds
-	  stages         { nodes, till, goal }: only these nodes can lose it until `till` s, and the plate says
-	                 `goal` meanwhile; then the next. None: all of `nodes`, the whole battle
+	  goal           what the plate says to do
+	  refit          where a worn regiment of yours is filled up, in words (Scenario.REFIT: its camps, and
+	                 the places of a later stage)
+	  after          what the result card adds to a win
+	  stages         { nodes, till, goal, timer }: only these nodes can lose it until `till` s, and the
+	                 plate says `goal` (and `timer`: "Fall back in 1:10") meanwhile; then the next. None: all of `nodes`, the whole battle
 	  camps          where your side's wiped-out regiments come back (nil: the map's camps)
 	  regiments      ids: side 1 odd, side 2 even (as LobbyRules.roster). player = yours to command
 	                 (several: you switch between them, Campaign/Brigade).
@@ -47,8 +51,10 @@ Campaigns.LIST = table.freeze({
 				briefing = {
 					"The army is crossing behind you. Hold the stone bridge and the broad ford for ten minutes.",
 					"If a crossing falls, take it back within a minute and a half. Lose both at once and the road is lost.",
-					"Your friends can't hold the ford alone. Go where you are needed.",
+					"Your friends can't hold the ford alone. Go where you are needed. When few of your men are left, bring them back to the hamlet and fresh ones join them.",
 				},
+				goal = "Hold the stone bridge and the broad ford.",
+				refit = "the hamlet south of the bridge",
 				after = "The last wagons are over. Fall back along the valley road.",
 				map = "Rivercross",
 				seconds = 10 * 60,
@@ -85,9 +91,9 @@ Campaigns.LIST = table.freeze({
 						role = "Line",
 						strength = 27,
 						x = -200,
-						z = 430,
+						z = 330,
 						facing = S,
-						release = 15,
+						release = 5,
 						goal = 1,
 					},
 					{
@@ -96,9 +102,9 @@ Campaigns.LIST = table.freeze({
 						role = "Line",
 						strength = 27,
 						x = 200,
-						z = 430,
+						z = 330,
 						facing = S,
-						release = 15,
+						release = 5,
 						goal = 2,
 					},
 					-- Second wave, at both: more than the ford's own regiment can stop.
@@ -110,7 +116,7 @@ Campaigns.LIST = table.freeze({
 						x = -320,
 						z = 560,
 						facing = S,
-						release = 165,
+						release = 105,
 						goal = 1,
 					},
 					{
@@ -121,7 +127,7 @@ Campaigns.LIST = table.freeze({
 						x = 80,
 						z = 560,
 						facing = S,
-						release = 165,
+						release = 105,
 						goal = 2,
 					},
 					-- Third: foot at the ford and horse looking for a flank.
@@ -133,10 +139,10 @@ Campaigns.LIST = table.freeze({
 						x = 320,
 						z = 560,
 						facing = S,
-						release = 330,
+						release = 300,
 						goal = 2,
 					},
-					{ id = 14, side = 2, role = "Cavalry", x = 460, z = 570, facing = S, release = 330, goal = 2 },
+					{ id = 14, side = 2, role = "Cavalry", x = 460, z = 570, facing = S, release = 300, goal = 2 },
 					-- The last push, at both.
 					{
 						id = 16,
@@ -146,7 +152,7 @@ Campaigns.LIST = table.freeze({
 						x = -200,
 						z = 580,
 						facing = S,
-						release = 450,
+						release = 440,
 						goal = 1,
 					},
 					{
@@ -157,12 +163,12 @@ Campaigns.LIST = table.freeze({
 						x = 200,
 						z = 580,
 						facing = S,
-						release = 450,
+						release = 440,
 						goal = 2,
 					},
 				},
 				stars = {
-					keepShare = 0.5,
+					keepShare = 0.6,
 					bonus = "neverFell", -- the enemy never raised his colours on either crossing
 					bonusText = "Neither crossing ever fell",
 				},
@@ -173,19 +179,29 @@ Campaigns.LIST = table.freeze({
 				name = "The Rearguard",
 				briefing = {
 					"You command two regiments. Hold the crossroads and the sawmill for four minutes, then fall back to the lodge and hold it.",
-					"Tap a regiment or its button, or press 1 or 2, and your orders go to it. The other keeps doing what you last told it.",
-					"Bring them both back in time. Whoever stays in the woods is on his own.",
+					"Tap a regiment or its button (keys 1 and 2) and your orders go to it. The other keeps its last order.",
+					"Fresh men wait at the lodge for a regiment that comes back worn. Whoever stays in the woods is on his own.",
 				},
+				refit = "the lodge",
 				after = "The woods are behind you. The next village has walls worth standing behind.",
 				map = "Pinewood",
 				seconds = 9 * 60,
-				reserve = 160,
+				reserve = 200,
 				nodes = { 1, 2, 4 }, -- Crossroads, Sawmill, South lodge
 				loseIfAllHeld = true,
 				loseIfHeldFor = 60,
 				stages = {
-					{ nodes = { 1, 2 }, till = 4 * 60, goal = "Hold the crossroads and the sawmill." },
-					{ nodes = { 4 }, till = 9 * 60, goal = "Fall back to the south lodge and hold it." },
+					{
+						nodes = { 1, 2 },
+						till = 4 * 60,
+						goal = "Hold the crossroads and the sawmill.",
+						timer = "Fall back in {time}",
+					},
+					{
+						nodes = { 4 },
+						till = 9 * 60,
+						goal = "Fall back to the south lodge and hold it. Fresh men wait there.",
+					},
 				},
 				camps = {
 					{ x = -60, z = -450, facing = N },
@@ -201,9 +217,9 @@ Campaigns.LIST = table.freeze({
 						role = "Line",
 						strength = 27,
 						x = 0,
-						z = 460,
+						z = 360,
 						facing = S,
-						release = 10,
+						release = 5,
 						goal = 1,
 					},
 					{
@@ -212,9 +228,9 @@ Campaigns.LIST = table.freeze({
 						role = "Line",
 						strength = 27,
 						x = -330,
-						z = 460,
+						z = 360,
 						facing = S,
-						release = 25,
+						release = 5,
 						goal = 2,
 					},
 					{
@@ -223,9 +239,9 @@ Campaigns.LIST = table.freeze({
 						role = "Line",
 						strength = 27,
 						x = -60,
-						z = 560,
+						z = 460,
 						facing = S,
-						release = 130,
+						release = 75,
 						goal = 1,
 					},
 					{
@@ -234,9 +250,9 @@ Campaigns.LIST = table.freeze({
 						role = "Line",
 						strength = 27,
 						x = -330,
-						z = 560,
+						z = 460,
 						facing = S,
-						release = 130,
+						release = 75,
 						goal = 2,
 					},
 					-- After the road: at the lodge.
@@ -244,9 +260,9 @@ Campaigns.LIST = table.freeze({
 						id = 10,
 						side = 2,
 						role = "Line",
-						strength = 27,
+						strength = 25,
 						x = 60,
-						z = 560,
+						z = 470,
 						facing = S,
 						release = 200,
 						goal = 4,
@@ -255,16 +271,27 @@ Campaigns.LIST = table.freeze({
 						id = 12,
 						side = 2,
 						role = "Line",
-						strength = 27,
+						strength = 25,
 						x = 330,
-						z = 560,
+						z = 470,
 						facing = S,
 						release = 200,
 						goal = 4,
 					},
+					{
+						id = 14,
+						side = 2,
+						role = "Line",
+						strength = 25,
+						x = 0,
+						z = 560,
+						facing = S,
+						release = 290,
+						goal = 4,
+					},
 				},
 				stars = {
-					keepShare = 0.5,
+					keepShare = 0.6,
 					bonus = "neverFell",
 					bonusText = "Nothing fell while you had to hold it",
 				},
