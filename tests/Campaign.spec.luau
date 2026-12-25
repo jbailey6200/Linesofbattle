@@ -140,20 +140,85 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	t.describe("The Rearguard: two regiments, two stages", function()
+		local rear = Campaigns.battle("valley_road", "rearguard") :: any
+		local mine = CampaignBattle.playerRegiments(rear)
+		local function begin(): (any, Scenario.Ctx)
+			return Scenario.start(rear, {
+				seed = 9,
+				balance = Balance,
+				statTiers = StatTiers,
+				isHuman = function(id: number): boolean
+					return table.find(mine, id) ~= nil
+				end,
+			})
+		end
+		t.it("both are his, on his own side, and its stages cover the whole battle", function()
+			t.expect(#mine).toBe(2)
+			for _, r in rear.regiments do
+				t.expect(r.id % 2 == r.side % 2).toBe(true)
+				t.expect(r.player == nil or r.side == 1).toBe(true)
+			end
+			t.expect(rear.stages[#rear.stages].till).toBe(rear.seconds)
+			for _, stage in rear.stages do
+				for _, id in stage.nodes do
+					t.expect(table.find(rear.nodes, id) ~= nil).toBe(true)
+				end
+			end
+		end)
+		t.it("an order to one leaves the other standing", function()
+			local s = begin()
+			local a, b = Battle.regiment(s, mine[1]) :: any, Battle.regiment(s, mine[2]) :: any
+			local az, bx, bz = a.z, b.x, b.z
+			Battle.order(s, mine[1], { kind = "Move", x = a.x, z = a.z - 60, facing = 0 })
+			run(s, 20)
+			t.expect(a.z).toBeLessThan(az - 20)
+			t.expect(b.x == bx and b.z == bz and b.move == nil).toBe(true)
+		end)
+		t.it("the front counts until the road is clear, then only the lodge", function()
+			local s, ctx = begin()
+			local cross, saw, lodge = s.hold.nodes[1], s.hold.nodes[2], s.hold.nodes[3]
+			cross.banner, saw.banner = 2, 2
+			t.expect((Scenario.outcome(ctx, s) :: any).reason).toBe("crossings")
+			s.time = rear.stages[1].till
+			t.expect(Scenario.outcome(ctx, s) == nil).toBe(true)
+			Scenario.step(ctx, s)
+			t.expect(ctx.fell).toBe(false)
+			lodge.banner = 2 -- the only one now: a minute to take it back, not lost at once
+			Scenario.step(ctx, s)
+			t.expect(Scenario.outcome(ctx, s) == nil).toBe(true)
+			t.expect((Scenario.fallen(ctx, s) :: any).id).toBe(lodge.id)
+			s.time += rear.loseIfHeldFor
+			t.expect((Scenario.outcome(ctx, s) :: any).reason).toBe("fallen")
+		end)
+		t.it("a battle without stages is one stage: all its places, to the end", function()
+			local stage, index = Scenario.stage(def, 300)
+			t.expect(index).toBe(1)
+			t.expect(stage.nodes == def.nodes).toBe(true)
+			t.expect(stage.till).toBe(def.seconds)
+			t.expect(select(2, Scenario.stage(rear, rear.seconds + 5))).toBe(2)
+		end)
+	end)
+
 	t.describe("CampaignRules", function()
 		t.it("battle 1 is free; battle 2 needs the pass and battle 1 won; planned ones are shut", function()
 			t.expect(select(1, CampaignRules.canPlay(campaign, 1, nil, false))).toBe(true)
-			local ok, why = CampaignRules.canPlay(campaign, 2, nil, false)
+			local ok, why = CampaignRules.canPlay(campaign, 3, nil, false)
 			t.expect(ok).toBe(false)
 			t.expect(why).toBe("planned")
-			-- As if battle 2 were built:
-			local c = table.clone(campaign)
-			c.battles = table.clone(campaign.battles)
-			c.battles[2] = { id = "rearguard" }
+			local c = campaign
 			t.expect(select(2, CampaignRules.canPlay(c, 2, nil, false))).toBe("pass")
 			t.expect(select(2, CampaignRules.canPlay(c, 2, nil, true))).toBe("previous")
 			local rec = CampaignRules.record(nil, c.id, "bridge", true, 1)
 			t.expect(select(1, CampaignRules.canPlay(c, 2, rec, true))).toBe(true)
+		end)
+		t.it("only Studio opens a battle that isn't free, and never one that isn't built", function()
+			t.expect(select(1, CampaignRules.open(campaign, 1, false))).toBe(true)
+			t.expect(select(1, CampaignRules.open(campaign, 2, false))).toBe(false)
+			t.expect(select(2, CampaignRules.open(campaign, 2, false))).toBe("pass")
+			t.expect(select(1, CampaignRules.open(campaign, 2, true))).toBe(true)
+			t.expect(select(1, CampaignRules.open(campaign, 3, true))).toBe(false)
+			t.expect(select(1, CampaignRules.open(campaign, 99, true))).toBe(false)
 		end)
 		t.it("keeps the best stars; the first win pays in full, a replay half, a loss in full", function()
 			local rec, first, rate = CampaignRules.record(nil, "valley_road", "bridge", false, 0)
@@ -226,7 +291,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("no bot touches the player's regiment: it stands until he orders it", function()
 			local config = campConfig()
-			local id = CampaignBattle.playerRegiment(def)
+			local id = CampaignBattle.playerRegiments(def)[1]
 			CampaignBattle.finish(config, (CampaignBattle.override(def, function(i)
 				return i == id
 			end)))

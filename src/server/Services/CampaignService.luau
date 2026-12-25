@@ -4,18 +4,20 @@
 
 	The Campaign remote, from a player in camp: ("start", campaignId, battleId). Checked: the camp is
 	running and between battles, he commands nothing, the battle is built and he may play it
-	(Campaign/CampaignRules: battle 1 is free; there is no pass yet, so nobody owns one).
+	(Campaign/CampaignRules: battle 1 is free; there is no pass yet, so nobody owns one, and the others
+	can only be tried in Studio).
 	- In Studio, and on a server reserved for a campaign, it is played right here: the camp's loop
 	  pauses (MatchService.campaign), the battle's map is built (MapService.use), the battle starts
 	  with the scenario's own config (BattleService.startBattle's override) and he commands its player
-	  regiment. In plain Studio nobody can travel between servers, so this is how it is tested.
+	  regiments. In plain Studio nobody can travel between servers, so this is how it is tested.
 	- On a live public server it would pause everyone's camp, so it reserves a server of this place
 	  and sends him there with the battle in his teleport data; that server plays it when he arrives
 	  (and checks him again: teleport data comes from the client). Alone, with no camp.
 	The end (Scenario.outcome, every tick): the battle holds still, his Player attribute CampaignResult
 	says how it went (JSON: campaign, battle, won, reason, stars, lines), and RESULTS_SECONDS later he is
 	back in camp (on a reserved server: back to a public one). Leaving the battle loses it.
-	While it runs: Workspace CampaignEndsAt (server time it is won), CampaignName, CampaignGoal; and
+	While it runs: Workspace CampaignEndsAt (server time it is won, or this stage of it ends),
+	CampaignName, CampaignGoal; and
 	CampaignFallen, CampaignFallenUntil while the enemy holds a crossing that must be taken back.
 	Not yet: saving the record (CampaignRules.record), pay, a pass, co-op.
 ]]
@@ -50,6 +52,7 @@ type Run = {
 	def: any,
 	ctx: Scenario.Ctx?,
 	over: boolean,
+	stage: number?, -- the stage last published
 }
 local run: Run? = nil
 
@@ -62,10 +65,14 @@ local function refuse(player: Player, why: string)
 	Remotes.event("Campaign"):FireClient(player, "refused", why)
 end
 
-local function setWorld(def: any, endsAt: number)
-	Workspace:SetAttribute("CampaignEndsAt", endsAt)
-	Workspace:SetAttribute("CampaignName", def.name)
-	Workspace:SetAttribute("CampaignGoal", if def.briefing then def.briefing[1] else nil)
+-- The stage the battle is in: its goal and when it ends (once a stage).
+local function publishStage(r: Run, time: number)
+	local stage, index = Scenario.stage(r.def, time)
+	if r.stage ~= index then
+		r.stage = index
+		Workspace:SetAttribute("CampaignEndsAt", Workspace:GetServerTimeNow() + stage.till - time)
+		Workspace:SetAttribute("CampaignGoal", stage.goal)
+	end
 end
 
 -- The crossing he must take back, and the server time by which.
@@ -88,7 +95,7 @@ local function check(player: Player, campaignId: any, battleId: any): (any?, str
 	if campaign == nil or def == nil or index == nil then
 		return nil, "unknown"
 	end
-	local ok, why = CampaignRules.canPlay(campaign, index, nil, false)
+	local ok, why = CampaignRules.open(campaign, index, RunService:IsStudio())
 	if not ok then
 		return nil, why
 	end
@@ -167,9 +174,10 @@ local function begin(r: Run): boolean
 	state.deploying = false
 	ctx.state = state
 	r.ctx = ctx
-	services.OrderService.command(player, CampaignBattle.playerRegiment(def))
+	services.OrderService.brigade(player, CampaignBattle.playerRegiments(def))
 	services.MatchService.campaign(true, def.seconds) -- its clock, from now
-	setWorld(def, Workspace:GetServerTimeNow() + def.seconds)
+	Workspace:SetAttribute("CampaignName", def.name)
+	publishStage(r, 0)
 	services.BattleService.setRunning(true)
 	return true
 end
@@ -249,6 +257,7 @@ function CampaignService.start()
 			return
 		end
 		if state.tick % 5 == 0 then
+			publishStage(r, state.time)
 			publishFallen(r.ctx :: Scenario.Ctx, state)
 		end
 		local o = Scenario.outcome(r.ctx :: Scenario.Ctx, state)

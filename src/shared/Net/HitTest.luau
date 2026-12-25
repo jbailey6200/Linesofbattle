@@ -97,6 +97,23 @@ function HitTest.at(
 	return { kind = "ground" }
 end
 
+-- Which of these regiments stands on (x, z), if any (your others, when you command several).
+function HitTest.oneOf(
+	poses: { [number]: any },
+	roster: { RosterEntry },
+	ids: { number },
+	x: number,
+	z: number
+): number?
+	for _, r in roster do
+		local pose = poses[r.id]
+		if table.find(ids, r.id) and pose and pose.strength > 0 and HitTest.onRegiment(pose, r.slots, x, z) then
+			return r.id
+		end
+	end
+	return nil
+end
+
 --[[
 	Picking on screen (Dec 24): seen from the officer's low camera a tap on a soldier's chest lands on
 	the ground many studs behind him, so the ground test above misses enemies past a few dozen studs.

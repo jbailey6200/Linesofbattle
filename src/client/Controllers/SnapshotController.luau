@@ -160,8 +160,14 @@ local function onEvents(b: buffer)
 			end
 			stats.deaths += 1
 			-- Dec 24: a man of another regiment killed by mine gets a kill marker (SoldierRenderer).
+			-- (With several regiments, any of mine: a campaign battle.)
+			local by = rec.by
 			local mine = Players.LocalPlayer:GetAttribute("RegimentId")
-			if rec.by ~= nil and rec.by == mine and rec.regiment ~= mine then
+			if
+				by ~= nil
+				and (by == mine or table.find(controllers.BrigadeController.ids(), by))
+				and rec.regiment ~= mine
+			then
 				controllers.SoldierRenderer.markKill(rec.regiment, rec.slot, rec.cause)
 			end
 			if rec.cause == "ball" then
