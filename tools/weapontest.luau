@@ -3,7 +3,7 @@
 	weapontest (Dec 25): the real-weapon numbers of tools/arms/weapon_stats.json (docs/weapon-stats.md) tried in
 	the battle Sim, no AI, both sides standing and firing. Nothing here changes the game: each weapon is added to a
 	copy of Balance.weapons and one regiment is handed it.
-	  python3 tools/arms/weapon_stats.py && lune run tools/weapontest [seeds = 20]
+	  python3 tools/arms/weapon_stats.py && lune run tools/weapontest [seeds = 20] [line | 100 | 160 | 250]
 	Each weapon's game numbers: effectiveRange, maxRange, reload, spread from the json; its misfires take that
 	share off its hit chance (hit = 1 - misfire), the same for every weapon. The double rifle is tried as a single
 	one: its second barrel is one extra shot, then it loads both (same rate over a fight). Rows:
@@ -21,6 +21,7 @@ local Battle = require("../src/shared/Sim/Battle")
 local StatTiers = require("../src/shared/Config/StatTiers")
 
 local SEEDS = tonumber(process.args[1]) or 20
+local ONLY = process.args[2] -- "line", "100", "160" or "250" to run one part (parts can run side by side)
 local data = serde.decode("json", fs.readFile("tools/arms/weapon_stats.json"))
 
 local function copy(t: any): any
@@ -100,11 +101,16 @@ local function row(label: string, roleA: string, weaponA: string, nA: number, ga
 end
 
 print(`{SEEDS} seeds a row, 180 s of standing fire, morale off`)
-print("Line 40 v Line 40 (Brown Bess)")
-for _, id in LINE do
-	row(guns[id].name, "Line", id, 40, 100)
+if ONLY == nil or ONLY == "line" then
+	print("Line 40 v Line 40 (Brown Bess)")
+	for _, id in LINE do
+		row(guns[id].name, "Line", id, 40, 100)
+	end
 end
 for _, gap in { 100, 160, 250 } do
+	if ONLY ~= nil and ONLY ~= tostring(gap) then
+		continue
+	end
 	print(`Light 20 v Line 40 (Brown Bess), {gap} studs`)
 	row("today's rifle", "Light", "rifle", 20, gap)
 	for _, id in LIGHT do
