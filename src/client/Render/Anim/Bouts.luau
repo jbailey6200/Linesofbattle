@@ -28,6 +28,8 @@ Bouts.TURN = math.rad(260) -- radians/s a man turns on his mark (no turning on a
 Bouts.ON_MARK, Bouts.FACING = 0.35, math.rad(12) -- near enough to begin
 Bouts.PAUSE = 0.7 -- seconds on guard between scenes, at most
 Bouts.APART = 3.1 -- studs between men of different bouts
+Bouts.CLEAR = 2.4 -- studs: a scene waits while a man of another bout has his mark nearer than this
+Bouts.WAIT = 2 -- ... for at most this many seconds
 Bouts.AFTER = 1.1 -- seconds after his blow the man who killed is free to look for another
 
 local OFF: { [string]: number } = { a = 0, b = SIDE, c = -SIDE } -- (yaw grows to a man's left)
@@ -67,6 +69,7 @@ export type Bout = {
 	last: string?,
 	ends: number?, -- somebody is dying in it: the others are let go now
 	count: number,
+	clear: boolean?, -- nobody of another bout has his mark too near
 }
 export type Dying = { clip: string, since: number, seconds: number, blow: number, down: number, pos: Pos }
 export type State = { bouts: { Bout }, of: { [number]: Bout }, dying: { [number]: Dying } }
@@ -284,49 +287,66 @@ local function toMark(m: Man, b: Bout, role: string, dt: number): boolean
 	return d <= Bouts.ON_MARK and math.abs(turn) <= Bouts.FACING
 end
 
--- Bouts side by side keep out of each other's way: the whole scene is shifted, slowly, and only between
--- scenes, so nobody slides in the middle of a thrust.
+-- Bouts side by side keep out of each other's way: the whole scene is shifted, at a walk, and only between
+-- scenes, so nobody slides in the middle of a thrust. (One being played stays put: the other gives way.)
 local CELL = 4
-type Spot = { b: any, x: number, z: number }
+type Spot = { b: Bout, x: number, z: number }
 local function spread(state: State, dt: number)
 	local cells: { [number]: { Spot } } = {}
 	local spots: { Spot } = {}
 	for _, b in state.bouts do
-		if b.ends == nil then
-			for role in b.men do
-				local x, z = Bouts.mark(b, role)
-				local s: Spot = { b = b, x = x, z = z }
-				table.insert(spots, s)
-				local k = math.floor(x / CELL) * 100003 + math.floor(z / CELL)
-				local list = cells[k]
-				if list then
-					table.insert(list, s)
-				else
-					cells[k] = { s }
-				end
+		b.clear = true
+		for role, m in b.men do
+			local x, z = m.pos.x, m.pos.z
+			if b.ends == nil then
+				x, z = Bouts.mark(b, role)
+			end
+			local s: Spot = { b = b, x = x, z = z }
+			table.insert(spots, s)
+			local k = math.floor(x / CELL) * 100003 + math.floor(z / CELL)
+			local list = cells[k]
+			if list then
+				table.insert(list, s)
+			else
+				cells[k] = { s }
 			end
 		end
 	end
-	local most = Bouts.WALK * 0.5 * dt
-	for _, s in spots do
-		if s.b.scene then
+	local most = Bouts.WALK * 0.8 * dt
+	for i, s in spots do
+		local b = s.b
+		if b.scene then
 			continue
 		end
+		local px, pz = 0, 0
 		local cx, cz = math.floor(s.x / CELL), math.floor(s.z / CELL)
 		for ix = cx - 1, cx + 1 do
 			for iz = cz - 1, cz + 1 do
 				for _, o in cells[ix * 100003 + iz] or {} do
-					if o.b ~= s.b then
+					if o.b ~= b then
 						local dx, dz = s.x - o.x, s.z - o.z
 						local d = math.sqrt(dx * dx + dz * dz)
-						if d < Bouts.APART and d > 1e-3 then
-							local push = math.min(Bouts.APART - d, most)
-							s.b.x += dx / d * push
-							s.b.z += dz / d * push
+						if d < Bouts.APART then
+							if d < 0.05 then -- on the very same spot: each his own way out
+								local angle = i * 2.4
+								dx, dz, d = math.sin(angle), math.cos(angle), 1
+							end
+							local push = Bouts.APART - math.min(d, Bouts.APART - 0.1)
+							px += dx / d * push
+							pz += dz / d * push
+						end
+						if d < Bouts.CLEAR then
+							b.clear = false
 						end
 					end
 				end
 			end
+		end
+		local len = math.sqrt(px * px + pz * pz)
+		if len > 0 then
+			local by = math.min(len, most) / len
+			b.x += px * by
+			b.z += pz * by
 		end
 	end
 end
@@ -429,7 +449,7 @@ function Bouts.step(state: State, fighters: { Man }, dt: number, now: number)
 				b.last, b.scene, b.since = name, nil, now
 				b.pause = hash01(b.men.d.key, now) * Bouts.PAUSE
 			end
-		elseif ready and now - b.since >= b.pause then
+		elseif ready and now - b.since >= b.pause and (b.clear or now - b.since >= Bouts.WAIT) then
 			b.scene, b.since = pick(b, SCENES[foes(b)], now), now
 		end
 	end
