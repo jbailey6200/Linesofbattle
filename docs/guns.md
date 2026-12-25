@@ -24,6 +24,6 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - Drawn by `Render/BatteryView` (guns, limbers, teams through `Render/Guns` and `Anim/GunDrill`; state in
   `Render/GunState`). The men with a place at a gun walk to it and are then moved by the drill, their
   muskets put by; the guards are ordinary foot. The shot is seen and heard 0.4 s after its event.
-- The 36 models and 3 paint pictures are on Jeremy's account, private (`tools/guns/meshids.json`, uploaded once: never
+- The 50 models and 4 paint pictures are on Jeremy's account, private (`tools/guns/meshids.json`, uploaded once: never
   again). They come in 100 times too big; `Render/Guns` sets each to its size.
 - Not yet: a choice of gun, guns in the camp's choice of unit, bots with guns, rules for the bigger guns and the mortar.

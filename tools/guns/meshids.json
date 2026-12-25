@@ -35,11 +35,26 @@
         "mortar_platform": "rbxassetid://76714446444661",
         "mortar_plumb": "rbxassetid://86449239063297",
         "mortar_powder": "rbxassetid://136169236960261",
-        "mortar_shell": "rbxassetid://93648455383789"
+        "mortar_shell": "rbxassetid://93648455383789",
+        "gun_austrian12_barrel": "rbxassetid://91825280538394",
+        "gun_austrian12_carriage": "rbxassetid://139698572827770",
+        "gun_austrian12_wheel": "rbxassetid://89456643883477",
+        "gun_unicorn_barrel": "rbxassetid://128251204023553",
+        "gun_russian12_barrel": "rbxassetid://90050596137330",
+        "gun_russian_carriage": "rbxassetid://118914820969810",
+        "gun_russian_wheel": "rbxassetid://75688661732923",
+        "limber_russian_body": "rbxassetid://138509376876999",
+        "mortar_iron_barrel": "rbxassetid://117667156892560",
+        "mortar_iron_bed": "rbxassetid://105246215367614",
+        "mortar_royal_barrel": "rbxassetid://137142806648467",
+        "mortar_royal_bed": "rbxassetid://81318831970454",
+        "mortar_royal_shell": "rbxassetid://103929240408792",
+        "mortar_royal_box": "rbxassetid://81249017480772"
     },
     "paints": {
         "gun_paint_grey": "rbxassetid://76044086149321",
         "gun_paint_green": "rbxassetid://82191108823472",
-        "gun_paint_ochre": "rbxassetid://86660243754826"
+        "gun_paint_ochre": "rbxassetid://86660243754826",
+        "gun_paint_russian": "rbxassetid://111887554080107"
     }
 }

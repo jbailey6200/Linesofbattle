@@ -42,17 +42,17 @@ local GunKit = {}
 
 GunKit.items = {
 	gun_austrian12_barrel = {
-		mesh = "",
+		mesh = "rbxassetid://91825280538394",
 		size = Vector3.new(2.1600, 1.4859, 7.3440),
 		middle = Vector3.new(0.0000, 0.1726, -0.0630),
 	},
 	gun_austrian12_carriage = {
-		mesh = "",
+		mesh = "rbxassetid://139698572827770",
 		size = Vector3.new(6.9300, 3.9865, 11.5785),
 		middle = Vector3.new(0.0000, 1.9752, 4.1962),
 	},
 	gun_austrian12_wheel = {
-		mesh = "",
+		mesh = "rbxassetid://89456643883477",
 		size = Vector3.new(1.7550, 4.8268, 4.8268),
 		middle = Vector3.new(0.1647, 0.0000, 0.0000),
 	},
@@ -152,17 +152,17 @@ GunKit.items = {
 		middle = Vector3.new(-0.0047, 0.0000, 0.0630),
 	},
 	gun_russian12_barrel = {
-		mesh = "",
+		mesh = "rbxassetid://90050596137330",
 		size = Vector3.new(2.2320, 1.3065, 6.1020),
 		middle = Vector3.new(0.0000, 0.1356, 0.0360),
 	},
 	gun_russian_carriage = {
-		mesh = "",
+		mesh = "rbxassetid://118914820969810",
 		size = Vector3.new(6.9300, 4.0815, 9.8442),
 		middle = Vector3.new(0.0000, 2.0137, 3.4389),
 	},
 	gun_russian_wheel = {
-		mesh = "",
+		mesh = "rbxassetid://75688661732923",
 		size = Vector3.new(1.8450, 4.7909, 4.7909),
 		middle = Vector3.new(0.1683, 0.0000, 0.0000),
 	},
@@ -187,7 +187,7 @@ GunKit.items = {
 		middle = Vector3.new(0.1683, 0.0000, 0.0000),
 	},
 	gun_unicorn_barrel = {
-		mesh = "",
+		mesh = "rbxassetid://128251204023553",
 		size = Vector3.new(2.2320, 1.6001, 5.4990),
 		middle = Vector3.new(0.0000, 0.1508, 0.2025),
 	},
@@ -217,7 +217,7 @@ GunKit.items = {
 		middle = Vector3.new(0.1539, 0.0000, 0.0000),
 	},
 	limber_russian_body = {
-		mesh = "",
+		mesh = "rbxassetid://138509376876999",
 		size = Vector3.new(6.3000, 2.2590, 12.6034),
 		middle = Vector3.new(0.0000, 2.7945, -4.3217),
 	},
@@ -237,12 +237,12 @@ GunKit.items = {
 		middle = Vector3.new(0.0000, 1.0530, 0.2700),
 	},
 	mortar_iron_barrel = {
-		mesh = "",
+		mesh = "rbxassetid://117667156892560",
 		size = Vector3.new(2.8080, 1.9759, 2.9700),
 		middle = Vector3.new(0.0000, 0.1371, -1.1250),
 	},
 	mortar_iron_bed = {
-		mesh = "",
+		mesh = "rbxassetid://105246215367614",
 		size = Vector3.new(3.2940, 2.1780, 5.1300),
 		middle = Vector3.new(0.0000, 1.0890, -0.6750),
 	},
@@ -267,22 +267,22 @@ GunKit.items = {
 		middle = Vector3.new(0.0000, 0.0000, -0.1615),
 	},
 	mortar_royal_barrel = {
-		mesh = "",
+		mesh = "rbxassetid://137142806648467",
 		size = Vector3.new(1.5300, 0.9720, 1.4625),
 		middle = Vector3.new(0.0000, 0.0000, -0.4927),
 	},
 	mortar_royal_bed = {
-		mesh = "",
+		mesh = "rbxassetid://81318831970454",
 		size = Vector3.new(1.5870, 1.1458, 2.9070),
 		middle = Vector3.new(-0.0030, 0.5729, 0.1665),
 	},
 	mortar_royal_box = {
-		mesh = "",
+		mesh = "rbxassetid://81249017480772",
 		size = Vector3.new(1.4904, 0.6480, 1.7280),
 		middle = Vector3.new(-0.0033, 0.3240, 0.0000),
 	},
 	mortar_royal_shell = {
-		mesh = "",
+		mesh = "rbxassetid://103929240408792",
 		size = Vector3.new(0.4554, 0.4788, 0.5723),
 		middle = Vector3.new(0.0000, 0.0000, -0.0469),
 	},
@@ -297,7 +297,7 @@ GunKit.paints = {
 	gun_paint_green = "rbxassetid://82191108823472",
 	gun_paint_grey = "rbxassetid://76044086149321",
 	gun_paint_ochre = "rbxassetid://86660243754826",
-	gun_paint_russian = "",
+	gun_paint_russian = "rbxassetid://111887554080107",
 } :: { [string]: string }
 
 GunKit.ORDER = {
