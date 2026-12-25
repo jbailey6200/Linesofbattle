@@ -60,18 +60,13 @@ end
 local throttle: Words.Throttle = {}
 local morale: { [number]: string } = {}
 local flags: { [number]: number } = {}
-local folder: Folder? = nil
 local status: { [number]: { [string]: number } } = {} -- for the regiment card (Render/Card)
 local shown = 0
 
-local function container(): Folder
-	if folder == nil then
-		local f = Instance.new("Folder")
-		f.Name = "CombatWords"
-		f.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
-		folder = f
-	end
-	return folder :: Folder
+-- Straight into PlayerGui: a Folder there is thrown away at every respawn (the march out is one), and took every plate
+-- with it; a gui with ResetOnSpawn off stays.
+local function container(): Instance
+	return Players.LocalPlayer:WaitForChild("PlayerGui", 10) :: Instance
 end
 
 local function plate(r: any, owners: { any }?): Plate
@@ -362,10 +357,13 @@ function LabelController.start()
 		rename(tonumber(string.match(key, "^Owner(%d+)$")))
 	end)
 	-- Rebuilt as another unit type (SoldierRenderer rebuilds its men).
-	Remotes.event("RegimentLook").OnClientEvent:Connect(function(id: any, _look: any, role: any)
+	Remotes.event("RegimentLook").OnClientEvent:Connect(function(id: any, _look: any, role: any, slots: any)
 		local p = if type(id) == "number" then plates[id] else nil
 		if p and type(role) == "string" then
 			p.role = role
+			if type(slots) == "number" then
+				p.full = math.max(1, slots - 2)
+			end
 			rename(id)
 		end
 	end)

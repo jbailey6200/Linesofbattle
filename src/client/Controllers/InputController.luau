@@ -59,7 +59,6 @@ local barKey = ""
 local orderRemote: RemoteEvent? = nil
 local sent = 0
 local cardAt = 0
-local fullStrength: { [number]: number } = {}
 local orderHooks: { (order: { [string]: any }) -> () } = {}
 local focusId: number? = nil -- the enemy regiment I told mine to fire on (Target order), if any
 local choice = TargetChoice.new() -- the Target buttons after Fire / Charge / Round / Canister
@@ -1512,13 +1511,13 @@ function InputController.update(_dt: number)
 	local id = ownId()
 	if pose and id and now - cardAt >= 0.2 then
 		cardAt = now
-		-- Full strength is what he deployed with: the size can still change (down too) in Deploy.
-		fullStrength[id] = if Workspace:GetAttribute("MatchState") == "Deploy"
-			then pose.strength
-			else math.max(fullStrength[id] or 0, pose.strength)
+		-- Full strength is his unit's own, less the two with the colours (it was the most this place ever had, so
+		-- riders who followed a line regiment read "20 of 40").
+		local mine = rosterEntry(id)
+		local slots = if mine then (mine :: any).slots else nil
 		hud.card(Card.view({
 			strength = pose.strength,
-			full = fullStrength[id],
+			full = math.max(pose.strength, (slots or 0) - 2),
 			morale = pose.morale,
 			moraleState = SnapshotCodec.MORALE_STATES[pose.moraleState] or "Steady",
 			reloadPhase = pose.reloadPhase,

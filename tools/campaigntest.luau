@@ -5,12 +5,14 @@
 	  lune run tools/campaigntest [campaign = valley_road] [battle = bridge] [seeds = 8] [first seed = 1]
 	A line a battle: won or lost and why, when, stars, your side's losses against the reserve, the
 	enemy's losses, when a crossing first fell; then the totals.
+	CAMPAIGN_IDLE=1: the player's regiment gets no orders at all, like a person who does nothing.
 ]]
 
 local process = require("@lune/process")
 
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
+local CampaignBattle = require("../src/shared/Campaign/CampaignBattle")
 local Campaigns = require("../src/shared/Config/Campaigns")
 local Objectives = require("../src/shared/Sim/Objectives")
 local Scenario = require("../src/shared/Campaign/Scenario")
@@ -24,6 +26,8 @@ local FIRST = tonumber(process.args[4]) or 1
 local def = Campaigns.battle(CAMPAIGN, BATTLE)
 assert(def and not def.planned, `no playable battle {CAMPAIGN}/{BATTLE}`)
 
+local player = CampaignBattle.playerRegiment(def)
+
 local function clock(t: number): string
 	return string.format("%d:%02d", t // 60, t % 60)
 end
@@ -32,7 +36,16 @@ local wins, stars, length = 0, 0, 0
 local reasons: { [string]: number } = {}
 for seed = FIRST, FIRST + SEEDS - 1 do
 	local real = os.clock()
-	local s, ctx = Scenario.start(def, { seed = seed * 7919, balance = Balance, statTiers = StatTiers })
+	local s, ctx = Scenario.start(def, {
+		seed = seed * 7919,
+		balance = Balance,
+		statTiers = StatTiers,
+		isHuman = if process.env.CAMPAIGN_IDLE
+			then function(id: number): boolean
+				return id == player
+			end
+			else nil,
+	})
 	local firstFell: number? = nil
 	local respawns = 0
 	local o: Scenario.Outcome? = nil
