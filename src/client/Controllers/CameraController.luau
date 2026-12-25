@@ -372,8 +372,23 @@ local function ownFollow(dt: number)
 	camera.CFrame = CFrame.lookAt(at - back + Vector3.new(0, 5, 0), at)
 end
 
+-- A campaign scene has the view (UI/Film): its frame now; nil gives the view back.
+local filmed: CFrame? = nil
+function CameraController.film(frame: CFrame?)
+	if frame == nil and filmed ~= nil and following then
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom -- Roblox's own follow camera goes on
+	end
+	filmed = frame
+end
+
 function CameraController.update(dt: number)
 	OfficerTurn.update(dt)
+	if filmed then
+		local camera = workspace.CurrentCamera
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = filmed
+		return
+	end
 	if chase() then
 		ownFollow(dt)
 		reportHeight()

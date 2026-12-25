@@ -13,6 +13,7 @@ local Interpolation = {}
 Interpolation.DELAY = 0.2
 Interpolation.MAX_EXTRAPOLATION = 0.3
 Interpolation.CLOCK_FOLLOW = 0.1 -- how fast the battle clock follows snapshots that arrive later
+Interpolation.PAUSED = 3 -- seconds later than the last snapshot promised: no lag, the server held the battle
 
 --[[
 	The battle clock (audit fix 4): render time comes from the snapshots' own battle time, not the
@@ -25,6 +26,9 @@ function Interpolation.clockOffset(offset: number?, localNow: number, serverTime
 	local sample = localNow - serverTime
 	if offset == nil or sample < offset then
 		return sample
+	end
+	if sample - offset > Interpolation.PAUSED then
+		return sample -- the battle stood still (a campaign battle waits for its opening scene)
 	end
 	return offset + (sample - offset) * Interpolation.CLOCK_FOLLOW
 end

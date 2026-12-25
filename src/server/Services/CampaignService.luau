@@ -17,8 +17,11 @@
 	says how it went (JSON: campaign, battle, won, reason, stars, lines), and RESULTS_SECONDS later he is
 	back in camp (on a reserved server: back to a public one). From the result he can go at once ("leave"),
 	or start this battle again or the next ("start"). Leaving the battle loses it.
+	Scenes (Config/CampaignScenes): the fight holds still while his opening plays (Workspace
+	CampaignScene = "opening"), until his client says "ready", or the scene's time is long over. Playing
+	the same battle again skips it. The ending plays before the result card and adds to its time.
 	While it runs: Workspace CampaignEndsAt (server time it is won, or this stage of it ends),
-	CampaignName, CampaignGoal, CampaignTimer, CampaignWave (Campaign/Waves), CampaignRefit; and
+	CampaignName, CampaignGoal, CampaignTimer, CampaignWave (Campaign/Waves), CampaignRefit, CampaignBattle; and
 	CampaignFallen, CampaignFallenUntil while the enemy holds a crossing that must be taken back.
 	Not yet: saving the record (CampaignRules.record), pay, a pass, co-op.
 ]]
@@ -32,6 +35,7 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local CampaignBattle = require(ReplicatedStorage.Shared.Campaign.CampaignBattle)
+local CampaignScenes = require(ReplicatedStorage.Shared.Config.CampaignScenes)
 local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
 local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -43,6 +47,8 @@ local CampaignService = {}
 
 CampaignService.RESULTS_SECONDS = 20
 CampaignService.RATE = 2 -- seconds between a player's requests
+local SETTLE = 5 -- ticks before the battle holds for its opening: the regiments are on every screen by then
+local PATIENCE = 8 -- seconds more than the opening takes that the battle waits for the player's word
 
 local services: { [string]: any } = {}
 local last: { [Player]: number } = {}
@@ -54,6 +60,7 @@ type Run = {
 	def: any,
 	ctx: Scenario.Ctx?,
 	over: boolean,
+	opening: boolean?, -- the battle waits for the opening scene
 	stage: number?, -- the stage last published
 	waves: { Waves.Wave },
 	wave: number, -- the attack last published
@@ -183,7 +190,22 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 		)
 	end
 	-- (He left it himself: back to camp almost at once.)
-	task.delay(if reason == "left" then 3 else CampaignService.RESULTS_SECONDS, leave, r, false)
+	local ending = CampaignScenes.ending(CampaignScenes.key(r.campaignId, r.battleId), won, reason)
+	local seconds = CampaignService.RESULTS_SECONDS + CampaignScenes.seconds(ending)
+	task.delay(if reason == "left" then 3 else seconds, leave, r, false)
+end
+
+-- The opening is over: the battle goes on, its clock from now.
+local function ready(r: Run)
+	if not r.opening or r.over or run ~= r then
+		return
+	end
+	r.opening = false
+	Workspace:SetAttribute("CampaignScene", nil)
+	services.MatchService.campaign(true, r.def.seconds)
+	r.stage = nil -- (published again, with its new end)
+	publishStage(r, (r.ctx :: any).state.time)
+	services.BattleService.setRunning(true)
 end
 
 -- Builds the ground and starts the battle; false if he left the server meanwhile.
@@ -209,18 +231,28 @@ local function begin(r: Run): boolean
 	services.MatchService.campaign(true, def.seconds) -- its clock, from now
 	Workspace:SetAttribute("CampaignName", def.name)
 	Workspace:SetAttribute("CampaignRefit", def.refit)
+	local key = CampaignScenes.key(r.campaignId, r.battleId)
+	Workspace:SetAttribute("CampaignBattle", key)
 	local names: { [number]: string } = {}
 	for _, n in Scenario.map(def).NODES :: { any } do
 		names[n.id] = n.name
 	end
 	r.waves = Waves.list(def, names)
 	publishStage(r, 0)
+	local scenes = CampaignScenes.get(key)
+	if r.opening and scenes and #scenes.opening > 0 then
+		services.ReplicationService.whole() -- (every man, on the reliable channel, before it holds)
+		Workspace:SetAttribute("CampaignScene", "opening")
+		task.delay(CampaignScenes.seconds(scenes.opening) + PATIENCE, ready, r)
+	else
+		r.opening = false
+	end
 	services.BattleService.setRunning(true)
 	return true
 end
 
 -- Plays the battle in this server, for him.
-local function play(player: Player, campaignId: string, battleId: string, def: any)
+local function play(player: Player, campaignId: string, battleId: string, def: any, again: boolean)
 	if not services.MatchService.campaign(true, def.seconds) then
 		refuse(player, "busy")
 		return
@@ -232,6 +264,7 @@ local function play(player: Player, campaignId: string, battleId: string, def: a
 		def = def,
 		ctx = nil,
 		over = false,
+		opening = not again,
 		waves = {},
 		wave = 0,
 	}
@@ -253,7 +286,9 @@ end
 local function start(player: Player, campaignId: any, battleId: any)
 	-- From the result card: again, or the next one.
 	local before = run
+	local again = false
 	if before and before.over and before.player == player and allowed(player, campaignId, battleId) then
+		again = before.campaignId == campaignId and before.battleId == battleId
 		leave(before, true)
 	end
 	local def, why = check(player, campaignId, battleId)
@@ -262,7 +297,7 @@ local function start(player: Player, campaignId: any, battleId: any)
 		return
 	end
 	if RunService:IsStudio() or reserved() then
-		play(player, campaignId, battleId, def)
+		play(player, campaignId, battleId, def, again)
 		return
 	end
 	-- A server of its own (live): reserve one and send him with the battle.
@@ -288,6 +323,12 @@ end
 
 function CampaignService.start()
 	Remotes.event("Campaign").OnServerEvent:Connect(function(player: Player, action: any, a: any, b: any)
+		if action == "ready" then -- (at most one counts, and only while the battle waits for it)
+			if run and run.player == player then
+				ready(run)
+			end
+			return
+		end
 		local t = os.clock()
 		if t - (last[player] or -math.huge) < CampaignService.RATE then
 			return
@@ -307,6 +348,10 @@ function CampaignService.start()
 		-- He left the battle (or the server): it is lost.
 		if not r.player.Parent or services.OrderService.regimentOf(r.player) == nil then
 			finish(r, false, "left", 0, { false, false, false })
+			return
+		end
+		if r.opening and state.tick >= SETTLE then
+			services.BattleService.setRunning(false)
 			return
 		end
 		if state.tick % 5 == 0 then

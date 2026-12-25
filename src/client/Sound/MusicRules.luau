@@ -6,6 +6,7 @@ local MusicRules = {}
 MusicRules.CLOSING = 60 -- the battle's last seconds, with music of their own
 MusicRules.AFTER = 50 -- seconds the victory's or the defeat's music goes on, back in camp too
 MusicRules.UNDER_DRUM = 0.35 -- the music's share while a regiment's own drum is heard
+MusicRules.UNDER_SPEECH = 0.3 -- ... and while somebody speaks (a campaign's lines)
 
 export type View = {
 	state: any, -- Workspace MatchState

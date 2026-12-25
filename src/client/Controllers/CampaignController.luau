@@ -23,11 +23,15 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
+local CampaignScenes = require(ReplicatedStorage.Shared.Config.CampaignScenes)
 local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local Film = require(script.Parent.Parent.UI.Film)
+local Moments = require(ReplicatedStorage.Shared.Campaign.Moments)
 local Scenario = require(ReplicatedStorage.Shared.Campaign.Scenario)
 local Waves = require(ReplicatedStorage.Shared.Campaign.Waves)
 local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
@@ -61,9 +65,12 @@ local controllers: { [string]: any } = {}
 local dim: ScreenGui? = nil -- behind the card and the result: takes the taps meant for neither
 local chosen: { campaign: string, battle: string }? = nil
 local resultAt = 0
+local resultFor = RESULTS_SECONDS -- and the ending's seconds
 local shownResult: string? = nil
 local goal: string? = nil -- the goal he has been shown
 local wave: string? = nil -- the attack he has been told of
+local opened = false -- this battle's opening has been shown
+local moments = Moments.new()
 local worn: { [number]: boolean } = {} -- my regiments he has been told are worn
 local onward: { campaign: string, battle: string }? = nil -- what the result card's red button starts
 local warned: string? = nil -- the fallen crossing he has been told of
@@ -415,6 +422,60 @@ local function decode(raw: any): any?
 	return if ok and type(v) == "table" then v else nil
 end
 
+-- The men of the regiment I command, now and when it is full.
+local function strength(): (number, number)
+	local id = mine()
+	local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
+	if pose == nil then
+		return 0, 0
+	end
+	local full = 0
+	for _, r in (controllers.SnapshotController.info() or { regiments = {} }).regiments do
+		full = if r.id == id then (r.slots or 2) - 2 else full
+	end
+	return pose.strength, full
+end
+
+-- ── Scenes and voices (Config/CampaignScenes, UI/Film) ───────────────────────────────────────
+
+local function film(scenes: CampaignScenes.Scenes, shots: { CampaignScenes.Shot }, place: string?, go: () -> ())
+	Film.play(shots, scenes.lines, function(of: string): (number, number)
+		if of == "place" then
+			for _, n in Current.NODES do
+				if n.name == place then
+					return n.x, n.z
+				end
+			end
+		end
+		local id = mine()
+		local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
+		if pose then
+			return pose.x, pose.z
+		end
+		return Current.NODES[1].x, Current.NODES[1].z
+	end, controllers.CameraController.film, go, function() end)
+end
+
+-- What somebody says of the battle, as it happens.
+local function speak(scenes: CampaignScenes.Scenes, wave: number?, left: number)
+	local men, full = strength()
+	local fallen = attr("CampaignFallen")
+	local now: Moments.Now = {
+		wave = wave,
+		fallen = if type(fallen) == "string" then fallen else nil,
+		regiment = mine() :: any,
+		men = men,
+		full = full,
+		left = left,
+	}
+	for _, moment in Moments.step(moments, now) do
+		local line = scenes.lines[scenes.battle[moment] or ""]
+		if line then
+			Film.say(line)
+		end
+	end
+end
+
 local function update()
 	local p = parts
 	if p == nil then
@@ -426,22 +487,46 @@ local function update()
 	if not inCamp and p.card.Visible then
 		openCard(false)
 	end
+	local scenes = if inCampaign then CampaignScenes.get(attr("CampaignBattle")) else nil
+	if attr("CampaignScene") ~= "opening" then
+		opened = false
+	elseif scenes and not opened then
+		opened = true
+		film(scenes, scenes.opening, nil, function()
+			if remote then
+				remote:FireServer("ready")
+			end
+		end)
+	end
 	local raw = Players.LocalPlayer:GetAttribute("CampaignResult")
 	local res = if inCampaign then decode(raw) else nil
 	if dim then
-		dim.Enabled = p.card.Visible or res ~= nil
+		dim.Enabled = p.card.Visible or (res ~= nil and not Film.playing())
 	end
 	if res and raw ~= shownResult then
 		shownResult = raw :: any
 		resultAt = os.clock()
+		local ending = CampaignScenes.ending(attr("CampaignBattle"), res.won == true, res.reason)
+		resultFor = RESULTS_SECONDS + CampaignScenes.seconds(ending)
+		Film.quiet()
+		if scenes and #ending > 0 then
+			film(scenes, ending, res.place, function() end)
+		end
 	elseif res == nil then
 		shownResult = nil -- (the next one may read the same)
+	end
+	if Film.playing() then
+		return -- (every screen is hidden: what has changed is told after it)
 	end
 	p.result.Visible = res ~= nil
 	p.plate.Visible = inCampaign and mine() ~= nil and res == nil
 	if not p.plate.Visible then
 		goal, wave = nil, nil
 		table.clear(worn)
+		moments = Moments.new()
+		if not inCampaign then
+			Film.quiet()
+		end
 	else
 		local endsAt = attr("CampaignEndsAt")
 		local left = if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
@@ -460,27 +545,35 @@ local function update()
 		if n and said ~= wave then
 			wave = said
 			UiSound.play("deny")
-			Toast.show(
-				Strings.format(if n == all then L.LastWave else L.Wave, { n = n, all = all, places = places }),
-				6,
-				TOAST_AT
-			)
+			-- (Somebody says it: his subtitle takes this note's place.)
+			if scenes == nil or scenes.battle[`wave{n}`] == nil then
+				Toast.show(
+					Strings.format(if n == all then L.LastWave else L.Wave, { n = n, all = all, places = places }),
+					6,
+					TOAST_AT
+				)
+			end
 		end
 		-- The regiment I command is under half: once, where it is filled up.
 		local id, refit = mine(), attr("CampaignRefit")
-		local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
-		if pose and type(refit) == "string" then
-			local full = 0
-			for _, r in (controllers.SnapshotController.info() or { regiments = {} }).regiments do
-				full = if r.id == id then (r.slots or 2) - 2 else full
-			end
-			local few = pose.strength > 0 and pose.strength < full * Scenario.REFIT
+		local men, full = strength()
+		if type(id) == "number" and full > 0 and type(refit) == "string" then
+			local few = men > 0 and men < full * Scenario.REFIT
 			if few and not worn[id] then
-				Toast.show(Strings.format(L.Refit, { place = refit }), 7, TOAST_AT)
+				-- (After what is said of it.)
+				local line = if scenes then scenes.lines[scenes.battle.worn or ""] else nil
+				task.delay(if line then line.seconds + 1 else 0, function()
+					if attr("CampaignRefit") == refit and mine() == id then
+						Toast.show(Strings.format(L.Refit, { place = refit }), 7, TOAST_AT)
+					end
+				end)
 			end
-			if pose.strength > 0 then
+			if men > 0 then
 				worn[id] = few
 			end
+		end
+		if scenes then
+			speak(scenes, n, left)
 		end
 		local timer = attr("CampaignTimer")
 		p.plateTime.Text =
@@ -535,7 +628,7 @@ local function update()
 			end
 		end
 		p.back.Text =
-			Strings.format(L.Back, { time = TimeWords.clock(math.max(0, RESULTS_SECONDS - (os.clock() - resultAt))) })
+			Strings.format(L.Back, { time = TimeWords.clock(math.max(0, resultFor - (os.clock() - resultAt))) })
 	end
 end
 

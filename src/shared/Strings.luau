@@ -722,6 +722,7 @@ local Strings = {
 		LastWave = "The last attack: {places}",
 		WaveCount = "Attack {n} of {all}",
 		And = " and ",
+		Skip = "Skip",
 		Refit = "Few men left. Stand them at {place}, away from the enemy, and fresh men join.",
 		Again = "Play again",
 		Next = "Next battle",

@@ -28,6 +28,7 @@ local nextAt = 0
 local result: string? = nil
 local resultAt = -math.huge
 local duck = 1
+local speechTill = -math.huge
 local bad: { [string]: boolean } = {}
 
 -- "victory" or "defeat" has just been played as a sting: its music comes after it.
@@ -84,6 +85,11 @@ local function start(name: string, now: number)
 	tune = { sound = s, volume = MusicBank.volume(track.id, m.loud), share = 0, from = now, going = false }
 end
 
+-- Somebody speaks for so many seconds (UI/Film): the music goes down meanwhile. 0: he has stopped.
+function MusicPlayer.speech(seconds: number)
+	speechTill = os.clock() + seconds
+end
+
 -- Every frame.
 function MusicPlayer.step(dt: number)
 	local now = os.clock()
@@ -103,7 +109,10 @@ function MusicPlayer.step(dt: number)
 		return
 	end
 	local want = if SoundPlayer.looping("marchDrum") then MusicRules.UNDER_DRUM else 1
-	duck += (want - duck) * math.min(1, dt * 1.5)
+	if now < speechTill then
+		want = math.min(want, MusicRules.UNDER_SPEECH)
+	end
+	duck += (want - duck) * math.min(1, dt * (if now < speechTill then 5 else 1.5))
 	local t = tune
 	if muted then
 		if t then
