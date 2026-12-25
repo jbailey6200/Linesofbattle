@@ -210,7 +210,7 @@ local Strings = {
 	Lobby = { -- the field camp (docs/lobby-design.md)
 		Sides = { "Red", "Blue" },
 		SidesOrange = { "Orange", "Blue" }, -- the side colours setting (UI/SideColors)
-		Modes = { TakeAndHold = "Take and Hold", Standard = "Deathmatch" },
+		Modes = { TakeAndHold = "Take and Hold", Standard = "Deathmatch", Campaign = "Campaign" },
 		Rules = { -- one line each, on the vote cards
 			TakeAndHold = "Hold the village to score",
 			Standard = "Bring down more men",
@@ -683,6 +683,38 @@ local Strings = {
 		Outside = "You: {n} kills (outside the top 50)",
 		Resets = "Starts again Monday, in {time}",
 	},
+
+	Campaign = { -- campaign battles (Config/Campaigns, CampaignController)
+		Button = "Campaign",
+		Free = "Free",
+		Soon = "Coming soon",
+		Play = "Play",
+		Close = "Close",
+		HoldOut = "Hold out {time}",
+		Reserve = "Reserve {n}",
+		Attack = "Hold the crossings",
+		Won = "Victory",
+		Lost = "Defeat",
+		Back = "Back to camp in {time}",
+		Reasons = {
+			held = "You held until the army was across.",
+			broken = "The enemy's attack is broken.",
+			reserve = "Your reserve is spent.",
+			crossings = "The enemy holds both crossings.",
+			left = "You left the battle.",
+		},
+		StarLines = { "Won the battle", "Lost at most half the reserve", "{bonus}" },
+		Refused = {
+			busy = "A battle is on. Try again in camp.",
+			inBattle = "Leave your battle first.",
+			planned = "That battle isn't ready yet.",
+			pass = "That battle needs the campaign.",
+			previous = "Win the battle before it first.",
+			teleport = "Couldn't open a battlefield. Try again.",
+			failed = "The battle didn't start. Try again.",
+			unknown = "That battle can't be played.",
+		},
+	},
 }
 
 deepFreeze(Strings)
@@ -728,5 +760,6 @@ return table.freeze({
 	Shop = Strings.Shop,
 	Reward = Strings.Reward,
 	Board = Strings.Board,
+	Campaign = Strings.Campaign,
 	format = format,
 })

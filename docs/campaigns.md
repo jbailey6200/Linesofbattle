@@ -2,7 +2,7 @@
 
 Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and then a one time purchase per campaign". Dec 25: "First campaign battle: build the free one as a test." Design and open picks: the Claude Doc "Lines of Battle: paid campaigns".
 
-## What exists (branch feature/campaign-battle1)
+## What exists
 
 - `src/shared/Config/Campaigns.luau`: the campaigns. The Valley Road: battle 1 "The Crossings" is built and free; battles 2 to 5 are listed as planned. `passId` 0: nothing is sold.
 - `src/shared/Campaign/Scenario.luau`: runs a campaign battle on the ordinary Sim through Battle's `ai` hook. Battle, SimpleBots and the rest are unchanged.
@@ -21,7 +21,23 @@ Tried and left out: an enemy battery with the second wave lost 11 of 12 with our
 
 Your side's battery never moves (the camp's bots took it over the bridge). Bot allies stand on their own bank and fire across; they fight as the camp's bots only once an enemy is over on their bank near their post, and walk back to be filled up under 25% of their men.
 
+## Playing it
+
+In camp, the "Campaign" button at the left edge opens the campaign card: the battles, the briefing and Play. In battle the left ribbon is your reserve, and a plate shows the goal and the time to hold. At the end a card shows the result and stars for 12 s, then you are back in camp. Leaving the battle loses it.
+
+- Studio: the battle is played in the same server, because Studio can't travel between servers. The place needs `GameMode` = "TakeAndHold" (the camp). The camp's clock and vote wait meanwhile, for everyone in that server. Changing the map takes a few seconds.
+- Live: Play sends the player to a server of his own (`TeleportOptions.ReservedServerId`, a new GUID) with the battle in his teleport data. That server checks him again, plays it, and sends him to a public server afterwards. Never tried: it needs a published place.
+
+Code: `CampaignService` (server), `CampaignController` (screens), `Campaign/CampaignBattle` (the change to the battle's config, and which attributes to clear afterwards), `MatchService.campaign(on, seconds)` (pauses the camp's loop), `BattleService.startBattle`'s third argument (nil for every camp battle: nothing changes). HoldController and the tutorial have a line each for the ribbon and the goal.
+
+| Attribute | On | Meaning |
+|---|---|---|
+| `MatchMode` = "Campaign" | Workspace | A campaign battle is on |
+| `CampaignEndsAt`, `CampaignName`, `CampaignGoal` | Workspace | Server time it is won, its name, its goal |
+| `CampaignResult` | Player | JSON for the result card: campaign, battle, won, reason, stars, lines |
+
 ## Not done
 
-- Server and camp: a Campaign board, starting the battle on its own reserved server, the profile's campaigns record, the pass check, Results with stars. Needs a small hook in BattleService or MatchService (main Lines thread's files).
 - Not seen in Studio.
+- The profile's campaigns record, pay, the pass and its check, co-op, battles 2 to 5. Nothing is saved or sold. Kills in a campaign battle don't count or pay.
+- The player's regiment is the config's line infantry, not his own unit, weapons or stars.

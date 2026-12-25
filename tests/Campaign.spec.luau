@@ -2,11 +2,14 @@
 -- Campaigns (Jeremy Dec 24-25): the free first battle of The Valley Road, its scenario and the unlock rules.
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
+local BattleMode = require("../src/shared/Sim/BattleMode")
+local CampaignBattle = require("../src/shared/Campaign/CampaignBattle")
 local CampaignRules = require("../src/shared/Campaign/CampaignRules")
 local Campaigns = require("../src/shared/Config/Campaigns")
 local Objectives = require("../src/shared/Sim/Objectives")
 local Scenario = require("../src/shared/Campaign/Scenario")
 local StatTiers = require("../src/shared/Config/StatTiers")
+local TakeAndHold = require("../src/shared/Config/TakeAndHold")
 local TestKit = require("./lib/TestKit")
 
 local campaign = Campaigns.get("valley_road") :: any
@@ -149,6 +152,85 @@ return function(t: TestKit.Kit)
 			t.expect(again.valley_road.bridge.stars).toBe(2)
 			t.expect(rec.valley_road.bridge.stars).toBe(2) -- the old record untouched
 			t.expect(select(1, CampaignRules.stars(campaign, again))).toBe(2)
+		end)
+	end)
+
+	-- What BattleService builds for a camp battle on Rivercross, before its last step.
+	local function campConfig(): any
+		local map = Scenario.map(def)
+		local config: any = {
+			seed = 21,
+			balance = Balance,
+			statTiers = StatTiers,
+			regiments = {
+				{ id = 1, side = 1, role = "Line", strength = 40, x = 0, z = -80, facing = 0 },
+				{ id = 2, side = 2, role = "Line", strength = 40, x = 0, z = 80, facing = math.pi },
+			},
+			tickets = 500,
+			camps = map.CAMPS,
+			respawnAs = function()
+				return nil
+			end,
+		}
+		BattleMode.apply(config, map, TakeAndHold, true)
+		return config
+	end
+
+	t.describe("CampaignBattle", function()
+		t.it("no override: the camp's config is untouched, every key and value", function()
+			local config = campConfig()
+			local before = table.clone(config)
+			CampaignBattle.finish(config, nil)
+			for k, v in before do
+				t.expect(config[k] == v).toBe(true)
+			end
+			for k in config do
+				t.expect(before[k] ~= nil).toBe(true)
+			end
+		end)
+		t.it("a campaign replaces the battle and keeps the server's seed, balance and tiers", function()
+			local config = campConfig()
+			local override, slot = CampaignBattle.override(def, function(id)
+				return id == 1
+			end)
+			CampaignBattle.finish(config, override)
+			t.expect(#config.regiments).toBe(#def.regiments)
+			t.expect(#config.hold.nodes).toBe(#def.nodes)
+			t.expect(config.tickets).toBe(def.reserve)
+			t.expect(config.respawnAs == nil).toBe(true)
+			t.expect(config.seed).toBe(21)
+			t.expect(config.balance == Balance).toBe(true)
+			t.expect(config.statTiers == StatTiers).toBe(true)
+			t.expect(config.isHuman(1)).toBe(true)
+			t.expect(config.isHuman(3)).toBe(false)
+			t.expect(slot.ctx ~= nil).toBe(true)
+			local s = Battle.new(config)
+			run(s, 5)
+			t.expect(#s.regiments).toBe(#def.regiments)
+		end)
+		t.it("no bot touches the player's regiment: it stands until he orders it", function()
+			local config = campConfig()
+			local id = CampaignBattle.playerRegiment(def)
+			CampaignBattle.finish(config, (CampaignBattle.override(def, function(i)
+				return i == id
+			end)))
+			local s = Battle.new(config)
+			local r = Battle.regiment(s, id) :: any
+			local x, z = r.x, r.z
+			run(s, 20)
+			t.expect(r.x == x and r.z == z and r.move == nil).toBe(true)
+		end)
+		t.it("clears every attribute it set: nodes bare, the rest gone", function()
+			local left = CampaignBattle.leftovers(def)
+			for _, name in { "Tickets1", "Points2", "PointsToWin", "CampaignGoal", "RegimentBack18", "Stakes1" } do
+				t.expect(left[name]).toBe(false)
+			end
+			for name, row in CampaignBattle.bare(def) do
+				t.expect(left[name]).toBe(row)
+			end
+			t.expect(CampaignBattle.bare(def).Node1 == nil).toBe(true)
+			t.expect(CampaignBattle.bare(def).Node3).toBe(CampaignBattle.BARE)
+			t.expect(left.Node1).toBe(CampaignBattle.BARE)
 		end)
 	end)
 end

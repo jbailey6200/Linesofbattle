@@ -41,9 +41,9 @@ Scenario.GUARD = 230 -- studs: an enemy this near an ally's post (by centre) and
 Scenario.ARRIVE = 220 -- studs from its goal: an enemy wave stops marching and fights
 Scenario.MEET = 170 -- studs: ... or this near one of ours, on the way
 Scenario.BANK = 15 -- studs past the node's centre (the river's middle): on the ally's own bank
-Scenario.HOME = 30
+Scenario.HOME = 30 -- studs: an ally this near where it started is home
 Scenario.PULL_BACK = 0.25 -- share of its men: an ally this worn walks back to a camp and is filled up there
-Scenario.AT_CAMP = 40 -- studs: there -- studs: an ally this near where it started is home
+Scenario.AT_CAMP = 40 -- studs from the camp: it is there
 Scenario.RESEND = 10 -- seconds before a march that stalled is ordered again
 Scenario.ENEMY_TICKETS = 1e9 -- the enemy has no loss limit: his waves are the limit
 
