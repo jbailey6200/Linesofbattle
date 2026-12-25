@@ -1,0 +1,1548 @@
+{
+ "rules": {
+  "Range": "effective yards / 3 (300 yd = 100)",
+  "Accuracy": "% hit chance on a man at 50 yd",
+  "Reload": "aimed rounds a minute x 25 (4 a minute = 100)",
+  "Power": "muzzle energy of the shot, Brown Bess = 100",
+  "Reliability": "100 - misfires in 100 shots",
+  "Handling": "5.5 lb / weight x 100 (the 5.5 lb Paget = 100); pistols 2.2 lb / weight",
+  "Reach": "length with its bayonet, inches / 108 (the long lance = 100)",
+  "Kill": "% chance a landed blow puts a man out",
+  "Speed": "1.8 lb / weight x 100 (the officer's sabre = 100); a bayonet counts the musket under it"
+ },
+ "guns": [
+  {
+   "id": "wpn_musket_line",
+   "name": "Line musket",
+   "piece": "British India Pattern 'Brown Bess'",
+   "scores": {
+    "Range": 33,
+    "Accuracy": 60,
+    "Reload": 75,
+    "Power": 100,
+    "Reliability": 85,
+    "Handling": 57,
+    "Reach": 67
+   },
+   "game": {
+    "effectiveRange": 150,
+    "maxRange": 200,
+    "reload": 20.0,
+    "spread": 1.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     100,
+     "NPS: 50-100 yd by experienced soldiers"
+    ],
+    "acc": [
+     60,
+     "est"
+    ],
+    "rpm": [
+     3,
+     "NPS: 2-3 a minute; drill 3-4"
+    ],
+    "ball": [
+     0.69,
+     ".75 bore, 14.5 balls to the pound"
+    ],
+    "v": [
+     430,
+     "est"
+    ],
+    "mis": [
+     15,
+     "Muir: 15-20% (est for this piece)"
+    ],
+    "lb": [
+     9.7,
+     "about 9.7 lb"
+    ],
+    "bayonet": [
+     17,
+     "socket bayonet, 17 in blade"
+    ]
+   },
+   "ball_g": 32.0,
+   "shots": 1
+  },
+  {
+   "id": "wpn_line_potsdam",
+   "name": "Fusilier musket",
+   "piece": "Prussian Potsdam musket, model 1809",
+   "scores": {
+    "Range": 33,
+    "Accuracy": 66,
+    "Reload": 75,
+    "Power": 92,
+    "Reliability": 88,
+    "Handling": 55,
+    "Reach": 68
+   },
+   "game": {
+    "effectiveRange": 150,
+    "maxRange": 200,
+    "reload": 20.0,
+    "spread": 0.91,
+    "misfire": 0.12,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     100,
+     "Wikipedia: reasonably accurate to about 100 yd"
+    ],
+    "acc": [
+     66,
+     "est: the only musket here with a V-notch rear sight"
+    ],
+    "rpm": [
+     3,
+     "est, as other muskets"
+    ],
+    "ball": [
+     0.67,
+     "est: .71 bore"
+    ],
+    "v": [
+     430,
+     "est"
+    ],
+    "mis": [
+     12,
+     "est: the 1809 added a pan shield against wet weather"
+    ],
+    "lb": [
+     10,
+     "Wikipedia: about 10 lb"
+    ],
+    "bayonet": [
+     17,
+     "est: socket bayonet like the others"
+    ]
+   },
+   "ball_g": 29.3,
+   "shots": 1
+  },
+  {
+   "id": "wpn_line_springfield",
+   "name": "Armoury musket",
+   "piece": "U.S. Model 1795 Springfield",
+   "scores": {
+    "Range": 33,
+    "Accuracy": 60,
+    "Reload": 75,
+    "Power": 84,
+    "Reliability": 85,
+    "Handling": 55,
+    "Reach": 67
+   },
+   "game": {
+    "effectiveRange": 150,
+    "maxRange": 200,
+    "reload": 20.0,
+    "spread": 1.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     100,
+     "Wikipedia: 50-100 yd"
+    ],
+    "acc": [
+     60,
+     "est (Wikipedia credits it slightly more than the Brown Bess)"
+    ],
+    "rpm": [
+     3,
+     "Wikipedia: 2-3"
+    ],
+    "ball": [
+     0.65,
+     ".69 bore, Charleville ball"
+    ],
+    "v": [
+     430,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     10,
+     "Wikipedia: 10 lb"
+    ],
+    "bayonet": [
+     15,
+     "est: socket bayonet"
+    ]
+   },
+   "ball_g": 26.7,
+   "shots": 1
+  },
+  {
+   "id": "wpn_musket_long",
+   "name": "Long musket",
+   "piece": "French model 1777 corrected An IX 'Charleville'",
+   "scores": {
+    "Range": 33,
+    "Accuracy": 60,
+    "Reload": 75,
+    "Power": 84,
+    "Reliability": 85,
+    "Handling": 55,
+    "Reach": 72
+   },
+   "game": {
+    "effectiveRange": 150,
+    "maxRange": 200,
+    "reload": 20.0,
+    "spread": 1.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     100,
+     "Wikipedia: effective 100 yd"
+    ],
+    "acc": [
+     60,
+     "est (1810 Prussian test: most hits of four at 100 paces)"
+    ],
+    "rpm": [
+     3,
+     "Wikipedia: 2-3"
+    ],
+    "ball": [
+     0.65,
+     "Wikipedia: ball about .65 in a .69 bore"
+    ],
+    "v": [
+     430,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     10,
+     "Wikipedia: about 10 lb"
+    ],
+    "bayonet": [
+     18,
+     "est: An IX socket bayonet"
+    ]
+   },
+   "ball_g": 26.7,
+   "shots": 1
+  },
+  {
+   "id": "wpn_musket_light",
+   "name": "Light musket",
+   "piece": "French An IX dragoon musket",
+   "scores": {
+    "Range": 33,
+    "Accuracy": 58,
+    "Reload": 75,
+    "Power": 80,
+    "Reliability": 85,
+    "Handling": 59,
+    "Reach": 68
+   },
+   "game": {
+    "effectiveRange": 150,
+    "maxRange": 200,
+    "reload": 20.0,
+    "spread": 1.03,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     100,
+     "est: a musket barrel a few inches short"
+    ],
+    "acc": [
+     58,
+     "est"
+    ],
+    "rpm": [
+     3,
+     "est"
+    ],
+    "ball": [
+     0.65,
+     "Charleville ball"
+    ],
+    "v": [
+     420,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     9.3,
+     "est"
+    ],
+    "bayonet": [
+     18,
+     "est: takes the infantry bayonet"
+    ]
+   },
+   "ball_g": 26.7,
+   "shots": 1
+  },
+  {
+   "id": "wpn_musket_short",
+   "name": "Short musket",
+   "piece": "British 1796 heavy dragoon carbine",
+   "scores": {
+    "Range": 25,
+    "Accuracy": 50,
+    "Reload": 75,
+    "Power": 82,
+    "Reliability": 85,
+    "Handling": 73,
+    "Reach": 54
+   },
+   "game": {
+    "effectiveRange": 112,
+    "maxRange": 149,
+    "reload": 20.0,
+    "spread": 1.2,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     75,
+     "est: 26 in barrel"
+    ],
+    "acc": [
+     50,
+     "est"
+    ],
+    "rpm": [
+     3,
+     "est"
+    ],
+    "ball": [
+     0.69,
+     "est: full .75 bore"
+    ],
+    "v": [
+     390,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     7.5,
+     "est"
+    ],
+    "bayonet": [
+     17,
+     "est: takes a socket bayonet"
+    ]
+   },
+   "ball_g": 32.0,
+   "shots": 1
+  },
+  {
+   "id": "wpn_short_pioneer",
+   "name": "Pioneer musket",
+   "piece": "Austrian pioneer musket",
+   "scores": {
+    "Range": 25,
+    "Accuracy": 52,
+    "Reload": 75,
+    "Power": 69,
+    "Reliability": 85,
+    "Handling": 69,
+    "Reach": 63
+   },
+   "game": {
+    "effectiveRange": 112,
+    "maxRange": 149,
+    "reload": 20.0,
+    "spread": 1.15,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     75,
+     "est: 29 in barrel"
+    ],
+    "acc": [
+     52,
+     "est"
+    ],
+    "rpm": [
+     3,
+     "est"
+    ],
+    "ball": [
+     0.65,
+     "est: Austrian .69 bore"
+    ],
+    "v": [
+     390,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     8,
+     "est"
+    ],
+    "bayonet": [
+     24,
+     "est: its own sword bayonet, 28 in overall"
+    ]
+   },
+   "ball_g": 26.7,
+   "shots": 1
+  },
+  {
+   "id": "wpn_short_paget",
+   "name": "Horse carbine",
+   "piece": "British Paget light cavalry carbine",
+   "scores": {
+    "Range": 17,
+    "Accuracy": 40,
+    "Reload": 75,
+    "Power": 43,
+    "Reliability": 85,
+    "Handling": 100,
+    "Reach": 29
+   },
+   "game": {
+    "effectiveRange": 75,
+    "maxRange": 100,
+    "reload": 20.0,
+    "spread": 1.5,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     50,
+     "est: 16 in barrel ('reduced range', militaryheritage.com)"
+    ],
+    "acc": [
+     40,
+     "est"
+    ],
+    "rpm": [
+     3,
+     "est: swivel ramrod, quick to load (militaryheritage.com)"
+    ],
+    "ball": [
+     0.62,
+     "militaryheritage.com: .62 ball"
+    ],
+    "v": [
+     330,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     5.5,
+     "militaryheritage.com: a little under 5 1/2 lb"
+    ],
+    "bayonet": [
+     0,
+     "takes none"
+    ]
+   },
+   "ball_g": 23.2,
+   "shots": 1
+  },
+  {
+   "id": "wpn_short_blunderbuss",
+   "name": "Blunderbuss",
+   "piece": "Italian blunderbuss, Cominazo barrel",
+   "scores": {
+    "Range": 8,
+    "Accuracy": 35,
+    "Reload": 50,
+    "Power": 48,
+    "Reliability": 85,
+    "Handling": 79,
+    "Reach": 34
+   },
+   "game": {
+    "effectiveRange": 38,
+    "maxRange": 51,
+    "reload": 30.0,
+    "spread": 1.71,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     25,
+     "est: Wikipedia, effective only at short range"
+    ],
+    "acc": [
+     35,
+     "est: chance one of its balls hits"
+    ],
+    "rpm": [
+     2,
+     "est: loose shot, no cartridge"
+    ],
+    "ball": [
+     0.3,
+     "Wikipedia: a dozen or so balls of 6.4-8.9 mm"
+    ],
+    "v": [
+     300,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     7,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     "takes none"
+    ]
+   },
+   "ball_g": 31.5,
+   "shots": 1
+  },
+  {
+   "id": "wpn_light_fowler",
+   "name": "Fowling piece",
+   "piece": "Flintlock fowler, about 1815",
+   "scores": {
+    "Range": 27,
+    "Accuracy": 62,
+    "Reload": 50,
+    "Power": 63,
+    "Reliability": 85,
+    "Handling": 85,
+    "Reach": 49
+   },
+   "game": {
+    "effectiveRange": 120,
+    "maxRange": 160,
+    "reload": 30.0,
+    "spread": 0.97,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     80,
+     "est: smoothbore"
+    ],
+    "acc": [
+     62,
+     "est: long sighting plane"
+    ],
+    "rpm": [
+     2,
+     "est: loose powder and ball"
+    ],
+    "ball": [
+     0.6,
+     "est: about 20 bore"
+    ],
+    "v": [
+     420,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     6.5,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     "est: a sporting gun, no bayonet lug"
+    ]
+   },
+   "ball_g": 21.0,
+   "shots": 1
+  },
+  {
+   "id": "wpn_long_jezail",
+   "name": "Desert long gun",
+   "piece": "North African long gun, miquelet lock",
+   "scores": {
+    "Range": 33,
+    "Accuracy": 62,
+    "Reload": 38,
+    "Power": 47,
+    "Reliability": 85,
+    "Handling": 61,
+    "Reach": 72
+   },
+   "game": {
+    "effectiveRange": 150,
+    "maxRange": 200,
+    "reload": 40.0,
+    "spread": 0.97,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     100,
+     "est: smoothbore, very long barrel"
+    ],
+    "acc": [
+     62,
+     "est"
+    ],
+    "rpm": [
+     1.5,
+     "est: loose powder and ball"
+    ],
+    "ball": [
+     0.53,
+     "est"
+    ],
+    "v": [
+     440,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est: miquelet lock, no figure found"
+    ],
+    "lb": [
+     9,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     "takes none"
+    ]
+   },
+   "ball_g": 14.5,
+   "shots": 1
+  },
+  {
+   "id": "wpn_rifle",
+   "name": "Rifle",
+   "piece": "British Baker rifle, pattern 1800",
+   "scores": {
+    "Range": 67,
+    "Accuracy": 95,
+    "Reload": 50,
+    "Power": 55,
+    "Reliability": 82,
+    "Handling": 61,
+    "Reach": 64
+   },
+   "game": {
+    "effectiveRange": 300,
+    "maxRange": 400,
+    "reload": 30.0,
+    "spread": 0.63,
+    "misfire": 0.18,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     200,
+     "Wikipedia: expected to hit reliably up to 200 yd"
+    ],
+    "acc": [
+     95,
+     "est: rifled, patched ball"
+    ],
+    "rpm": [
+     2,
+     "Wikipedia: two aimed shots a minute"
+    ],
+    "ball": [
+     0.615,
+     ".625 bore, 20 to the pound"
+    ],
+    "v": [
+     380,
+     "est"
+    ],
+    "mis": [
+     18,
+     "est: rifles foul (Wikipedia, Long rifle)"
+    ],
+    "lb": [
+     9,
+     "Wikipedia: almost 9 lb"
+    ],
+    "bayonet": [
+     23.5,
+     "Wikipedia: 23 1/2 in sword bayonet"
+    ]
+   },
+   "ball_g": 22.6,
+   "shots": 1
+  },
+  {
+   "id": "wpn_rifle_harpers",
+   "name": "Frontier rifle",
+   "piece": "U.S. Model 1803 Harpers Ferry rifle",
+   "scores": {
+    "Range": 67,
+    "Accuracy": 95,
+    "Reload": 38,
+    "Power": 34,
+    "Reliability": 82,
+    "Handling": 61,
+    "Reach": 46
+   },
+   "game": {
+    "effectiveRange": 300,
+    "maxRange": 400,
+    "reload": 40.0,
+    "spread": 0.63,
+    "misfire": 0.18,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     200,
+     "est: as other military rifles"
+    ],
+    "acc": [
+     95,
+     "est"
+    ],
+    "rpm": [
+     1.5,
+     "est"
+    ],
+    "ball": [
+     0.525,
+     "Wikipedia: .54 bore, .525 cartridge ball"
+    ],
+    "v": [
+     380,
+     "est"
+    ],
+    "mis": [
+     18,
+     "est"
+    ],
+    "lb": [
+     9,
+     "Wikipedia: 9 lb"
+    ],
+    "bayonet": [
+     0,
+     "est: issued without one"
+    ]
+   },
+   "ball_g": 14.1,
+   "shots": 1
+  },
+  {
+   "id": "wpn_rifle_jaeger",
+   "name": "Hunter's rifle",
+   "piece": "Hessian Jaeger rifle",
+   "scores": {
+    "Range": 50,
+    "Accuracy": 93,
+    "Reload": 25,
+    "Power": 51,
+    "Reliability": 82,
+    "Handling": 61,
+    "Reach": 34
+   },
+   "game": {
+    "effectiveRange": 225,
+    "maxRange": 300,
+    "reload": 60.0,
+    "spread": 0.65,
+    "misfire": 0.18,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     150,
+     "est: short barrel, heavy ball"
+    ],
+    "acc": [
+     93,
+     "est"
+    ],
+    "rpm": [
+     1,
+     "est: tight patched ball"
+    ],
+    "ball": [
+     0.62,
+     "est: big bore, .60-.70 is usual"
+    ],
+    "v": [
+     360,
+     "est"
+    ],
+    "mis": [
+     18,
+     "est"
+    ],
+    "lb": [
+     9,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     "est: carried a hanger, not a bayonet"
+    ]
+   },
+   "ball_g": 23.2,
+   "shots": 1
+  },
+  {
+   "id": "wpn_rifle_long",
+   "name": "Long rifle",
+   "piece": "Kentucky rifle by John Spitzer, about 1810",
+   "scores": {
+    "Range": 67,
+    "Accuracy": 98,
+    "Reload": 25,
+    "Power": 28,
+    "Reliability": 82,
+    "Handling": 65,
+    "Reach": 59
+   },
+   "game": {
+    "effectiveRange": 300,
+    "maxRange": 400,
+    "reload": 60.0,
+    "spread": 0.61,
+    "misfire": 0.18,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     200,
+     "Wikipedia: a rifleman could hit a man at 200 yd or more"
+    ],
+    "acc": [
+     98,
+     "est: longest rifled barrel"
+    ],
+    "rpm": [
+     1,
+     "Wikipedia: much slower than the musket's 20 s"
+    ],
+    "ball": [
+     0.44,
+     "Wikipedia: .40-.48 most common"
+    ],
+    "v": [
+     450,
+     "est: long barrel, light ball"
+    ],
+    "mis": [
+     18,
+     "est"
+    ],
+    "lb": [
+     8.5,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     "takes none"
+    ]
+   },
+   "ball_g": 8.3,
+   "shots": 1
+  },
+  {
+   "id": "wpn_rifle_long_double",
+   "name": "Double rifle",
+   "piece": "American swivel-barrel double rifle",
+   "scores": {
+    "Range": 50,
+    "Accuracy": 93,
+    "Reload": 25,
+    "Power": 22,
+    "Reliability": 82,
+    "Handling": 55,
+    "Reach": 50
+   },
+   "game": {
+    "effectiveRange": 225,
+    "maxRange": 300,
+    "reload": 60.0,
+    "spread": 0.65,
+    "misfire": 0.18,
+    "shots": 2
+   },
+   "real": {
+    "rng": [
+     150,
+     "est"
+    ],
+    "acc": [
+     93,
+     "est"
+    ],
+    "rpm": [
+     1,
+     "est: each barrel; two shots before it must load"
+    ],
+    "ball": [
+     0.44,
+     "est"
+    ],
+    "v": [
+     400,
+     "est"
+    ],
+    "mis": [
+     18,
+     "est"
+    ],
+    "lb": [
+     10,
+     "est: two barrels"
+    ],
+    "bayonet": [
+     0,
+     "takes none"
+    ]
+   },
+   "ball_g": 8.3,
+   "shots": 2
+  }
+ ],
+ "pistols": [
+  {
+   "id": "pist_american",
+   "name": "Service pistol",
+   "piece": "U.S. Model 1816 pistol",
+   "scores": {
+    "Range": 7,
+    "Accuracy": 12,
+    "Reload": 50,
+    "Power": 17,
+    "Reliability": 85,
+    "Handling": 69,
+    "Reach": null
+   },
+   "game": {
+    "effectiveRange": 30,
+    "maxRange": 40,
+    "reload": 30.0,
+    "spread": 5.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     20,
+     "est: pistols were fired at a few yards"
+    ],
+    "acc": [
+     12,
+     "est"
+    ],
+    "rpm": [
+     2,
+     "est, on foot"
+    ],
+    "ball": [
+     0.525,
+     "American Rifleman: .54 bore"
+    ],
+    "v": [
+     270,
+     "est: 9 in barrel"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     3.2,
+     "American Rifleman: 3 lb 3 oz"
+    ],
+    "bayonet": [
+     0,
+     ""
+    ]
+   },
+   "ball_g": 14.1,
+   "shots": 1
+  },
+  {
+   "id": "pist_sea",
+   "name": "Sea pistol",
+   "piece": "British sea service pistol",
+   "scores": {
+    "Range": 7,
+    "Accuracy": 15,
+    "Reload": 50,
+    "Power": 22,
+    "Reliability": 85,
+    "Handling": 69,
+    "Reach": null
+   },
+   "game": {
+    "effectiveRange": 30,
+    "maxRange": 40,
+    "reload": 30.0,
+    "spread": 4.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     20,
+     "est"
+    ],
+    "acc": [
+     15,
+     "est: 12 in barrel"
+    ],
+    "rpm": [
+     2,
+     "est"
+    ],
+    "ball": [
+     0.54,
+     "American Rifleman: .56 bore"
+    ],
+    "v": [
+     290,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     3.2,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     "has a belt hook, no holster needed"
+    ]
+   },
+   "ball_g": 15.3,
+   "shots": 1
+  },
+  {
+   "id": "pist_french",
+   "name": "Hussar pistol",
+   "piece": "French cavalry pistol, year XIII",
+   "scores": {
+    "Range": 5,
+    "Accuracy": 10,
+    "Reload": 50,
+    "Power": 27,
+    "Reliability": 85,
+    "Handling": 79,
+    "Reach": null
+   },
+   "game": {
+    "effectiveRange": 22,
+    "maxRange": 29,
+    "reload": 30.0,
+    "spread": 6.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     15,
+     "est: 8 in barrel"
+    ],
+    "acc": [
+     10,
+     "est"
+    ],
+    "rpm": [
+     2,
+     "est"
+    ],
+    "ball": [
+     0.64,
+     "est: 17.1 mm bore"
+    ],
+    "v": [
+     250,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     2.8,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     ""
+    ]
+   },
+   "ball_g": 25.5,
+   "shots": 1
+  },
+  {
+   "id": "pist_spanish",
+   "name": "Miquelet pistol",
+   "piece": "Spanish miquelet pistol, about 1800",
+   "scores": {
+    "Range": 7,
+    "Accuracy": 12,
+    "Reload": 50,
+    "Power": 26,
+    "Reliability": 85,
+    "Handling": 79,
+    "Reach": null
+   },
+   "game": {
+    "effectiveRange": 30,
+    "maxRange": 40,
+    "reload": 30.0,
+    "spread": 5.0,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     20,
+     "est"
+    ],
+    "acc": [
+     12,
+     "est"
+    ],
+    "rpm": [
+     2,
+     "est"
+    ],
+    "ball": [
+     0.6,
+     "est"
+    ],
+    "v": [
+     270,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est: miquelet lock, no figure found"
+    ],
+    "lb": [
+     2.8,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     ""
+    ]
+   },
+   "ball_g": 21.0,
+   "shots": 1
+  },
+  {
+   "id": "pist_duelling",
+   "name": "Duelling pistol",
+   "piece": "Saw-handled duelling pistol, Richard Hollis",
+   "scores": {
+    "Range": 8,
+    "Accuracy": 30,
+    "Reload": 50,
+    "Power": 15,
+    "Reliability": 92,
+    "Handling": 85,
+    "Reach": null
+   },
+   "game": {
+    "effectiveRange": 38,
+    "maxRange": 51,
+    "reload": 30.0,
+    "spread": 2.0,
+    "misfire": 0.08,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     25,
+     "est: duels at 10-20 paces"
+    ],
+    "acc": [
+     30,
+     "est: sights, set trigger, best barrels"
+    ],
+    "rpm": [
+     2,
+     "est"
+    ],
+    "ball": [
+     0.49,
+     "est: about .50 bore"
+    ],
+    "v": [
+     280,
+     "est"
+    ],
+    "mis": [
+     8,
+     "est: the finest locks"
+    ],
+    "lb": [
+     2.6,
+     "est"
+    ],
+    "bayonet": [
+     0,
+     ""
+    ]
+   },
+   "ball_g": 11.4,
+   "shots": 1
+  },
+  {
+   "id": "pist_brass",
+   "name": "Brass pistol",
+   "piece": "Brass-barrelled pistol with spring bayonet",
+   "scores": {
+    "Range": 4,
+    "Accuracy": 8,
+    "Reload": 50,
+    "Power": 19,
+    "Reliability": 85,
+    "Handling": 100,
+    "Reach": null
+   },
+   "game": {
+    "effectiveRange": 18,
+    "maxRange": 24,
+    "reload": 30.0,
+    "spread": 7.5,
+    "misfire": 0.15,
+    "shots": 1
+   },
+   "real": {
+    "rng": [
+     12,
+     "est: 11.75 in overall, short barrel"
+    ],
+    "acc": [
+     8,
+     "est"
+    ],
+    "rpm": [
+     2,
+     "est"
+    ],
+    "ball": [
+     0.58,
+     "est"
+    ],
+    "v": [
+     240,
+     "est"
+    ],
+    "mis": [
+     15,
+     "est"
+    ],
+    "lb": [
+     2.2,
+     "est"
+    ],
+    "bayonet": [
+     5,
+     "est: folding spring bayonet"
+    ]
+   },
+   "ball_g": 19.0,
+   "shots": 1
+  }
+ ],
+ "blades": [
+  {
+   "id": "side_bayonet",
+   "name": "Bayonet",
+   "piece": "Brown Bess socket bayonet",
+   "use": "thrust",
+   "scores": {
+    "Reach": 67,
+    "Kill": 70,
+    "Speed": 17
+   },
+   "fire": true,
+   "note": null,
+   "real": {
+    "lb": [
+     0.9,
+     "est"
+    ],
+    "kill": [
+     70,
+     "est: a point, thrust only"
+    ]
+   }
+  },
+  {
+   "id": "side_sword_bayonet",
+   "name": "Sword bayonet",
+   "piece": "Baker sword bayonet",
+   "use": "cut and thrust",
+   "scores": {
+    "Reach": 73,
+    "Kill": 70,
+    "Speed": 15
+   },
+   "fire": true,
+   "note": "est: the weight at the muzzle spoils the aim while fixed",
+   "real": {
+    "lb": [
+     2.0,
+     "est: heavy brass-hilted sword"
+    ],
+    "kill": [
+     70,
+     "est"
+    ]
+   }
+  },
+  {
+   "id": "side_pioneer_bayonet",
+   "name": "Long bayonet",
+   "piece": "Austrian pioneer sword bayonet",
+   "use": "cut and thrust",
+   "scores": {
+    "Reach": 73,
+    "Kill": 70,
+    "Speed": 15
+   },
+   "fire": true,
+   "note": null,
+   "real": {
+    "lb": [
+     2.0,
+     "est"
+    ],
+    "kill": [
+     70,
+     "est"
+    ]
+   }
+  },
+  {
+   "id": "side_plug_bayonet",
+   "name": "Plug bayonet",
+   "piece": "Plug bayonet, ivory grip",
+   "use": "thrust",
+   "scores": {
+    "Reach": 64,
+    "Kill": 70,
+    "Speed": 17
+   },
+   "fire": false,
+   "note": "it is pushed into the muzzle: the musket cannot fire while it is fixed",
+   "real": {
+    "lb": [
+     0.8,
+     "est"
+    ],
+    "kill": [
+     70,
+     "est"
+    ]
+   }
+  },
+  {
+   "id": "side_sabre",
+   "name": "Curved sabre",
+   "piece": "British 1796 light cavalry sabre",
+   "use": "cut",
+   "scores": {
+    "Reach": 36,
+    "Kill": 60,
+    "Speed": 85
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     2.13,
+     "Wikipedia: nearly 2 lb 2 oz"
+    ],
+    "kill": [
+     60,
+     "est: the finest cutter; cuts maim more than they kill"
+    ]
+   }
+  },
+  {
+   "id": "side_sabre_french",
+   "name": "Hussar sabre",
+   "piece": "French light cavalry sabre, year XI",
+   "use": "cut, some point",
+   "scores": {
+    "Reach": 37,
+    "Kill": 63,
+    "Speed": 75
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     2.4,
+     "est"
+    ],
+    "kill": [
+     63,
+     "est"
+    ]
+   }
+  },
+  {
+   "id": "side_heavy_sword",
+   "name": "Heavy sword",
+   "piece": "British 1796 heavy cavalry sword",
+   "use": "cut",
+   "scores": {
+    "Reach": 37,
+    "Kill": 60,
+    "Speed": 69
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     2.6,
+     "est: heavier than the light sabre (Wikipedia)"
+    ],
+    "kill": [
+     60,
+     "est: hatchet point, a poor thruster"
+    ]
+   }
+  },
+  {
+   "id": "side_cuirassier",
+   "name": "Cuirassier sword",
+   "piece": "French cuirassier sword, year XIII",
+   "use": "thrust",
+   "scores": {
+    "Reach": 42,
+    "Kill": 85,
+    "Speed": 60
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     3.0,
+     "hroarr: about 3 lb, 37 in blade"
+    ],
+    "kill": [
+     85,
+     "est: the point kills more often"
+    ]
+   }
+  },
+  {
+   "id": "side_sabre_officer",
+   "name": "Officer's sabre",
+   "piece": "American infantry officer's sabre, 1805-15",
+   "use": "cut",
+   "scores": {
+    "Reach": 34,
+    "Kill": 50,
+    "Speed": 100
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     1.8,
+     "est: officers' swords were lighter (Wikipedia, 1796)"
+    ],
+    "kill": [
+     50,
+     "est"
+    ]
+   }
+  },
+  {
+   "id": "lance_french",
+   "name": "Lance",
+   "piece": "French ball lance, model 1807",
+   "use": "thrust, charging",
+   "scores": {
+    "Reach": 91,
+    "Kill": 90,
+    "Speed": 30
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     6.0,
+     "est"
+    ],
+    "kill": [
+     90,
+     "est: the charge's point"
+    ]
+   }
+  },
+  {
+   "id": "lance_british",
+   "name": "Long lance",
+   "piece": "British lance, 1821",
+   "use": "thrust, charging",
+   "scores": {
+    "Reach": 100,
+    "Kill": 90,
+    "Speed": 28
+   },
+   "fire": null,
+   "note": null,
+   "real": {
+    "lb": [
+     6.5,
+     "est"
+    ],
+    "kill": [
+     90,
+     "est"
+    ]
+   }
+  }
+ ]
+}
