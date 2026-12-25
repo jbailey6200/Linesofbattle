@@ -74,6 +74,10 @@ return function(t: TestKit.Kit)
 			end
 		end)
 		t.it("bots carry weapons their unit type may", function()
+			for id = 1, 9, 2 do -- (and both sides the same, place for place)
+				t.expect(SimpleBots.arms(id, "Line")).toEqual(SimpleBots.arms(id + 1, "Line"))
+				t.expect(SimpleBots.arms(id, "Light")).toEqual(SimpleBots.arms(id + 1, "Light"))
+			end
 			for id = 1, 12 do
 				for _, unit in Catalog.UNIT_TYPES do
 					for slot, weapon in SimpleBots.arms(id, unit) :: any do

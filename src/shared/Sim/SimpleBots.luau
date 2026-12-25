@@ -83,15 +83,16 @@ function SimpleBots.respawnRole(state: BattleState, r: Regiment, isHuman: (numbe
 	return "Light"
 end
 
--- What a bot carries, by its unit type's job, the same every time it comes back: a line regiment one of the full
--- length muskets (equals, but for the ball), light infantry a military rifle, horse sabre and pistols. All Standard.
+-- What a bot carries, by its unit type, the same every time it comes back: line infantry one of the full-length
+-- muskets (equals, but for the ball), light infantry a military rifle, horse a sabre and pistols. All Standard. Ids
+-- alternate between the sides (LobbyRules.roster), so the k-th regiment of each side carries the same.
 local BOT_LINE = { "wpn_musket_line", "wpn_musket_long", "wpn_line_springfield", "wpn_line_potsdam" }
 local BOT_LIGHT = { "wpn_rifle", "wpn_rifle_harpers" }
 function SimpleBots.arms(id: number, role: string): { [string]: string }?
 	if role == "Line" then
-		return { musket = BOT_LINE[id % #BOT_LINE + 1], blade = "side_bayonet" }
+		return { musket = BOT_LINE[(id - 1) // 2 % #BOT_LINE + 1], blade = "side_bayonet" }
 	elseif role == "Light" then
-		return { musket = BOT_LIGHT[id % #BOT_LIGHT + 1], blade = "side_bayonet" }
+		return { musket = BOT_LIGHT[(id - 1) // 2 % #BOT_LIGHT + 1], blade = "side_bayonet" }
 	elseif role == "Cavalry" then
 		return { blade = "side_sabre", pistol = "pist_american" }
 	end

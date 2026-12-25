@@ -86,6 +86,9 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		roles[1], roles[2] = "Cavalry", "Cavalry"
 	end
 	local specs = LobbyRules.roster(Map.STARTS, 40, { 1, 1 }, Lobby :: any, roles, 20)
+	for _, spec in specs :: { any } do -- (HoldMode.roster)
+		spec.arms = SimpleBots.arms(spec.id, spec.role)
+	end
 	for _, spec in specs do
 		spec.strength = Catalog.UNITS[spec.role].men
 	end
@@ -106,7 +109,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 					return nil
 				end
 				local as = bots.respawnRole(state, r, nobody)
-				return if as then { role = as, strength = Catalog.UNITS[as].men } else nil
+				return if as then { role = as, strength = Catalog.UNITS[as].men, arms = bots.arms(r.id, as) } else nil
 			end
 			else nil,
 	}
