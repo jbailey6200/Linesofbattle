@@ -43,14 +43,15 @@ function CampaignBattle.override(def: any, isHuman: ((number) -> boolean)?): ((c
 		slot
 end
 
--- The regiment the player commands.
-function CampaignBattle.playerRegiment(def: any): number
+-- The regiments the player commands, in the order of their buttons.
+function CampaignBattle.playerRegiments(def: any): { number }
+	local ids: { number } = {}
 	for _, line in def.regiments do
 		if line.player then
-			return line.id
+			table.insert(ids, line.id)
 		end
 	end
-	return 1
+	return ids
 end
 
 function CampaignBattle.bare(def: any): { [string]: string }

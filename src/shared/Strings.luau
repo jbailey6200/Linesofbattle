@@ -684,9 +684,18 @@ local Strings = {
 		Resets = "Starts again Monday, in {time}",
 	},
 
+	Brigade = { -- several regiments of your own (a campaign battle; BrigadeController)
+		Men = "{n} men",
+		BackIn = "Back in {n} s",
+		Down = "Wiped out",
+		Running = "Running",
+		Switched = "Your orders go to the {name}. Press its button again to go to it.",
+	},
+
 	Campaign = { -- campaign battles (Config/Campaigns, CampaignController)
 		Button = "Campaign",
 		Free = "Free",
+		Test = "Studio test",
 		Soon = "Coming soon",
 		Play = "Play",
 		Close = "Close",
@@ -698,11 +707,11 @@ local Strings = {
 		Lost = "Defeat",
 		Back = "Back to camp in {time}",
 		Reasons = {
-			held = "You held until the army was across.",
+			held = "You held long enough. The army is away.",
 			broken = "The enemy's attack is broken.",
 			reserve = "Your reserve is spent.",
-			crossings = "The enemy holds both crossings.",
-			fallen = "The enemy kept a crossing too long.",
+			crossings = "The enemy took everything you had to hold.",
+			fallen = "The enemy kept a place too long.",
 			left = "You left the battle.",
 		},
 		StarLines = { "Won the battle", "Lost at most half the reserve", "{bonus}" },
@@ -762,6 +771,7 @@ return table.freeze({
 	Shop = Strings.Shop,
 	Reward = Strings.Reward,
 	Board = Strings.Board,
+	Brigade = Strings.Brigade,
 	Campaign = Strings.Campaign,
 	format = format,
 })

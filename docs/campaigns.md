@@ -4,11 +4,12 @@ Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and th
 
 ## What exists
 
-- `src/shared/Config/Campaigns.luau`: the campaigns. The Valley Road: battle 1 "The Crossings" is built and free; battles 2 to 5 are listed as planned. `passId` 0: nothing is sold.
+- `src/shared/Config/Campaigns.luau`: the campaigns. The Valley Road: battle 1 "The Crossings" is built and free; battle 2 "The Rearguard" is built and can only be played in Studio, to test it; battles 3 to 5 are listed as planned. `passId` 0: nothing is sold.
 - `src/shared/Campaign/Scenario.luau`: runs a campaign battle on the ordinary Sim through Battle's `ai` hook. Battle, SimpleBots and the rest are unchanged.
 - `src/shared/Campaign/CampaignRules.luau`: battle 1 free, later battles need the pass and the one before won; best stars kept; a replay pays half.
+- `src/shared/Campaign/Brigade.luau`: which regiments a player commands and which one his orders go to.
 - `tools/campaigntest.luau`: `lune run tools/campaigntest valley_road bridge 12` plays whole battles with bots on both sides (the player's regiment too, unless `CAMPAIGN_PLAYER` is set). `CAMPAIGN_TRACE=1` prints every regiment each 15 s.
-- `tests/Campaign.spec.luau`.
+- `tests/Campaign.spec.luau`, `tests/Brigade.spec.luau`.
 
 ## The Crossings (Rivercross)
 
@@ -23,6 +24,21 @@ An enemy battery with the second wave was tried on the first version and lost 11
 
 Your side's battery never moves (the camp's bots took it over the bridge). Bot allies stand on their own bank and fire across; they fight as the camp's bots only once an enemy is over on their bank near their post, and walk back to be filled up under 25% of their men.
 
+## The Rearguard (Pinewood) and commanding two regiments
+
+Jeremy, Dec 25: "start with one regiment but maybe you command multiple as it goes on." You command two line regiments, 330 studs apart, with no bot allies. Two stages (`stages` in the config; only the current stage's places can lose the battle):
+
+1. To 4:00: hold the crossroads and the sawmill. The enemy holding both at once, or either for 60 s, loses it.
+2. To 9:00: the front is given up. Fall back to the south lodge and hold it; the enemy keeping it 60 s loses it.
+
+Reserve 160. Enemy lines of 27: one at each front place at 0:10 and 0:25, again at 2:10, and two straight for the lodge at 3:20.
+How hard (Dec 25, 12 seeds each): `idle` won 2, `one` (the script with only the first regiment) won 6, `fight` (both) won 11, 1.8 stars on average.
+
+Switching: tap the other regiment's men or its button at the left edge, or press 1 to 4, or the right stick on a gamepad. Orders go to that one from then on; the rest keep doing the last thing they were told, and no bot touches them. The officer stays where he is; press the button (or key) of the regiment you already command and he goes to it. Each regiment keeps the enemy it was told to fire on.
+Code: `OrderService.brigade` and the `SelectRegiment` remote (server), `BrigadeController` and `UI/BrigadeLayout` (buttons), `InputController` (the tap, keys, pad). `OrderService.regimentOf` is the one commanded now, `regimentsOf` all of them. With one regiment nothing changes.
+
+Not seen in Studio yet.
+
 ## Playing it
 
 In camp, the "Campaign" button at the left edge opens the campaign card: the battles, the briefing and Play. In battle the left ribbon is your reserve, and a plate shows the goal and the time to hold. At the end a card shows the result and stars for 12 s, then you are back in camp. Leaving the battle loses it.
@@ -35,7 +51,8 @@ Code: `CampaignService` (server), `CampaignController` (screens), `Campaign/Camp
 | Attribute | On | Meaning |
 |---|---|---|
 | `MatchMode` = "Campaign" | Workspace | A campaign battle is on |
-| `CampaignEndsAt`, `CampaignName`, `CampaignGoal` | Workspace | Server time it is won, its name, its goal |
+| `CampaignEndsAt`, `CampaignName`, `CampaignGoal` | Workspace | Server time it is won (or its stage ends), its name, its goal now |
+| `Brigade` | Player | His regiments, "1,3", when he commands several; `RegimentId` is the one his orders go to |
 | `CampaignFallen`, `CampaignFallenUntil` | Workspace | The crossing the enemy holds, and the server time by which it must be retaken |
 | `CampaignResult` | Player | JSON for the result card: campaign, battle, won, reason, stars, lines |
 
@@ -43,5 +60,5 @@ Studio look, Dec 25 (main c044ffa): a whole battle played, no errors, about 60 f
 
 ## Not done
 
-- The profile's campaigns record, pay, the pass and its check, co-op, battles 2 to 5. Nothing is saved or sold. Kills in a campaign battle don't count or pay.
+- The profile's campaigns record, pay, the pass and its check, co-op, battles 3 to 5. Nothing is saved or sold. Kills in a campaign battle don't count or pay.
 - The player's regiment is the config's line infantry, not his own unit, weapons or stars.
