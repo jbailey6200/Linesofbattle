@@ -7,6 +7,8 @@
 	M1 ownership: until MatchService assigns slots (M3), the first player commands regiment 1 and
 	the second regiment 2. Each player's regiment is a server-set "RegimentId" attribute on the
 	Player, and the owners list goes into BattleStart (ReplicationService.setOwners).
+	A campaign battle may give a player several (Campaign/Brigade): the attribute Brigade lists them, and
+	the SelectRegiment remote says which one his orders go to (RegimentId) or takes his officer to it.
 ]]
 
 local Players = game:GetService("Players")
@@ -16,6 +18,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
+local Brigade = require(ReplicatedStorage.Shared.Campaign.Brigade)
 local Charge = require(ReplicatedStorage.Shared.Sim.Charge)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -35,7 +38,8 @@ local KICK_MESSAGE = "Too many orders were sent. Please rejoin."
 
 local services: { [string]: any } = {}
 local limiter = RateLimiter.new(RateLimiter.ORDER)
-local owners: { [Player]: number } = {}
+local selectLimiter = RateLimiter.new({ maxRequests = 8, windowSeconds = 2 })
+local commands = Brigade.new() -- who has which regiments
 
 -- The field camp's regiments: 5 a side, ids 1 to 10.
 local CAMP_REGIMENTS: { number } = {}
@@ -48,10 +52,9 @@ local function publishOwners()
 	local list = {}
 	-- (Without the camp, as before: only the regiments players are handed in turn.)
 	for _, id in if LobbyMode.on() then CAMP_REGIMENTS else PLAYER_REGIMENTS do
-		for player, owned in owners do
-			if owned == id then
-				table.insert(list, { regiment = id, userId = player.UserId })
-			end
+		local player = Brigade.ownerOf(commands, id)
+		if player then
+			table.insert(list, { regiment = id, userId = player.UserId })
 		end
 	end
 	services.ReplicationService.setOwners(list)
@@ -74,45 +77,51 @@ local function publishOwners()
 	end
 end
 
+-- These are his (none: nothing); the attributes first, so what follows the owners reads them right.
+local function give(player: Player, ids: { number })
+	Brigade.give(commands, player, ids)
+	player:SetAttribute("Brigade", Brigade.write(ids))
+	player:SetAttribute("RegimentId", ids[1])
+	publishOwners()
+end
+
 local function assign(player: Player)
 	if LobbyMode.on() then
 		-- The field camp: a player has a regiment only once he marches out or presses Play.
-		owners[player] = nil
-		player:SetAttribute("RegimentId", nil)
-		publishOwners()
+		give(player, {})
 		return
 	end
 	for _, id in PLAYER_REGIMENTS do
-		local taken = false
-		for _, owned in owners do
-			if owned == id then
-				taken = true
-			end
-		end
-		if not taken then
-			owners[player] = id
-			player:SetAttribute("RegimentId", id)
-			publishOwners()
+		if Brigade.ownerOf(commands, id) == nil then
+			give(player, { id })
 			return
 		end
 	end
 	player:SetAttribute("RegimentId", nil)
 end
 
--- The regiment a player commands, if any.
+-- The regiment a player commands, if any: with several, the one his orders go to.
 function OrderService.regimentOf(player: Player): number?
-	return owners[player]
+	return Brigade.active(commands, player)
+end
+
+-- Every regiment he commands.
+function OrderService.regimentsOf(player: Player): { number }
+	return Brigade.ids(commands, player)
+end
+
+-- Hands him several (a campaign battle); his orders go to the first until he picks another.
+function OrderService.brigade(player: Player, ids: { number })
+	give(player, ids)
 end
 
 -- Hands a player this regiment (the AI, where there is one, then leaves it alone); nil gives him
 -- back his usual one. Studio's DevCommand and the unit testing ground (UnitTestMode) use it.
 function OrderService.command(player: Player, id: number?)
 	if id then
-		owners[player] = id
-		player:SetAttribute("RegimentId", id)
-		publishOwners()
+		give(player, { id })
 	else
-		owners[player] = nil
+		Brigade.give(commands, player, {})
 		assign(player)
 	end
 end
@@ -163,7 +172,7 @@ local function onOrder(player: Player, payload: any)
 		count(player, "OrdersRejected")
 		return
 	end
-	local regimentId = owners[player]
+	local regimentId = Brigade.active(commands, player)
 	if regimentId == nil then
 		return
 	end
@@ -191,14 +200,26 @@ local function onOrder(player: Player, payload: any)
 	end
 end
 
+-- SelectRegiment (regiment id): one of his own, or nothing happens. The one his orders already go to:
+-- his officer goes to it.
+local function onSelect(player: Player, id: any)
+	if not RateLimiter.check(selectLimiter, player, os.clock()) then
+		return
+	end
+	local before = Brigade.active(commands, player)
+	if #Brigade.ids(commands, player) < 2 or not Brigade.select(commands, player, id) then
+		return
+	end
+	if before == id then
+		services.OfficerService.goTo(player)
+	else
+		player:SetAttribute("RegimentId", id)
+	end
+end
+
 -- The player commanding this regiment, if any.
 function OrderService.ownerOf(regimentId: number): Player?
-	for player, owned in owners do
-		if owned == regimentId then
-			return player
-		end
-	end
-	return nil
+	return Brigade.ownerOf(commands, regimentId)
 end
 
 -- Does a player command this regiment? (AIService leaves those alone.)
@@ -207,12 +228,7 @@ function OrderService.isOwned(regimentId: number): boolean
 	if game:GetService("RunService"):IsStudio() and workspace:GetAttribute("DevPassive") == regimentId then
 		return true
 	end
-	for _, owned in owners do
-		if owned == regimentId then
-			return true
-		end
-	end
-	return false
+	return Brigade.ownerOf(commands, regimentId) ~= nil
 end
 
 function OrderService.init(s: { [string]: any })
@@ -221,14 +237,16 @@ end
 
 function OrderService.start()
 	Remotes.event("Order").OnServerEvent:Connect(onOrder)
+	Remotes.event("SelectRegiment").OnServerEvent:Connect(onSelect)
 	Players.PlayerAdded:Connect(assign)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		owners[player] = nil
+		Brigade.give(commands, player, {})
 		RateLimiter.forget(limiter, player)
+		RateLimiter.forget(selectLimiter, player)
 		publishOwners()
 	end)
 	for _, player in Players:GetPlayers() do
-		if owners[player] == nil then
+		if Brigade.active(commands, player) == nil then
 			assign(player)
 		end
 	end

@@ -4,7 +4,7 @@
 	(Workspace LobbyOn).
 	- In camp (MatchState Camp, commanding nothing): a "Campaign" button at the left edge. It opens the
 	  campaign card: each campaign's battles in order, battle 1 "Free" with its briefing and Play, the rest
-	  "Coming soon". Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
+	  "Coming soon" (in Studio every built one can be tried). Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
 	  as ("refused", why) and shows as a toast.
 	- In a campaign battle (MatchMode Campaign, commanding a regiment): a plate at the top left with the
 	  battle's name, its goal and the time left to hold (Workspace CampaignName, CampaignGoal,
@@ -22,10 +22,12 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
 local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TimeWords = require(script.Parent.Parent.UI.TimeWords)
@@ -50,6 +52,7 @@ local parts: any = nil
 local chosen: { campaign: string, battle: string }? = nil
 local resultAt = 0
 local shownResult: string? = nil
+local goal: string? = nil -- the goal he has been shown
 local warned: string? = nil -- the fallen crossing he has been told of
 
 local function touch(): boolean
@@ -58,7 +61,12 @@ local function touch(): boolean
 end
 
 local function scale(h: number): number
-	return if touch() then math.clamp(h / 390, 0.85, 1.6) else math.clamp(h / 560, 0.9, 1.8)
+	return BrigadeLayout.scale(h, touch())
+end
+
+-- May it be played here (the server checks again): the free ones, and in Studio every built one.
+local function playable(campaign: any, index: number): boolean
+	return (CampaignRules.open(campaign, index, RunService:IsStudio()))
 end
 
 local function skin(o: ImageLabel | ImageButton, name: string, corner: number, plain: Color3)
@@ -153,8 +161,9 @@ local function fillCard()
 		box(blurb, 0, y, p.listW, 32 * k)
 		y += 36 * k
 		for i, b in campaign.battles do
+			local ready = playable(campaign, i)
 			local row = Instance.new("TextButton")
-			row.AutoButtonColor = not b.planned
+			row.AutoButtonColor = ready
 			row.Text = ""
 			row.BackgroundColor3 = if pick and pick.battle == b.id
 				then Color3.fromHex("D9C9A0")
@@ -163,15 +172,15 @@ local function fillCard()
 			row.BorderSizePixel = 0
 			box(row, 0, y, p.listW, 30 * k)
 			row.Parent = p.list
-			local name = label(row, 14 * k, if b.planned then GREY else INK)
+			local name = label(row, 14 * k, if ready then INK else GREY)
 			name.TextXAlignment = Enum.TextXAlignment.Left
 			name.Text = `{i}. {b.name}`
 			box(name, 8 * k, 0, p.listW * 0.65, 30 * k)
-			local tag = label(row, 12 * k, if b.planned then GREY else Color3.fromHex("2F6B3A"))
+			local tag = label(row, 12 * k, if ready then Color3.fromHex("2F6B3A") else GREY)
 			tag.TextXAlignment = Enum.TextXAlignment.Right
-			tag.Text = if b.planned then L.Soon elseif b.free then L.Free else ""
+			tag.Text = if not ready then L.Soon elseif b.free then L.Free else L.Test
 			box(tag, p.listW * 0.6, 0, p.listW * 0.4 - 8 * k, 30 * k)
-			if not b.planned then
+			if ready then
 				row.Activated:Connect(function()
 					UiSound.play("click")
 					chosen = { campaign = campaign.id, battle = b.id }
@@ -340,11 +349,19 @@ local function update()
 	end
 	p.result.Visible = res ~= nil
 	p.plate.Visible = inCampaign and mine() ~= nil and res == nil
-	if p.plate.Visible then
+	if not p.plate.Visible then
+		goal = nil
+	else
 		local endsAt = attr("CampaignEndsAt")
 		local left = if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
 		p.plateName.Text = tostring(attr("CampaignName") or "")
-		p.plateGoal.Text = tostring(attr("CampaignGoal") or "")
+		local now = tostring(attr("CampaignGoal") or "")
+		p.plateGoal.Text = now
+		if goal ~= nil and now ~= goal then -- the next stage: what to do changed
+			UiSound.play("confirm")
+			Toast.show(now, 6)
+		end
+		goal = now
 		p.plateTime.Text = Strings.format(L.HoldOut, { time = TimeWords.clock(left) })
 		-- A crossing the enemy holds: which, and how long is left to take it back.
 		local place, till = attr("CampaignFallen"), attr("CampaignFallenUntil")

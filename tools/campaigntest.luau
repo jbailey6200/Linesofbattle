@@ -7,7 +7,9 @@
 	enemy's losses, when a crossing first fell; then the totals.
 	CAMPAIGN_PLAYER=idle: the player's regiment gets no orders at all, like a person who does nothing.
 	CAMPAIGN_PLAYER=fight: a simple person: goes to the crossing that needs him most, stands behind it to
-	fire, and charges an enemy on it. Idle should lose, fight should mostly win.
+	fire, and charges an enemy on it; with several regiments he does it with each in turn. Idle should
+	lose, fight should mostly win.
+	CAMPAIGN_PLAYER=one: as fight, but only ever with his first regiment (is switching worth it?).
 ]]
 
 local process = require("@lune/process")
@@ -31,13 +33,13 @@ local PLAYER = process.env.CAMPAIGN_PLAYER
 local def = Campaigns.battle(CAMPAIGN, BATTLE)
 assert(def and not def.planned, `no playable battle {CAMPAIGN}/{BATTLE}`)
 
-local player = CampaignBattle.playerRegiment(def)
+local mine = CampaignBattle.playerRegiments(def)
 
 local function clock(t: number): string
 	return string.format("%d:%02d", t // 60, t % 60)
 end
 
-type Fighter = { post: number, sent: string, at: number }
+type Fighter = { id: number, node: any, sent: string, at: number }
 
 local function able(r: any): boolean
 	return RegimentSim.isAlive(r) and r.goneAt == nil and r.moraleState ~= "Broken" and r.moraleState ~= "Spent"
@@ -48,36 +50,52 @@ local function gap(r: any, x: number, z: number): number
 	return RegimentSim.distance(cx, cz, x, z)
 end
 
--- Once a second, the fighting player's orders.
+-- Once a second, the fighting player's orders to one of his regiments.
 local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
+	local player = f.id
 	local r = Battle.regiment(s, player) :: any
 	if not able(r) or r.charge or r.brawl then
 		f.sent = ""
 		return
 	end
-	local nodes = (s.hold :: any).nodes
-	local need: { number } = {}
-	for i, n in nodes do
-		need[i] = if Objectives.holder(n) ~= 1 then 40 else 0
+	local stage = Scenario.stage(def, s.time)
+	local nodes: { any } = {}
+	for _, n in (s.hold :: any).nodes do
+		if table.find(stage.nodes, n.id) then
+			table.insert(nodes, n)
+		end
+	end
+	local need: { [any]: number } = {}
+	for _, n in nodes do
+		need[n] = if Objectives.holder(n) ~= 1 then 40 else 0
 		for _, q in s.regiments do
 			if q.id == player or not able(q) then
 				continue
 			end
 			if q.side == 2 and ctx.released[q.id] and gap(q, n.x, n.z) < 300 then
-				need[i] += q.strength
+				need[n] += q.strength
 			elseif q.side == 1 and q.role ~= "Artillery" and gap(q, n.x, n.z) < 130 then
-				need[i] -= q.strength
+				need[n] -= q.strength
 			end
 		end
 	end
-	for i, n in nodes do
-		local lost = Objectives.holder(n) == 2 and Objectives.holder(nodes[f.post]) ~= 2
-		if i ~= f.post and (need[i] > need[f.post] + 10 or lost) then
-			f.post = i
+	if f.node == nil or table.find(nodes, f.node) == nil then
+		-- A new stage (or the start): to the nearest.
+		f.node = nodes[1]
+		for _, n in nodes do
+			if gap(r, n.x, n.z) < gap(r, f.node.x, f.node.z) then
+				f.node = n
+			end
+		end
+	end
+	for _, n in nodes do
+		local lost = Objectives.holder(n) == 2 and Objectives.holder(f.node) ~= 2
+		if n ~= f.node and (need[n] > need[f.node] + 10 or lost) then
+			f.node = n
 			break
 		end
 	end
-	local n = nodes[f.post]
+	local n = f.node
 	local cx, cz = RegimentSim.center(r)
 	local target, near = nil :: any, 110
 	for _, e in s.regiments do
@@ -85,7 +103,7 @@ local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
 			local d = gap(e, cx, cz)
 			local _, ez = RegimentSim.center(e)
 			local worth = gap(e, n.x, n.z) < 75 or e.strength < r.strength * 0.6
-			if d < near and ez < 80 and worth and r.strength > e.strength * 0.7 then
+			if d < near and ez < n.z + 80 and worth and r.strength > e.strength * 0.7 then
 				target, near = e, d
 			end
 		end
@@ -94,14 +112,21 @@ local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
 		f.sent, f.at = "charge", s.time
 		Battle.order(s, player, { kind = "Charge", targetId = target.id })
 	elseif s.time - f.at > 3 then
+		-- Two of his at one place stand side by side.
+		local x = n.x
+		for i, id in mine do
+			if #nodes < #mine and id == player then
+				x += (i - (#mine + 1) / 2) * 60
+			end
+		end
 		local z = n.z - (if Objectives.holder(n) ~= 1 then 10 else 45)
-		local key = `{n.id},{z}`
+		local key = `{n.id},{x},{z}`
 		if key ~= f.sent then
 			f.sent, f.at = key, s.time
-			if gap(r, n.x, z) > 100 then
+			if gap(r, x, z) > 100 then
 				Battle.order(s, player, { kind = "Pace", run = true })
 			end
-			Battle.order(s, player, { kind = "Move", x = n.x, z = z, facing = 0 })
+			Battle.order(s, player, { kind = "Move", x = x, z = z, facing = 0 })
 		end
 	end
 end
@@ -116,11 +141,16 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		statTiers = StatTiers,
 		isHuman = if PLAYER
 			then function(id: number): boolean
-				return id == player
+				return table.find(mine, id) ~= nil
 			end
 			else nil,
 	})
-	local fighter: Fighter = { post = 1, sent = "", at = -math.huge }
+	local fighters: { Fighter } = {}
+	for i, id in mine do
+		if PLAYER == "fight" or (PLAYER == "one" and i == 1) then
+			table.insert(fighters, { id = id, node = nil, sent = "", at = -math.huge })
+		end
+	end
 	local firstFell: number? = nil
 	local respawns = 0
 	local o: Scenario.Outcome? = nil
@@ -152,8 +182,10 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			end
 			print(`  {clock(s.time)} t{s.tickets[1]}  {table.concat(row, "  ")}`)
 		end
-		if PLAYER == "fight" and s.tick % 10 == 0 then
-			fight(fighter, s, ctx)
+		if s.tick % 10 == 0 then
+			for _, f in fighters do
+				fight(f, s, ctx)
+			end
 		end
 		if firstFell == nil and ctx.fell then
 			firstFell = s.time
