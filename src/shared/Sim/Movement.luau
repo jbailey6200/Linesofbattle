@@ -92,8 +92,9 @@ local function inColumn(regiment: Regiment): boolean
 end
 
 local function turnRate(regiment: Regiment, balance: Balance): number
-	local deg = if inColumn(regiment)
-		then balance.movement.columnTurnDegPerSec
+	local deg = if regiment.formation == "Limbered"
+		then balance.movement.gunTurnDegPerSec
+		elseif inColumn(regiment) then balance.movement.columnTurnDegPerSec
 		elseif regiment.role == "Cavalry" then balance.movement.horseTurnDegPerSec
 		else balance.movement.wheelDegPerSec
 	-- Discipline turns them faster (Config/StatTiers: lower Discipline multiplier, quicker drill).

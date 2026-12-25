@@ -21,7 +21,7 @@ OfficerRules.WALK_SPEED = 16 -- an officer on foot walks like any Roblox charact
 OfficerRules.SPEED_SLACK = 1.3
 OfficerRules.SPEED_GRACE = 1.5 -- seconds a higher top speed still counts in the check after it drops
 OfficerRules.REAR_GAP = 4 -- studs behind the rear rank, in Command mode
-OfficerRules.HORSE_SCALE = 0.75 -- horse_basic is 6.8 studs at the withers next to a 5-stud man
+OfficerRules.HORSE_SCALE = 0.88 -- as the regiments' horses (Render/Horses.SCALE), one of which is drawn for it
 
 -- Command mode (8.7): the officer stands at the regiment's center rear, facing its way.
 function OfficerRules.commandPoint(r: any): (number, number, number)

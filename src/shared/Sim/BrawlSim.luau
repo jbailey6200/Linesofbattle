@@ -198,7 +198,7 @@ end
 -- Out of the brawl: the block stands where the men are (or the colours), facing the enemy.
 function BrawlSim.leave(r: Regiment, atColours: boolean)
 	local men = r.men
-	if men and r.fighters then
+	if men and r.fighters and r.role ~= "Artillery" then -- (a battery is where its guns are)
 		local sx, sz, n = 0, 0, 0
 		local cx, cz, cn = 0, 0, 0
 		for slot, m in men do
@@ -414,7 +414,7 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 		end
 		for _, r in regs do
 			local m = mean[r.id]
-			if m then
+			if m and r.role ~= "Artillery" then -- (its guns stay where they stand, and so does it)
 				r.x, r.z = m.x, m.z
 				local ex, ez, en = 0, 0, 0
 				for _, o in regs do

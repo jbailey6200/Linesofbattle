@@ -13,6 +13,7 @@
 	loose (Jeremy Dec 24: the riders fight from the saddle, and if the unit breaks gallop off and leave the guns):
 	  ridden: a horse taken out of the team, where its rider has it. Put back, it walks home.
 	  left: the gun stands where it was dropped, the limber and team go on.
+	On the road the team pulls limber and gun along behind it (Anim/GunTrain).
 	The harness is plain dark leather on our horse's own torso; its traces are drawn anew each frame, from
 	the leaders to the wheelers and from them to the limber's bar.
 ]]
@@ -23,6 +24,7 @@ local Config = require(ReplicatedStorage.Shared.Config.GunKit)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local GunClips = require(script.Parent.Anim.GunClips)
 local GunDrill = require(script.Parent.Anim.GunDrill)
+local GunTrain = require(script.Parent.Anim.GunTrain)
 local Horses = require(script.Parent.Horses)
 
 local Guns = {}
@@ -66,15 +68,18 @@ export type Gun = {
 	last: { [string]: Vector3 }, -- where their axles were
 	base: CFrame?, -- where the gun was last drawn
 	left: CFrame?, -- where it was dropped
+	train: GunTrain.Train?, -- on the road: where each part of the team, limber and gun is
 	at: { [string | number]: Rover }, -- each horse of the team and "limber": where it is
 }
 -- away: not where the plan has it, but on its way there.
 export type Rover = { x: number, z: number, yaw: number, speed: number, away: boolean }
 export type Ridden = { x: number, z: number, yaw: number }
-export type Loose = { ridden: { [number]: Ridden }, left: boolean }
+-- gone: places whose man is dead, fighting or still on his way: nobody holds his tool.
+export type Loose = { ridden: { [number]: Ridden }, left: boolean, gone: { [number]: boolean }? }
 export type Man = {
 	root: CFrame, -- his HumanoidRootPart
 	joints: { CFrame }?, -- Motor6D.Transform in KeyClips.JOINTS order but the musket's, or nil: on a horse
+	wait: boolean?, -- a guard: only where he is to stand, on foot as any soldier
 	ride: CFrame?, -- his root on the horse he has out of the team (BatteryView)
 }
 export type Drawn = {
@@ -103,6 +108,9 @@ local function rove(
 		gun.at[key] = r
 	end
 	local fromX, fromZ = r.x, r.z
+	if math.abs(x - fromX) + math.abs(z - fromZ) > 6 then
+		r.away = true -- (turned back half way through its drive: it goes round to its new place)
+	end
 	if taken then
 		r.x, r.z, r.yaw, r.away = taken.x, taken.z, taken.yaw, true
 	elseif r.away then
@@ -365,12 +373,24 @@ function Guns.draw(
 		gun.left = nil
 	end
 	local left = gun.left
+	-- On the road each is pulled by the one ahead; after it, the drill takes them over within a second.
+	local train = gun.train
+	if plan.towed then
+		train = GunTrain.step(train, x, z, facing, kit.towBehind, kit.pintle.Z, dt)
+	elseif train then
+		train = GunTrain.release(train, dt)
+	end
+	gun.train = train
 	local limber = level
 	local limberAway = false
 	if plan.limber then
 		limber = on(plan.limber.x, plan.limber.z, plan.limber.yaw)
-		local p = limber.Position
-		local r = rove(gun, "limber", p.X, p.Z, facing + math.rad(plan.limber.yaw), dt, nil)
+		local lx, lz, yaw = limber.Position.X, limber.Position.Z, facing + math.rad(plan.limber.yaw)
+		if train then
+			lx, lz, yaw = GunTrain.mix(train, lx, lz, yaw, train.limber)
+			limber = CFrame.new(lx, Current.height(lx, lz), lz) * CFrame.Angles(0, yaw + math.pi, 0)
+		end
+		local r = rove(gun, "limber", lx, lz, yaw, dt, nil)
 		limberAway = r.away
 		if r.away then
 			limber = CFrame.new(r.x, Current.height(r.x, r.z), r.z) * CFrame.Angles(0, r.yaw + math.pi, 0)
@@ -378,6 +398,12 @@ function Guns.draw(
 	end
 	local g = plan.gun
 	local base = left or on(0, g.back, g.yaw)
+	if train and left == nil then
+		-- (It is towed muzzle to the rear: it points the other way than it goes.)
+		local behind: GunTrain.Point = { x = train.gun.x, z = train.gun.z, yaw = train.gun.yaw + math.pi }
+		local gx, gz, yaw = GunTrain.mix(train, base.Position.X, base.Position.Z, facing + math.rad(g.yaw), behind)
+		base = CFrame.new(gx, Current.height(gx, gz), gz) * CFrame.Angles(0, yaw + math.pi, 0)
+	end
 	gun.base = base
 	local tip = if left then 0 else g.tip
 	if left == nil and g.yaw > 179.9 and tip > kit.towTurn * 0.99 then
@@ -424,11 +450,14 @@ function Guns.draw(
 		local h = gun.horses[i]
 		if h then
 			local p = level * Vector3.new(spot.x, 0, spot.z)
-			local yaw = facing + math.rad(spot.yaw)
-			local r = rove(gun, i, p.X, p.Z, yaw, dt, loose.ridden[i])
+			local px, pz, yaw = p.X, p.Z, facing + math.rad(spot.yaw)
+			if train then
+				px, pz, yaw = GunTrain.mix(train, px, pz, yaw, GunTrain.horse(train, i))
+			end
+			local r = rove(gun, i, px, pz, yaw, dt, loose.ridden[i])
 			local cf = Horses.stand(h, r.x, r.z, r.yaw)
 			stood[i], away[i] = cf, r.away
-			home[i] = if r.away then Horses.stand(h, p.X, p.Z, yaw) else cf
+			home[i] = if r.away then Horses.stand(h, px, pz, yaw) else cf
 			-- (Its legs go by the ground it covers: on the road the plan's own speed is 0.)
 			Horses.animate(h, math.max(plan.teamSpeed, r.speed), dt, i)
 			table.insert(parts, h.root)
@@ -480,7 +509,7 @@ function Guns.draw(
 				joints[j] = toCFrame(pose)
 			end
 			men[place] = { root = root, joints = joints }
-			if f.what and f.held then
+			if f.what and f.held and not (loose.gone and loose.gone[place]) then
 				tool, held = f.what, root * toCFrame(f.held)
 			end
 		elseif m and m.seat and kit.seats[m.seat] and (left == nil or kit.seats[m.seat].on == "limber") then

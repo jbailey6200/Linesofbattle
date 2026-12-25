@@ -161,11 +161,29 @@ function Orders.allowedWhileLocked(state: BattleState, r: Regiment, order: Order
 	return false
 end
 
+-- Guns in action don't move: "must limber first" (Jeremy Dec 24; they used to limber up by themselves).
+-- A move that only turns them where they stand is all right.
+function Orders.mustLimber(r: Regiment, order: Order, balance: SimTypes.Balance): boolean
+	if r.formation ~= "Unlimbered" then
+		return false
+	elseif order.kind == "Follow" then
+		return order.on ~= false and not r.following
+	elseif order.kind ~= "Move" then
+		return false
+	end
+	return order.facing == nil
+		or order.append == true
+		or RegimentSim.distance(r.x, r.z, order.x, order.z) > balance.artillery.turnOnly
+end
+
 local function apply(state: BattleState, r: Regiment, order: Order, applyHits: Melee.ApplyHits)
 	if not Orders.allowedWhileLocked(state, r, order) then
 		r.heldOrder = order -- the last one given waits for the lock to end
 		local held: SimTypes.Event = { kind = "Charge", regiment = r.id, target = 0, what = "held" }
 		table.insert(state.events, held)
+		return
+	end
+	if Orders.mustLimber(r, order, state.balance) then
 		return
 	end
 	if order.kind == "Move" then
@@ -211,9 +229,8 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 				return
 			end
 			r.turnTo = nil
-			Battery.change(state, r, "Limbered")
 			if r.formingTo ~= nil then
-				-- It goes when it is limbered up (afterMovement takes up the waypoints).
+				-- Limbering up: it goes when that is done (afterMovement takes up the waypoints).
 				if not order.append then
 					table.clear(r.waypoints)
 				end
@@ -263,10 +280,6 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		r.following = if order.on == nil then not r.following else order.on
 		if r.following then
 			table.clear(r.waypoints)
-			if r.formation == "Unlimbered" then
-				r.turnTo = nil
-				Battery.change(state, r, "Limbered") -- and then it follows
-			end
 		else
 			Movement.halt(r)
 		end

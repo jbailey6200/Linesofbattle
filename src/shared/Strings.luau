@@ -139,6 +139,7 @@ local Strings = {
 		Locked = "Locked in: orders wait until the fight is decided",
 		FallBack = "Drag back to fall back",
 		NoEnemy = "No enemy in front",
+		LimberFirst = "Must limber first",
 		OwnSide = "Stay on your side until the battle starts",
 	},
 

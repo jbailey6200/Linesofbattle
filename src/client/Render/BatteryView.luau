@@ -20,6 +20,7 @@ local BatteryView = {}
 
 BatteryView.KIND = "british" -- until a player can pick his gun
 BatteryView.HORSES = { [6] = 1, [7] = 3 } -- the horse of the team each rider takes
+BatteryView.REACH = 4 -- studs: a man this near his place has his tool in hand
 BatteryView.HOME = 4 -- studs: a rider this near his place gets off, or is back in the team
 
 export type Drawn = {
@@ -107,7 +108,16 @@ function BatteryView.step(
 					end
 				end
 			end
-			local loose: Guns.Loose = { ridden = {}, left = broken }
+			local gone: { [number]: boolean } = {}
+			for place = 1, 9 do
+				local slot = posts[place]
+				local st, home = if slot then loco[slot] else nil, if slot then b.homes[slot] else nil
+				gone[place] = slot == nil
+					or not mask[slot]
+					or (brawl ~= nil and brawl[slot] ~= nil)
+					or (st ~= nil and home ~= nil and (st.x - home.X) ^ 2 + (st.z - home.Z) ^ 2 > BatteryView.REACH ^ 2)
+			end
+			local loose: Guns.Loose = { ridden = {}, left = broken, gone = gone }
 			for slot, horse in riding do
 				local st, home = loco[slot], b.homes[slot]
 				local back = not (brawl and brawl[slot])
@@ -126,6 +136,21 @@ function BatteryView.step(
 				if slot then
 					serving[slot] = man
 					b.homes[slot] = man.root.Position
+				end
+			end
+			for place = BatteryDrill.FIRST_GUARD, BatteryDrill.MEN_PER_GUN do
+				local slot = posts[place]
+				local gx, gz = GunDrill.guard(state, place)
+				if slot and gx and gz and drawn.men[place] == nil then
+					local out = along + gx
+					serving[slot] = {
+						root = CFrame.new(
+							x + rx * out - math.sin(facing) * gz,
+							0,
+							z + rz * out - math.cos(facing) * gz
+						),
+						wait = true,
+					}
 				end
 			end
 			for slot, horse in riding do

@@ -51,6 +51,12 @@ return function(t: TestKit.Kit)
 				gunners += 1
 			end
 			t.expect(gunners).toBe(10)
+			-- (Jeremy Dec 24: "the guns go everywhere when theyre charged") The battery is where its guns are.
+			local x, z, facing = r.x, r.z, r.facing
+			for _ = 1, 60 do
+				Battle.step(state)
+				t.expect(math.abs(r.x - x) + math.abs(r.z - z) + math.abs(r.facing - facing) < 1e-6).toBe(true)
+			end
 		end)
 
 		t.it(

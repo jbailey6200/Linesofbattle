@@ -6,6 +6,7 @@ local roblox = require("@lune/roblox")
 
 local GunClips = require("../src/client/Render/Anim/GunClips")
 local GunDrill = require("../src/client/Render/Anim/GunDrill")
+local GunTrain = require("../src/client/Render/Anim/GunTrain")
 local TestKit = require("./lib/TestKit")
 
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
@@ -32,7 +33,12 @@ local function run(path: string, modules: any): any
 			end,
 		},
 		workspace = roblox.Instance.new("Folder"),
-		script = { Parent = { Anim = { GunClips = "GunClips", GunDrill = "GunDrill" }, Horses = "Horses" } },
+		script = {
+			Parent = {
+				Anim = { GunClips = "GunClips", GunDrill = "GunDrill", GunTrain = "GunTrain" },
+				Horses = "Horses",
+			},
+		},
 		game = {
 			GetService = function(_, name: string): any
 				if name == "AssetService" then
@@ -81,6 +87,7 @@ local Guns = run("src/client/Render/Guns.luau", {
 	GunKit = Kit,
 	GunClips = GunClips,
 	GunDrill = GunDrill,
+	GunTrain = GunTrain,
 	Horses = Horses,
 	Current = {
 		height = function()

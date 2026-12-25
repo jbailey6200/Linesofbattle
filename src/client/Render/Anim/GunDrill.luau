@@ -7,10 +7,12 @@
 
 	- Limbered: the gun hangs behind its limber, muzzle to the rear, the team ahead.
 	- Unlimbering: two men carry the trail round and two push at the wheels while the team drives round the
-	  gun's outer side to its place behind, heads to the rear, the chest toward the gun.
+	  gun's outer side to its place behind and turns about: horses and drivers face the battle, as in the
+	  drill books (Jeremy Dec 24: "would they actually historically just not face the battle?").
+	  The guards wait on the inner side, ahead, until the trail is down (GunDrill.guard).
 	- Unlimbered: after each shot the crew loads (the "load" clip, stretched to the real reload), then stands
 	  ready. The match comes down first, so the shot is drawn GunClips.SHOT after the event.
-	- Limbering: the same way back; the team drives round to the front again.
+	- Limbering: the same way back; the team drives past the gun to the front again.
 	- The French and Austrian 12-pounders take two of the guards (places 8 and 9) to their ropes. The mortars have no
 	  limber and no team: they stand where they were built, their own six men (four at the little one) about them,
 	  whatever the phase.
@@ -49,6 +51,7 @@ export type Plan = {
 	limber: Spot?,
 	team: { Spot }, -- near wheeler, off wheeler, near leader, off leader: their roots
 	teamSpeed: number, -- studs/s, for their legs
+	towed: boolean, -- on the road: the team pulls the rest along (GunTrain)
 	men: { [number]: Man }, -- by place, 1 to 9
 }
 
@@ -68,11 +71,13 @@ local LITTLE: { [number]: string } = { "chief", "sponge", "load", "match" }
 GunDrill.CREWS =
 	{ twelve = HEAVY, austrian12 = HEAVY, mortar = MORTAR, teninch = MORTAR, royal = LITTLE } :: { [string]: { [number]: string } }
 GunDrill.CHANGE = 6 -- seconds either way (Balance artillery)
+GunDrill.TRAIL_DOWN = 4.3 -- seconds into unlimbering: the trail is behind the gun
+GunDrill.WAIT_X, GunDrill.WAIT_Z = 6.6, 12 -- where the first guard waits: to the inside, ahead
 GunDrill.TEAM_X = 1.45 -- each horse of a pair from the pole
 GunDrill.WHEELERS, GunDrill.LEADERS = 7.4, 18.9 -- their roots ahead of the limber's axle
-GunDrill.PARKED = 20 -- the limber's axle behind the gun's, in action
+GunDrill.PARKED = 42 -- the limber's axle behind the gun's, in action: the leaders' noses just behind the crew
 local UNHOOKED = 0.9 -- seconds into unlimbering when the trail is off the pintle
-local TEAM_SECONDS = 7.5 -- the team is a little longer about it than the gun
+local TEAM_SECONDS = 10 -- the team is longer about it than the gun: it drives right round to face the front
 -- How far out the team drives past the gun: the trail swings round on the right, so wider there.
 local OUT = { [-1] = -9.5, [1] = 12.5 }
 local PAST = 6 -- coming back, the team drives this far past the trail and backs the limber onto it
@@ -159,13 +164,13 @@ local function way(out: boolean, behind: number, side: number): (Road, number)
 			points = { { 0, -behind } }
 			table.insert(points, { 0, -behind - lead })
 			loop(points, 0, -behind - lead, x, -1)
-			table.insert(points, { x, 5 })
-			bend(points, x, 5, 0, GunDrill.PARKED - 0.5)
-			table.insert(points, { 0, GunDrill.PARKED + lead })
+			table.insert(points, { x, GunDrill.PARKED + 4 })
+			loop(points, x, GunDrill.PARKED + 4, 0, 1)
+			table.insert(points, { 0, GunDrill.PARKED - lead })
 		else
 			points = { { 0, GunDrill.PARKED } }
-			table.insert(points, { 0, GunDrill.PARKED + lead })
-			loop(points, 0, GunDrill.PARKED + lead, x, 1)
+			table.insert(points, { 0, GunDrill.PARKED - lead })
+			bend(points, 0, GunDrill.PARKED - lead, x, 3)
 			table.insert(points, { x, 1 })
 			bend(points, x, 1, 0, -behind - PAST + 0.5)
 			table.insert(points, { 0, -behind - PAST - lead })
@@ -238,6 +243,20 @@ function GunDrill.loadTime(since: number, reload: number, drill: string?): numbe
 	return math.min(RECOIL_TIME + (t - RECOIL_TIME) * (whole - RECOIL_TIME) / (real - RECOIL_TIME), whole)
 end
 
+--[[
+	Where a guard (place 8 to 10) waits while the trail swings and the team drives round, clear of the crew
+	(Jeremy Dec 24: "some of the gun crew clips through the arty guards"), or nil: at his place by the rules.
+]]
+function GunDrill.guard(state: State, place: number): (number?, number?)
+	if
+		(state.phase == "Unlimbering" and state.t < GunDrill.TRAIL_DOWN)
+		or (state.phase == "Limbering" and state.t > GunDrill.CHANGE - GunDrill.TRAIL_DOWN)
+	then
+		return -state.side * GunDrill.WAIT_X, -GunDrill.WAIT_Z - 3 * (place - 8)
+	end
+	return nil, nil
+end
+
 function GunDrill.plan(state: State, gun: Gun): Plan
 	local fired = state.since ~= nil
 	local since: number = state.since or 0
@@ -296,6 +315,7 @@ function GunDrill.plan(state: State, gun: Gun): Plan
 		limber = limber,
 		team = team,
 		teamSpeed = speed,
+		towed = phase == "Limbered",
 		men = {},
 	}
 	for place, job in GunDrill.CREWS[drill] or GunDrill.JOBS :: { [number]: string } do

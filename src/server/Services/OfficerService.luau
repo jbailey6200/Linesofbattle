@@ -124,6 +124,12 @@ local function mount(model: Model, root: BasePart): number
 		end
 	end
 	horse.Parent = model
+	-- Roblox's own walk and run have no place in the saddle (Jeremy Dec 24: "i have the running animation on
+	-- my person when im on a horse"): OfficerPose sets his arms.
+	local animate = model:FindFirstChild("Animate")
+	if animate then
+		animate:Destroy()
+	end
 	-- A riding pose: legs forward and apart over the saddle.
 	local torso = model:FindFirstChild("Torso")
 	for _, name in { "Right Hip", "Left Hip" } do

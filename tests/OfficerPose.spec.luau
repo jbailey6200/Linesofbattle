@@ -19,7 +19,7 @@ return function(t: TestKit.Kit)
 		end)
 
 		t.it(
-			"carries the blade sloped back past the shoulder on foot (R15), lowered beside the horse mounted",
+			"carries the blade sloped back past the shoulder on foot (R15), upright at the shoulder mounted",
 			function()
 				-- The blade's angle up from straight down: the grip holds it 65 forward of the arm.
 				local function blade(c: any): number
@@ -29,7 +29,8 @@ return function(t: TestKit.Kit)
 				t.expect(blade(OfficerPose.CARRY.r15)).toBeLessThan(220)
 				t.expect(blade(OfficerPose.CARRY.r6)).toBeGreaterThan(45)
 				t.expect(blade(OfficerPose.CARRY.r6)).toBeLessThan(80)
-				t.expect(OfficerPose.CARRY.mounted.hand).toBeLessThan(0) -- lowered at the horse's side
+				local up = OfficerPose.CARRY.mounted.shoulder + OfficerPose.CARRY.mounted.hand - 25 -- (R6: from level)
+				t.expect(up > 90 and up < 120).toBe(true)
 			end
 		)
 	end)

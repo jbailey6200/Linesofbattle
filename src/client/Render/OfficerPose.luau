@@ -39,10 +39,13 @@ OfficerPose.CARRY = {
 	-- Sloped over the right shoulder (filmed Dec 22): the low forward carry crossed his knee at a run.
 	r15 = { shoulder = 0, elbow = 60, hand = 85 },
 	r6 = { shoulder = 14, elbow = 0, hand = -16 },
-	-- Lowered at the horse's right side, outside his leg and the horse (filmed Dec 22; the R6 grip
-	-- turns the blade the other way, so the R15 slope can't be reused here).
-	mounted = { shoulder = 25, elbow = 0, hand = -30 },
+	-- Carry sabre: the hand by his thigh, the blade upright and leaning back on the shoulder (Jeremy Dec 24:
+	-- "my sword is held stupidly", when it pointed ahead and down beside the horse). An R6 blade points
+	-- arm + hand - 25 up from level.
+	mounted = { shoulder = 30, elbow = 0, hand = 95 },
 }
+-- Mounted (always R6): the left hand forward with the reins, the legs still, whatever Roblox would play.
+local REINS = 42
 local SWING = 0.15 -- of the other arm's swing, the other way (more swung the sloped blade into his head)
 
 -- Roblox's avatar joints are AnimationConstraints now (the Avatar Joint Upgrade), older rigs Motor6Ds;
@@ -182,6 +185,17 @@ function OfficerPose.step(officers: { Model })
 		local j = joints(character)
 		if j == nil then
 			continue
+		end
+		if j.r6 and character:FindFirstChild("Horse") then
+			if j.other then
+				j.other.Transform = CFrame.Angles(0, 0, -math.rad(REINS))
+			end
+			for _, name in { "Right Hip", "Left Hip", "Neck" } do
+				local hip = joint(character, "Torso", name)
+				if hip then
+					hip.Transform = CFrame.identity
+				end
+			end
 		end
 		if character:FindFirstChild("Spyglass") then
 			look(j)

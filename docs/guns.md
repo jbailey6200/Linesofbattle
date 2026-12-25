@@ -17,6 +17,13 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   A charging line loses about 8 men and wipes the battery out. With morale off (Jeremy Dec 22, "Troops will stay
   till they're gone") a battery never breaks: it fights to the last man. If morale ever comes back, a broken
   one gallops off with the team and leaves its guns standing until it rallies.
+- During and after a brawl the battery's own spot and facing stay at its guns (`BrawlSim`): only the men go.
+  A tool is drawn only while its man is at his place with it (`BatteryView`).
+- Guns in action refuse to move or follow until told to limber up: "Must limber first" (`Orders.mustLimber`).
+  A short move with a facing still turns them where they stand.
+- On the road the team pulls limber and gun along like a towed train (`Render/Anim/GunTrain`); it turns at
+  `gunTurnDegPerSec`. In action the limber stands behind the gun facing it, so horses and drivers face the
+  battle; the guards of both guns stand between them and wait ahead while the trail swings (`GunDrill.guard`).
 - HUD: Round Shot (F) and Canister (C) stand where Fire and Charge are for foot; Limber Up / Unlimber is G.
 - Numbers: `Balance.artillery`, `roundShot`, `canister`; `lune run tools/guntest` measures them. A gun's
   round shot kills about 1.3 men at any range; canister about 3.5 at 30 studs, 2.6 at 60, 1.7 at 90 and

@@ -326,34 +326,13 @@ local function body(): (Model, { [string]: BasePart }, { Motor6D })
 end
 
 --[[
-	Roblox's own R15 animations (the ones the default Animate script plays on every player), so the
-	men walk, run and stand like the player's own character. Read from the local player's Animate
-	script when it is there (the same ids Jeremy's character uses), else these defaults.
+	Roblox's own R15 animations (the ones the default Animate script plays). Always these, never the local
+	player's own (Jeremy Dec 24: "it looks like everyone lost their walking and running animation"): a
+	mounted officer is an R6 body, whose walk doesn't move these legs, and an avatar may wear a silly one.
 ]]
 local ANIMS: { [string]: string } =
 	{ idle = "rbxassetid://507766388", walk = "rbxassetid://913402848", run = "rbxassetid://913376220" }
 SoldierFactory.ANIM_SPEED = { walk = 8, run = 16 } :: { [string]: number } -- studs/s each cycle covers at speed 1 (tuned in play)
-local animsRead = false
-local function readAnims()
-	if animsRead then
-		return
-	end
-	animsRead = true
-	local character = game:GetService("Players").LocalPlayer and game:GetService("Players").LocalPlayer.Character
-	local animate = character and character:FindFirstChild("Animate")
-	if animate == nil then
-		animsRead = false -- try again on the next rig
-		return
-	end
-	local function id(folder: string, name: string): string?
-		local f = animate:FindFirstChild(folder)
-		local a = f and f:FindFirstChild(name)
-		return if a and a:IsA("Animation") and a.AnimationId ~= "" then a.AnimationId else nil
-	end
-	ANIMS.idle = id("idle", "Animation1") or ANIMS.idle
-	ANIMS.walk = id("walk", "WalkAnim") or ANIMS.walk
-	ANIMS.run = id("run", "RunAnim") or ANIMS.run
-end
 
 local function build(): Rig
 	local model, byName, joints = body()
@@ -531,7 +510,6 @@ end
 
 -- Plays one of the man's Roblox animations ("idle", "walk", "run", or "" for none) at `rate`.
 local function loadTracks(rig: Rig)
-	readAnims()
 	local humanoid = rig.model:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
 	if animator == nil or not rig.model:IsDescendantOf(game) then

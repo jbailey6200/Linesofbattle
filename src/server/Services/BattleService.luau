@@ -105,6 +105,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	workspace:SetAttribute("ChargeLockHorse", charge.cavalryLock)
 	-- Range by man: men fire at enemy men within this of them (the HUD's "in range" checks).
 	workspace:SetAttribute("FireRange", (Balance :: any).weapons.musket.effectiveRange)
+	workspace:SetAttribute("GunTurnOnly", (Balance :: any).artillery.turnOnly) -- (InputController: "must limber first")
 	-- The guns' reach by load, for the Target buttons after Round or Canister (Dec 24).
 	workspace:SetAttribute("GunRange", (Balance :: any).roundShot.range)
 	workspace:SetAttribute("CanisterRange", (Balance :: any).canister.range)

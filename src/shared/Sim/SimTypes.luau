@@ -256,6 +256,7 @@ export type Balance = {
 		wheelThresholdDeg: number,
 		wheelDegPerSec: number,
 		columnTurnDegPerSec: number,
+		gunTurnDegPerSec: number,
 		horseTurnDegPerSec: number,
 		arriveDistance: number,
 		sidewaysMult: number,

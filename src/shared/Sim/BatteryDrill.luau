@@ -11,6 +11,8 @@
 	of the crew falls, the last man of the list takes his place: a guard first.
 	Limbered, the gun is towed trail first behind its limber and four horses: 1 and 2 ride on the limber,
 	3 to 5 behind the gun, 6 and 7 drive on the near horses, and the guards keep up beside them.
+	The guards' places are for a gun with others to its right; the right-hand gun's stand on its left
+	(BatteryDrill.place), so both guns' are between the two, clear of the trail, the team and the crew.
 ]]
 
 local BatteryDrill = {}
@@ -30,10 +32,10 @@ BatteryDrill.Unlimbered = {
 	{ x = 4.35, z = 2.3 },
 	{ x = -4.45, z = 2.75 },
 	{ x = -1.6, z = 17.2 }, -- at the limber, for the next round
-	{ x = 1.45, z = 38.9 }, -- on the near leader, holding the team
-	{ x = 6.8, z = -2 },
-	{ x = 6.8, z = 1.5 },
-	{ x = 6.8, z = 5 },
+	{ x = -1.45, z = 23.1 }, -- on the near leader, facing the battle
+	{ x = 6.7, z = 1 },
+	{ x = 6.7, z = 3.5 },
+	{ x = 6.7, z = 6 },
 } :: { Place }
 
 BatteryDrill.Limbered = {
@@ -48,5 +50,17 @@ BatteryDrill.Limbered = {
 	{ x = 5.2, z = 2 },
 	{ x = 5.2, z = -10 },
 } :: { Place }
+
+-- Place i of a gun that stands gx along the battery's front, or nil.
+function BatteryDrill.place(limbered: boolean, i: number, gx: number): Place?
+	local p = (if limbered then BatteryDrill.Limbered else BatteryDrill.Unlimbered)[i]
+	if p == nil or i < BatteryDrill.FIRST_GUARD or gx < 0 then
+		return p
+	elseif limbered then
+		return { x = -p.x, z = p.z }
+	end
+	-- In action, behind the other gun's three, beyond the man who brings up the rounds.
+	return { x = p.x - BatteryDrill.GUN_SPACING, z = p.z + 7.5 }
+end
 
 return BatteryDrill

@@ -7,7 +7,8 @@
 	- Unlimbered: the guns are in action. They fire, and turn slowly where they stand, but don't move.
 	The regiment's `formation` is the state it is in or going to; while it changes over, `formingTo` is
 	set (the men are already walking to their new places) and it neither moves nor fires.
-	A move given to guns in action limbers them up first, then they go; they stay limbered on arrival.
+	Guns in action refuse to move until they are told to limber up (Orders.mustLimber); a move given while
+	they are limbering waits for it, and they stay limbered on arrival.
 
 	The places come from BatteryDrill. Men belong to their gun by slot (gun k has slots
 	(k-1)*n+1 .. k*n) and keep their own place; the men with the least needed places fill the gaps at
@@ -193,7 +194,7 @@ function Battery.layout(formation: string, alive: { boolean }, bearers: number, 
 		local gx = Battery.gunX(k, guns)
 		for i, slot in posts do
 			-- (More men a gun than places: they stand in twos behind.)
-			local p = places[i]
+			local p = BatteryDrill.place(formation == Battery.LIMBERED, i, gx)
 				or { x = if i % 2 == 0 then 2.6 else -2.6, z = places[#places].z + 5 * ((i - #places + 1) // 2) }
 			out[slot] = { x = gx + p.x, z = p.z }
 		end

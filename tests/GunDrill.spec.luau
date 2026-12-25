@@ -137,7 +137,7 @@ return function(t: TestKit.Kit)
 				for i = 0, 6 * 30 do
 					table.insert(steps, { "Unlimbering", i / 30 })
 				end
-				for i = 1, 3 * 30 do
+				for i = 1, 5 * 30 do
 					table.insert(steps, { "Unlimbered", i / 30 })
 				end
 				for i = 0, 6 * 30 do

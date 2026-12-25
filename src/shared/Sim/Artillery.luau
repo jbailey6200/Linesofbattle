@@ -116,7 +116,8 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 		if active then
 			-- A standing battery with no enemy in its arc slowly traverses toward the nearest one in
 			-- range (Dec 22: the AI's guns stood facing the gap between the lines and never fired).
-			local ready = Battery.inAction(r)
+			-- (Hand to hand at the guns, nobody serves or turns them.)
+			local ready = Battery.inAction(r) and not state.inMelee[r.id] and r.brawl == nil
 			local turnTo = r.turnTo
 			if turnTo ~= nil and ready then
 				local diff = RegimentSim.angleDiff(turnTo, r.facing)
@@ -142,7 +143,6 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 					end
 				end
 			end
-			ready = ready and not state.inMelee[r.id] -- (hand to hand at the guns, nobody serves them)
 			local shotKind = Artillery.shot(state, r)
 			local full = math.ceil(r.startingStrength / #r.gunReload)
 			local posts = Battery.posts(r.alive, r.startingStrength, #r.gunReload)

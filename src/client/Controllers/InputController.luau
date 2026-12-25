@@ -489,6 +489,19 @@ local function send(order: { [string]: any })
 		return
 	end
 	local kind = order.kind
+	local mine = ownPose()
+	if mine and SnapshotCodec.FORMATIONS[mine.formation] == "Unlimbered" and (kind == "Move" or kind == "Follow") then
+		-- Guns in action don't move (Orders.mustLimber); one short move only turns them.
+		local short = kind == "Move"
+			and order.facing ~= nil
+			and not order.append
+			and math.sqrt((order.x - info.originX - mine.x) ^ 2 + (order.z - info.originZ - mine.z) ^ 2)
+				<= ((Workspace:GetAttribute("GunTurnOnly") :: number?) or 12)
+		if not short then
+			hint((Strings.Belt :: any).LimberFirst, 2.5)
+			return
+		end
+	end
 	local wire: OrderCodec.Wire = { kind = kind, x = 0, z = 0, facing = nil, arg = 0 }
 	if kind == "Move" then
 		pendingMarks = { x = order.x, z = order.z, at = os.clock(), used = 0 }

@@ -24,6 +24,7 @@ local GunClips = require(script.Parent.Parent.Render.Anim.GunClips)
 local GunState = require(script.Parent.Parent.Render.GunState)
 local Interpolation = require(ReplicatedStorage.Shared.Net.Interpolation)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local OfficerHorse = require(script.Parent.Parent.Render.OfficerHorse)
 local OfficerPose = require(script.Parent.Parent.Render.OfficerPose)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 
@@ -333,7 +334,7 @@ function SnapshotController.start()
 	Remotes.event("BattleEvent").OnClientEvent:Connect(onEvents)
 	Remotes.event("RequestFullState"):FireServer()
 
-	RunService.PreSimulation:Connect(function() -- over the frame's animations
+	RunService.PreSimulation:Connect(function(dt: number) -- over the frame's animations
 		local officers: { Model } = {}
 		for _, player in Players:GetPlayers() do
 			if player.Character then
@@ -341,6 +342,7 @@ function SnapshotController.start()
 			end
 		end
 		OfficerPose.step(officers)
+		OfficerHorse.step(officers, dt)
 	end)
 	RunService.RenderStepped:Connect(function(dt: number)
 		controllers.SpyglassController.update()

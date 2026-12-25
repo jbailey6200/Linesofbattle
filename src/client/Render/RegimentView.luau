@@ -88,7 +88,7 @@ export type View = {
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
-	serving: { [number]: { root: CFrame, joints: { CFrame }?, ride: CFrame? } }?, -- a battery's men at its guns, by slot (BatteryView)
+	serving: { [number]: { root: CFrame, joints: { CFrame }?, ride: CFrame?, wait: boolean? } }?, -- a battery's men at its guns, by slot (BatteryView)
 	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
@@ -485,7 +485,7 @@ function RegimentView.update(
 			local arrived: number? = nil
 			local ride = if served then served.ride else nil
 			st.mounted = view.horses ~= nil or ride ~= nil
-			if served and not fighter and not ride then
+			if served and not fighter and not ride and not served.wait then
 				if view.atGun[i] == nil and math.abs(st.x - at.X) + math.abs(st.z - at.Z) < GUN_REACH then
 					view.atGun[i] = now
 				end
