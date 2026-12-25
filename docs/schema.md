@@ -22,13 +22,15 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 - A load that fails in a live server: until a later try works the player has an empty stand-in that is never
   saved (Player attribute `ProfileReadOnly`; `ProfileView` `readOnly` and `loading`). Data from a newer version is never written over.
 
-## Profile, version 5
+## Profile, version 6
 
 ```lua
 {
-	dataVersion = 5,
+	dataVersion = 6,
 	gold = 0,                               -- whole number >= 0 (EconomyService is the only writer)
-	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, coat_, kit_, pat_, emb_
+	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, coat_, kit_, pat_, emb_, fin_
+	armoury = { [weaponId] = { 0, 1, 0, 0 } }, -- copies: Cracked, Standard, Fine, Masterwork (Lobby/Armoury)
+	pity = { pack_foot = 3 },               -- packs in a row with nothing Fine or better (Lobby/PackRules)
 	unit = "Line",                          -- chosen unit type: Line | Light | Cavalry
 	looks = { Line = Look, Light = Look, Cavalry = Look },
 	regiments = { Line = { xp = 0, stars = { Aim = 1, Reload = 1, ... } }, Light = ..., Cavalry = ... }, -- Lobby/Experience
@@ -49,7 +51,8 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 --   dyes = { coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9, cord = 19, belts = 19, blanket = 21 },
 --                                                    -- palette 1..24; only the slots the worn pieces
 --                                                    -- have (LookRules.slots; none for cavalry)
---   flag = { pattern = "pat_hoist", colours = { 1, 9, 19 }, emblem = "emb_muskets", emblemColour = 7 } }
+--   flag = { pattern = "pat_hoist", colours = { 1, 9, 19 }, emblem = "emb_muskets", emblemColour = 7 },
+--   arms = { musket = "wpn_musket_line", blade = "side_bayonet", finish = "fin_plain" }, tiers = { musket = 3 } }
 ```
 
 - `owned` holds only what was bought or earned. What a tester may use (`Util/Tester`) is added when asked, never
@@ -75,6 +78,8 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
   New: three trials with each unit type, no first win yet, default settings. Stars on cavalry's Aim or
   Reload come back to be placed again. Someone who has a paid battle on record counts as past the
   first-session funnel. An old player gets no starter gold.
+- **5 → 6 (Dec 25, weapons from packs):** a weapon bought, or earned with stars, leaves `owned` and becomes Standard copies
+  in `armoury` (bayonets two, the rest one), so each regiment keeps what it carries. Finishes stay in `owned`.
 
 ## Data requests
 

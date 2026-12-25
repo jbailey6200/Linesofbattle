@@ -29,6 +29,8 @@ local BrassHud = require(script.Parent.Parent.UI.BrassHud)
 local BeltHud: any = if UIConfig.HUD == "brass" then BrassHud else require(script.Parent.Parent.UI.BeltHud)
 local Card = require(script.Parent.Parent.Render.Card)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
+local Arms = require(ReplicatedStorage.Shared.Config.Arms)
+local WeaponStats = require(ReplicatedStorage.Shared.Config.WeaponStats)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
@@ -722,9 +724,27 @@ function HudController.setVisible(visible: boolean)
 	end
 end
 
+-- A regiment of mine with other weapons than the last: says what they are, once.
+local told = ""
+local function tellArms(view: ContextBar.View)
+	local arms: any = view.arms or {}
+	local slot = if arms.musket then "musket" elseif arms.carbine then "carbine" else "blade"
+	local item = Arms.get(arms[slot])
+	if item == nil or not view.canOrder then
+		return
+	end
+	local tier = (view.armTiers and view.armTiers[slot]) or WeaponStats.STANDARD
+	local words = `{WeaponStats.tierName(tier)} {string.lower(item.name)}`
+	if words ~= told then
+		told = words
+		HudController.hint(Strings.format((Strings.Belt :: any).Carries, { weapon = words }), 5)
+	end
+end
+
 -- Redraws labels and states from the model. Cheap: call it when anything on the bar changes.
 function HudController.refresh(view: ContextBar.View)
 	lastView = view
+	tellArms(view)
 	if belt then
 		BeltHud.refresh(belt, view, lastReload >= 1)
 	end

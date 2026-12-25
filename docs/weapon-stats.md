@@ -2,7 +2,7 @@
 
 2026-12-24 · Jeremy
 
-Every weapon gets 1-100 scores worked out from one real quantity each (yards, rounds a minute, ball weight, misfires, pounds, inches), by one fixed rule, with no number set for balance. On that record the full-length line muskets are too close to rank, the Baker is the best all-round rifle, the Kentucky long rifle is the most accurate gun, the duelling pistol the best-aimed pistol and the cuirassier sword the deadliest sword. Values with no period figure for that exact piece are marked as estimates. Nothing in the game uses these yet: weapons are still looks only.
+Every weapon gets 1-100 scores worked out from one real quantity each (yards, rounds a minute, ball weight, misfires, pounds, inches), by one fixed rule, with no number set for balance. On that record the full-length line muskets are too close to rank, the Baker is the best all-round rifle, the Kentucky long rifle is the most accurate gun, the duelling pistol the best-aimed pistol and the cuirassier sword the deadliest sword. Values with no period figure for that exact piece are marked as estimates. These are in the game since Dec 25 (docs/lobby-panels.md "Arms").
 
 ## What the re-audit changed
 
@@ -344,7 +344,7 @@ Tiers change only what condition really changes: aim and the lock for guns, edge
 | Fine | x1.10 | x0.70 | x1.05 | x1.10 | 2 make a Masterwork |
 | Masterwork | x1.25 | x0.40 | x1.10 | x1.25 |  |
 
-A Masterwork line musket aims at 75 against the Standard’s 60 and misfires about 1 shot in 17; a Cracked one aims at 48 and misfires 3 in 10. In the sim a Standard musket beats a Cracked one 77% of the time, but a Masterwork beats a Standard only 62%, so Masterwork needs something more to feel noticeably better. Aiming tighter still did not help (55%, within noise). Fewer misfires matter more than aim. Power moves because a worn bore leaks gas past the ball and a gunsmith’s tight bore does not.
+A Masterwork line musket aims at 75 against the Standard’s 60 and misfires about 1 shot in 17; a Cracked one aims at 48 and misfires 3 in 10. As built, a tier tightens the aim and raises the chance that a ball on target strikes. In the sim (150 to 200 fights, line musket, 100 studs) Standard beats Cracked 85% of the time, Fine beats Standard 64%, and Masterwork beats Standard 83% (62% before) and Fine 71%. Power moves because a worn bore leaks gas past the ball and a gunsmith’s tight bore does not.
 
 The tier sizes are estimates set to feel clearly different (Jeremy, Dec 24 11:12 PM: “masterwork is noticeably better”); the direction of each is real, the size is not from any test. Range and load type never change with tier. One weapon item arms one regiment, so arming line, light and horse alike takes three. Every pack lists each item’s odds before opening, players Roblox marks as restricted can buy items directly instead, and selling is back to the game for gold, never player to player (Roblox’s paid random items rules).
 
@@ -416,12 +416,13 @@ The shop’s written rule today is “No random boxes”. Packs reverse that by 
 
 As today: Pieces and Colours chips become Pieces and Stats, so the stat strip takes its own page; every button stays about 44 points; the pack reveal fills the window.
 
-## Open for Jeremy
+## As built (Dec 25)
 
-- Put these in the game, so weapons stop being looks only? Range, aim and reload are numbers the Sim already has; Power, Reliability, Reach, Kill and Speed need small new rules.
-- Misfires: real, but a new rule for every gun that makes every volley a little weaker.
-- No-bayonet guns emptying the blade slot, and the plug bayonet stopping fire: both real, both new rules.
-- Cannons sit off the top of this Range scale (a 6-pounder’s round shot carried several hundred yards); their rules stay in docs/guns.md.
+- Jeremy: “build corrected”. Weapons, blades, tiers, misfires, no-bayonet guns, the plug bayonet, star curves, pay, the shared equipment list, packs, combining, selling and the screens are in the game.
+- A weapon’s numbers lie over the experience panel on the right while a weapon list is open, instead of under the soldier: there the bars fit on a phone and he stays in view.
+- Cavalry earns 0.6 a kill, because in eight bot battles a horse regiment brought down about 290 men against a line’s 134.
+- Rifles on line infantry (30 fights each): standing at 200 studs a line of rifles beats a line of muskets every time without losing a man; at 100 studs it loses 9 in 10; a musket line that marches in to 90 studs wins nearly every time.
+- Not built: a briquet sabre for foot (needs a new model), and the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
 
 ## What is an estimate
 

@@ -18,9 +18,11 @@ dropped, never kicked for; the first one dropped in a burst is answered with the
 | `SetLook` | C→S | unit type, look | in camp; Looks/LookRules.validate: known ids, the hat fits the unit, palette range, owned or free, unit open, flag not blocked |
 | `SetUnit` | C→S | unit type | known, open, in camp |
 | `PlaceStar` | C→S | unit type, skill | known, open, in camp, a star earned and not placed, skill below 5 |
+| `Armoury` | C→S | "open", pack id; or "combine", "sell", "buy", weapon id, tier | in camp; known; gold, copies and spares enough; `open` only if PolicyService allows paid random items, `buy` only if it doesn't. `LobbyReply` "armoury", extra {action, id, tier, gold} |
+| `PackOpened` | S→one | pack id, cards { {id, tier?, gold?} } | already in his profile when it is sent |
 | `FetchBoard` | C→S | none | |
 | `BoardView` | S→one | week and allTime {top (10 rows: userId, name, kills), rank, kills}, weekEnds, empty | |
-| `BattlePay` | S→one | gold, kills, lines {reason, amount}, xp, unit, result (below) | |
+| `BattlePay` | S→one | gold, kills, lines {reason, amount, xp}, xp, unit, result (below) | |
 | `SetSetting` | C→S | key, value | `Config/Settings.clean`; anywhere, also in battle |
 | `Lobby` | C→S | action, arg (below) | |
 | `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Economy TEST_TOOLS |
@@ -32,6 +34,8 @@ dropped, never kicked for; the first one dropped in a burst is answered with the
 | `tester` | Everything is his for testing (`Economy.TESTER_FREE`, `Util/Tester`). `owned` then lists every catalog item. |
 | `readOnly` | Nothing he does is saved. Hide the Robux buttons: a receipt would be refused until his real save loads. |
 | `loading` | `readOnly`, and the server is still trying to load his save. A new view with both false comes when it does. |
+| `armoury`, `pity` | His weapons by tier, and his packs in a row without a Fine one (docs/schema.md). |
+| `restricted` | Packs can't be offered to him: weapons are sold one by one. |
 | `trials` | `{ unit_light = 3, ... }`: free battles left with each unit type he doesn't own. An owned one is left out. |
 | `settings` | Every key of `Config/Settings` with his value or the default. The live values are the `Setting<Key>` attributes. |
 | `firstWinToday` | True while today's first win still pays its extra gold (`Economy.PAY.firstWin`). |
@@ -107,7 +111,7 @@ of gold, and no price means `owned` or `unknown`. `data` is `{ gold, owned }`. B
   `isOpen(name?)`, `onChanged(fn)` (CampController already uses these). `SoldierFactory.custom(look,
   unit)` + `SoldierFactory.dress(..., custom)` dress a rig in a player's look (the soldier and flag
   outside his tent).
-- `RegimentLook` (S→all, regimentId, look?): sent when a regiment changes hands mid-battle (the march
+- `RegimentLook` (S→all, regimentId, look?, role?, slots?, arms?, armTiers?): sent when a regiment changes hands mid-battle (the march
   out hands the camp's players their regiments after BattleStart); every client re-dresses its men.
 - In camp (server and client, the same rule): the Player attribute `InCamp` if set; else with the
   field camp on (Workspace `LobbyOn`) not commanding a regiment (no `RegimentId`); else MatchState is

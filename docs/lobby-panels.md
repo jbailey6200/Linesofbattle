@@ -23,10 +23,16 @@ after 400 s.
 The settings panel's choices (`Config/Settings`) are saved here too.
 
 ## Gold
-A new profile starts with 4,000, enough for one hat or coat. About 200 a battle: finishing, kills, points
-held, winning, each scaled by the share of the battle he commanded. Under 2 minutes commanded pays nothing. The
-first win of a UTC day pays 100 more. A private server pays half and writes nothing to the leaderboard. Paid on
-the server at the end, shown in camp with the result. Test builds only: a "+10,000 gold" and "next login day" button in the Reward panel.
+A new profile starts with 4,000, enough for one hat or coat. Gold and experience come from the same lines (`Lobby/Pay`,
+numbers in `Config/Economy` PAY), mostly from the enemies his regiment brought down while he commanded it (Jeremy, Dec 24:
+"Xp and gold should be based on kills mostly"):
+- a kill: 1.5 for line infantry, 6 for light, 0.6 for cavalry, up to 300 a battle. A light regiment brings down about a
+  fifth of a line's, a cavalry regiment over twice as many, so each type earns about the same (`tools/camptest`).
+- 10 for each objective taken (up to 100), 20 for finishing and 30 for winning (these two by the share commanded).
+- The first win of a UTC day: 100 gold and 50 experience more.
+Under 2 minutes commanded pays nothing. A private server pays half the gold and writes nothing to the leaderboard. Paid on
+the server at the end, shown in camp with the result. Test builds only: a "+10,000 gold" and "next login day" button in the
+Reward panel.
 
 ## Login reward (`reward-phone.jpg`)
 Day 1 to 7: 100, 150, 200 gold, a flag emblem, 300, 400 gold, a coat dye. Then again from day 1. One claim per
@@ -80,14 +86,14 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   thirds (a real country's flag, from either side). Other countries' colours are not checked.
 
 ## Experience
-`Lobby/Experience`, numbers in `Config/Experience`. First guesses.
-- Each unit type gains its own: 100 for a whole battle (by the share commanded), 1 a kill up to 100, 50 for
-  a win. Paid once with the battle's gold.
-- It earns stars: 100 for the first, 50 more for each after, 20 in all (about 57 battles). The
-  player places each on a skill: Aim, Reload, Bayonet (cavalry: Charge), Discipline, Stamina.
-- Cavalry places its stars on Charge, Discipline and Stamina only: nothing a rider does reads Aim or Reload. It can
-  place 12 of its 20.
-- Under 2 minutes commanded gives none. The win's 50 is by the share commanded too.
+`Lobby/Experience`, numbers in `Config/Experience`.
+- Each unit type gains its own, from the pay lines above.
+- It earns stars: 100 for the first, each 15% more than the last, 10,250 for all 20 (about 60 typical battles). The
+  player places each on a skill: Aim, Reload, Bayonet (cavalry: Charge), Discipline, Stamina. The first star in a skill
+  does the most and each one after it less (`Config/StatTiers`).
+- Cavalry's Aim and Reload are its pistols' and carbines'.
+- A good gun needs no stars. Stars ask nothing of the weapon and the weapon nothing of the stars.
+- Under 2 minutes commanded gives none.
 - Stars are `Config/StatTiers` tiers 1 to 5 and count in battle from the next march out. Taking over a
   bot's regiment halfway keeps the bot's skills. Bots have one star in everything.
 - Every line infantry regiment has 40 men, light infantry and cavalry 20 (`Config/Catalog` men, Jeremy Dec 23).
@@ -95,27 +101,37 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   the time and 50 beat 40 about 94%.
 - Names by stars earned: Raw, Trained (4), Seasoned (9), Veteran (14), Elite (20).
 
-## Arms: looks only
-Jeremy, Dec 24: "everything in the designer is just reskins and should be free to me for testing". So a weapon or a
-finish changes no number in battle, and `tests/Arms.spec` checks that no battle code reads `Config/Arms`. (Dec 23, still
-true: "equipment will be some of my primary monetization", and "a little exclamation point in that specific equipment
-holder" for new ones not seen yet. The "!" is remembered until the player leaves the server.)
-- `Config/Arms`: 33 weapons and 7 finishes, each a `Config/Catalog` item of kind "arms". Foot: Musket, Blade, Finish.
-  Cavalry: Blade (sabres, swords, lances), Pistol, Finish. The boots, cartridge box and drill book are out: they were
-  bonuses and nothing to look at.
-- The picks are saved in the look: `look.arms = { musket, blade, finish }`, one item a slot. `Looks/LookRules` checks them
-  (known, right slot, right unit, owned, bought or earned). A look saved before has the first of each.
-- Open from the start: the first of each slot. Earned by stars, never sold: 9 of them (short musket and light musket at
-  Trained, the lances, three pistols, a finish each at Veteran and Elite). Sold for gold: the rest. Prices are guesses.
-- The tab (`UI/Lobby/ArmsView`) shows the holders; a tap opens that holder's list, all of it at once, the regiment's own
-  first. Your soldier holds what you tap. The pictures are the meshes the men carry (`Render/ArmsKit`).
-- In battle every man of the regiment carries them (`SoldierFactory.custom`), a rider his pistol on his right thigh. Riders
-  don't draw it in a normal battle: they fire only where the battle hands pistols out (`Sim/Fire`, the unit testing
-  ground's "Riders carry"). A regiment with lances uses the lance clips and hits exactly as one with sabres.
-- `tools/armstest` and `tools/pistoltest` still measure what a weapon with other numbers would do. Nothing uses them now.
+## Arms
+Weapons count in battle (Jeremy, Dec 24 11:54 PM, "build corrected"; the numbers and their sources: `docs/weapon-stats.md`).
+- `Config/Arms`: which weapons there are and who may carry them. Line and light infantry share one list (14 long arms,
+  4 bayonets); cavalry has blades, pistols and an optional carbine; the dragoon musket is on both. Finishes are looks only.
+- `Config/WeaponStats` is what a player is shown (scores 1 to 100, range, loading seconds, the four tiers).
+  `ServerStorage/Balance` WEAPONS, `blades` and `tiers` are what the battle uses; `tests/Armoury.spec` checks they agree.
+- `Lobby/Armoury`: copies by tier. One copy arms one unit type. The Standard piece a unit type is issued is free and never
+  runs out. Two of one tier make one of the next (Cracked, Standard, Fine, Masterwork). A spare can be sold.
+- The tab (`UI/Lobby/ArmsView`, words in `Lobby/ArmsModel`): a holder a slot, then that slot's list, his own first, edged
+  and named by tier. With a list of weapons open the experience panel gives way to the picked weapon: its bars, the change
+  from what the regiment carries now in green or red, the four tiers with how many he has, Combine and Sell (two taps).
+  Trying on one he hasn't got leads to the packs.
+- In battle (`Sim/Arsenal`): range, loading, spread, power, misfires, reach, blade; most rifles and the short guns take no
+  bayonet; a plug bayonet stops the fire while it is fixed. A misfire is drawn as a flash in the pan. Bots carry Standard:
+  line one of the four full-length muskets, light a military rifle.
+- `tools/geartest` (tiers and stars), `tools/gunduel <weapon>` (one long arm against the line musket).
+
+## Packs
+`Config/Packs`, `Lobby/PackRules`, `ArmouryService`, `UI/Lobby/PacksView`. Prices and odds are first guesses.
+- Foot armoury and Horse armoury, 600 gold: three weapons, each Cracked 60%, Standard 28%, Fine 10%, Masterwork 2%. Four in
+  a row with nothing Fine or better: the last card of the fifth is Fine or Masterwork.
+- Dyer's crate 800 and Standard crate 500: one dye or finish, one emblem or pattern. One he has pays back 320 or 200 gold.
+  The same pieces are still sold one by one.
+- Gold can be bought for Robux, so to Roblox these are paid random items: every single chance is shown before buying
+  (Odds), the guarantee and how near it is are shown, and it all happens on the server.
+- `PolicyService` says whom packs may not be offered to (no answer counts as may not). They buy any weapon in any tier at
+  a set price from the Arms tab instead (`Packs.DIRECT`).
+- Selling never pays more than finding (`tests/Armoury.spec`). Nothing goes from player to player.
 
 ## Shop (`shop-*.jpg`)
-- Tabs: Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
+- Tabs: Packs, Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
 - Gold: light infantry 4,000, cavalry 10,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
   Free: lapelled coat, flared shako, field cap, cross-belts, knapsack (`Config/Economy`, `Config/Catalog`).
 - Three free battles with each locked unit type; one is used when he marches out with it, and the type stays his
@@ -127,7 +143,7 @@ holder" for new ones not seen yet. The "!" is remembered until the player leaves
 - Robux: write the purchase code (receipt handled on the server, receipt id saved, never granted twice,
   prices read live), with every product id empty. An item with no product id shows only its gold price.
   Do NOT create products or passes on Roblox: Jeremy does that or says yes first.
-- No random boxes, nothing sold during a battle, no pop-up offers.
+- Nothing sold during a battle, no pop-up offers. (Random packs since Dec 25, for gold: above.)
 
 ## Charts (`TelemetryService`)
 Off in Studio. Roblox's Creator Dashboard gets: the first session step by step (joined, camp ready, marched out, first

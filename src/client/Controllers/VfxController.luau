@@ -355,6 +355,20 @@ function VfxController.shot(pos: Vector3, facing: number)
 	end
 end
 
+-- A misfire: the powder in the pan flashes at his lock and nothing leaves the muzzle.
+function VfxController.pan(pos: Vector3, facing: number)
+	if #shots == 0 then
+		return
+	end
+	local s = shots[nextShot]
+	nextShot = nextShot % SHOT_POOL + 1
+	local ahead = Vector3.new(math.sin(facing), 0, math.cos(facing))
+	local at = pos - ahead * 2.4 + Vector3.new(0, 0.2, 0)
+	s.part.CFrame = CFrame.lookAt(at, at + Vector3.yAxis, ahead)
+	emit(s.sparks, 2 * particleScale())
+	emit(s.puff, smokeScale())
+end
+
 -- A volley from a line whose front center is (x, z), facing `facing`, `width` studs wide, `men` firing.
 -- `mounted`: riders' pistols, whose bank hangs at the height of their hands and is thin (a few small
 -- charges), clear of the horses.

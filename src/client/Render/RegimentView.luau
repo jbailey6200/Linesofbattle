@@ -23,6 +23,7 @@ local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local SkirmishClips = require(script.Parent.Anim.SkirmishClips)
 local PistolClips = require(script.Parent.Anim.PistolClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
+local WeaponStats = require(ReplicatedStorage.Shared.Config.WeaponStats)
 local Steer = require(ReplicatedStorage.Shared.Sim.Steer)
 local Poses = require(script.Parent.Poses)
 local Ragdoll = require(script.Parent.Ragdoll)
@@ -83,6 +84,7 @@ export type View = {
 	aimSince: { [number]: number }, -- round 3: when each man began to aim (the aim clip's clock)
 	skirmish: { [number]: SkirmishClips.Man }, -- light infantry in loose order: each man's own shots, and his knee
 	pistols: { [number]: PistolClips.Man }, -- riders with pistols: each man's
+	armTiers: any?, -- the tier of each weapon, by slot
 	arms: any?, -- what the regiment carries (roster .arms); nil: its unit's first of each
 	gun: string?, -- a battery's gun (Config/GunKit)
 	turn: number?, -- seconds between two shots of the same skirmisher
@@ -116,7 +118,27 @@ local function quirk(slot: number): (number, number, number)
 end
 
 -- saved: the commanding player's own look from the roster (ShopService.lookFor), nil for the side's dress.
-function RegimentView.new(id: number, side: number, slots: number, role: string?, saved: any?, arms_: any?): View
+-- Does this man's gun only flash in the pan this time (a misfire)? As often as his weapon and its tier misfire
+-- (Config/WeaponStats Reliability). Which men it is, is only drawn: the server has already counted the shots.
+local function snaps(view: View, slot: number): boolean
+	local arms = view.arms
+	local id = if arms then arms.musket or arms.carbine or arms.pistol else nil
+	local place = if arms and arms.musket then "musket" elseif arms and arms.carbine then "carbine" else "pistol"
+	local sure = if id
+		then WeaponStats.score(id, "Reliability", (view.armTiers and view.armTiers[place]) or WeaponStats.STANDARD)
+		else nil
+	return (slot * 37 + (view.volleys or 0) * 53) % 100 >= (sure or 85)
+end
+
+function RegimentView.new(
+	id: number,
+	side: number,
+	slots: number,
+	role: string?,
+	saved: any?,
+	arms_: any?,
+	tiers: any?
+): View
 	local arms = if role == "Artillery" then nil else arms_ -- (a battery's says which gun it serves)
 	local look = SoldierFactory.sideLook(side)
 	local strength = slots - Formations.BEARERS
@@ -163,6 +185,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		skirmish = {},
 		pistols = {},
 		arms = arms,
+		armTiers = tiers,
 		gun = if role == "Artillery" and arms_ then arms_.gun else nil,
 		atGun = {},
 		smokeFade = 0,
@@ -191,9 +214,9 @@ end
 -- Dresses every man again in a look (a regiment changed hands mid-battle: ReplicationService's
 -- RegimentLook); nil puts back the side's own dress.
 -- arms: what it carries now, if that changed.
-function RegimentView.redress(view: View, saved: any?, arms: any?)
+function RegimentView.redress(view: View, saved: any?, arms: any?, tiers: any?)
 	if type(arms) == "table" and view.role ~= "Artillery" then
-		view.arms = arms
+		view.arms, view.armTiers = arms, tiers
 	end
 	local role = view.role
 	local custom = if type(saved) == "table" and role ~= "Artillery"
@@ -380,7 +403,8 @@ function RegimentView.update(
 	parts: { BasePart },
 	cframes: { CFrame },
 	firedAt: number?, -- client clock of the regiment's last volley
-	onShot: ((Vector3, number) -> ())?, -- one man's musket going off (flash, glow, smoke)
+	-- one man's musket going off (flash, glow, smoke); snapped: only the powder in his pan did
+	onShot: ((pos: Vector3, facing: number, snapped: boolean) -> ())?,
 	regimentSpeed: number?, -- studs/s the regiment is moving (caps how fast its men walk)
 	aim: Vector3?, -- the target's centre (world): firing men turn toward it (Dec 24)
 	clipNear: number? -- studs within which men play the real clips (default AnimConfig.NEAR)
@@ -656,11 +680,15 @@ function RegimentView.update(
 							view.walledShots += 1
 						elseif onShot and horse then
 							local look = saddle.LookVector
-							onShot((saddle * PISTOL_MUZZLE).Position, math.atan2(look.X, look.Z))
+							onShot((saddle * PISTOL_MUZZLE).Position, math.atan2(look.X, look.Z), snaps(view, i))
 						elseif onShot then
 							local look = cf.LookVector -- his musket's way (turned toward the target)
 							local high = if man and man.down then 1.3 - SkirmishClips.DROP else 1.3
-							onShot((cf * CFrame.new(0.6, high, -3.2)).Position, math.atan2(look.X, look.Z))
+							onShot(
+								(cf * CFrame.new(0.6, high, -3.2)).Position,
+								math.atan2(look.X, look.Z),
+								snaps(view, i)
+							)
 						end
 					end
 					if since - fireAt < 0.6 then

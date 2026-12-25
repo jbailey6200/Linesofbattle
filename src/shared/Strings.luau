@@ -102,6 +102,7 @@ local Strings = {
 		FireNow = "Fire",
 		HoldFire = "Hold fire",
 		Charge = "Charge",
+		Carries = "Your men carry: {weapon}.",
 		YourRegiment = "Your Regiment",
 		OfMen = "{n}/{full}",
 		Morale = "Morale",

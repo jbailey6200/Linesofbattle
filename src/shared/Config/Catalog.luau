@@ -9,7 +9,7 @@
 	- kit_   worn kit of the new uniform set (foot): cross-belts, knapsack, sash, double sash
 	- pat_   a flag field pattern
 	- emb_   a flag emblem
-	- wpn_, side_, lance_, pist_, fin_   the weapons and their finishes (Config/Arms), looks only
+	- wpn_, side_, lance_, pist_, fin_   the weapons and their finishes (Config/Arms)
 	Foot wear the new uniform set (Config/UniformKit, Config/UniformAssets; tools/uniforms): a coat
 	cut, a hat and worn kit, each item named by its `kit` key there. Its pieces are named by what dyes
 	them (`pieces`, every one but "fixed"); PIECE_SLOT says which look dye each follows. The old hat

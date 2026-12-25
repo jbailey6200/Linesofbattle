@@ -582,6 +582,7 @@ function SoldierRenderer.battleStarted(roster: {
 		role: string?,
 		look: any?,
 		arms: any?,
+		armTiers: any?,
 	}
 })
 	generation += 1
@@ -597,7 +598,7 @@ function SoldierRenderer.battleStarted(roster: {
 	end
 	SoldierRenderer.clear()
 	for _, r in roster do
-		local v = RegimentView.new(r.id, r.side, r.slots, r.role, r.look, r.arms)
+		local v = RegimentView.new(r.id, r.side, r.slots, r.role, r.look, r.arms, r.armTiers)
 		table.insert(views, v)
 		byId[r.id] = v
 	end
@@ -765,7 +766,11 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					cframeList,
 					v.firedAt,
 					controllers.VfxController
-						and function(pos: Vector3, facing: number)
+						and function(pos: Vector3, facing: number, snapped: boolean)
+							if snapped then
+								controllers.VfxController.pan(pos, facing)
+								return
+							end
 							controllers.VfxController.shot(pos, facing)
 							controllers.VfxController.streak(v.id, pos, facing)
 						end,
@@ -814,15 +819,16 @@ function SoldierRenderer.start()
 	-- A regiment changed hands mid-battle (the march out, a late joiner, a leaver): its new look.
 	-- With a role: it was rebuilt as another unit type (a late joiner's own pick), so its men are too.
 	Remotes.event("RegimentLook").OnClientEvent
-		:Connect(function(regimentId: any, look: any, role: any, slots: any, arms: any)
+		:Connect(function(regimentId: any, look: any, role: any, slots: any, arms: any, tiers: any)
 			local v = if type(regimentId) == "number" then byId[regimentId] else nil
 			if v == nil then
 				return
 			end
+			arms = if type(arms) == "table" and next(arms) ~= nil then arms else nil
 			local info = controllers.SnapshotController and controllers.SnapshotController.info()
 			for _, r in (info and info.regiments) or {} do
-				if r.id == regimentId and type(arms) == "table" then
-					r.arms = arms -- (the HUD's loading countdown)
+				if r.id == regimentId and arms ~= nil then
+					r.arms, r.armTiers = arms, tiers -- (the HUD's loading countdown)
 				end
 			end
 			if type(role) == "string" and type(slots) == "number" and (role ~= v.role or slots ~= #v.rigs) then
@@ -833,7 +839,7 @@ function SoldierRenderer.start()
 				end
 				local side = v.side
 				RegimentView.destroy(v)
-				local fresh = RegimentView.new(regimentId, side, slots, role, look, arms)
+				local fresh = RegimentView.new(regimentId, side, slots, role, look, arms, tiers)
 				for i, w in views do
 					if w == v then
 						views[i] = fresh
@@ -846,7 +852,7 @@ function SoldierRenderer.start()
 					end
 				end
 			else
-				RegimentView.redress(v, look, arms)
+				RegimentView.redress(v, look, arms, tiers)
 			end
 		end)
 	-- Light infantry's stakes, as the server lists them.

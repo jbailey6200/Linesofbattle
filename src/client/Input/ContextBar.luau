@@ -20,6 +20,8 @@ export type View = {
 	role: string,
 	formation: string,
 	holdFire: boolean,
+	arms: { [string]: string }?, -- what it carries (Config/Arms ids by slot), and each one's tier
+	armTiers: { [string]: number }?,
 	following: boolean,
 	holdFacing: boolean,
 	chargeArmed: boolean,
