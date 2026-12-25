@@ -7,8 +7,9 @@
 	in place and does nothing. Never put in an id nobody has checked; add its row to docs/licenses.md,
 	and give "lines" permission to use it first, or Studio refuses to save the place.
 
-	BUILT-IN: shipped inside the Roblox client (rbxasset://sounds), no licence needed. All of these
-	are stand-ins, chosen by name and not yet heard: check in Studio.
+	All but the muskets and the marching feet come from the two libraries Roblox licenses for every
+	game, Pro Sound Effects and APM Music. They were chosen by title and description: check in Studio
+	(tools/soundcheck.luau measures them). BUILT-IN: shipped inside the Roblox client.
 ]]
 
 export type Def = {
@@ -22,6 +23,7 @@ export type Def = {
 	seconds: number, -- about how long a clip lasts: its voice is free again after this
 	group: string, -- "Battle" (the Sound setting) or "Buttons" (the Buttons setting)
 	loop: boolean?,
+	cut: boolean?, -- a longer clip: faded out after `seconds`
 }
 
 local BUILT_IN = "rbxasset://sounds/"
@@ -38,21 +40,24 @@ local function sound(d: { [string]: any }): Def
 		seconds = d.seconds or 3,
 		group = d.group or "Battle",
 		loop = d.loop == true,
+		cut = d.cut == true,
 	}) :: any
 end
 
 local SOUNDS: { [string]: Def } = {
 	-- ── Muskets and guns. Near: within 150 studs of the camera; mid: 400; far: beyond ──
+	-- "Musket Single Shot Close" (ruqyv)
 	musketNear = sound({
-		ids = { "rbxassetid://130729359112925" }, -- "Musket Single Shot Close" (ruqyv)
+		ids = { "rbxassetid://130729359112925" },
 		volume = 0.5,
 		pitch = { 0.93, 1.07 },
 		reach = { 10, 1500 },
 		max = 14,
 		rank = 3,
 	}),
+	-- "Musket Single Shot Distant" (ruqyv), also far off and slower
 	musketMid = sound({
-		ids = { "rbxassetid://129944384098631" }, -- "Musket Single Shot Distant" (ruqyv)
+		ids = { "rbxassetid://129944384098631" },
 		volume = 0.5,
 		pitch = { 0.94, 1.05 },
 		reach = { 10, 1500 },
@@ -60,47 +65,138 @@ local SOUNDS: { [string]: Def } = {
 		rank = 2,
 	}),
 	musketFar = sound({
-		ids = { "rbxassetid://129944384098631" }, -- "Musket Single Shot Distant" (ruqyv)
+		ids = { "rbxassetid://129944384098631" },
 		volume = 0.5,
 		pitch = { 0.8, 0.9 },
 		reach = { 10, 1500 },
 		max = 8,
 		rank = 1,
 	}),
-	-- No fielded unit fires a cannon yet.
+	-- A rider's pistol: the same shot, lighter
+	pistolNear = sound({
+		ids = { "rbxassetid://130729359112925" },
+		volume = 0.35,
+		pitch = { 1.25, 1.42 },
+		reach = { 10, 600 },
+		max = 8,
+		rank = 2,
+		seconds = 2,
+	}),
+	-- Big booms with a soft crack and a tail
 	cannonNear = sound({
-		ids = { BUILT_IN .. "impact_explosion_03.mp3" }, -- check in Studio
-		volume = 0.5,
-		pitch = { 0.85, 0.95 },
-		reach = { 10, 1500 },
+		ids = { "rbxassetid://9114362943", "rbxassetid://9114363084", "rbxassetid://9114363087" },
+		volume = 0.9,
+		pitch = { 0.92, 1.05 },
+		reach = { 25, 1800 },
 		max = 4,
 		rank = 3,
+		seconds = 5,
 	}),
 	cannonMid = sound({
-		ids = { BUILT_IN .. "impact_explosion_03.mp3" }, -- check in Studio
-		volume = 0.5,
-		pitch = { 0.7, 0.8 },
-		reach = { 10, 1500 },
+		ids = { "rbxassetid://9114363528", "rbxassetid://9114363540", "rbxassetid://9114363548" },
+		volume = 0.8,
+		pitch = { 0.82, 0.92 },
+		reach = { 25, 1800 },
 		max = 4,
 		rank = 3,
+		seconds = 5,
 	}),
+	-- Dull explosions a long way off
 	cannonFar = sound({
-		ids = { BUILT_IN .. "bass.wav" }, -- check in Studio
-		volume = 0.5,
-		pitch = { 0.45, 0.55 },
-		reach = { 10, 1500 },
+		ids = { "rbxassetid://9114362114", "rbxassetid://9114361853", "rbxassetid://9114361856" },
+		volume = 0.7,
+		pitch = { 0.9, 1.05 },
+		reach = { 25, 1800 },
 		max = 4,
 		rank = 2,
+		seconds = 4,
 	}),
-	-- EMPTY: a ball passing the camera. The two clips are chosen but "lines" has no permission to use
-	-- them yet, and Studio won't save the place while they are named here: "Ballista Bullet Whizz" (1)
-	-- and (2) by D4RKCR3W, 77736455292000 and 76818267001119 (docs/licenses.md).
-	ballWhiz = sound({ ids = {}, volume = 0.5, pitch = { 0.9, 1.15 }, max = 3, gap = 0.15, rank = 2, seconds = 1 }),
-	-- EMPTY: a ball striking earth close by. Needs a short dry thud in soil.
-	ballDirt = sound({ ids = {}, volume = 0.25, pitch = { 0.9, 1.1 }, reach = { 6, 70 }, max = 2, gap = 0.2, rank = 1 }),
-	-- Loading: one small metal click at a time, only close to the men.
+	-- A gun firing canister: a harder, ragged blast
+	canister = sound({
+		ids = { "rbxassetid://9114361763", "rbxassetid://9114361755" },
+		volume = 0.9,
+		pitch = { 1, 1.12 },
+		reach = { 25, 1500 },
+		max = 3,
+		rank = 3,
+		seconds = 5,
+	}),
+	-- A mortar throwing its bomb: the same blast, deep
+	mortar = sound({
+		ids = { "rbxassetid://9114361763", "rbxassetid://9114361755" },
+		volume = 0.85,
+		pitch = { 0.68, 0.76 },
+		reach = { 25, 1500 },
+		max = 3,
+		rank = 3,
+		seconds = 6,
+	}),
+	-- Its bomb bursting
+	bombBurst = sound({
+		ids = {
+			"rbxassetid://9116973350",
+			"rbxassetid://9116973611",
+			"rbxassetid://9116973593",
+			"rbxassetid://9116973852",
+		},
+		volume = 1,
+		pitch = { 0.8, 0.95 },
+		reach = { 30, 1500 },
+		max = 3,
+		rank = 3,
+		seconds = 2,
+	}),
+	-- Earth coming down after a burst or a round shot close by
+	debris = sound({
+		ids = { "rbxassetid://9114034537" },
+		volume = 0.4,
+		pitch = { 0.9, 1.1 },
+		reach = { 10, 160 },
+		max = 2,
+		gap = 0.4,
+		rank = 1,
+		seconds = 4,
+	}),
+	-- A round shot striking the ground
+	shotDirt = sound({
+		ids = {
+			"rbxassetid://9118688006",
+			"rbxassetid://9118688017",
+			"rbxassetid://9118616114",
+			"rbxassetid://9118616398",
+		},
+		volume = 0.6,
+		pitch = { 0.65, 0.85 },
+		reach = { 14, 260 },
+		max = 3,
+		gap = 0.05,
+		rank = 2,
+		seconds = 1,
+	}),
+	-- A musket ball passing the camera
+	ballWhiz = sound({
+		ids = { "rbxassetid://9113634361", "rbxassetid://9113634444", "rbxassetid://9113634517" },
+		volume = 0.5,
+		pitch = { 0.9, 1.15 },
+		max = 3,
+		gap = 0.15,
+		rank = 2,
+		seconds = 1,
+	}),
+	-- A musket ball striking earth close by
+	ballDirt = sound({
+		ids = { "rbxassetid://9118598279", "rbxassetid://9118598469", "rbxassetid://9118598729" },
+		volume = 0.2,
+		pitch = { 1, 1.2 },
+		reach = { 6, 70 },
+		max = 2,
+		gap = 0.2,
+		rank = 1,
+		seconds = 1,
+	}),
+	-- Loading: one small metal click at a time, only close to the men
 	reload = sound({
-		ids = { BUILT_IN .. "snap.mp3" }, -- check in Studio; better: a ramrod in a barrel
+		ids = { BUILT_IN .. "snap.mp3" },
 		volume = 0.07,
 		pitch = { 1.2, 1.6 },
 		reach = { 8, 60 },
@@ -110,85 +206,217 @@ local SOUNDS: { [string]: Def } = {
 		seconds = 1,
 	}),
 
+	-- ── The guns' crews ──
+	-- The rammer in the barrel
+	gunRam = sound({
+		ids = { "rbxassetid://9120891443", "rbxassetid://9120892084", "rbxassetid://9120891730" },
+		volume = 0.3,
+		pitch = { 0.75, 0.9 },
+		reach = { 10, 130 },
+		max = 2,
+		gap = 0.25,
+		rank = 1,
+		seconds = 1,
+	}),
+	-- The round going in
+	gunLoad = sound({
+		ids = { "rbxassetid://9116973855", "rbxassetid://9116973840", "rbxassetid://9116974047" },
+		volume = 0.35,
+		pitch = { 0.9, 1 },
+		reach = { 10, 120 },
+		max = 2,
+		gap = 0.4,
+		rank = 1,
+		seconds = 2,
+	}),
+	-- The trail lifted onto the limber, or dropped off it
+	limber = sound({
+		ids = { "rbxassetid://9113967209", "rbxassetid://9120796401" },
+		volume = 0.4,
+		pitch = { 0.7, 0.85 },
+		reach = { 12, 160 },
+		max = 2,
+		gap = 0.5,
+		rank = 2,
+		seconds = 2,
+	}),
+	-- Loop: the gun carriages rolling
+	gunWheels = sound({
+		ids = { "rbxassetid://9112778661" },
+		volume = 0.5,
+		reach = { 14, 220 },
+		loop = true,
+	}),
+
 	-- ── The march and the horse ──
+	-- "Tenor Drum Sounds (b)" (APM)
 	marchDrum = sound({
-		ids = { "rbxassetid://1842279455" }, -- "Tenor Drum Sounds (b)" (APM Music, licensed for Roblox)
+		ids = { "rbxassetid://1842279455" },
 		volume = 0.45,
 		reach = { 10, 220 },
 		loop = true,
 	}),
+	-- "Footsteps on the grass" (tempgz)
 	marchFeet = sound({
-		ids = { "rbxassetid://86035037107172" }, -- "Footsteps on the grass" (tempgz)
+		ids = { "rbxassetid://86035037107172" },
 		volume = 0.6,
 		reach = { 10, 220 },
 		loop = true,
 	}),
-	-- EMPTY, three loops: a troop of horses on grass at a walk, a trot, and a canter or gallop. Until
-	-- one is filled, single hoof beats (hoofBeat) stand in for it.
-	hoofWalk = sound({ ids = {}, volume = 0.4, reach = { 12, 220 }, loop = true }),
-	hoofTrot = sound({ ids = {}, volume = 0.5, reach = { 14, 260 }, loop = true }),
-	hoofGallop = sound({ ids = {}, volume = 0.6, reach = { 18, 320 }, loop = true }),
-	hoofBeat = sound({
-		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; goes away once the loops above are in
-		volume = 0.14,
-		pitch = { 0.6, 0.85 },
-		reach = { 12, 200 },
-		max = 4,
-		rank = 1,
-		seconds = 0.6,
+	-- Three loops, one clip at three speeds: a hoofed animal trotting
+	hoofWalk = sound({
+		ids = { "rbxassetid://9114127078" },
+		volume = 0.4,
+		pitch = { 0.72, 0.72 },
+		reach = { 12, 220 },
+		loop = true,
 	}),
+	hoofTrot = sound({
+		ids = { "rbxassetid://9114127078" },
+		volume = 0.55,
+		pitch = { 1.05, 1.05 },
+		reach = { 14, 260 },
+		loop = true,
+	}),
+	hoofGallop = sound({
+		ids = { "rbxassetid://9114127078" },
+		volume = 0.7,
+		pitch = { 1.5, 1.5 },
+		reach = { 18, 320 },
+		loop = true,
+	}),
+	-- Over the loops, a few more horses here and there, so a troop is not one animal
+	hoofBeat = sound({
+		ids = { "rbxassetid://9114128071", "rbxassetid://9114128509", "rbxassetid://9114128595" },
+		volume = 0.4,
+		pitch = { 1, 1.4 },
+		reach = { 12, 220 },
+		max = 3,
+		rank = 1,
+		seconds = 3,
+	}),
+	-- A horse going down
 	horseFall = sound({
-		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; better: a horse going down
-		volume = 0.3,
-		pitch = { 0.45, 0.55 },
-		reach = { 10, 160 },
+		ids = { "rbxassetid://9114126591" },
+		volume = 0.6,
+		pitch = { 0.8, 0.95 },
+		reach = { 12, 180 },
 		max = 2,
-		gap = 0.4,
-		seconds = 1.5,
+		gap = 0.3,
+		seconds = 3,
+	}),
+	-- A horse in pain or fright (recorded pitched down: played faster)
+	horseCry = sound({
+		ids = {
+			"rbxassetid://9113636149",
+			"rbxassetid://9113636283",
+			"rbxassetid://9113636346",
+			"rbxassetid://9113635297",
+		},
+		volume = 0.45,
+		pitch = { 1.3, 1.5 },
+		reach = { 12, 180 },
+		max = 2,
+		gap = 1.5,
+		seconds = 2.5,
+		cut = true,
+	}),
+	-- A horse standing about
+	horseSnort = sound({
+		ids = { "rbxassetid://9113636057", "rbxassetid://9113636194", "rbxassetid://9113636328" },
+		volume = 0.3,
+		pitch = { 1.2, 1.4 },
+		reach = { 8, 80 },
+		gap = 4,
+		rank = 1,
+		seconds = 2,
 	}),
 
 	-- ── Hand to hand ──
 	steel = sound({
-		ids = { "rbxassetid://9119072660", "rbxassetid://9119072674" }, -- sword on metal (Pro Sound Effects); not heard yet
-		volume = 0.35,
-		pitch = { 0.85, 1.2 },
+		ids = {
+			"rbxassetid://9119072660",
+			"rbxassetid://9119072674",
+			"rbxassetid://9119747138",
+			"rbxassetid://9119747120",
+			"rbxassetid://9119747163",
+		},
+		volume = 0.4,
+		pitch = { 0.88, 1.15 },
 		reach = { 16, 170 },
 		max = 3,
 		gap = 0.08,
 		seconds = 1.5,
 	}),
 	thrust = sound({
-		ids = { BUILT_IN .. "swordlunge.wav" }, -- check in Studio
-		volume = 0.3,
-		pitch = { 0.8, 1.1 },
-		reach = { 16, 150 },
-		max = 2,
-		gap = 0.1,
-		seconds = 1.5,
-	}),
-	butt = sound({
-		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; better: wood on wood
-		volume = 0.3,
-		pitch = { 0.9, 1.2 },
+		ids = { "rbxassetid://9113484620", "rbxassetid://9113514100", "rbxassetid://9113487470" },
+		volume = 0.4,
+		pitch = { 0.9, 1.1 },
 		reach = { 16, 150 },
 		max = 2,
 		gap = 0.1,
 		seconds = 1,
 	}),
-	-- EMPTY: one man's shout or grunt in the fight, 2 to 4 different clips.
-	shout = sound({ ids = {}, volume = 0.35, pitch = { 0.9, 1.1 }, reach = { 16, 160 }, max = 2, gap = 1.2 }),
-	fall = sound({
-		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; better: a body on grass
-		volume = 0.12,
-		pitch = { 0.5, 0.65 },
-		reach = { 8, 90 },
+	butt = sound({
+		ids = { "rbxassetid://9120888980", "rbxassetid://9120888847", "rbxassetid://9113485712" },
+		volume = 0.35,
+		pitch = { 0.9, 1.1 },
+		reach = { 16, 150 },
 		max = 2,
-		gap = 0.6,
+		gap = 0.1,
+		seconds = 1,
+	}),
+	-- One man's shout or grunt in the fight
+	shout = sound({
+		ids = {
+			"rbxassetid://9120415730",
+			"rbxassetid://9120415788",
+			"rbxassetid://9120415873",
+			"rbxassetid://9120416707",
+			"rbxassetid://9120417141",
+			"rbxassetid://9120417872",
+		},
+		volume = 0.35,
+		pitch = { 0.9, 1.1 },
+		reach = { 16, 160 },
+		max = 2,
+		gap = 1.2,
+		seconds = 1,
+	}),
+	-- Now and then, one of the men who fall
+	cry = sound({
+		ids = {
+			"rbxassetid://9125652443",
+			"rbxassetid://9125652949",
+			"rbxassetid://9125651609",
+			"rbxassetid://9125652956",
+		},
+		volume = 0.3,
+		pitch = { 0.9, 1.08 },
+		reach = { 12, 140 },
+		max = 1,
+		gap = 2.5,
+		rank = 1,
+		seconds = 1.5,
+	}),
+	fall = sound({
+		ids = {
+			"rbxassetid://9113469691",
+			"rbxassetid://9113469775",
+			"rbxassetid://9113469779",
+			"rbxassetid://9113469796",
+		},
+		volume = 0.35,
+		pitch = { 0.9, 1.1 },
+		reach = { 8, 100 },
+		max = 2,
+		gap = 0.4,
 		rank = 1,
 		seconds = 1,
 	}),
 
 	-- ── Charges ──
+	-- "Bugle Charge" (APM)
 	chargeHorse = sound({
 		ids = { "rbxassetid://1838998408" },
 		volume = 0.7,
@@ -196,11 +424,11 @@ local SOUNDS: { [string]: Def } = {
 		gap = 6,
 		rank = 3,
 		seconds = 7,
-	}), -- "Bugle Charge" (APM), 7 s; not heard yet
-	-- EMPTY: 20 to 40 men yelling as they go in, about 3 s (a drum roll under it is welcome).
+	}),
+	-- Men yelling as they go in
 	chargeFoot = sound({
-		ids = {},
-		volume = 0.6,
+		ids = { "rbxassetid://9114013719", "rbxassetid://9114013718", "rbxassetid://9114013892" },
+		volume = 0.65,
 		pitch = { 0.95, 1.05 },
 		reach = { 30, 300 },
 		max = 2,
@@ -208,20 +436,22 @@ local SOUNDS: { [string]: Def } = {
 		rank = 3,
 		seconds = 5,
 	}),
+	-- The officer's sword
 	unsheath = sound({
-		ids = { BUILT_IN .. "unsheath.wav" }, -- the officer's sword; check in Studio
+		ids = { "rbxassetid://9119747260", "rbxassetid://9119747269" },
 		volume = 0.5,
 		pitch = { 0.95, 1.05 },
 		reach = { 20, 200 },
 		max = 2,
 		gap = 0.5,
 		rank = 3,
-		seconds = 2,
+		seconds = 3,
 	}),
+	-- Bodies and gear colliding: one deep thud
 	impact = sound({
-		ids = { BUILT_IN .. "impact_explosion_03.mp3" }, -- check in Studio; better: bodies and gear colliding
-		volume = 0.45,
-		pitch = { 1.5, 1.8 }, -- fast, so it reads as a thud and not as a gun
+		ids = { "rbxassetid://9114036511" },
+		volume = 0.7,
+		pitch = { 0.95, 1.1 },
 		reach = { 25, 350 },
 		max = 2,
 		gap = 0.4,
@@ -229,9 +459,30 @@ local SOUNDS: { [string]: Def } = {
 		seconds = 2,
 	}),
 
+	-- ── My regiment's orders (SoundRules.call) ──
+	-- Foot and guns: a few beats of the drum
+	callDrum = sound({
+		ids = { "rbxassetid://1840271646" },
+		volume = 0.4,
+		reach = { 30, 260 },
+		gap = 5,
+		rank = 2,
+		seconds = 2.6,
+		cut = true,
+	}),
+	-- Cavalry and light infantry: a short bugle call
+	callBugle = sound({
+		ids = { "rbxassetid://1840120155", "rbxassetid://1842335210" },
+		volume = 0.4,
+		reach = { 30, 260 },
+		gap = 5,
+		rank = 2,
+		seconds = 3,
+	}),
+
 	-- ── The match ──
 	killTick = sound({
-		ids = { BUILT_IN .. "clickfast.wav" }, -- check in Studio
+		ids = { BUILT_IN .. "clickfast.wav" },
 		volume = 0.22,
 		pitch = { 1.3, 1.5 },
 		max = 2,
@@ -239,161 +490,243 @@ local SOUNDS: { [string]: Def } = {
 		rank = 2,
 		seconds = 0.4,
 	}),
+	-- One drum beat a second
 	countdown = sound({
-		ids = { BUILT_IN .. "button.wav" }, -- check in Studio; better: one drum tap
-		volume = 0.35,
-		pitch = { 0.9, 0.9 },
+		ids = { "rbxassetid://9125514393" },
+		volume = 0.45,
+		pitch = { 1, 1 },
 		max = 2,
 		rank = 3,
 		seconds = 1,
 	}),
-	-- The battle begins: a drum roll (APM), its first 5 s; not heard yet.
-	battleStart = sound({ ids = { "rbxassetid://1842251033" }, volume = 0.6, rank = 3, gap = 2, seconds = 5 }),
-	victory = sound({
-		ids = { BUILT_IN .. "victory.wav" }, -- check in Studio; better: a fife or bugle fanfare
+	-- A drum roll (APM), its first 5 s
+	battleStart = sound({
+		ids = { "rbxassetid://1842251033" },
 		volume = 0.6,
+		gap = 2,
 		rank = 3,
-		gap = 3,
-		seconds = 8,
+		seconds = 5,
+		cut = true,
 	}),
-	defeat = sound({
-		ids = { "rbxassetid://9045918379" }, -- "Seconds Til Defeat (sting)" (APM); not heard yet
-		volume = 0.5,
-		rank = 3,
+	-- "Heraldic Fanfare" (APM)
+	victory = sound({
+		ids = { "rbxassetid://1845391871" },
+		volume = 0.6,
 		gap = 3,
+		rank = 3,
+		seconds = 7,
+	}),
+	-- "Seconds Til Defeat (sting)" (APM)
+	defeat = sound({
+		ids = { "rbxassetid://9045918379" },
+		volume = 0.5,
+		gap = 3,
+		rank = 3,
 		seconds = 6,
 	}),
-	-- EMPTY: a crowd of men cheering, 3 to 5 s, played with the victory sting.
-	cheer = sound({ ids = {}, volume = 0.5, rank = 3, gap = 3, seconds = 8 }),
-	respawn = sound({
-		ids = { BUILT_IN .. "unsheath.wav" }, -- check in Studio; better: a short drum call
-		volume = 0.35,
-		pitch = { 0.8, 0.8 },
+	-- Men cheering, with the victory
+	cheer = sound({
+		ids = { "rbxassetid://9114360476", "rbxassetid://9114360647" },
+		volume = 0.5,
+		gap = 3,
 		rank = 3,
-		gap = 2,
-		seconds = 2,
+		seconds = 8,
 	}),
+	-- "Bugle Call (a)" (APM): your regiment is back
+	respawn = sound({
+		ids = { "rbxassetid://1842335206" },
+		volume = 0.45,
+		gap = 2,
+		rank = 3,
+		seconds = 4,
+	}),
+	-- A mallet on a post
 	stake = sound({
-		ids = { BUILT_IN .. "collide.wav" }, -- check in Studio; better: a mallet on a post
-		volume = 0.25,
-		pitch = { 1.2, 1.5 },
+		ids = { "rbxassetid://9125573400", "rbxassetid://9125573849", "rbxassetid://9120889557" },
+		volume = 0.4,
+		pitch = { 0.85, 1 },
 		reach = { 10, 140 },
 		max = 2,
 		rank = 1,
-		seconds = 0.8,
+		seconds = 1,
 	}),
 
 	-- ── Take and Hold's points ──
+	-- Cloth in the wind
 	flagUp = sound({
-		ids = { BUILT_IN .. "swordlunge.wav" }, -- check in Studio; better: a rope and cloth going up
-		volume = 0.15,
-		pitch = { 0.6, 0.7 },
+		ids = { "rbxassetid://9114461101", "rbxassetid://9114461164" },
+		volume = 0.4,
+		pitch = { 0.95, 1.1 },
 		reach = { 20, 180 },
 		max = 2,
 		gap = 1,
 		rank = 1,
-		seconds = 2,
+		seconds = 3,
 	}),
 	flagDown = sound({
-		ids = { BUILT_IN .. "swordlunge.wav" }, -- check in Studio; better: cloth coming down
-		volume = 0.15,
-		pitch = { 0.45, 0.5 },
+		ids = { "rbxassetid://9114461305", "rbxassetid://9114461561" },
+		volume = 0.4,
+		pitch = { 0.8, 0.9 },
 		reach = { 20, 180 },
 		max = 2,
 		gap = 1,
 		rank = 1,
 		seconds = 2,
 	}),
+	-- A short bugle call; lost: another, slower and lower
 	pointTaken = sound({
-		ids = { BUILT_IN .. "electronicpingshort.wav" }, -- check in Studio; better: a short horn call, rising
-		volume = 0.4,
-		pitch = { 1, 1 },
+		ids = { "rbxassetid://1842368482" },
+		volume = 0.5,
 		gap = 0.5,
 		rank = 3,
 		seconds = 3,
 	}),
 	pointLost = sound({
-		ids = { BUILT_IN .. "electronicpingshort.wav" }, -- check in Studio; better: a short horn call, falling
-		volume = 0.4,
-		pitch = { 0.5, 0.5 },
+		ids = { "rbxassetid://1840120074" },
+		volume = 0.45,
+		pitch = { 0.78, 0.78 },
 		gap = 0.5,
 		rank = 3,
-		seconds = 3,
+		seconds = 5,
 	}),
 
 	-- ── Around you ──
-	-- EMPTY loop: light wind over open fields, a few birds, nothing that stands out. 30 s or longer.
-	wind = sound({ ids = {}, volume = 0.18, loop = true }),
-	-- EMPTY loop: a camp fire crackling. 10 s or longer.
-	campFire = sound({ ids = {}, volume = 0.5, reach = { 8, 70 }, loop = true }),
+	-- Loop, on the field: open country, a few birds far off
+	wind = sound({
+		ids = { "rbxassetid://9112832288" },
+		volume = 0.2,
+		loop = true,
+	}),
+	-- Loop, in camp: birds nearer by
+	campAir = sound({
+		ids = { "rbxassetid://9112750833" },
+		volume = 0.2,
+		loop = true,
+	}),
+	-- Loop: the camp fire
+	campFire = sound({
+		ids = { "rbxassetid://9112780212" },
+		volume = 0.5,
+		reach = { 8, 70 },
+		loop = true,
+	}),
+	-- Now and then in camp: an anvil, a hammer, an axe
+	campWork = sound({
+		ids = { "rbxassetid://9113133597", "rbxassetid://9114754246", "rbxassetid://9113225734" },
+		volume = 0.25,
+		pitch = { 0.92, 1.05 },
+		reach = { 20, 200 },
+		gap = 6,
+		rank = 1,
+		seconds = 3,
+		cut = true,
+	}),
 
 	-- ── Buttons and panels (UiSound) ──
 	uiClick = sound({
-		ids = { BUILT_IN .. "clickfast.wav" }, -- check in Studio; better: a soft wooden click
+		ids = { BUILT_IN .. "clickfast.wav" },
 		volume = 0.4,
 		max = 2,
 		gap = 0.04,
 		seconds = 0.4,
 		group = "Buttons",
 	}),
+	-- One knock on wood
 	uiConfirm = sound({
-		ids = { BUILT_IN .. "button.wav" }, -- check in Studio
-		volume = 0.45,
-		pitch = { 1.1, 1.1 },
+		ids = { "rbxassetid://9125573576" },
+		volume = 0.4,
+		pitch = { 1.2, 1.2 },
 		gap = 0.05,
 		seconds = 1,
 		group = "Buttons",
 	}),
 	uiDeny = sound({
-		ids = { BUILT_IN .. "button.wav" }, -- check in Studio
+		ids = { BUILT_IN .. "button.wav" },
 		volume = 0.4,
 		pitch = { 0.6, 0.6 },
 		gap = 0.15,
 		seconds = 1,
 		group = "Buttons",
 	}),
+	-- Coins
 	uiCoin = sound({
-		ids = { BUILT_IN .. "electronicpingshort.wav" }, -- check in Studio; better: a coin purse
-		volume = 0.35,
-		pitch = { 1.4, 1.5 },
+		ids = { "rbxassetid://9113849492", "rbxassetid://9113849651" },
+		volume = 0.5,
+		pitch = { 1, 1.1 },
 		max = 2,
 		gap = 0.06,
 		rank = 3,
 		seconds = 1,
 		group = "Buttons",
 	}),
+	-- The opening of a fanfare (APM)
 	uiReward = sound({
-		ids = { BUILT_IN .. "victory.wav" }, -- check in Studio; better: a short bright chime
-		volume = 0.35,
-		pitch = { 1.25, 1.25 },
+		ids = { "rbxassetid://1842415022" },
+		volume = 0.4,
 		gap = 0.5,
 		rank = 3,
-		seconds = 5,
+		seconds = 4.5,
 		group = "Buttons",
+		cut = true,
 	}),
+	-- One clear bell
 	uiStar = sound({
-		ids = { BUILT_IN .. "electronicpingshort.wav" }, -- check in Studio; better: one clear bell
+		ids = { "rbxassetid://9126073001" },
 		volume = 0.4,
-		pitch = { 1.8, 1.8 },
 		gap = 0.1,
 		rank = 3,
 		seconds = 1.5,
 		group = "Buttons",
 	}),
+	-- "Heraldic Bugle" (APM): a promotion
+	uiRank = sound({
+		ids = { "rbxassetid://1845415163" },
+		volume = 0.55,
+		gap = 2,
+		rank = 3,
+		seconds = 5,
+		group = "Buttons",
+	}),
+	-- A pack: its crate opened
+	uiCrate = sound({
+		ids = { "rbxassetid://9113967209" },
+		volume = 0.5,
+		gap = 0.3,
+		seconds = 2,
+		group = "Buttons",
+	}),
+	-- Paper, for panels and notes
 	uiOpen = sound({
-		ids = { BUILT_IN .. "clickfast.wav" }, -- check in Studio; better: a page or a drawer
-		volume = 0.3,
-		pitch = { 0.8, 0.8 },
+		ids = { "rbxassetid://9117231544" },
+		volume = 0.35,
+		pitch = { 1.05, 1.05 },
 		gap = 0.1,
-		seconds = 0.6,
+		seconds = 1,
 		group = "Buttons",
 	}),
 	uiClose = sound({
-		ids = { BUILT_IN .. "clickfast.wav" }, -- check in Studio
+		ids = { "rbxassetid://9117231359" },
 		volume = 0.3,
-		pitch = { 0.65, 0.65 },
+		pitch = { 1.15, 1.15 },
 		gap = 0.1,
-		seconds = 0.6,
+		seconds = 1,
+		group = "Buttons",
+	}),
+	-- A small order given in battle
+	uiOrder = sound({
+		ids = { "rbxassetid://9125573849" },
+		volume = 0.25,
+		pitch = { 1.4, 1.5 },
+		gap = 0.12,
+		seconds = 1,
+		group = "Buttons",
+	}),
+	uiNote = sound({
+		ids = { "rbxassetid://9117231479" },
+		volume = 0.35,
+		pitch = { 1.2, 1.2 },
+		gap = 0.3,
+		seconds = 1,
 		group = "Buttons",
 	}),
 }

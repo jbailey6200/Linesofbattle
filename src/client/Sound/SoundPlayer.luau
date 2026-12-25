@@ -3,8 +3,8 @@
 	SoundPlayer: plays every sound in SoundBank by name. The one place Sound instances are made.
 	- A fixed pool of voices (28, 14 on phones). SoundRules.pick says which one a new sound gets, or
 	  that it isn't played: each sound has its own limit at once, its own shortest gap and a reach.
-	- Two SoundGroups, "Battle" and "Buttons", whose volumes follow the player's settings (attributes
-	  SettingSound and SettingButtons, Config/Settings); 0 is mute.
+	- Three SoundGroups, "Battle", "Music" (MusicPlayer's) and "Buttons", whose volumes follow the
+	  player's settings (attributes SettingSound, SettingMusic, SettingButtons, Config/Settings); 0 is mute.
 	- loop() for what goes on: it fades in and out where it stands. VfxController steps it each frame.
 	- From the overhead view it is heard from over the field, not from up at the camera (ears).
 	- A name that isn't in the bank, a sound with no clip and a clip that won't load are all silent.
@@ -25,10 +25,11 @@ local SoundRules = require(script.Parent.SoundRules)
 
 local SoundPlayer = {}
 
-local SETTING: { [string]: string } = { Battle = "Sound", Buttons = "Buttons" } -- each group's setting
+local SETTING: { [string]: string } = { Battle = "Sound", Music = "Music", Buttons = "Buttons" } -- each group's setting
+local CUT = 0.4 -- seconds a clip that is cut short takes to go
 local FADE = 5 -- a loop closes this share of the gap to its volume each second
 
-type Voice = SoundRules.Voice & { sound: Sound, part: Part }
+type Voice = SoundRules.Voice & { sound: Sound, part: Part, volume: number, cut: boolean }
 type Loop = { sound: Sound, part: Part?, volume: number, want: number }
 
 local groups: { [string]: SoundGroup } = {}
@@ -68,6 +69,9 @@ local function preload()
 	local seen: { [string]: boolean } = {}
 	local list: { Instance } = {}
 	for _, def in SoundBank.SOUNDS do
+		if def.loop then
+			continue -- long: fetched when first turned on
+		end
 		for _, id in def.ids do
 			if not seen[id] then
 				seen[id] = true
@@ -151,7 +155,10 @@ function SoundPlayer.build()
 		local part = newPart("SoundSource", f)
 		local s = Instance.new("Sound")
 		s.Parent = part
-		table.insert(voices, { sound = s, part = part, name = "", rank = 0, at = -math.huge, till = 0 })
+		table.insert(
+			voices,
+			{ sound = s, part = part, name = "", rank = 0, at = -math.huge, till = 0, volume = 0, cut = false }
+		)
 	end
 	task.spawn(preload)
 end
@@ -211,11 +218,24 @@ function SoundPlayer.play(name: string, at: Vector3?, gain: number?): boolean
 		s.Parent = groups[def.group] -- not under a part: the same everywhere
 	end
 	s.SoundId = def.ids[math.random(1, #def.ids)]
-	s.Volume = def.volume * (gain or 1)
+	v.volume, v.cut = def.volume * (gain or 1), def.cut == true
+	s.Volume = v.volume
 	s.PlaybackSpeed = def.pitch[1] + (def.pitch[2] - def.pitch[1]) * math.random()
 	s.TimePosition = 0
 	s:Play()
 	return true
+end
+
+-- A group ("Music"); its Volume is 0 when the player has it off.
+function SoundPlayer.group(name: string): SoundGroup
+	SoundPlayer.build()
+	return groups[name]
+end
+
+-- Is this loop on?
+function SoundPlayer.looping(name: string): boolean
+	local l = loops[name]
+	return l ~= nil and l.want > 0
 end
 
 -- Turns a loop on (at `at`, or everywhere) or off; it fades there by itself. Call it as often as you
@@ -251,9 +271,19 @@ function SoundPlayer.loop(name: string, on: boolean, at: Vector3?): boolean
 	return true
 end
 
--- Every frame: the ears, and the loops' fades.
+-- Every frame: the ears, the loops' fades, and the clips that are cut short.
 function SoundPlayer.step(dt: number)
 	stepEars()
+	local now = os.clock()
+	for _, v in voices do
+		if v.cut and now > v.till - CUT then
+			v.sound.Volume = v.volume * math.clamp((v.till - now) / CUT, 0, 1)
+			if now >= v.till then
+				v.sound:Stop()
+				v.cut = false
+			end
+		end
+	end
 	local k = math.min(1, dt * FADE)
 	for _, l in loops do
 		local s = l.sound

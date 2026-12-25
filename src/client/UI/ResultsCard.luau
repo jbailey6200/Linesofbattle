@@ -268,7 +268,7 @@ function ResultsCard.show(playerGui: Instance, v: ResultsModel.View, onPlace: ()
 		Enum.ContextActionPriority.High.Value,
 		Enum.KeyCode.ButtonB
 	)
-	UiSound.play(if v.stars > 0 then "star" elseif v.total then "coin" else "open")
+	UiSound.play(if v.promoted then "rank" elseif v.stars > 0 then "star" elseif v.total then "coin" else "open")
 	-- The seconds left on its button, then it closes by itself.
 	turn += 1
 	local mine = turn

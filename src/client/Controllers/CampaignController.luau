@@ -4,7 +4,7 @@
 	(Workspace LobbyOn).
 	- In camp (MatchState Camp, commanding nothing): a "Campaign" button at the left edge. It opens the
 	  campaign card: each campaign's battles in order, battle 1 "Free" with its briefing and Play, the rest
-	  "Coming soon". Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
+	  "Coming soon" (in Studio every built one can be tried). Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
 	  as ("refused", why) and shows as a toast.
 	- In a campaign battle (MatchMode Campaign, commanding a regiment): a plate at the top left with the
 	  battle's name, its goal and the time left to hold (Workspace CampaignName, CampaignGoal,
@@ -22,10 +22,14 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
 local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
+local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
+local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TimeWords = require(script.Parent.Parent.UI.TimeWords)
@@ -42,14 +46,18 @@ local INK = Color3.fromHex("3A2412")
 local NAVY = Color3.fromHex("1C2433")
 local GOLD = Color3.fromHex("E2B84E")
 local ALARM = Color3.fromHex("FF8A70")
+local STAR = Color3.fromRGB(255, 226, 150)
 local GREY = Color3.fromHex("8C8478")
+local CARD_TOP = 54 -- px: under Roblox's buttons and the player list's, on touch
 local RESULTS_SECONDS = 12 -- CampaignService.RESULTS_SECONDS
 
 local remote: RemoteEvent? = nil
 local parts: any = nil
+local dim: ScreenGui? = nil -- behind the card and the result: takes the taps meant for neither
 local chosen: { campaign: string, battle: string }? = nil
 local resultAt = 0
 local shownResult: string? = nil
+local goal: string? = nil -- the goal he has been shown
 local warned: string? = nil -- the fallen crossing he has been told of
 
 local function touch(): boolean
@@ -58,7 +66,12 @@ local function touch(): boolean
 end
 
 local function scale(h: number): number
-	return if touch() then math.clamp(h / 390, 0.85, 1.6) else math.clamp(h / 560, 0.9, 1.8)
+	return BrigadeLayout.scale(h, touch())
+end
+
+-- May it be played here (the server checks again): the free ones, and in Studio every built one.
+local function playable(campaign: any, index: number): boolean
+	return (CampaignRules.open(campaign, index, RunService:IsStudio()))
 end
 
 local function skin(o: ImageLabel | ImageButton, name: string, corner: number, plain: Color3)
@@ -153,38 +166,41 @@ local function fillCard()
 		box(blurb, 0, y, p.listW, 32 * k)
 		y += 36 * k
 		for i, b in campaign.battles do
+			local ready = playable(campaign, i)
 			local row = Instance.new("TextButton")
-			row.AutoButtonColor = not b.planned
+			row.AutoButtonColor = ready
 			row.Text = ""
 			row.BackgroundColor3 = if pick and pick.battle == b.id
 				then Color3.fromHex("D9C9A0")
 				else Color3.fromHex("E8DCB8")
 			row.BackgroundTransparency = 0.2
 			row.BorderSizePixel = 0
-			box(row, 0, y, p.listW, 30 * k)
+			local rowH = if touch() then math.max(44, 30 * k) else 30 * k -- (a finger needs 44)
+			box(row, 0, y, p.listW, rowH)
 			row.Parent = p.list
-			local name = label(row, 14 * k, if b.planned then GREY else INK)
+			local name = label(row, 14 * k, if ready then INK else GREY)
 			name.TextXAlignment = Enum.TextXAlignment.Left
 			name.Text = `{i}. {b.name}`
-			box(name, 8 * k, 0, p.listW * 0.65, 30 * k)
-			local tag = label(row, 12 * k, if b.planned then GREY else Color3.fromHex("2F6B3A"))
+			box(name, 8 * k, 0, p.listW * 0.65, rowH)
+			local tag = label(row, 12 * k, if ready then Color3.fromHex("2F6B3A") else GREY)
 			tag.TextXAlignment = Enum.TextXAlignment.Right
-			tag.Text = if b.planned then L.Soon elseif b.free then L.Free else ""
-			box(tag, p.listW * 0.6, 0, p.listW * 0.4 - 8 * k, 30 * k)
-			if not b.planned then
+			tag.Text = if not ready then L.Soon elseif b.free then L.Free else L.Test
+			box(tag, p.listW * 0.6, 0, p.listW * 0.4 - 8 * k, rowH)
+			if ready then
 				row.Activated:Connect(function()
 					UiSound.play("click")
 					chosen = { campaign = campaign.id, battle = b.id }
 					fillCard()
 				end)
 			end
-			y += 34 * k
+			y += rowH + 4 * k
 		end
 		y += 8 * k
 	end
 	p.list.CanvasSize = UDim2.fromOffset(0, math.round(y))
 	local def = if pick then Campaigns.battle(pick.campaign, pick.battle) else nil
 	p.brief.Text = if def and def.briefing then table.concat(def.briefing, "\n\n") else ""
+	p.briefBox.CanvasPosition = Vector2.zero
 	p.play.Visible = def ~= nil
 end
 
@@ -198,6 +214,9 @@ local function openCard(on: boolean)
 		chosen = if c then { campaign = c.id, battle = c.battles[1].id } else nil
 	end
 	p.card.Visible = on
+	if dim then
+		dim.Enabled = on
+	end
 	if on then
 		fillCard()
 	end
@@ -218,11 +237,13 @@ local function build(parent: Frame, w: number, h: number)
 	box(open, 8 * k, h * 0.42, 118 * k, math.max(44, 46 * k))
 
 	-- The card.
-	local cw, ch = math.min(560 * k, w - 24 * k), math.min(360 * k, h - 24 * k)
+	-- On touch it starts under Roblox's own buttons and the player list's.
+	local top = if touch() then CARD_TOP else 12 * k
+	local cw, ch = math.min(560 * k, w - 24 * k), math.min(360 * k, h - top - 12 * k)
 	local card = Instance.new("ImageLabel")
 	card.Name = "CampaignCard"
 	skin(card, "panelParchment", 16 * k, Color3.fromHex("E8DCB8"))
-	box(card, (w - cw) / 2, (h - ch) / 2, cw, ch)
+	box(card, (w - cw) / 2, math.max(top, (h - ch) / 2), cw, ch)
 	card.Visible = false
 	card.Parent = parent
 	local pad = 18 * k
@@ -234,10 +255,20 @@ local function build(parent: Frame, w: number, h: number)
 	list.ScrollBarImageColor3 = INK
 	box(list, pad, pad, listW + 8 * k, ch - 2 * pad)
 	list.Parent = card
-	local brief = label(card, 13 * k, INK, BODY)
+	local briefBox = Instance.new("ScrollingFrame") -- (a long briefing scrolls on a small phone)
+	briefBox.BackgroundTransparency = 1
+	briefBox.BorderSizePixel = 0
+	briefBox.ScrollBarThickness = math.round(5 * k)
+	briefBox.ScrollBarImageColor3 = INK
+	briefBox.CanvasSize = UDim2.new()
+	briefBox.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	box(briefBox, cw * 0.5, pad + 4 * k, cw * 0.5 - pad, ch - 2 * pad - 60 * k)
+	briefBox.Parent = card
+	local brief = label(briefBox, 13 * k, INK, BODY)
 	brief.TextXAlignment = Enum.TextXAlignment.Left
 	brief.TextYAlignment = Enum.TextYAlignment.Top
-	box(brief, cw * 0.5, pad + 4 * k, cw * 0.5 - pad, ch - 2 * pad - 60 * k)
+	brief.AutomaticSize = Enum.AutomaticSize.Y
+	brief.Size = UDim2.new(1, -8 * k, 0, 0)
 	local play = button(card, "buttonRed", L.Play, 18 * k, function()
 		if chosen and remote then
 			remote:FireServer("start", chosen.campaign, chosen.battle)
@@ -280,11 +311,30 @@ local function build(parent: Frame, w: number, h: number)
 	box(title, 0, 14 * k, rw, 36 * k)
 	local why = label(result, 13 * k, INK, BODY)
 	box(why, 16 * k, 52 * k, rw - 32 * k, 22 * k)
-	local stars = label(result, 30 * k, GOLD)
-	box(stars, 0, 76 * k, rw, 36 * k)
-	local lines = label(result, 12 * k, INK, BODY)
-	lines.TextYAlignment = Enum.TextYAlignment.Top
-	box(lines, 24 * k, 116 * k, rw - 48 * k, 72 * k)
+	-- Pictures, not letters: the font has no star and no tick.
+	local stars: { ImageLabel } = {}
+	local rows: { { words: TextLabel, tick: ImageLabel? } } = {}
+	for i = 1, 3 do
+		local star = Instance.new("ImageLabel")
+		star.BackgroundTransparency = 1
+		if Sheet.has("star") then
+			Sheet.cut(star, "star")
+		end
+		box(star, rw / 2 + (i - 2) * 42 * k - 18 * k, 76 * k, 36 * k, 36 * k)
+		star.Parent = result
+		stars[i] = star
+		local y = (118 + (i - 1) * 24) * k
+		local line = label(result, 12 * k, INK, BODY)
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		box(line, 62 * k, y, rw - 80 * k, 20 * k)
+		local tick = LobbyIcons.put(
+			result,
+			"claimed",
+			UDim2.fromOffset(math.round(18 * k), math.round(18 * k)),
+			UDim2.fromOffset(math.round(36 * k), math.round(y + k))
+		)
+		rows[i] = { words = line, tick = tick }
+	end
 	local back = label(result, 11 * k, INK, BODY)
 	box(back, 0, rh - 30 * k, rw, 18 * k)
 
@@ -295,6 +345,7 @@ local function build(parent: Frame, w: number, h: number)
 		list = list,
 		listW = listW,
 		brief = brief,
+		briefBox = briefBox,
 		play = play,
 		plate = plate,
 		plateName = plateName,
@@ -304,7 +355,7 @@ local function build(parent: Frame, w: number, h: number)
 		title = title,
 		why = why,
 		stars = stars,
-		lines = lines,
+		rows = rows,
 		back = back,
 	}
 end
@@ -334,17 +385,28 @@ local function update()
 	end
 	local raw = Players.LocalPlayer:GetAttribute("CampaignResult")
 	local res = if inCampaign then decode(raw) else nil
+	if dim then
+		dim.Enabled = p.card.Visible or res ~= nil
+	end
 	if res and raw ~= shownResult then
 		shownResult = raw :: any
 		resultAt = os.clock()
 	end
 	p.result.Visible = res ~= nil
 	p.plate.Visible = inCampaign and mine() ~= nil and res == nil
-	if p.plate.Visible then
+	if not p.plate.Visible then
+		goal = nil
+	else
 		local endsAt = attr("CampaignEndsAt")
 		local left = if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
 		p.plateName.Text = tostring(attr("CampaignName") or "")
-		p.plateGoal.Text = tostring(attr("CampaignGoal") or "")
+		local now = tostring(attr("CampaignGoal") or "")
+		p.plateGoal.Text = now
+		if goal ~= nil and now ~= goal then -- the next stage: what to do changed
+			UiSound.play("confirm")
+			Toast.show(now, 6)
+		end
+		goal = now
 		p.plateTime.Text = Strings.format(L.HoldOut, { time = TimeWords.clock(left) })
 		-- A crossing the enemy holds: which, and how long is left to take it back.
 		local place, till = attr("CampaignFallen"), attr("CampaignFallenUntil")
@@ -368,14 +430,20 @@ local function update()
 		p.title.Text = if res.won then L.Won else L.Lost
 		p.why.Text = L.Reasons[res.reason] or ""
 		local n = if type(res.stars) == "number" then res.stars else 0
-		p.stars.Text = string.rep("★", n) .. string.rep("☆", 3 - n)
-		local out = {}
+		for i, star in p.stars do
+			star.ImageColor3 = if i <= n then STAR else GREY
+			star.ImageTransparency = if i <= n then 0 else 0.6
+		end
 		for i, line in L.StarLines do
 			local text = Strings.format(line, { bonus = if def and def.stars then def.stars.bonusText or "" else "" })
 			local got = type(res.lines) == "table" and res.lines[i] == true
-			table.insert(out, (if got then "✓ " else "– ") .. text)
+			local row = p.rows[i]
+			row.words.Text = text
+			row.words.TextTransparency = if got then 0 else 0.45
+			if row.tick then
+				row.tick.Visible = got
+			end
 		end
-		p.lines.Text = table.concat(out, "\n")
 		p.back.Text =
 			Strings.format(L.Back, { time = TimeWords.clock(math.max(0, RESULTS_SECONDS - (os.clock() - resultAt))) })
 	end
@@ -404,7 +472,32 @@ function CampaignController.start()
 		s.ResetOnSpawn = false
 		s.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		s.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-		s.DisplayOrder = 13 -- over the camp's strip (12)
+		s.DisplayOrder = 14 -- over the camp's strip (12) and the dim
+		-- The whole screen, the notch's edges too, so nothing behind an open card can be pressed.
+		local shade = Instance.new("ScreenGui")
+		shade.Name = "CampaignDim"
+		shade.ResetOnSpawn = false
+		shade.ScreenInsets = Enum.ScreenInsets.None
+		shade.DisplayOrder = 13
+		shade.Enabled = false
+		local cover = Instance.new("TextButton")
+		cover.Name = "Dim"
+		cover.Text = ""
+		cover.AutoButtonColor = false
+		cover.Selectable = false
+		cover.BorderSizePixel = 0
+		cover.BackgroundColor3 = Color3.new(0, 0, 0)
+		cover.BackgroundTransparency = 0.5
+		cover.Size = UDim2.fromScale(1, 1)
+		cover.Parent = shade
+		shade.Parent = playerGui
+		dim = shade
+		-- One window at a time.
+		LobbyPanels.onChanged(function(name: string?)
+			if name ~= nil then
+				openCard(false)
+			end
+		end)
 		local frame = Instance.new("Frame")
 		frame.Name = "Root"
 		frame.BackgroundTransparency = 1

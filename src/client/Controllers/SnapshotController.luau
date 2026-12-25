@@ -192,8 +192,14 @@ local function onEvents(b: buffer)
 			end
 			stats.deaths += 1
 			-- Dec 24: a man of another regiment killed by mine gets a kill marker (SoldierRenderer).
+			-- (With several regiments, any of mine: a campaign battle.)
+			local by = rec.by
 			local mine = Players.LocalPlayer:GetAttribute("RegimentId")
-			if rec.by ~= nil and rec.by == mine and rec.regiment ~= mine then
+			if
+				by ~= nil
+				and (by == mine or table.find(controllers.BrigadeController.ids(), by))
+				and rec.regiment ~= mine
+			then
 				controllers.SoldierRenderer.markKill(rec.regiment, rec.slot, rec.cause)
 			end
 			if rec.cause == "ball" then
@@ -283,7 +289,7 @@ local function onEvents(b: buffer)
 			local bx, bz = rec.bx + meta.originX, rec.bz + meta.originZ
 			table.insert(bursts, { x = bx, z = bz, at = os.clock() + rec.flight })
 			gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
-				controllers.VfxController.cannon(gx, gz, bx, bz, muzzle, true)
+				controllers.VfxController.cannon(gx, gz, bx, bz, muzzle, true, "mortar")
 				controllers.VfxController.bomb(gx, gz, bx, bz, math.max(rec.flight - GunClips.SHOT, 0.1), muzzle)
 			end)
 		elseif rec.kind == "Canister" then
@@ -293,7 +299,7 @@ local function onEvents(b: buffer)
 				local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
 				local tx, tz = t.x + meta.originX, t.z + meta.originZ
 				gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
-					controllers.VfxController.cannon(gx, gz, tx, tz, muzzle)
+					controllers.VfxController.cannon(gx, gz, tx, tz, muzzle, false, "canister")
 				end)
 				local flight = math.sqrt((tx - gx) ^ 2 + (tz - gz) ^ 2) / controllers.VfxController.BALL_SPEED
 				controllers.SoldierRenderer.holdShots(

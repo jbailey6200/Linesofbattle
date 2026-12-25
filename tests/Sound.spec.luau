@@ -1,10 +1,25 @@
 --!strict
 -- The sound bank and its rules (docs/sound.md): what plays, how many at once, and how often.
+local MusicBank = require("../src/client/Sound/MusicBank")
+local MusicRules = require("../src/client/Sound/MusicRules")
 local SoundBank = require("../src/client/Sound/SoundBank")
 local SoundRules = require("../src/client/Sound/SoundRules")
 local TestKit = require("./lib/TestKit")
 
-local UI = { "uiClick", "uiConfirm", "uiDeny", "uiCoin", "uiReward", "uiStar", "uiOpen", "uiClose" }
+local UI = {
+	"uiClick",
+	"uiConfirm",
+	"uiDeny",
+	"uiCoin",
+	"uiReward",
+	"uiStar",
+	"uiOpen",
+	"uiClose",
+	"uiRank",
+	"uiCrate",
+	"uiNote",
+	"uiOrder",
+}
 
 local function voice(name: string, rank: number, at: number, till: number): SoundRules.Voice
 	return { name = name, rank = rank, at = at, till = till }
@@ -33,7 +48,7 @@ return function(t: TestKit.Kit)
 			for _, name in UI do
 				t.expect((SoundBank.get(name) :: any).group).toBe("Buttons")
 			end
-			for _, kind in { "musket", "cannon" } do
+			for _, kind in { "musket", "pistol", "cannon", "canister", "mortar", "bombBurst" } do
 				for _, d in { 10, 200, 900 } do
 					t.expect(SoundBank.has(SoundRules.band(kind, d))).toBe(true)
 				end
@@ -46,10 +61,17 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		t.it("an empty slot and an unknown name are both just silent", function()
-			t.expect(SoundBank.has("wind")).toBe(false)
-			t.expect(SoundBank.get("wind") ~= nil).toBe(true)
+		t.it("every slot has a clip, and an unknown name is just silent", function()
+			for name in SoundBank.SOUNDS do
+				t.expect(if SoundBank.has(name) then "" else name).toBe("")
+			end
 			t.expect(SoundBank.has("no such sound")).toBe(false)
+		end)
+
+		t.it("a clip that is cut short is no loop", function()
+			for _, d in SoundBank.SOUNDS do
+				t.expect(d.loop and d.cut).toBe(false)
+			end
 		end)
 	end)
 
@@ -109,6 +131,29 @@ return function(t: TestKit.Kit)
 			t.expect(SoundRules.beatGap("hoofGallop", 0.5) < SoundRules.beatGap("hoofWalk", 0.5)).toBe(true)
 		end)
 
+		t.it("a gun's crew is heard loading once each: the round, then the rammer three times", function()
+			local heard, before = {}, 0
+			for i = 1, 300 do
+				local work = SoundRules.gunWork(before, i * 0.05)
+				if work then
+					table.insert(heard, work)
+				end
+				before = i * 0.05
+			end
+			t.expect(table.concat(heard, " ")).toBe("gunLoad gunRam gunRam gunRam")
+			for _, name in heard do
+				t.expect(SoundBank.has(name)).toBe(true)
+			end
+		end)
+
+		t.it("orders: the drum for foot, the bugle for horse and light, a tap for small ones", function()
+			t.expect(SoundRules.call("Halt", "Line")).toBe("callDrum")
+			t.expect(SoundRules.call("Formation", "Cavalry")).toBe("callBugle")
+			t.expect(SoundRules.call("Follow", "Light")).toBe("callBugle")
+			t.expect(SoundRules.call("Pace", "Line")).toBe("uiOrder")
+			t.expect(SoundRules.call("Charge", "Cavalry")).toBe(nil)
+		end)
+
 		t.it("from overhead the ears hang over the field; on the ground they are the camera's", function()
 			t.expect(SoundRules.ears(20, 0.4)).toBe(0)
 			t.expect(SoundRules.ears(280, 0.1)).toBe(0)
@@ -159,6 +204,59 @@ return function(t: TestKit.Kit)
 			t.expect(SoundRules.result(0, 1)).toBe(nil)
 			t.expect(SoundRules.result(nil, 1)).toBe(nil)
 			t.expect(SoundRules.result(1, nil)).toBe(nil)
+		end)
+	end)
+
+	t.describe("Music", function()
+		local function view(state: string, more: { [string]: any }?): any
+			local v: any = { state = state, fielded = true, since = math.huge }
+			for k, x in more or {} do
+				v[k] = x
+			end
+			return v
+		end
+
+		t.it("every mood has tunes by a store id, and sane numbers", function()
+			for _, name in { "camp", "muster", "battle", "closing", "victory", "defeat" } do
+				local m = MusicBank.MOODS[name]
+				t.expect(#m.tracks > 0 and m.volume > 0 and m.volume <= 1 and m.rest[1] <= m.rest[2]).toBe(true)
+				for _, track in m.tracks do
+					t.expect(string.match(track.id, "^rbxassetid://%d+$") ~= nil).toBe(true)
+				end
+			end
+		end)
+
+		t.it("follows the match", function()
+			t.expect(MusicRules.mood(view("Camp", { fielded = false }))).toBe("camp")
+			t.expect(MusicRules.mood(view("Battle", { fielded = false }))).toBe("camp")
+			t.expect(MusicRules.mood(view("Deploy"))).toBe("muster")
+			t.expect(MusicRules.mood(view("Battle", { left = 300 }))).toBe("battle")
+			t.expect(MusicRules.mood(view("Battle"))).toBe("battle")
+			t.expect(MusicRules.mood(view("Battle", { left = 40 }))).toBe("closing")
+		end)
+
+		t.it("the result's music carries over into camp, then stops, or gives way to a new battle", function()
+			local won = { result = "victory", since = 20, fielded = false }
+			t.expect(MusicRules.mood(view("Camp", won))).toBe("victory")
+			t.expect(MusicRules.mood(view("Camp", { result = "defeat", since = 60, fielded = false }))).toBe("camp")
+			t.expect(MusicRules.mood(view("Deploy", won))).toBe("muster")
+			t.expect(MusicRules.mood(view("Battle", { result = "victory", since = 20, campaign = true })))
+				.toBe("victory")
+			t.expect(MusicRules.mood(view("Battle", { result = "victory", since = 20 }))).toBe("battle")
+		end)
+
+		t.it("never the same tune twice running, and every tune gets its turn", function()
+			local seen = {}
+			for last = 1, 5 do
+				for r = 0, 99 do
+					local k = MusicRules.next(5, last, r / 100) :: number
+					t.expect(k ~= last and k >= 1 and k <= 5).toBe(true)
+					seen[k] = true
+				end
+			end
+			t.expect(#seen).toBe(5)
+			t.expect(MusicRules.next(1, 1, 0.5)).toBe(1)
+			t.expect(MusicRules.next(0, nil, 0.5)).toBe(nil)
 		end)
 	end)
 end

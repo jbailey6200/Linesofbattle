@@ -16,8 +16,11 @@
 	  nodes          the map's node ids that are in play (the crossings); yours at the start
 	  loseIfAllHeld  the enemy holding every one of them at once loses the battle
 	  loseIfHeldFor  ... and so does his keeping any one of them this many seconds
+	  stages         { nodes, till, goal }: only these nodes can lose it until `till` s, and the plate says
+	                 `goal` meanwhile; then the next. None: all of `nodes`, the whole battle
 	  camps          where your side's wiped-out regiments come back (nil: the map's camps)
-	  regiments      ids: side 1 odd, side 2 even (as LobbyRules.roster). player = the one you command.
+	  regiments      ids: side 1 odd, side 2 even (as LobbyRules.roster). player = yours to command
+	                 (several: you switch between them, Campaign/Brigade).
 	                 enemy groups wait out of sight until `release` s, march to `goal` (a node id), then
 	                 fight as the camp's bots do. Allies guard `post` (a node id) from its near bank.
 	  stars          1 for the win; 2: lost at most `keepShare` of the reserve; 3: the bonus line
@@ -164,8 +167,109 @@ Campaigns.LIST = table.freeze({
 					bonusText = "Neither crossing ever fell",
 				},
 			},
-			-- Battles 2 to 5 are planned, not built (the doc's outline). Listed so the board can show them.
-			{ id = "rearguard", name = "The Rearguard", planned = true },
+			-- Two regiments of your own, too far apart to stand with both; then back to one place.
+			{
+				id = "rearguard",
+				name = "The Rearguard",
+				briefing = {
+					"You command two regiments. Hold the crossroads and the sawmill for four minutes, then fall back to the lodge and hold it.",
+					"Tap a regiment or its button, or press 1 or 2, and your orders go to it. The other keeps doing what you last told it.",
+					"Bring them both back in time. Whoever stays in the woods is on his own.",
+				},
+				after = "The woods are behind you. The next village has walls worth standing behind.",
+				map = "Pinewood",
+				seconds = 9 * 60,
+				reserve = 160,
+				nodes = { 1, 2, 4 }, -- Crossroads, Sawmill, South lodge
+				loseIfAllHeld = true,
+				loseIfHeldFor = 60,
+				stages = {
+					{ nodes = { 1, 2 }, till = 4 * 60, goal = "Hold the crossroads and the sawmill." },
+					{ nodes = { 4 }, till = 9 * 60, goal = "Fall back to the south lodge and hold it." },
+				},
+				camps = {
+					{ x = -60, z = -450, facing = N },
+					{ x = 60, z = -450, facing = N },
+				},
+				regiments = {
+					{ id = 1, side = 1, role = "Line", player = true, x = 0, z = -30, facing = N },
+					{ id = 3, side = 1, role = "Line", player = true, x = -330, z = -35, facing = N },
+					-- The advance guard, one at each.
+					{
+						id = 2,
+						side = 2,
+						role = "Line",
+						strength = 27,
+						x = 0,
+						z = 460,
+						facing = S,
+						release = 10,
+						goal = 1,
+					},
+					{
+						id = 4,
+						side = 2,
+						role = "Line",
+						strength = 27,
+						x = -330,
+						z = 460,
+						facing = S,
+						release = 25,
+						goal = 2,
+					},
+					{
+						id = 6,
+						side = 2,
+						role = "Line",
+						strength = 27,
+						x = -60,
+						z = 560,
+						facing = S,
+						release = 130,
+						goal = 1,
+					},
+					{
+						id = 8,
+						side = 2,
+						role = "Line",
+						strength = 27,
+						x = -330,
+						z = 560,
+						facing = S,
+						release = 130,
+						goal = 2,
+					},
+					-- After the road: at the lodge.
+					{
+						id = 10,
+						side = 2,
+						role = "Line",
+						strength = 27,
+						x = 60,
+						z = 560,
+						facing = S,
+						release = 200,
+						goal = 4,
+					},
+					{
+						id = 12,
+						side = 2,
+						role = "Line",
+						strength = 27,
+						x = 330,
+						z = 560,
+						facing = S,
+						release = 200,
+						goal = 4,
+					},
+				},
+				stars = {
+					keepShare = 0.5,
+					bonus = "neverFell",
+					bonusText = "Nothing fell while you had to hold it",
+				},
+			},
+			-- Battles 3 to 5 are planned, not built (the doc's outline). Listed so the board can show them.
 			{ id = "village", name = "The Village", planned = true },
 			{ id = "ridge", name = "The Ridge", planned = true },
 			{ id = "counter", name = "The Counter-attack", planned = true },

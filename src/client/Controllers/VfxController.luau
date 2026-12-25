@@ -29,6 +29,7 @@ local MAP_GRID = if Current.grid ~= nil then (Current :: any).grid() else nil
 Current.changed(function()
 	MAP_GRID = Current.grid()
 end)
+local GunState = require(script.Parent.Parent.Render.GunState)
 local ShotTrails = require(script.Parent.Parent.Render.ShotTrails)
 local VfxRules = require(script.Parent.Parent.Render.VfxRules)
 local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
@@ -72,13 +73,13 @@ local SHOT_POOL = 48
 type Shot = { part: Part, flash: ParticleEmitter, puff: ParticleEmitter, sparks: ParticleEmitter, light: PointLight }
 local shots: { Shot } = {}
 local nextShot = 1
-type Pending = { at: number, pos: Vector3 }
+type Pending = { at: number, pos: Vector3, kind: string }
 local pending: { Pending } = {} -- cracks still to come
 
 -- Item 9: musket ball streaks. A volley is armed when its record arrives; each man's shot (at his
 -- moment in the rolling volley) then takes one: a killed man's ball goes to him and he falls as it
 -- arrives, the rest are misses from the volley's seed that kick up dirt where they land.
--- A passing ball whizzes once SoundBank.ballWhiz has its clips.
+-- A ball passing the camera whizzes.
 type Streak = {
 	part: Part,
 	active: boolean,
@@ -111,6 +112,7 @@ local budget = VfxRules.budget(false)
 local thin = false -- the Smoke setting is off
 local hoofAt: { [number]: number } = {} -- when each troop's next puff is due
 local horse: { at: Vector3, d: number, speed: number }? = nil -- the nearest moving horse this frame
+local wheels: { at: Vector3, d: number }? = nil -- and the nearest moving guns
 local shake = { strength = 0, from = 0 }
 
 local function particleScale(): number
@@ -387,7 +389,7 @@ function VfxController.volley(x: number, z: number, facing: number, width: numbe
 		local off = (math.random() - 0.5) * 2 * half
 		local px, pz = x + rx * off, z + rz * off
 		local pos = Vector3.new(px, Current.height(px, pz) + 4, pz)
-		table.insert(pending, { at = clock + wait, pos = pos })
+		table.insert(pending, { at = clock + wait, pos = pos, kind = if mounted then "pistol" else "musket" })
 	end
 	-- The sim's cloud: 15 ahead, line-wide, 20 deep, for its full life.
 	local cloud = clouds[nextCloud]
@@ -403,8 +405,16 @@ end
 
 local MUZZLE, GUN_HEIGHT = 3.4, 3.95 -- studs: a muzzle before its axle, and above the ground (`at`: the drawn one)
 
--- A gun or howitzer fired from (gx, gz) at (tx, tz).
-function VfxController.cannon(gx: number, gz: number, tx: number, tz: number, at: Vector3?, noDust: boolean?)
+-- A gun or howitzer fired from (gx, gz) at (tx, tz). kind: its sound ("cannon", "canister", "mortar").
+function VfxController.cannon(
+	gx: number,
+	gz: number,
+	tx: number,
+	tz: number,
+	at: Vector3?,
+	noDust: boolean?,
+	kind: string?
+)
 	if burst == nil then
 		return
 	end
@@ -421,7 +431,7 @@ function VfxController.cannon(gx: number, gz: number, tx: number, tz: number, at
 		burst.part.CFrame = CFrame.new(tx, Current.height(tx, tz) + 0.5, tz)
 		burst.smoke:Emit(math.ceil(4 * scale)) -- dust kick at the target
 	end
-	BattleSound.shot("cannon", muzzle)
+	BattleSound.shot(kind or "cannon", muzzle)
 end
 
 local function dust(at: Vector3, amount: number)
@@ -456,6 +466,9 @@ function VfxController.hooves(id: number, at: Vector3, speed: number)
 	local d = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
 	if horse == nil or d < horse.d then
 		horse = { at = at, d = d, speed = speed }
+	end
+	if GunState.byRegiment[id] and (wheels == nil or d < wheels.d) then
+		wheels = { at = at, d = d }
 	end
 	local every = VfxRules.hoofEvery(speed, SoundPlayer.phone())
 	if every == nil or d > VfxRules.HOOF_SIGHT or clock < (hoofAt[id] or 0) then
@@ -612,7 +625,8 @@ local function burstAt(at: Vector3)
 		local a = i / RING * 2 * math.pi
 		kick(at.X + math.cos(a) * 5, at.Z + math.sin(a) * 5, 6, if i % 2 == 0 then 5 else 0)
 	end
-	BattleSound.shot("cannon", at)
+	BattleSound.shot("bombBurst", at)
+	BattleSound.strikes(at, true)
 	local strength = VfxRules.shake((workspace.CurrentCamera.CFrame.Position - at).Magnitude)
 	if strength > 0 and SoundPlayer.setting("Shake") and not GuiService.ReducedMotionEnabled then
 		shake.strength, shake.from = strength, clock
@@ -646,9 +660,11 @@ local function stepBalls(dt: number)
 				local d = (b.t - b.toGraze) * VfxController.BALL_SPEED
 				if b.dusted == 0 then
 					dust(b.graze, 4)
+					BattleSound.strikes(b.graze, true)
 					b.dusted = 1
 				elseif b.dusted == 1 and d >= SKIP_END then
 					dust(b.graze + b.dir * SKIP_END, 3)
+					BattleSound.strikes(b.graze + b.dir * SKIP_END, false)
 					b.dusted = 2
 				end
 				if d >= BALL_RUN then
@@ -764,14 +780,15 @@ function VfxController.update(dt: number)
 	stepBombs(dt)
 	stepStreaks(dt)
 	BattleSound.horse(if horse and horse.d < 320 then horse.at else nil, if horse then horse.speed else 0)
-	horse = nil
+	BattleSound.wheels(if wheels and wheels.d < 220 then wheels.at else nil)
+	horse, wheels = nil, nil
 	BattleSound.update(dt)
 	-- The rolling volley's shots whose moment has come.
 	local i = 1
 	while i <= #pending do
 		local p = pending[i]
 		if clock >= p.at then
-			BattleSound.shot("musket", p.pos)
+			BattleSound.shot(p.kind, p.pos)
 			pending[i] = pending[#pending]
 			pending[#pending] = nil
 		else
