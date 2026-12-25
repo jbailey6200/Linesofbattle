@@ -39,37 +39,37 @@ def ball_g(inches):
 # ---------------------------------------------------------------------------------------------------------------------
 GUNS = [
     dict(id="wpn_musket_line", name="Line musket", piece="British India Pattern 'Brown Bess'",
-         rng=(100, "NPS: 50-100 yd by experienced soldiers"), acc=(60, "est"), rpm=(3, "NPS: 2-3 a minute; drill 3-4"),
-         ball=(0.69, ".75 bore, 14.5 balls to the pound"), v=(430, "est"), mis=(15, "Muir: 15-20% (est for this piece)"),
-         lb=(9.7, "about 9.7 lb"), length=55.25, bayonet=(17, "socket bayonet, 17 in blade")),
+         rng=(100, "NPS: 50-100 yd by experienced soldiers"), acc=(60, "est; Prussian test at 160 yd: 116 of 200"), rpm=(2.5, "2-3 a minute: NPS; Prussian trials of 1810 gave 2 to 2 1/2"),
+         ball=(0.69, ".75 bore, 14.5 balls to the pound"), v=(430, "est: tests run from 377 (Prussian) to 476 m/s (Mordecai 1840, English musket)"), mis=(15, "Muir: 15-20% (est for this piece)"),
+         lb=(9.1, "Wikipedia: 9.11 lb"), length=55.25, bayonet=(17, "socket bayonet, 17 in blade")),
     dict(id="wpn_line_potsdam", name="Fusilier musket", piece="Prussian Potsdam musket, model 1809",
-         rng=(100, "Wikipedia: reasonably accurate to about 100 yd"), acc=(66, "est: the only musket here with a V-notch rear sight"),
-         rpm=(3, "est, as other muskets"), ball=(0.67, "est: .71 bore"), v=(430, "est"),
-         mis=(12, "est: the 1809 added a pan shield against wet weather"), lb=(10, "Wikipedia: about 10 lb"), length=57,
+         rng=(100, "Wikipedia: reasonably accurate to about 100 yd"), acc=(60, "est, as the Bess: Prussian test at 160 yd gave 113 of 200, the Bess 116"),
+         rpm=(2.5, "Prussian trials of 1810: 2 to 2 1/2"), ball=(0.659, "all4shooters: 16.74 mm, 27.5 g, in a .731 bore"), v=(377, "all4shooters: nominal; 331 measured in a replica"),
+         mis=(15, "est: its pan shield helped in the wet, no figure found"), lb=(8.7, "all4shooters: 3.94 kg"), length=57,
          bayonet=(17, "est: socket bayonet like the others")),
     dict(id="wpn_line_springfield", name="Armoury musket", piece="U.S. Model 1795 Springfield",
          rng=(100, "Wikipedia: 50-100 yd"), acc=(60, "est (Wikipedia credits it slightly more than the Brown Bess)"),
-         rpm=(3, "Wikipedia: 2-3"), ball=(0.65, ".69 bore, Charleville ball"), v=(430, "est"), mis=(15, "est"),
+         rpm=(2.5, "Wikipedia: 2-3"), ball=(0.65, ".69 bore, Charleville ball"), v=(430, "est"), mis=(15, "est"),
          lb=(10, "Wikipedia: 10 lb"), length=58, bayonet=(15, "est: socket bayonet")),
     dict(id="wpn_musket_long", name="Long musket", piece="French model 1777 corrected An IX 'Charleville'",
-         rng=(100, "Wikipedia: effective 100 yd"), acc=(60, "est (1810 Prussian test: most hits of four at 100 paces)"),
-         rpm=(3, "Wikipedia: 2-3"), ball=(0.65, "Wikipedia: ball about .65 in a .69 bore"), v=(430, "est"),
-         mis=(15, "est"), lb=(10, "Wikipedia: about 10 lb"), length=59.6, bayonet=(18, "est: An IX socket bayonet")),
+         rng=(100, "Wikipedia: effective 100 yd"), acc=(60, "est; Prussian test: most hits at 100 paces, 99 of 200 at 160 yd (the Bess 116)"),
+         rpm=(2.5, "Wikipedia: 2-3"), ball=(0.65, "Wikipedia: ball about .65 in a .69 bore"), v=(420, "Wikipedia, Musket Model 1777"),
+         mis=(15, "est"), lb=(10.1, "fr.wikipedia: 4.6 kg"), length=59.6, bayonet=(16, "fr.wikipedia: 0.406 m, blade 0.38 m")),
     dict(id="wpn_musket_light", name="Light musket", piece="French An IX dragoon musket",
-         rng=(100, "est: a musket barrel a few inches short"), acc=(58, "est"), rpm=(3, "est"),
-         ball=(0.65, "Charleville ball"), v=(420, "est"), mis=(15, "est"), lb=(9.3, "est"), length=55.8,
-         bayonet=(18, "est: takes the infantry bayonet")),
+         rng=(100, "est: a musket barrel a few inches short"), acc=(58, "est"), rpm=(2.5, "est"),
+         ball=(0.65, "Charleville ball"), v=(410, "est"), mis=(15, "est"), lb=(9.4, "Musee Wellington: 4.27 kg"), length=55.8,
+         bayonet=(16, "Musee Wellington: the infantry bayonet")),
     dict(id="wpn_musket_short", name="Short musket", piece="British 1796 heavy dragoon carbine",
-         rng=(75, "est: 26 in barrel"), acc=(50, "est"), rpm=(3, "est"), ball=(0.69, "est: full .75 bore"),
-         v=(390, "est"), mis=(15, "est"), lb=(7.5, "est"), length=41, bayonet=(17, "est: takes a socket bayonet")),
+         rng=(75, "est: 26 in barrel"), acc=(50, "est"), rpm=(2.5, "est"), ball=(0.69, "est: full .75 bore"),
+         v=(390, "est"), mis=(15, "est"), lb=(7.5, "est"), length=41, bayonet=(15, "Guns and Ammo: 15 in blade")),
     dict(id="wpn_short_pioneer", name="Pioneer musket", piece="Austrian pioneer musket",
-         rng=(75, "est: 29 in barrel"), acc=(52, "est"), rpm=(3, "est"), ball=(0.65, "est: Austrian .69 bore"),
+         rng=(75, "est: 29 in barrel"), acc=(52, "est"), rpm=(2.5, "est"), ball=(0.65, "est: Austrian .69 bore"),
          v=(390, "est"), mis=(15, "est"), lb=(8, "est"), length=44.3,
          bayonet=(24, "est: its own sword bayonet, 28 in overall")),
     dict(id="wpn_short_paget", name="Horse carbine", piece="British Paget light cavalry carbine",
          rng=(50, "est: 16 in barrel ('reduced range', militaryheritage.com)"), acc=(40, "est"),
-         rpm=(3, "est: swivel ramrod, quick to load (militaryheritage.com)"), ball=(0.62, "militaryheritage.com: .62 ball"),
-         v=(330, "est"), mis=(15, "est"), lb=(5.5, "militaryheritage.com: a little under 5 1/2 lb"), length=31,
+         rpm=(2.5, "est: swivel ramrod, quick to load (militaryheritage.com)"), ball=(0.62, "militaryheritage.com: .62 ball"),
+         v=(330, "est"), mis=(15, "est"), lb=(5.1, "an original: 5 lb 1 1/2 oz (British Militaria Forums)"), length=31,
          bayonet=(0, "takes none")),
     dict(id="wpn_short_blunderbuss", name="Blunderbuss", piece="Italian blunderbuss, Cominazo barrel",
          rng=(25, "est: Wikipedia, effective only at short range"), acc=(35, "est: chance one of its balls hits"),
@@ -85,7 +85,7 @@ GUNS = [
          length=77.5, bayonet=(0, "takes none")),
     dict(id="wpn_rifle", name="Rifle", piece="British Baker rifle, pattern 1800",
          rng=(200, "Wikipedia: expected to hit reliably up to 200 yd"), acc=(95, "est: rifled, patched ball"),
-         rpm=(2, "Wikipedia: two aimed shots a minute"), ball=(0.615, ".625 bore, 20 to the pound"), v=(380, "est"),
+         rpm=(1.5, "est between two sources: Wikipedia 2 aimed shots, American Rifleman about 1 with a patched ball"), ball=(0.615, ".625 bore, 20 to the pound"), v=(380, "est"),
          mis=(18, "est: rifles foul (Wikipedia, Long rifle)"), lb=(9, "Wikipedia: almost 9 lb"), length=45.75,
          bayonet=(23.5, "Wikipedia: 23 1/2 in sword bayonet")),
     dict(id="wpn_rifle_harpers", name="Frontier rifle", piece="U.S. Model 1803 Harpers Ferry rifle",
@@ -113,11 +113,11 @@ PISTOLS = [
          ball=(0.525, "American Rifleman: .54 bore"), v=(270, "est: 9 in barrel"), mis=(15, "est"),
          lb=(3.2, "American Rifleman: 3 lb 3 oz"), length=15.75, bayonet=(0, "")),
     dict(id="pist_sea", name="Sea pistol", piece="British sea service pistol",
-         rng=(20, "est"), acc=(15, "est: 12 in barrel"), rpm=(2, "est"), ball=(0.54, "American Rifleman: .56 bore"),
-         v=(290, "est"), mis=(15, "est"), lb=(3.2, "est"), length=15.5, bayonet=(0, "has a belt hook, no holster needed")),
+         rng=(20, "est"), acc=(12, "est: 15.5 in overall is the short pattern, about 9 in of barrel"), rpm=(2, "est"), ball=(0.54, "American Rifleman: .56 bore"),
+         v=(270, "est"), mis=(15, "est"), lb=(3, "est"), length=15.5, bayonet=(0, "has a belt hook, no holster needed")),
     dict(id="pist_french", name="Hussar pistol", piece="French cavalry pistol, year XIII",
-         rng=(15, "est: 8 in barrel"), acc=(10, "est"), rpm=(2, "est"), ball=(0.64, "est: 17.1 mm bore"),
-         v=(250, "est"), mis=(15, "est"), lb=(2.8, "est"), length=13.8, bayonet=(0, "")),
+         rng=(10, "Wikipedia: effective 5-10 m"), acc=(10, "est"), rpm=(2, "est"), ball=(0.64, "est: 17.1 mm bore"),
+         v=(168, "Wikipedia"), mis=(15, "est"), lb=(2.8, "Wikipedia: 1.27 kg"), length=13.8, bayonet=(0, "")),
     dict(id="pist_spanish", name="Miquelet pistol", piece="Spanish miquelet pistol, about 1800",
          rng=(20, "est"), acc=(12, "est"), rpm=(2, "est"), ball=(0.60, "est"), v=(270, "est"),
          mis=(15, "est: miquelet lock, no figure found"), lb=(2.8, "est"), length=15.75, bayonet=(0, "")),
@@ -149,14 +149,14 @@ BLADES = [
          use="cut, some point", lb=(2.4, "est"), kill=(63, "est")),
     dict(id="side_heavy_sword", name="Heavy sword", piece="British 1796 heavy cavalry sword", length=40.5, use="cut",
          lb=(2.6, "est: heavier than the light sabre (Wikipedia)"), kill=(60, "est: hatchet point, a poor thruster")),
-    dict(id="side_cuirassier", name="Cuirassier sword", piece="French cuirassier sword, year XIII", length=45,
-         use="thrust", lb=(3.0, "hroarr: about 3 lb, 37 in blade"), kill=(85, "est: the point kills more often")),
+    dict(id="side_cuirassier", name="Cuirassier sword", piece="French cuirassier sword, year XIII", length=44.75,
+         use="thrust", lb=(3.0, "Yallop, Royal Armouries: 1.34 kg, 38 1/4 in blade"), kill=(85, "est: the point kills more often")),
     dict(id="side_sabre_officer", name="Officer's sabre", piece="American infantry officer's sabre, 1805-15",
          length=36.6, use="cut", lb=(1.8, "est: officers' swords were lighter (Wikipedia, 1796)"), kill=(50, "est")),
     dict(id="lance_french", name="Lance", piece="French ball lance, model 1807", length=98.8, use="thrust, charging",
-         lb=(6.0, "est"), kill=(90, "est: the charge's point")),
+         lb=(6.6, "est: 3.3 kg for a 2.76 m one (forum, no source named)"), kill=(90, "est: the charge's point")),
     dict(id="lance_british", name="Long lance", piece="British lance, 1821", length=108.3, use="thrust, charging",
-         lb=(6.5, "est"), kill=(90, "est")),
+         lb=(7.2, "est: as the French, longer"), kill=(90, "est")),
 ]
 
 # The scales: one fixed rule each, from the real quantity.
@@ -166,7 +166,7 @@ RULES = {
     "Reload": "aimed rounds a minute x 25 (4 a minute = 100)",
     "Power": "muzzle energy of the shot, Brown Bess = 100",
     "Reliability": "100 - misfires in 100 shots",
-    "Handling": "5.5 lb / weight x 100 (the 5.5 lb Paget = 100); pistols 2.2 lb / weight",
+    "Handling": "5.1 lb / weight x 100 (the 5.1 lb Paget = 100); pistols 2.2 lb / weight",
     "Reach": "length with its bayonet, inches / 108 (the long lance = 100)",
     "Kill": "% chance a landed blow puts a man out",
     "Speed": "1.8 lb / weight x 100 (the officer's sabre = 100); a bayonet counts the musket under it",
@@ -190,31 +190,31 @@ ARTILLERY = [
     dict(id="nine", name="British 9-pounder", rng=(775 * M, "napoleonguide: 725-825 m"),
          can=(410 * M, "napoleonguide: 410"), rpm=(2, "historyofwar"), lb=(9, "9 lb shot"),
          tube=(1512, "13.5 cwt (docs/guns-models.md)")),
-    dict(id="twelve", name="French 12-pounder (Gribeauval)", rng=(900 * M, "Wikipedia: 900 m"),
-         can=(600 * M, "Wikipedia: 600 m"), rpm=(1, "Wikipedia: one round a minute"),
+    dict(id="twelve", name="French 12-pounder (Gribeauval)", rng=(825 * M, "napoleonguide: 825 m (Wikipedia 900)"),
+         can=(550 * M, "napoleonguide: 550 m (Wikipedia 600)"), rpm=(1, "Wikipedia: one round a minute"),
          lb=(12.9, "Wikipedia: nearly 13 English lb"), tube=(2172, "Wikipedia: 985 kg")),
     dict(id="austrian12", name="Austrian 12-pounder", rng=(640 * M, "napoleonguide: 640 m"),
-         can=(460 * M, "napoleonguide: 460"), rpm=(1, "est, as the French 12"), lb=(12, "est"),
+         can=(460 * M, "napoleonguide: 460"), rpm=(1, "est, as the French 12"), lb=(12.1, "worked out from its 11.4 cm shot"),
          tube=(1795, "814 kg (docs/guns-models.md)")),
-    dict(id="russian12", name="Russian 12-pounder, smaller proportion", rng=(733 * M, "napoleonguide: 640-825 m"),
-         can=(505 * M, "napoleonguide: 460-550"), rpm=(1, "est"), lb=(10.8, "est: 12 Russian lb"),
+    dict(id="russian12", name="Russian 12-pounder, smaller proportion", rng=(640 * M, "napoleonguide 640-825 m for the Russian 12s: low end for the short gun"),
+         can=(460 * M, "napoleonguide 460-550: low end"), rpm=(1, "est"), lb=(13, "est: its bore (121 mm) is the French 12's, so about the same shot"),
          tube=(1056, "479 kg (docs/guns-models.md)")),
     dict(id="unicorn", name="Russian half-pood unicorn", rng=(640 * M, "napoleonguide: 640 m (max 1,600-2,250)"),
          can=(505 * M, "napoleonguide: 460-550"), rpm=(1.5, "est"), lb=(18, "half a pood = 8.2 kg shell"),
          tube=(1680, "762 kg")),
     dict(id="mortar", name="French 12-inch mortar (Gomer)", rng=(1390, "Adye: 1,390 yd at 3 1/2 lb, 45 degrees"),
-         can=(0, "fires no canister"), rpm=(0.5, "est"), lb=(145, "est: a 12-inch shell"), tube=(3395, "Wikipedia: 1,540 kg")),
+         can=(0, "fires no canister"), rpm=(0.5, "est"), lb=(162, "Adye: 150 French lb"), tube=(2967, "Adye: 12-inch Gomer, 2,750 French lb")),
     dict(id="teninch", name="British 10-inch iron mortar", rng=(2536, "Adye 1798: 2,536 yd at 4 1/2 lb"),
-         can=(0, "fires no canister"), rpm=(0.5, "est"), lb=(90, "est: a 10-inch shell"), tube=(1792, "16 cwt (Adye)")),
+         can=(0, "fires no canister"), rpm=(0.5, "est"), lb=(93, "Adye: 3 qr 9 lb"), tube=(1798, "Adye: 16 cwt 6 lb")),
     dict(id="royal", name="British 5 1/2 inch brass mortar (Royal)", rng=(1175, "Adye: 1,175 yd at 6 oz"),
-         can=(0, "fires no canister"), rpm=(1, "est: one shell by hand"), lb=(16, "est"), tube=(140, "est")),
+         can=(0, "fires no canister"), rpm=(1, "est: one shell by hand"), lb=(15.25, "Adye: 15 1/4 lb"), tube=(132, "Adye: 1 cwt 20 lb")),
 ]
 
 ART_RULES = {
     "Range": "effective yards with round shot / 25 (2,500 yd = 100; mortars: furthest range); a musket is 4",
     "Canister": "canister yards / 7 (700 yd = 100); mortars none",
     "Reload": "rounds a minute x 25, as for muskets",
-    "Power": "weight of shot or shell / 145 lb (the 12-inch shell = 100)",
+    "Power": "weight of shot or shell / 162 lb (the 12-inch shell = 100)",
     "Mobility": "672 lb (the British light 6-pounder's barrel) / barrel weight",
 }
 
@@ -224,7 +224,7 @@ def art_scores(a):
         "Range": clamp(a["rng"][0] / 25),
         "Canister": clamp(a["can"][0] / 7) if a["can"][0] else 0,
         "Reload": clamp(a["rpm"][0] * 25),
-        "Power": clamp(a["lb"][0] / 145 * 100),
+        "Power": clamp(a["lb"][0] / 162 * 100),
         "Mobility": clamp(672 / a["tube"][0] * 100),
     }
 
@@ -241,7 +241,7 @@ def energy(g):
 BESS = energy(GUNS[0])
 
 
-def gun_scores(g, handling_base=5.5):
+def gun_scores(g, handling_base=5.1):
     return {
         "Range": clamp(g["rng"][0] / 3),
         "Accuracy": clamp(g["acc"][0]),
@@ -258,19 +258,19 @@ def blade_scores(b):
     return {
         "Reach": clamp(length / 108.3 * 100),
         "Kill": clamp(b["kill"][0]),
-        # A bayonet is swung with the musket under it: the line musket's 9.7 lb counts.
-        "Speed": clamp(1.8 / (b["lb"][0] + (9.7 if "adds" in b else 0)) * 100),
+        # A bayonet is swung with the musket under it: the line musket's 9.1 lb counts.
+        "Speed": clamp(1.8 / (b["lb"][0] + (9.1 if "adds" in b else 0)) * 100),
     }
 
 
 # In the game's own units, anchored on today's line musket (Balance.weapons.musket: 150 / 200 studs, 20 s), which is
-# the Brown Bess: 1.5 studs a yard, max = 4/3 of effective, reload = 60 / rpm, spread = 60 / Accuracy (rifle 0.6 today).
+# the Brown Bess: 1.5 studs a yard, max = 4/3 of effective, reload = 50 / rpm (2.5 a minute = 20 s), spread = 60 / Accuracy (rifle 0.6 today).
 def game(g):
     eff = round(g["rng"][0] * 1.5)
     return {
         "effectiveRange": eff,
         "maxRange": round(eff * 4 / 3),
-        "reload": round(60 / g["rpm"][0], 1),
+        "reload": round(50 / g["rpm"][0], 1),
         "spread": round(60 / g["acc"][0], 2),
         "misfire": round(g["mis"][0] / 100, 2),
         "shots": g.get("shots", 1),
@@ -281,7 +281,7 @@ def main():
     out = {"rules": RULES, "guns": [], "pistols": [], "blades": []}
     for kind, rows in (("guns", GUNS), ("pistols", PISTOLS)):
         for g in rows:
-            s = gun_scores(g, 2.2 if kind == "pistols" else 5.5)
+            s = gun_scores(g, 2.2 if kind == "pistols" else 5.1)
             if kind == "pistols":
                 s["Reach"] = None
             out[kind].append({

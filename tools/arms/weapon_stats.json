@@ -5,7 +5,7 @@
   "Reload": "aimed rounds a minute x 25 (4 a minute = 100)",
   "Power": "muzzle energy of the shot, Brown Bess = 100",
   "Reliability": "100 - misfires in 100 shots",
-  "Handling": "5.5 lb / weight x 100 (the 5.5 lb Paget = 100); pistols 2.2 lb / weight",
+  "Handling": "5.1 lb / weight x 100 (the 5.1 lb Paget = 100); pistols 2.2 lb / weight",
   "Reach": "length with its bayonet, inches / 108 (the long lance = 100)",
   "Kill": "% chance a landed blow puts a man out",
   "Speed": "1.8 lb / weight x 100 (the officer's sabre = 100); a bayonet counts the musket under it"
@@ -18,10 +18,10 @@
    "scores": {
     "Range": 33,
     "Accuracy": 60,
-    "Reload": 75,
+    "Reload": 62,
     "Power": 100,
     "Reliability": 85,
-    "Handling": 57,
+    "Handling": 56,
     "Reach": 67
    },
    "game": {
@@ -39,11 +39,11 @@
     ],
     "acc": [
      60,
-     "est"
+     "est; Prussian test at 160 yd: 116 of 200"
     ],
     "rpm": [
-     3,
-     "NPS: 2-3 a minute; drill 3-4"
+     2.5,
+     "2-3 a minute: NPS; Prussian trials of 1810 gave 2 to 2 1/2"
     ],
     "ball": [
      0.69,
@@ -51,15 +51,15 @@
     ],
     "v": [
      430,
-     "est"
+     "est: tests run from 377 (Prussian) to 476 m/s (Mordecai 1840, English musket)"
     ],
     "mis": [
      15,
      "Muir: 15-20% (est for this piece)"
     ],
     "lb": [
-     9.7,
-     "about 9.7 lb"
+     9.1,
+     "Wikipedia: 9.11 lb"
     ],
     "bayonet": [
      17,
@@ -75,19 +75,19 @@
    "piece": "Prussian Potsdam musket, model 1809",
    "scores": {
     "Range": 33,
-    "Accuracy": 66,
-    "Reload": 75,
-    "Power": 92,
-    "Reliability": 88,
-    "Handling": 55,
+    "Accuracy": 60,
+    "Reload": 62,
+    "Power": 67,
+    "Reliability": 85,
+    "Handling": 59,
     "Reach": 68
    },
    "game": {
     "effectiveRange": 150,
     "maxRange": 200,
     "reload": 20.0,
-    "spread": 0.91,
-    "misfire": 0.12,
+    "spread": 1.0,
+    "misfire": 0.15,
     "shots": 1
    },
    "real": {
@@ -96,35 +96,35 @@
      "Wikipedia: reasonably accurate to about 100 yd"
     ],
     "acc": [
-     66,
-     "est: the only musket here with a V-notch rear sight"
+     60,
+     "est, as the Bess: Prussian test at 160 yd gave 113 of 200, the Bess 116"
     ],
     "rpm": [
-     3,
-     "est, as other muskets"
+     2.5,
+     "Prussian trials of 1810: 2 to 2 1/2"
     ],
     "ball": [
-     0.67,
-     "est: .71 bore"
+     0.659,
+     "all4shooters: 16.74 mm, 27.5 g, in a .731 bore"
     ],
     "v": [
-     430,
-     "est"
+     377,
+     "all4shooters: nominal; 331 measured in a replica"
     ],
     "mis": [
-     12,
-     "est: the 1809 added a pan shield against wet weather"
+     15,
+     "est: its pan shield helped in the wet, no figure found"
     ],
     "lb": [
-     10,
-     "Wikipedia: about 10 lb"
+     8.7,
+     "all4shooters: 3.94 kg"
     ],
     "bayonet": [
      17,
      "est: socket bayonet like the others"
     ]
    },
-   "ball_g": 29.3,
+   "ball_g": 27.8,
    "shots": 1
   },
   {
@@ -134,10 +134,10 @@
    "scores": {
     "Range": 33,
     "Accuracy": 60,
-    "Reload": 75,
+    "Reload": 62,
     "Power": 84,
     "Reliability": 85,
-    "Handling": 55,
+    "Handling": 51,
     "Reach": 67
    },
    "game": {
@@ -158,7 +158,7 @@
      "est (Wikipedia credits it slightly more than the Brown Bess)"
     ],
     "rpm": [
-     3,
+     2.5,
      "Wikipedia: 2-3"
     ],
     "ball": [
@@ -192,11 +192,11 @@
    "scores": {
     "Range": 33,
     "Accuracy": 60,
-    "Reload": 75,
-    "Power": 84,
+    "Reload": 62,
+    "Power": 80,
     "Reliability": 85,
-    "Handling": 55,
-    "Reach": 72
+    "Handling": 50,
+    "Reach": 70
    },
    "game": {
     "effectiveRange": 150,
@@ -213,10 +213,10 @@
     ],
     "acc": [
      60,
-     "est (1810 Prussian test: most hits of four at 100 paces)"
+     "est; Prussian test: most hits at 100 paces, 99 of 200 at 160 yd (the Bess 116)"
     ],
     "rpm": [
-     3,
+     2.5,
      "Wikipedia: 2-3"
     ],
     "ball": [
@@ -224,20 +224,20 @@
      "Wikipedia: ball about .65 in a .69 bore"
     ],
     "v": [
-     430,
-     "est"
+     420,
+     "Wikipedia, Musket Model 1777"
     ],
     "mis": [
      15,
      "est"
     ],
     "lb": [
-     10,
-     "Wikipedia: about 10 lb"
+     10.1,
+     "fr.wikipedia: 4.6 kg"
     ],
     "bayonet": [
-     18,
-     "est: An IX socket bayonet"
+     16,
+     "fr.wikipedia: 0.406 m, blade 0.38 m"
     ]
    },
    "ball_g": 26.7,
@@ -250,11 +250,11 @@
    "scores": {
     "Range": 33,
     "Accuracy": 58,
-    "Reload": 75,
-    "Power": 80,
+    "Reload": 62,
+    "Power": 76,
     "Reliability": 85,
-    "Handling": 59,
-    "Reach": 68
+    "Handling": 54,
+    "Reach": 66
    },
    "game": {
     "effectiveRange": 150,
@@ -274,7 +274,7 @@
      "est"
     ],
     "rpm": [
-     3,
+     2.5,
      "est"
     ],
     "ball": [
@@ -282,7 +282,7 @@
      "Charleville ball"
     ],
     "v": [
-     420,
+     410,
      "est"
     ],
     "mis": [
@@ -290,12 +290,12 @@
      "est"
     ],
     "lb": [
-     9.3,
-     "est"
+     9.4,
+     "Musee Wellington: 4.27 kg"
     ],
     "bayonet": [
-     18,
-     "est: takes the infantry bayonet"
+     16,
+     "Musee Wellington: the infantry bayonet"
     ]
    },
    "ball_g": 26.7,
@@ -308,11 +308,11 @@
    "scores": {
     "Range": 25,
     "Accuracy": 50,
-    "Reload": 75,
+    "Reload": 62,
     "Power": 82,
     "Reliability": 85,
-    "Handling": 73,
-    "Reach": 54
+    "Handling": 68,
+    "Reach": 52
    },
    "game": {
     "effectiveRange": 112,
@@ -332,7 +332,7 @@
      "est"
     ],
     "rpm": [
-     3,
+     2.5,
      "est"
     ],
     "ball": [
@@ -352,8 +352,8 @@
      "est"
     ],
     "bayonet": [
-     17,
-     "est: takes a socket bayonet"
+     15,
+     "Guns and Ammo: 15 in blade"
     ]
    },
    "ball_g": 32.0,
@@ -366,10 +366,10 @@
    "scores": {
     "Range": 25,
     "Accuracy": 52,
-    "Reload": 75,
+    "Reload": 62,
     "Power": 69,
     "Reliability": 85,
-    "Handling": 69,
+    "Handling": 64,
     "Reach": 63
    },
    "game": {
@@ -390,7 +390,7 @@
      "est"
     ],
     "rpm": [
-     3,
+     2.5,
      "est"
     ],
     "ball": [
@@ -424,7 +424,7 @@
    "scores": {
     "Range": 17,
     "Accuracy": 40,
-    "Reload": 75,
+    "Reload": 62,
     "Power": 43,
     "Reliability": 85,
     "Handling": 100,
@@ -448,7 +448,7 @@
      "est"
     ],
     "rpm": [
-     3,
+     2.5,
      "est: swivel ramrod, quick to load (militaryheritage.com)"
     ],
     "ball": [
@@ -464,8 +464,8 @@
      "est"
     ],
     "lb": [
-     5.5,
-     "militaryheritage.com: a little under 5 1/2 lb"
+     5.1,
+     "an original: 5 lb 1 1/2 oz (British Militaria Forums)"
     ],
     "bayonet": [
      0,
@@ -485,13 +485,13 @@
     "Reload": 50,
     "Power": 48,
     "Reliability": 85,
-    "Handling": 79,
+    "Handling": 73,
     "Reach": 34
    },
    "game": {
     "effectiveRange": 38,
     "maxRange": 51,
-    "reload": 30.0,
+    "reload": 25.0,
     "spread": 1.71,
     "misfire": 0.15,
     "shots": 1
@@ -543,13 +543,13 @@
     "Reload": 50,
     "Power": 63,
     "Reliability": 85,
-    "Handling": 85,
+    "Handling": 78,
     "Reach": 49
    },
    "game": {
     "effectiveRange": 120,
     "maxRange": 160,
-    "reload": 30.0,
+    "reload": 25.0,
     "spread": 0.97,
     "misfire": 0.15,
     "shots": 1
@@ -601,13 +601,13 @@
     "Reload": 38,
     "Power": 47,
     "Reliability": 85,
-    "Handling": 61,
+    "Handling": 57,
     "Reach": 72
    },
    "game": {
     "effectiveRange": 150,
     "maxRange": 200,
-    "reload": 40.0,
+    "reload": 33.3,
     "spread": 0.97,
     "misfire": 0.15,
     "shots": 1
@@ -656,16 +656,16 @@
    "scores": {
     "Range": 67,
     "Accuracy": 95,
-    "Reload": 50,
+    "Reload": 38,
     "Power": 55,
     "Reliability": 82,
-    "Handling": 61,
+    "Handling": 57,
     "Reach": 64
    },
    "game": {
     "effectiveRange": 300,
     "maxRange": 400,
-    "reload": 30.0,
+    "reload": 33.3,
     "spread": 0.63,
     "misfire": 0.18,
     "shots": 1
@@ -680,8 +680,8 @@
      "est: rifled, patched ball"
     ],
     "rpm": [
-     2,
-     "Wikipedia: two aimed shots a minute"
+     1.5,
+     "est between two sources: Wikipedia 2 aimed shots, American Rifleman about 1 with a patched ball"
     ],
     "ball": [
      0.615,
@@ -717,13 +717,13 @@
     "Reload": 38,
     "Power": 34,
     "Reliability": 82,
-    "Handling": 61,
+    "Handling": 57,
     "Reach": 46
    },
    "game": {
     "effectiveRange": 300,
     "maxRange": 400,
-    "reload": 40.0,
+    "reload": 33.3,
     "spread": 0.63,
     "misfire": 0.18,
     "shots": 1
@@ -775,13 +775,13 @@
     "Reload": 25,
     "Power": 51,
     "Reliability": 82,
-    "Handling": 61,
+    "Handling": 57,
     "Reach": 34
    },
    "game": {
     "effectiveRange": 225,
     "maxRange": 300,
-    "reload": 60.0,
+    "reload": 50.0,
     "spread": 0.65,
     "misfire": 0.18,
     "shots": 1
@@ -833,13 +833,13 @@
     "Reload": 25,
     "Power": 28,
     "Reliability": 82,
-    "Handling": 65,
+    "Handling": 60,
     "Reach": 59
    },
    "game": {
     "effectiveRange": 300,
     "maxRange": 400,
-    "reload": 60.0,
+    "reload": 50.0,
     "spread": 0.61,
     "misfire": 0.18,
     "shots": 1
@@ -891,13 +891,13 @@
     "Reload": 25,
     "Power": 22,
     "Reliability": 82,
-    "Handling": 55,
+    "Handling": 51,
     "Reach": 50
    },
    "game": {
     "effectiveRange": 225,
     "maxRange": 300,
-    "reload": 60.0,
+    "reload": 50.0,
     "spread": 0.65,
     "misfire": 0.18,
     "shots": 2
@@ -957,7 +957,7 @@
    "game": {
     "effectiveRange": 30,
     "maxRange": 40,
-    "reload": 30.0,
+    "reload": 25.0,
     "spread": 5.0,
     "misfire": 0.15,
     "shots": 1
@@ -1005,18 +1005,18 @@
    "piece": "British sea service pistol",
    "scores": {
     "Range": 7,
-    "Accuracy": 15,
+    "Accuracy": 12,
     "Reload": 50,
-    "Power": 22,
+    "Power": 19,
     "Reliability": 85,
-    "Handling": 69,
+    "Handling": 73,
     "Reach": null
    },
    "game": {
     "effectiveRange": 30,
     "maxRange": 40,
-    "reload": 30.0,
-    "spread": 4.0,
+    "reload": 25.0,
+    "spread": 5.0,
     "misfire": 0.15,
     "shots": 1
    },
@@ -1026,8 +1026,8 @@
      "est"
     ],
     "acc": [
-     15,
-     "est: 12 in barrel"
+     12,
+     "est: 15.5 in overall is the short pattern, about 9 in of barrel"
     ],
     "rpm": [
      2,
@@ -1038,7 +1038,7 @@
      "American Rifleman: .56 bore"
     ],
     "v": [
-     290,
+     270,
      "est"
     ],
     "mis": [
@@ -1046,7 +1046,7 @@
      "est"
     ],
     "lb": [
-     3.2,
+     3,
      "est"
     ],
     "bayonet": [
@@ -1062,26 +1062,26 @@
    "name": "Hussar pistol",
    "piece": "French cavalry pistol, year XIII",
    "scores": {
-    "Range": 5,
+    "Range": 3,
     "Accuracy": 10,
     "Reload": 50,
-    "Power": 27,
+    "Power": 12,
     "Reliability": 85,
     "Handling": 79,
     "Reach": null
    },
    "game": {
-    "effectiveRange": 22,
-    "maxRange": 29,
-    "reload": 30.0,
+    "effectiveRange": 15,
+    "maxRange": 20,
+    "reload": 25.0,
     "spread": 6.0,
     "misfire": 0.15,
     "shots": 1
    },
    "real": {
     "rng": [
-     15,
-     "est: 8 in barrel"
+     10,
+     "Wikipedia: effective 5-10 m"
     ],
     "acc": [
      10,
@@ -1096,8 +1096,8 @@
      "est: 17.1 mm bore"
     ],
     "v": [
-     250,
-     "est"
+     168,
+     "Wikipedia"
     ],
     "mis": [
      15,
@@ -1105,7 +1105,7 @@
     ],
     "lb": [
      2.8,
-     "est"
+     "Wikipedia: 1.27 kg"
     ],
     "bayonet": [
      0,
@@ -1131,7 +1131,7 @@
    "game": {
     "effectiveRange": 30,
     "maxRange": 40,
-    "reload": 30.0,
+    "reload": 25.0,
     "spread": 5.0,
     "misfire": 0.15,
     "shots": 1
@@ -1189,7 +1189,7 @@
    "game": {
     "effectiveRange": 38,
     "maxRange": 51,
-    "reload": 30.0,
+    "reload": 25.0,
     "spread": 2.0,
     "misfire": 0.08,
     "shots": 1
@@ -1247,7 +1247,7 @@
    "game": {
     "effectiveRange": 18,
     "maxRange": 24,
-    "reload": 30.0,
+    "reload": 25.0,
     "spread": 7.5,
     "misfire": 0.15,
     "shots": 1
@@ -1299,7 +1299,7 @@
    "scores": {
     "Reach": 67,
     "Kill": 70,
-    "Speed": 17
+    "Speed": 18
    },
    "fire": true,
    "note": null,
@@ -1322,7 +1322,7 @@
    "scores": {
     "Reach": 73,
     "Kill": 70,
-    "Speed": 15
+    "Speed": 16
    },
    "fire": true,
    "note": "est: the weight at the muzzle spoils the aim while fixed",
@@ -1345,7 +1345,7 @@
    "scores": {
     "Reach": 73,
     "Kill": 70,
-    "Speed": 15
+    "Speed": 16
    },
    "fire": true,
    "note": null,
@@ -1368,7 +1368,7 @@
    "scores": {
     "Reach": 64,
     "Kill": 70,
-    "Speed": 17
+    "Speed": 18
    },
    "fire": false,
    "note": "it is pushed into the muzzle: the musket cannot fire while it is fixed",
@@ -1458,7 +1458,7 @@
    "piece": "French cuirassier sword, year XIII",
    "use": "thrust",
    "scores": {
-    "Reach": 42,
+    "Reach": 41,
     "Kill": 85,
     "Speed": 60
    },
@@ -1467,7 +1467,7 @@
    "real": {
     "lb": [
      3.0,
-     "hroarr: about 3 lb, 37 in blade"
+     "Yallop, Royal Armouries: 1.34 kg, 38 1/4 in blade"
     ],
     "kill": [
      85,
@@ -1506,14 +1506,14 @@
    "scores": {
     "Reach": 91,
     "Kill": 90,
-    "Speed": 30
+    "Speed": 27
    },
    "fire": null,
    "note": null,
    "real": {
     "lb": [
-     6.0,
-     "est"
+     6.6,
+     "est: 3.3 kg for a 2.76 m one (forum, no source named)"
     ],
     "kill": [
      90,
@@ -1529,14 +1529,14 @@
    "scores": {
     "Reach": 100,
     "Kill": 90,
-    "Speed": 28
+    "Speed": 25
    },
    "fire": null,
    "note": null,
    "real": {
     "lb": [
-     6.5,
-     "est"
+     7.2,
+     "est: as the French, longer"
     ],
     "kill": [
      90,
@@ -1549,7 +1549,7 @@
   "Range": "effective yards with round shot / 25 (2,500 yd = 100; mortars: furthest range); a musket is 4",
   "Canister": "canister yards / 7 (700 yd = 100); mortars none",
   "Reload": "rounds a minute x 25, as for muskets",
-  "Power": "weight of shot or shell / 145 lb (the 12-inch shell = 100)",
+  "Power": "weight of shot or shell / 162 lb (the 12-inch shell = 100)",
   "Mobility": "672 lb (the British light 6-pounder's barrel) / barrel weight"
  },
  "artillery": [
@@ -1709,20 +1709,20 @@
    "id": "twelve",
    "name": "French 12-pounder (Gribeauval)",
    "scores": {
-    "Range": 39,
-    "Canister": 94,
+    "Range": 36,
+    "Canister": 86,
     "Reload": 25,
-    "Power": 9,
+    "Power": 8,
     "Mobility": 31
    },
    "real": {
     "rng": [
-     984.2399999999999,
-     "Wikipedia: 900 m"
+     902.2199999999999,
+     "napoleonguide: 825 m (Wikipedia 900)"
     ],
     "can": [
-     656.16,
-     "Wikipedia: 600 m"
+     601.4799999999999,
+     "napoleonguide: 550 m (Wikipedia 600)"
     ],
     "rpm": [
      1,
@@ -1738,8 +1738,8 @@
     ]
    },
    "game": {
-    "range": 1476,
-    "canister": 984,
+    "range": 1353,
+    "canister": 902,
     "interval": 60
    }
   },
@@ -1750,7 +1750,7 @@
     "Range": 28,
     "Canister": 72,
     "Reload": 25,
-    "Power": 8,
+    "Power": 7,
     "Mobility": 37
    },
    "real": {
@@ -1767,8 +1767,8 @@
      "est, as the French 12"
     ],
     "lb": [
-     12,
-     "est"
+     12.1,
+     "worked out from its 11.4 cm shot"
     ],
     "tube": [
      1795,
@@ -1785,28 +1785,28 @@
    "id": "russian12",
    "name": "Russian 12-pounder, smaller proportion",
    "scores": {
-    "Range": 32,
-    "Canister": 79,
+    "Range": 28,
+    "Canister": 72,
     "Reload": 25,
-    "Power": 7,
+    "Power": 8,
     "Mobility": 64
    },
    "real": {
     "rng": [
-     801.6088,
-     "napoleonguide: 640-825 m"
+     699.904,
+     "napoleonguide 640-825 m for the Russian 12s: low end for the short gun"
     ],
     "can": [
-     552.2679999999999,
-     "napoleonguide: 460-550"
+     503.056,
+     "napoleonguide 460-550: low end"
     ],
     "rpm": [
      1,
      "est"
     ],
     "lb": [
-     10.8,
-     "est: 12 Russian lb"
+     13,
+     "est: its bore (121 mm) is the French 12's, so about the same shot"
     ],
     "tube": [
      1056,
@@ -1814,8 +1814,8 @@
     ]
    },
    "game": {
-    "range": 1202,
-    "canister": 828,
+    "range": 1050,
+    "canister": 755,
     "interval": 60
    }
   },
@@ -1826,7 +1826,7 @@
     "Range": 28,
     "Canister": 79,
     "Reload": 38,
-    "Power": 12,
+    "Power": 11,
     "Mobility": 40
    },
    "real": {
@@ -1865,7 +1865,7 @@
     "Canister": 0,
     "Reload": 12,
     "Power": 100,
-    "Mobility": 20
+    "Mobility": 23
    },
    "real": {
     "rng": [
@@ -1881,12 +1881,12 @@
      "est"
     ],
     "lb": [
-     145,
-     "est: a 12-inch shell"
+     162,
+     "Adye: 150 French lb"
     ],
     "tube": [
-     3395,
-     "Wikipedia: 1,540 kg"
+     2967,
+     "Adye: 12-inch Gomer, 2,750 French lb"
     ]
    },
    "game": {
@@ -1902,8 +1902,8 @@
     "Range": 100,
     "Canister": 0,
     "Reload": 12,
-    "Power": 62,
-    "Mobility": 38
+    "Power": 57,
+    "Mobility": 37
    },
    "real": {
     "rng": [
@@ -1919,12 +1919,12 @@
      "est"
     ],
     "lb": [
-     90,
-     "est: a 10-inch shell"
+     93,
+     "Adye: 3 qr 9 lb"
     ],
     "tube": [
-     1792,
-     "16 cwt (Adye)"
+     1798,
+     "Adye: 16 cwt 6 lb"
     ]
    },
    "game": {
@@ -1940,7 +1940,7 @@
     "Range": 47,
     "Canister": 0,
     "Reload": 25,
-    "Power": 11,
+    "Power": 9,
     "Mobility": 100
    },
    "real": {
@@ -1957,12 +1957,12 @@
      "est: one shell by hand"
     ],
     "lb": [
-     16,
-     "est"
+     15.25,
+     "Adye: 15 1/4 lb"
     ],
     "tube": [
-     140,
-     "est"
+     132,
+     "Adye: 1 cwt 20 lb"
     ]
    },
    "game": {
