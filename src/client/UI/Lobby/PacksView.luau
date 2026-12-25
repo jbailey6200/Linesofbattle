@@ -219,6 +219,7 @@ function PacksView.reveal(
 	again: (() -> ())?,
 	onClose: () -> ()
 ): () -> ()
+	UiSound.play("crate")
 	local f, close = sheet(frame)
 	local title = words(f, pack.name, 26, Kit.TEXT, 106, 10, 500, 36)
 	title.FontFace = Kit.FONT_BOLD

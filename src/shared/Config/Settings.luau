@@ -13,6 +13,7 @@ Settings.ATTRIBUTE = "Setting"
 
 Settings.LIST = table.freeze({
 	table.freeze({ key = "Sound", default = 0.8 }), -- battle and camp sound, 0 to 1
+	table.freeze({ key = "Music", default = 0.6 }), -- 0 to 1
 	table.freeze({ key = "Buttons", default = 0.6 }), -- button and message sounds, 0 to 1
 	table.freeze({ key = "Smoke", default = true }), -- false: thin smoke, for slow devices
 	table.freeze({ key = "Shake", default = true }), -- camera shake on a charge's impact
