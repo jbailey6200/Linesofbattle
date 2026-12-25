@@ -194,23 +194,40 @@ local function paintSlots(into: GuiObject, s: State, w: number, h: number)
 		local change = Kit.label(b, "Change", Kit.SMALL, Kit.DIM)
 		change.TextXAlignment = Enum.TextXAlignment.Right
 		place(change, w - 8 - 118, 5, if fresh then 84 else 108, 18)
+		-- Four holders (horse) are lower: the name and the words share one line, so the picture keeps its height.
+		local low = each < 100
+		local half = math.floor((w - 28) / 2)
+		local function caption(title: string, text: string)
+			place(
+				words(b, title, 17, Kit.TEXT, true),
+				10,
+				each - (if low then 27 else 45),
+				if low then half else w - 28,
+				20
+			)
+			local l = words(b, text, Kit.SMALL, Kit.DIM)
+			if low then
+				l.TextXAlignment = Enum.TextXAlignment.Right
+				place(l, 10 + half, each - 26, half, 18)
+			else
+				place(l, 10, each - 25, w - 28, 18)
+			end
+		end
 		if item then
 			local p = Instance.new("Frame")
 			p.Name = "Picture"
 			p.BackgroundTransparency = 1
-			place(p, 10, 24, w - 28, each - 4 - 24 - 42)
+			place(p, 10, 24, w - 28, each - 4 - 24 - (if low then 24 else 42))
 			p.Parent = b
 			if slot == "finish" then
 				picture(p, shown(s), item.id)
 			else
 				picture(p, item.id, s.arms.worn.finish)
 			end
-			place(words(b, item.name, 17, Kit.TEXT, true), 10, each - 45, w - 28, 20)
 			local tile = if slot == "finish" then nil else ArmsModel.tile(s.arms, slot, item.id)
-			place(words(b, if tile then tile.words else item.does, Kit.SMALL, Kit.DIM), 10, each - 25, w - 28, 18)
+			caption(item.name, if tile then tile.words else item.does)
 		else
-			place(words(b, "None", 17, Kit.TEXT, true), 10, each - 45, w - 28, 20)
-			place(words(b, "Sword and pistol only.", Kit.SMALL, Kit.DIM), 10, each - 25, w - 28, 18)
+			caption("None", "Sword and pistol only")
 		end
 		if fresh then
 			ArmsView.badge(b, 24)
