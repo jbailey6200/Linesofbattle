@@ -268,11 +268,13 @@ WEAPONS.pistol = WEAPONS.pist_american
 
 -- Hand to hand. length: inches (a bayonet's: past the muzzle). kill: % of landed blows that put a man out.
 -- speed: how quick it is, the officer's sabre 100. plug: it goes in the muzzle, so the gun can't fire while it is fixed.
+-- hand: a foot sabre, held instead of a bayonet (Sim/Arsenal).
 local BLADES: { [string]: any } = {
 	side_bayonet = { length = 17.1, kill = 70, speed = 18 },
 	side_sword_bayonet = { length = 23.6, kill = 70, speed = 16 },
 	side_pioneer_bayonet = { length = 23.6, kill = 70, speed = 16 },
 	side_plug_bayonet = { length = 13.9, kill = 70, speed = 18, plug = true },
+	side_briquet = { length = 28.8, kill = 50, speed = 96, hand = true },
 	side_sabre = { length = 38.9, kill = 60, speed = 85 },
 	side_sabre_french = { length = 40, kill = 63, speed = 75 },
 	side_heavy_sword = { length = 40, kill = 60, speed = 69 },

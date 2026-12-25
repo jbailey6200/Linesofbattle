@@ -187,6 +187,13 @@ Arms.ITEMS = {
 		does = "An old dagger with an ivory grip.",
 	},
 	{
+		id = "side_briquet",
+		slot = "blade",
+		units = FOOT,
+		name = "Foot sabre",
+		does = "Short, brass-hilted, drawn from the hip.",
+	},
+	{
 		id = "side_sabre",
 		slot = "blade",
 		units = HORSE,

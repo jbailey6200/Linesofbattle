@@ -104,7 +104,7 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
 ## Arms
 Weapons count in battle (Jeremy, Dec 24 11:54 PM, "build corrected"; the numbers and their sources: `docs/weapon-stats.md`).
 - `Config/Arms`: which weapons there are and who may carry them. Line and light infantry share one list (14 long arms,
-  4 bayonets); cavalry has blades, pistols and an optional carbine; the dragoon musket is on both. Finishes are looks only.
+  4 bayonets and a foot sabre, held instead of one); cavalry has blades, pistols and an optional carbine; the dragoon musket is on both. Finishes are looks only.
 - `Config/WeaponStats` is what a player is shown (scores 1 to 100, range, loading seconds, the four tiers).
   `ServerStorage/Balance` WEAPONS, `blades` and `tiers` are what the battle uses; `tests/Armoury.spec` checks they agree.
 - `Lobby/Armoury`: copies by tier. One copy arms one unit type. The Standard piece a unit type is issued is free and never
