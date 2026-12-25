@@ -24,7 +24,7 @@ Stamina.FULL = 100
 -- May it break into a run, or start a charge, now?
 function Stamina.canRun(r: Regiment, balance: Balance): boolean
 	if GunNames.isCarried(r.gun) then
-		return false -- (four men with a mortar between them)
+		return false -- (two men with a mortar between them)
 	end
 	return r.stamina >= balance.stamina.minRun
 end

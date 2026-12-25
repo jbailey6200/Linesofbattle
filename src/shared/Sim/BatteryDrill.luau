@@ -51,19 +51,20 @@ BatteryDrill.Limbered = {
 	{ x = 5.2, z = -10 },
 } :: { Place }
 
--- A small mortar on the move: four men at its rings, one behind with its box of shells, the spare men after him and the
--- guards beside it (tools/guns/drill_royal.py has the first five).
+-- A small mortar on the move: two men have it between them (1 and 3), the sponge marches ahead and the match behind,
+-- one follows with its box of shells, the spare men after him and the guards beside it (tools/guns/drill_royal.py has
+-- the first five).
 BatteryDrill.Carried = {
-	{ x = -2.45, z = 1.75 },
-	{ x = 2.45, z = -1.45 },
-	{ x = -2.45, z = -1.45 },
-	{ x = 2.45, z = 1.75 },
+	{ x = 2.35, z = 0.97 },
+	{ x = 3.6, z = -4.2 },
+	{ x = -2.35, z = -0.63 },
+	{ x = 4.3, z = 4 },
 	{ x = 0, z = 7 },
 	{ x = -1.6, z = 10.5 },
 	{ x = 1.6, z = 10.5 },
-	{ x = 6.2, z = -3 },
-	{ x = 6.2, z = 1 },
-	{ x = 6.2, z = 5 },
+	{ x = 7, z = -2 },
+	{ x = 7, z = 1.5 },
+	{ x = 7, z = 5 },
 } :: { Place }
 
 -- Place i of a gun that stands gx along the battery's front, or nil. The rules' x runs the other way than a

@@ -38,6 +38,7 @@ class Drill:
     def __init__(self, track, pivot=(0, 2.7, 0), trunnion=(0, 0, 0), staff=6.83):
         self.track, self.pivot, self.trunnion, self.STAFF = track, np.array(pivot, float), np.array(trunnion, float), staff
         self.clips, self.shown, self.carried, self.paces = {}, {}, {}, {}
+        self.sink = 0.5  # how far his hips may drop to reach something: more bends his knees
 
     def on_gun(self, clip, t, p):
         back, turn, lift, _ = self.track(clip, t)
@@ -259,7 +260,7 @@ def solved(D, clip, man, fps=FPS):
         room = np.hypot(push[0], push[2])
         if room > 0.9:
             push *= (0.9 / room, 1, 0.9 / room)
-        push[1] = np.clip(push[1], -0.5, 0.1)
+        push[1] = np.clip(push[1], -D.sink, 0.1)
         pushes.append(push)
     pushes = np.array(pushes)
     pad = np.pad(pushes, ((1, 1), (0, 0)), "edge")

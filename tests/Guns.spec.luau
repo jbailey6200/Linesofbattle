@@ -185,7 +185,7 @@ return function(t: TestKit.Kit)
 			end
 			step(nil)
 			local out, by = step(nil)
-			t.expect(by.mortar_royal_bed.Y).toBeNear(1.45, 0.1)
+			t.expect(by.mortar_royal_bed.Y).toBeNear(1.2, 0.1)
 			t.expect(by.mortar_royal_box.Y).toBeNear(1.5, 0.1)
 			t.expect(#out.men[5].joints).toBe(15)
 			t.expect(by.gun_sponge ~= nil and by.gun_portfire ~= nil).toBe(true) -- still in their hands
@@ -197,7 +197,7 @@ return function(t: TestKit.Kit)
 			for _ = 1, 10 do
 				out, by = step(nil) -- and up again
 			end
-			t.expect(by.mortar_royal_bed.Y).toBeNear(1.45, 0.1)
+			t.expect(by.mortar_royal_bed.Y).toBeNear(1.2, 0.1)
 			out, by = step({ ridden = {}, left = true })
 			t.expect(by.mortar_royal_bed.Y).toBeNear(0, 0.01)
 			t.expect(out.men[1]).toBe(nil)

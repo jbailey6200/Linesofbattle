@@ -42,8 +42,8 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   (`VfxController.bomb`).
 - The small mortar (`royal`) is carried by its crew (Jeremy Dec 25: "make em move"; `GunNames.CARRIED`). It uses the same two
   states: `Limbered` means in their hands. Pick Up and Set Down (G) take 6 s each; on the move it goes 4.1 studs/s
-  (`Balance.artillery.carryPace`; foot walk 5.4), can't run and can't fire. It still starts set up forward. The four of its
-  crew take it by the rings on its bed, a fifth brings the box of shells (`BatteryDrill.Carried`, `tools/guns/drill_royal.py`
+  (`Balance.artillery.carryPace`; foot walk 5.4), can't run and can't fire. It still starts set up forward. Two of its
+  crew carry it between them (Jeremy Dec 25: "make it a two man carry"), a third brings the box of shells (`BatteryDrill.Carried`, `tools/guns/drill_royal.py`
   clips `lift`, `carry`, `lower`); if they are attacked on the way they let it down where they are.
 - The testing ground's panel also picks the gun for both sides (`Config/GunNames`).
 

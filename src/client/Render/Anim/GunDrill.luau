@@ -16,7 +16,7 @@
 	- The French and Austrian 12-pounders take two of the guards (places 8 and 9) to their ropes. The mortars have no
 	  limber and no team: they stand where they were built, their own six men (four at the little one) about them,
 	  whatever the phase.
-	- The little mortar can be carried: Limbering, its four men lay hold of its rings and lift it and a fifth takes up
+	- The little mortar can be carried: Limbering, two men bend and lift it between them and another takes up
 	  the box of shells; Limbered, they march with it (standing, they hold it); Unlimbering, they set it down and lay it.
 	Guards (places 8 to 10) and anyone the plan leaves out stand where the rules put them.
 ]]

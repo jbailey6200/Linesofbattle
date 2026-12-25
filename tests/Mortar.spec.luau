@@ -327,7 +327,7 @@ return function(t: TestKit.Kit)
 					end
 				end
 			end
-			t.expect(highest).toBeNear(1.5, 0.1)
+			t.expect(highest).toBeNear(1.25, 0.1)
 			local carried = at("Limbered", 1, 3, 1)
 			for place = 1, 5 do -- the rules have them where they are drawn
 				local f, p = carried.men[place].frame :: any, BatteryDrill.Carried[place]

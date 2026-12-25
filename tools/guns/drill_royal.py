@@ -1,8 +1,8 @@
 """
 The little mortar's drill (crew.py says how keys work): the 5 1/2 inch brass one, a block on the ground no higher than a
-man's knee, its tube fixed at 45 degrees. Four men are enough, bent or crouched over it: the chief and the loader slide
+man's knee, its tube fixed at 45 degrees. Four men are enough, bent over it: the chief and the loader slide
 it forward again, sponge, a pinch of powder from the bucket, ram, one shell set in by hand, the chief lays it by a plumb
-line and nudges the block, the match comes down. To move it the four carry it by its rings. Studs, 0 on the ground under the trunnions.
+line and nudges the block, the match comes down. To move it two of them carry it by its sides. Studs, 0 on the ground under the trunnions.
 """
 
 import numpy as np
@@ -26,9 +26,12 @@ def track(clip, t):
 
 
 D = Drill(track, pivot=(0, 0, 1.6), trunnion=(0, UP, 0), staff=STAFF)
+D.sink = 0.08
 EARS = dict(R=("b", 0.62, 1.62, -0.12), L=("b", -0.62, 1.62, -0.12))
-DUCK = dict(lean=(-16, 0, 0), drop=-0.35, wide=0.1)
-LOW = dict(lean=(-42, 0, 0), drop=-1.25, wide=0.25)  # crouched
+DUCK = dict(lean=(-26, 0, 0), drop=-0.1, wide=0.1)
+# Down to the ground: from the waist, the knees only eased (their legs are too short to squat).
+BEND_LOW = dict(lean=(-88, 0, 0), drop=-0.14, wide=0.12)
+LOW = dict(lean=(-72, 0, 0), drop=-0.12, wide=0.12)
 TUBE = ("f", *MOUTH)
 
 
@@ -41,7 +44,7 @@ def along(u, way=-1):
 # ---- the chief, behind it
 C_AT = (0.9, 4.6, 10)
 PUSH = dict(R=("g", 0.5, 0.85, 1.62), L=("g", -0.5, 0.85, 1.62), look=("g", 0, 1.5, -1))
-SIGHT = dict(at=(0.0, 3.55, 0), prop=("plumb", ("b", 0.12, 1.25, -1.55), (0, -1, 0)), R=("p", 0), look=("f", 0, 1.5, -1), lean=(-14, 0, 0), drop=-1.0, wide=0.2)
+SIGHT = dict(at=(0.0, 3.55, 0), prop=("plumb", ("b", 0.12, 1.25, -1.55), (0, -1, 0)), R=("p", 0), look=("f", 0, 1.5, -1), lean=(-26, 0, 0), drop=-0.1, wide=0.1)
 NUDGE = dict(at=(0.0, 3.2, 0), look=("g", 0, 1.5, -1), **LOW)
 CHIEF = [
     (0, dict(at=C_AT, look=AHEAD, **EARS, **DUCK)),
@@ -55,7 +58,7 @@ CHIEF = [
     (9.0, dict(L=("b", -0.7, -0.6, -1.1), **SIGHT)),
     (9.5, dict(R=("g", 0.72, 0.8, 1.2), L=("g", -0.72, 0.8, 1.2), **NUDGE)),
     (10.9, dict(R=("g", 0.72, 0.8, 1.2), L=("g", -0.72, 0.8, 1.2), **NUDGE)),
-    (11.3, dict(R=("b", 0.6, -0.75, -0.75), L=("b", -0.6, -0.4, -1.0), look=("b", 0.4, -0.6, -1), at=(0.5, 3.2, 10), lean=(-24, 0, 0), drop=-0.9, wide=0.2)),  # a tube from his pouch
+    (11.3, dict(R=("b", 0.6, -0.75, -0.75), L=("b", -0.6, -0.4, -1.0), look=("b", 0.4, -0.6, -1), at=(0.5, 3.2, 10), lean=(-32, 0, 0), drop=-0.1, wide=0.1)),  # a tube from his pouch
     (11.7, dict(R=("g", 0.05, 1.22, 0.24), L=("b", -0.6, -0.4, -1.0), look=("g", 0, 1.2, 0.2), at=(0.75, 2.45, 14), **LOW)),
     (11.95, dict(R=("g", 0.05, 1.16, 0.24), L=("b", -0.6, -0.4, -1.0), look=("g", 0, 1.2, 0.2), at=(0.75, 2.45, 14), **LOW)),
     (12.6, dict(at=(0.85, 4.3, 10), look=AHEAD)),
@@ -66,7 +69,7 @@ CHIEF = [
 S_AT = (3.4, -1.2, 60)
 S_HELD = ("staff", ("b", 1.5, 0.6, -0.75), (0.02, 1, 0.05))
 S_REST = dict(prop=S_HELD, R=("p", 1.7), L=REST_L)
-S_IN = dict(at=(1.75, -2.5, 118), lean=(-26, 0, 0), drop=-0.55, wide=0.2, look=TUBE)
+S_IN = dict(at=(1.75, -2.5, 118), lean=(-40, 0, 0), drop=-0.1, wide=0.12, look=TUBE)
 
 
 def staff_in(u, end=1):
@@ -103,8 +106,8 @@ SPONGE = [
 L_AT = (-3.5, -0.6, -60)
 BOX = (-4.6, 1.9)  # the shells' box
 KEG = (-4.4, 0.3)
-L_IN = dict(at=(-1.75, -1.9, -108), lean=(-30, 0, 0), drop=-0.6, wide=0.2, look=TUBE)
-REACH = dict(lean=(-46, 0, 0), drop=-1.1, wide=0.2)
+L_IN = dict(at=(-1.75, -1.9, -108), lean=(-44, 0, 0), drop=-0.1, wide=0.12, look=TUBE)
+REACH = BEND_LOW
 MX, MY, MZ = MOUTH
 
 
@@ -153,7 +156,7 @@ def lit(short):
 
 
 HOLD = dict(R=("p", 0), L=REST_L)
-BEND = dict(lean=(-14, 0, 0), drop=-0.2)
+BEND = dict(lean=(-20, 0, 0), drop=-0.05)
 MATCH = [
     (0, dict(at=M_BY, prop=lit(0.0), R=("p", 0), L=EARS["L"], look=AHEAD, **BEND)),
     (0.3, dict(at=(2.7, 2.7, 55), prop=M_UP, R=("p", 0), L=EARS["L"], **DUCK)),
@@ -171,9 +174,9 @@ def fire(keys):
     return [(0, keys[-1][1]), (SHOT - 0.05, keys[0][1]), (TOUCH, keys[0][1])]
 
 
-# ---- carried: the four take it by the rings on its bed, two a side, and a fifth man brings the box of shells
+# ---- carried: two men take it by its sides, a third brings the box of shells, and the sponge and the match march along
 CHANGE = 6.0  # seconds, either way
-HEIGHT = 1.45  # how far off the ground they carry it
+HEIGHT = 1.2  # how far off the ground they carry it
 STEP = 3.8  # studs in two paces
 CRATE_BY, CRATE_ON = (BOX[0], 0, BOX[1]), (0, 1.5, 5.6)  # the box beside the gun, and on the march
 C_BACK = 1.4  # its bearer's middle behind the box's
@@ -186,13 +189,13 @@ def between(a, b, u):
 def lifted(t):
     """The piece's height and turn and where the box is, t seconds into taking them up."""
     x, _, z = between(CRATE_BY, CRATE_ON, smooth((t - 2.9) / 2.7))
-    return HEIGHT * smooth((t - 4.0) / 1.4), 0, x, CRATE_ON[1] * smooth((t - 1.6) / 1.1), z
+    return HEIGHT * smooth((t - 3.1) / 1.3), 0, x, CRATE_ON[1] * smooth((t - 1.6) / 1.1), z
 
 
 def lowered(t):
     x, _, z = between(CRATE_ON, CRATE_BY, smooth((t - 0.4) / 2.7))
-    turn = 5 * smooth((t - 3.7) / 0.4) - 8 * smooth((t - 4.2) / 0.4) + 3 * smooth((t - 4.7) / 0.3)  # laid on its line again
-    return HEIGHT * (1 - smooth((t - 0.6) / 1.4)), turn, x, CRATE_ON[1] * (1 - smooth((t - 3.3) / 1.1)), z
+    turn = 5 * smooth((t - 4.2) / 0.3) - 8 * smooth((t - 4.5) / 0.3) + 3 * smooth((t - 4.8) / 0.3)  # laid on its line again
+    return HEIGHT * (1 - smooth((t - 1.4) / 1.3)), turn, x, CRATE_ON[1] * (1 - smooth((t - 3.3) / 1.1)), z
 
 
 def borne(t):
@@ -201,61 +204,62 @@ def borne(t):
 
 D.carried = {"lift": lifted, "lower": lowered, "carry": borne}
 D.paces = {"carry": STEP}
-FRONT, REAR, OUT = -1.45, 1.75, 2.45  # where they stand by its rings
 
 
-def bearer(side, z, busy):
-    """How one of the four stands at his ring: beside it, stooped to it, and with it in his hand. busy: what his outer hand does."""
-    near = "L" if side > 0 else "R"
-    grip = {near: ("g", side * 0.98, 0.55, z + (0.4 if z < 0 else -0.35))}
-    at = dict(at=(side * OUT, z, 0))
-    beside = dict(at, look=AHEAD, **busy)
-    stoop = dict(at, lean=(-24, 0, side * 16), drop=-1.5, wide=0.35, look=("g", 0, 0.6, z), **{**busy, **grip})
-    borne = dict(at, lean=(-5, 0, -side * 6), drop=-0.12, look=AHEAD, **{**busy, **grip})
-    return beside, stoop, borne
+def bearer(side):
+    """One of the two who carry it, on its right (1) or left: facing it, bent to it from the waist, up with it in both
+    hands, and turned to march with it in the near one."""
+    near, far = ("L", "R") if side > 0 else ("R", "L")
+    z = 0.17 + side * 0.8  # the right one toward its rear, the left one toward its muzzle: their heads pass each other
+    both = {near: ("g", side * 0.95, 0.8, z + 0.6), far: ("g", side * 0.95, 0.8, z - 0.6)}
+    facing = dict(at=(side * 2.5, z, side * 90), look=("g", 0, 0.6, z))
+    bent = dict(facing, **BEND_LOW, **both)
+    up = dict(facing, at=(side * 2.05, z, side * 90), lean=(-20, 0, 0), drop=-0.03, wide=0.05, **both)
+    away = {far: ("b", side * 1.95, -0.65, -0.1)}  # his free arm goes out against the weight
+    on = dict(at=(side * 2.35, z, 0), lean=(-3, 0, -side * 6), drop=-0.03, look=AHEAD, **{near: ("g", side * 0.95, 0.85, z)}, **away)
+    return facing, bent, up, on
 
 
-STAFF_BY = dict(prop=S_HELD, R=("p", 1.7))
-MATCH_BY = dict(prop=M_UP, R=("p", 0))
-SPREAD = dict(L=("b", -1.95, -0.65, -0.1))  # a free arm goes out against the weight
-AT_RING = {
-    "chief": bearer(-1, REAR, SPREAD),
-    "sponge": bearer(1, FRONT, STAFF_BY),
-    "load": bearer(-1, FRONT, SPREAD),
-    "match": bearer(1, REAR, MATCH_BY),
-}
+BY = {"chief": bearer(1), "load": bearer(-1)}
 READY = {"chief": CHIEF[-1][1], "sponge": SPONGE[-1][1], "load": LOADER[-1][1], "match": MATCH[-1][1]}
-ROUND = {"chief": dict(at=(-1.5, 4.4, 15), look=("g", 0, 0.6, 0))}  # he goes round behind it
+# These two keep what they hold and march along, one ahead on the right and one behind.
+ALONG = {
+    "sponge": dict(at=(3.6, -4.2, 0), prop=S_HELD, R=("p", 1.7), look=AHEAD),
+    "match": dict(at=(4.3, 4.0, 0), prop=M_UP, R=("p", 0), look=AHEAD),
+}
 
 
 def up(man):
-    beside, stoop, on = AT_RING[man]
-    busy = {"match": MATCH_BY, "sponge": STAFF_BY}.get(man, {})
-    far = [(1.1, ROUND[man])] if man in ROUND else [(0.6, dict(at=READY[man]["at"], look=("g", 0, 0.6, 0), **busy))]
-    return [(0, READY[man]), *far, (2.0, beside), (3.0, stoop), (4.0, stoop), (5.4, on), (CHANGE, on)]
+    if man in ALONG:
+        return [(0, READY[man]), (1.0 if man == "match" else 1.7, ALONG[man]), (CHANGE, ALONG[man])]
+    facing, bent, stood, on = BY[man]
+    round_ = [(1.35, dict(at=(1.9, 2.7, 50), look=("g", 0, 0.6, 0)))] if man == "chief" else []
+    return [(0, READY[man]), *([(0.6, READY[man])] if round_ else []), *round_, (2.0, facing), (2.7, bent), (3.1, bent), (4.4, stood), (4.6, stood), (5.6, on), (CHANGE, on)]
 
 
 def down(man):
-    beside, stoop, on = AT_RING[man]
-    keys = [(0, on), (0.6, on), (2.0, stoop), (2.3, stoop), (2.9, beside)]
+    if man in ALONG:
+        return [(0, ALONG[man]), (3.4, ALONG[man]), (5.4, READY[man]), (CHANGE, READY[man])]
+    facing, bent, stood, on = BY[man]
+    keys = [(0, on), (0.2, on), (1.2, stood), (1.4, stood), (2.7, bent), (2.9, bent)]
     if man == "chief":  # he shifts it onto its line before he steps back
         lay = dict(R=("g", 0.72, 0.8, 1.2), L=("g", -0.72, 0.8, 1.2), **NUDGE)
-        return [*keys[:-1], (3.0, dict(at=(-1.0, 3.6, 5), look=("g", 0, 0.8, 0))), (3.6, lay), (5.0, lay), (CHANGE, READY[man])]
-    return [*keys, (4.6, {**READY[man], "look": ("g", 0, 1, 0)}), (CHANGE, READY[man])]
+        return [*keys, (3.5, dict(at=(1.7, 2.9, 45), look=("g", 0, 0.8, 0))), (4.15, lay), (5.1, lay), (CHANGE, READY[man])]
+    return [*keys, (3.6, facing), (4.8, {**READY[man], "look": ("g", 0, 1, 0)}), (CHANGE, READY[man])]
 
 
 # The box's man: he stands behind it with its rope handles in his hands.
-GRIPS = dict(R=("c", 0.8, 0.3, 0), L=("c", -0.8, 0.3, 0))
+GRIPS = dict(R=("c", 0.8, 0.55, 0.3), L=("c", -0.8, 0.55, 0.3))
 K_AT = (-4.45, 2.75, 0)
 K_BY, K_ON = (CRATE_BY[0], CRATE_BY[2] + C_BACK, 0), (CRATE_ON[0], CRATE_ON[2] + C_BACK, 0)
-K_LOW = dict(at=K_BY, lean=(-46, 0, 0), drop=-1.35, wide=0.35, look=("c", 0, 0.3, 0), **GRIPS)
-K_UP = dict(at=K_BY, lean=(6, 0, 0), drop=-0.1, wide=0.1, look=AHEAD, **GRIPS)
+K_LOW = dict(at=(K_BY[0], K_BY[1] + 0.25, 0), look=("c", 0, 0.3, 0), **BEND_LOW, **GRIPS)
+K_UP = dict(at=K_BY, lean=(4, 0, 0), drop=-0.03, wide=0.05, look=AHEAD, **GRIPS)
 K_GO = {**K_UP, "at": K_ON}
 CRATE_UP = [(0, dict(at=K_AT)), (0.4, dict(at=K_AT)), (1.3, K_LOW), (1.6, K_LOW), (2.7, K_UP), (2.9, K_UP), (5.6, K_GO), (CHANGE, K_GO)]
 CRATE_DOWN = [(0, K_GO), (0.4, K_GO), (3.1, K_UP), (3.3, K_UP), (4.4, K_LOW), (4.6, K_LOW), (5.4, dict(at=K_AT)), (CHANGE, dict(at=K_AT))]
 
-lift = {**{m: up(m) for m in AT_RING}, "crate": CRATE_UP}
-lower = {**{m: down(m) for m in AT_RING}, "crate": CRATE_DOWN}
+lift = {**{m: up(m) for m in READY}, "crate": CRATE_UP}
+lower = {**{m: down(m) for m in READY}, "crate": CRATE_DOWN}
 carry = {m: [(0, k[-1][1]), (1.0, k[-1][1])] for m, k in lift.items()}
 
 D.clips = {"load": (LOAD, load), "fire": (TOUCH, {**{m: fire(k) for m, k in load.items()}, "match": [(0, MATCH[-1][1]), (SHOT - 0.08, MATCH[0][1]), (SHOT, MATCH[0][1]), (TOUCH, MATCH[1][1])]}),
