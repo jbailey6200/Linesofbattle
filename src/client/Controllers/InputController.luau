@@ -585,6 +585,7 @@ local function send(order: { [string]: any })
 	remote:FireServer(OrderCodec.encode(wire))
 	sent += 1
 	Players.LocalPlayer:SetAttribute("OrdersSent", sent)
+	Players.LocalPlayer:SetAttribute("LastOrder", `{sent} {kind} {wire.arg}`) -- (for checks in Studio)
 	for _, fn in orderHooks do
 		fn(order)
 	end
@@ -825,6 +826,14 @@ end
 local function pickTarget(id: number)
 	local action = TargetChoice.pick(choice, id, os.clock())
 	TargetButtons.hide()
+	-- This click is the button's alone: whatever it began on the ground is dropped, or letting go would give a
+	-- Move there and call the charge off.
+	local m = machine
+	if pointer and m then
+		pointer, lastPointerPos = nil, nil
+		m.state = if m.selected then "Selected" else "Idle"
+		clearGhost()
+	end
 	if action == nil then
 		return
 	end

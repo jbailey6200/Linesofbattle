@@ -32,6 +32,17 @@ return function(t: TestKit.Kit)
 			t.expect(GunClips.sample("load", "load", 6).what).toBe("round")
 			t.expect(GunClips.sample("load", "load", 9).what).toBe(nil)
 		end)
+		t.it("a driver has both hands on the reins, one arm the other turned over", function()
+			local at: { [string]: number } = {}
+			for j, name in GunClips.JOINTS do
+				at[name] = j
+			end
+			t.expect(#GunClips.DRIVER).toBe(#GunClips.JOINTS)
+			local r, l = GunClips.DRIVER[at.RightElbow], GunClips.DRIVER[at.LeftElbow]
+			t.expect(l[4]).toBeNear(r[4], 1e-6)
+			t.expect(l[4]).toBeGreaterThan(0.5) -- bent
+			t.expect(GunClips.DRIVER[at.LeftShoulder][5]).toBeNear(-GunClips.DRIVER[at.RightShoulder][5], 1e-6)
+		end)
 		t.it("the crew stands where the rules put it once loaded", function()
 			local p = plan("Unlimbered", 60)
 			for place = 1, 6 do
