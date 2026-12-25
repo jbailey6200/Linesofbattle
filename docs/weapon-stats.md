@@ -398,8 +398,8 @@ Everything goes into screens we already have, in the same ForgeGUI style: navy p
 | Tab | “Packs” first in the Quartermaster’s tabs, before Regiments and Dyes |
 | Pack cards | Navy cards with gold frames, one per pack (Armoury, Colours, Colours of the Regiment for flag pieces), gold price on the red button |
 | Odds | A navy “Odds” button on every card opens the full list with each item’s % (Roblox requires this before buying; a bare (i) is not enough) |
-| Pity | A thin gold bar under each card: “Fine or better in 4 packs”. Roblox requires the number of packs that triggers it to be shown, and if odds move with every pack, that player’s current odds before each one |
-| Opening | A short reveal in the window: a wooden crate lid lifts, cards turn over one by one, each flashing its tier colour; Masterwork gets a longer gold flash |
+| Pity | A thin gold bar under each card: “A Fine weapon within 4 packs”. Roblox requires the number of packs that triggers it to be shown, and if odds move with every pack, that player’s current odds before each one |
+| Opening | A short reveal in the window: a wooden crate lid lifts, cards turn over one by one, each flashing its tier colour; a Fine one gets a longer flash |
 | Duplicates | A 1-of-1 colour or emblem already owned shows stamped “Already yours” with “+250 gold” counting up |
 | Restricted players | Roblox flags some players; for them the Packs tab shows each item for direct purchase at its average pack cost instead |
 | Get more gold | The gold counter at the top gets a small red “+” that opens gold packs (Robux); nothing pops up by itself |
@@ -423,6 +423,8 @@ As today: Pieces and Colours chips become Pieces and Stats, so the stat strip ta
 - Cavalry earns 0.6 a kill, because in eight bot battles a horse regiment brought down about 290 men against a line’s 134.
 - Rifles on line infantry (30 fights each): standing at 200 studs a line of rifles beats a line of muskets every time without losing a man; at 100 studs it loses 9 in 10; a musket line that marches in to 90 studs wins nearly every time.
 - Not built: a briquet sabre for foot (needs a new model), and the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
+
+- Pack odds (Jeremy, Dec 25): 30% Cracked, 65% Standard, 5% Fine, no Masterwork. A Masterwork is only made by combining: from packs alone about 19 packs for a line musket, 38 for a Baker and 75 for the double rifle, or 8 for whichever weapon gets there first. A Fine weapon is guaranteed within 5 packs, which lifts the real Fine rate to about 9%.
 
 ## What is an estimate
 

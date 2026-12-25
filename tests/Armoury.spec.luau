@@ -111,6 +111,14 @@ return function(t: TestKit.Kit)
 				t.expect(math.abs(seen[tier] / 60 - share) < 2).toBe(true)
 			end
 		end)
+		t.it("never holds a Masterwork", function()
+			t.expect(Packs.TIER_ODDS[WeaponStats.MASTERWORK]).toBe(0)
+			for _, pack in Packs.LIST do
+				for _, o in Packs.odds(pack) do
+					t.expect(o.tier == WeaponStats.MASTERWORK).toBe(false)
+				end
+			end
+		end)
 		t.it("holds every weapon a unit type may carry, and nothing free", function()
 			local inPack = {}
 			for _, pack in Packs.LIST do
@@ -156,7 +164,7 @@ return function(t: TestKit.Kit)
 			local fifth = PackRules.open(d, "pack_foot", low) :: any
 			t.expect(fifth[3].tier).toBe(WeaponStats.FINE)
 			t.expect(PackRules.until_(d.pity, pack)).toBe(5)
-			t.expect((PackRules.open(d, "pack_foot", high) :: any)[1].tier).toBe(WeaponStats.MASTERWORK)
+			t.expect((PackRules.open(d, "pack_foot", high) :: any)[1].tier).toBe(WeaponStats.FINE) -- the best there is in one
 		end)
 		t.it("a colour he has pays gold back, one he hasn't is his", function()
 			local d = rich()
@@ -226,11 +234,16 @@ return function(t: TestKit.Kit)
 			local worth = 0
 			for tier, share in Packs.TIER_ODDS do
 				worth += Packs.SELL[tier] * share / 100
-				t.expect(Packs.SELL[tier] < Packs.DIRECT[tier]).toBe(true)
+				if tier < WeaponStats.MASTERWORK then
+					t.expect(Packs.SELL[tier] < Packs.DIRECT[tier]).toBe(true)
+				end
 			end
 			t.expect(worth * 3 < 600).toBe(true)
 			-- Even everything combined up to Masterwork first (8 Cracked, 4 Standard, 2 Fine to one).
-			local masters = 0.60 / 8 + 0.28 / 4 + 0.10 / 2 + 0.02
+			local masters = 0
+			for tier, share in Packs.TIER_ODDS do
+				masters += share / 100 / 2 ^ (4 - tier)
+			end
 			t.expect(masters * 3 * Packs.SELL[4] < 600).toBe(true)
 			for tier = 1, 3 do
 				t.expect(Packs.SELL[tier + 1] < Packs.DIRECT[tier] * 2).toBe(true)
@@ -243,6 +256,9 @@ return function(t: TestKit.Kit)
 			t.expect(d.gold).toBe(0)
 			t.expect(Armoury.count(d.armoury, id, 3)).toBe(1)
 			t.expect(select(2, Armoury.buy(d, id, 1))).toBe("gold")
+			d.gold = 1e6
+			t.expect(select(2, Armoury.buy(d, id, 4))).toBe("made")
+			t.expect(d.gold).toBe(1e6)
 		end)
 		t.it("a broken save is mended", function()
 			t.expect(Armoury.repair({

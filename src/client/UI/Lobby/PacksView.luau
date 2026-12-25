@@ -183,11 +183,12 @@ function PacksView.odds(frame: Frame, pack: Packs.Pack, onClose: () -> ()): () -
 	)
 	intro.TextXAlignment = Enum.TextXAlignment.Left
 	local top, rowH = 66, 26
-	local cols = if pack.weapons then #WeaponStats.TIERS else 1
+	-- A column a tier there is in the pack (Masterwork isn't).
+	local cols = if pack.weapons then #Packs.odds(pack) // #pack.items else 1
 	local first, cw = 270, 100
 	if pack.weapons then
-		for t, tier in WeaponStats.TIERS do
-			words(f, tier.name, 15, ArmsView.EDGE[t], first + (t - 1) * cw, top, cw, 22)
+		for t = 1, cols do
+			words(f, WeaponStats.tierName(t), 15, ArmsView.EDGE[t], first + (t - 1) * cw, top, cw, 22)
 		end
 		top += 24
 	end
@@ -204,21 +205,7 @@ function PacksView.odds(frame: Frame, pack: Packs.Pack, onClose: () -> ()): () -
 		end
 	end
 	if pack.weapons then
-		local fine, master = Packs.TIER_ODDS[3], Packs.TIER_ODDS[4]
-		local sure = words(
-			f,
-			Strings.format(S.OddsSure, {
-				n = Packs.GUARANTEE - 1,
-				fine = string.format("%.2f%%", 100 * fine / (fine + master)),
-				master = string.format("%.2f%%", 100 * master / (fine + master)),
-			}),
-			15,
-			Kit.DIM,
-			18,
-			366,
-			676,
-			40
-		)
+		local sure = words(f, Strings.format(S.OddsSure, { n = Packs.GUARANTEE - 1 }), 15, Kit.DIM, 18, 366, 676, 40)
 		sure.TextXAlignment = Enum.TextXAlignment.Left
 	end
 	return close
@@ -265,7 +252,7 @@ function PacksView.reveal(
 			words(face, Strings.format(S.GoldBack, { n = card.gold }), 19, Kit.GOLD_ICON, 8, 206, cw - 16, 28)
 		end
 		Motion.to(c, 0.22, { Size = UDim2.fromOffset(cw, ch) })
-		if card.tier == WeaponStats.MASTERWORK then
+		if card.tier and card.tier >= WeaponStats.FINE then -- the best a pack holds
 			local flash = box(f, "Flash", 0, 0, cw + 60, ch + 60, edge)
 			flash.AnchorPoint, flash.Position, flash.ZIndex = Vector2.new(0.5, 0.5), at, 2
 			flash.BackgroundTransparency = 0.25
@@ -273,7 +260,7 @@ function PacksView.reveal(
 			Motion.to(flash, 1.6, { BackgroundTransparency = 1 })
 			UiSound.play("star")
 		else
-			UiSound.play(if card.gold then "coin" elseif card.tier == WeaponStats.FINE then "reward" else "confirm")
+			UiSound.play(if card.gold then "coin" else "confirm")
 		end
 	end
 	for i in cards do -- face down

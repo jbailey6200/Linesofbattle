@@ -119,14 +119,14 @@ Weapons count in battle (Jeremy, Dec 24 11:54 PM, "build corrected"; the numbers
 - `tools/geartest` (tiers and stars), `tools/gunduel <weapon>` (one long arm against the line musket).
 
 ## Packs
-`Config/Packs`, `Lobby/PackRules`, `ArmouryService`, `UI/Lobby/PacksView`. Prices and odds are first guesses.
-- Foot armoury and Horse armoury, 600 gold: three weapons, each Cracked 60%, Standard 28%, Fine 10%, Masterwork 2%. Four in
-  a row with nothing Fine or better: the last card of the fifth is Fine or Masterwork.
+`Config/Packs`, `Lobby/PackRules`, `ArmouryService`, `UI/Lobby/PacksView`. Prices are first guesses; the odds are Jeremy's (Dec 25).
+- Foot armoury and Horse armoury, 600 gold: three weapons, each Cracked 30%, Standard 65%, Fine 5%. No Masterwork: it
+  is only made, from two Fine ones. Four in a row with nothing Fine: the last card of the fifth is Fine.
 - Dyer's crate 800 and Standard crate 500: one dye or finish, one emblem or pattern. One he has pays back 320 or 200 gold.
   The same pieces are still sold one by one.
 - Gold can be bought for Robux, so to Roblox these are paid random items: every single chance is shown before buying
   (Odds), the guarantee and how near it is are shown, and it all happens on the server.
-- `PolicyService` says whom packs may not be offered to (no answer counts as may not). They buy any weapon in any tier at
+- `PolicyService` says whom packs may not be offered to (no answer counts as may not). They buy any weapon, Cracked to Fine, at
   a set price from the Arms tab instead (`Packs.DIRECT`).
 - Selling never pays more than finding (`tests/Armoury.spec`). Nothing goes from player to player.
 

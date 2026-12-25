@@ -29,17 +29,18 @@ local Packs = {}
 
 Packs.WHOLE = 10000
 
--- How a weapon comes out of a pack: Cracked, Standard, Fine, Masterwork, out of 100.
-Packs.TIER_ODDS = table.freeze({ 60, 28, 10, 2 }) :: { number }
--- The guarantee: this many packs of a kind in a row with nothing Fine or better can't happen. In the last of them the
--- last card is Fine or Masterwork, 10 to 2 as above.
+-- How a weapon comes out of a pack: Cracked, Standard, Fine, Masterwork, out of 100 (Jeremy, Dec 25: "30% cracked, 65%
+-- standard, 5% fine, no masterwork in packs"). A Masterwork is only ever made, from two Fine ones.
+Packs.TIER_ODDS = table.freeze({ 30, 65, 5, 0 }) :: { number }
+-- The guarantee: this many packs of a kind in a row with nothing Fine can't happen: in the last of them the last
+-- card is Fine.
 Packs.GUARANTEE = 5
 Packs.GUARANTEE_TIER = WeaponStats.FINE
 
 -- Gold for selling a weapon back to the quartermaster, by tier: always less than it costs to find one.
 Packs.SELL = table.freeze({ 50, 110, 240, 520 }) :: { number }
--- What each tier costs one by one, for players who can't be offered packs.
-Packs.DIRECT = table.freeze({ 400, 900, 2000, 4500 }) :: { number }
+-- What each tier costs one by one, for players who can't be offered packs. A Masterwork is not sold either.
+Packs.DIRECT = table.freeze({ 400, 900, 2000 }) :: { number }
 
 -- Every item as likely as the next, out of 10,000 (the first few one more, so it is whole).
 local function even(ids: { string }): { { id: string, weight: number } }
@@ -213,7 +214,9 @@ function Packs.odds(pack: Pack): { Odd }
 		local item = (Arms.get(it.id) or Catalog.get(it.id)) :: any
 		if pack.weapons then
 			for tier, share in Packs.TIER_ODDS do
-				table.insert(out, { id = it.id, name = item.name, tier = tier, odds = it.weight * share })
+				if share > 0 then
+					table.insert(out, { id = it.id, name = item.name, tier = tier, odds = it.weight * share })
+				end
 			end
 		else
 			table.insert(out, { id = it.id, name = item.name, odds = it.weight })

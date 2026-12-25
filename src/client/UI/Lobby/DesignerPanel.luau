@@ -1078,8 +1078,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			text = if card and card.user
 				then `{card.user} has your {what}. You need another.`
 				else `Trying a {what}. Not yours yet.`
-			if LobbyState.restricted() then
-				local cost = Packs.DIRECT[tier]
+			local cost = Packs.DIRECT[tier]
+			if cost == nil then
+				text = `{what} is made, never found: combine two Fine ones.`
+				press = if LobbyState.restricted() then "Combine two Fine ones" else "See the packs"
+				kind = if LobbyState.restricted() then "navy" else kind
+			elseif LobbyState.restricted() then
 				press = `Buy it for {Kit.comma(cost)}`
 				if armed == "arms" then
 					text = `Spend {Kit.comma(cost)} gold? Tap again to buy.`
@@ -1390,7 +1394,10 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			local at = missingArms()[1]
 			local tier = working.tiers[at] or WeaponStats.STANDARD
 			if LobbyState.restricted() then
-				if LobbyState.gold() < Packs.DIRECT[tier] then
+				local cost = Packs.DIRECT[tier]
+				if cost == nil then
+					armed, note = nil, LobbyState.REASONS.made
+				elseif LobbyState.gold() < cost then
 					armed, note = nil, LobbyState.REASONS.gold
 				elseif armed ~= "arms" then
 					armed, asking = "arms", nil

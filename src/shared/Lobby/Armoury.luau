@@ -162,6 +162,9 @@ function Armoury.buy(data: any, id: any, tier: any): (number?, string?)
 		return nil, "arms"
 	end
 	local price = Packs.DIRECT[tier]
+	if price == nil then
+		return nil, "made"
+	end
 	if not (data.gold >= price) then -- (NaN: no)
 		return nil, "gold"
 	end
