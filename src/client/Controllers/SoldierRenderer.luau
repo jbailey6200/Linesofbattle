@@ -334,7 +334,9 @@ RegimentView.onDown = function(view: any, slot: number, where: CFrame)
 	BattleSound.fell(where.Position, false)
 end
 
+local revived: { [string]: number } = {} -- "regiment:slot" -> when he was last shown alive again (DevHorses)
 RegimentView.onRevive = function(view: any, slot: number)
+	revived[`{view.id}:{slot}`] = clock
 	local k, b = bodyOf(view, slot)
 	if k and b then
 		table.remove(bodies, k)
@@ -937,7 +939,57 @@ function SoldierRenderer.init(c: { [string]: any })
 	controllers = c
 end
 
+-- Studio checks only: setting workspace DevHorses (on the client) lists, in DevHorsesOut, every cavalry horse
+-- in sight without its rider in the saddle, and what the drawing believes of that man.
+local function riderless(): string
+	local lines = {}
+	for _, v in views do
+		local count: { [any]: number } = {}
+		for _, h in v.horses or {} do
+			count[h] = (count[h] or 0) + 1
+		end
+		for slot, h in v.horses or {} do
+			local at, rig = h.root.Position, v.rigs[slot]
+			local off = (rig.root.Position - at).Magnitude
+			if at.Y > -100 and off > 6 then
+				local key = `{v.id}:{slot}`
+				local fall, back = h.fall, revived[key]
+				table.insert(
+					lines,
+					string.format(
+						"%s horse %.0f,%.0f rider %.0f,%.0f,%.0f mask %s fallen %s dying %s dieAt %s pending %s limp %s brawl %s "
+							.. "fall %s back %s same horse %d clock %.1f",
+						key,
+						at.X,
+						at.Z,
+						rig.root.Position.X,
+						rig.root.Position.Y,
+						rig.root.Position.Z,
+						tostring(v.mask[slot]),
+						tostring(v.fallen[slot]),
+						tostring(v.dying[slot]),
+						tostring(v.dieAt[slot]),
+						tostring(v.pending[slot]),
+						tostring(v.ragdolled[slot]),
+						tostring(v.brawl ~= nil),
+						if fall then string.format("%s %.1f s", if fall.bolt then "bolt" else "down", fall.t) else "nil",
+						if back then string.format("%.1f s ago", clock - back) else "never",
+						count[h],
+						clock
+					)
+				)
+			end
+		end
+	end
+	return if #lines > 0 then table.concat(lines, "\n") else "none"
+end
+
 function SoldierRenderer.start()
+	if game:GetService("RunService"):IsStudio() then
+		workspace:GetAttributeChangedSignal("DevHorses"):Connect(function()
+			workspace:SetAttribute("DevHorsesOut", riderless())
+		end)
+	end
 	-- A regiment changed hands mid-battle (the march out, a late joiner, a leaver): its new look.
 	-- With a role: it was rebuilt as another unit type (a late joiner's own pick), so its men are too.
 	Remotes.event("RegimentLook").OnClientEvent

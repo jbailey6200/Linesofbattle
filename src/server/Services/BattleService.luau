@@ -21,6 +21,7 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local MatchRules = require(ReplicatedStorage.Shared.Sim.MatchRules)
 local Stats = require(ReplicatedStorage.Shared.Sim.Stats)
+local RegimentSim = require(ReplicatedStorage.Shared.Sim.RegimentSim)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
@@ -40,7 +41,37 @@ local battleId = 0
 local accumulator = 0
 local heartbeat: RBXScriptConnection? = nil
 local running = false -- held still at Results; runs through Deploy (marching only) and Battle
+local devKill: string? = nil -- Studio checks only: the workspace attribute DevKill, for the next tick
 local tickHooks: { (state: any) -> () } = {}
+
+-- Studio checks only: DevKill = "regiment,slot": a round shot from straight ahead takes that man (a battery's
+-- drivers are 6, 7, 16 and 17 of 20).
+local function shootOne(st: any, text: string)
+	local id, slot = string.match(text, "^(%d+),(%d+)$")
+	local r = if id then Battle.regiment(st, tonumber(id) :: number) else nil
+	local man = tonumber(slot or "")
+	if r == nil or man == nil or not RegimentSim.kill(r, man) then
+		return
+	end
+	local by = r.id
+	for _, e in st.regiments do
+		by = if e.side ~= r.side then e.id else by
+	end
+	local fx, fz = math.sin(r.facing), math.cos(r.facing)
+	table.insert(st.events, { kind = "Death", regiment = r.id, slot = man, cause = "ball", by = by })
+	table.insert(st.events, {
+		kind = "RoundShot",
+		from = by,
+		to = r.id,
+		hits = 1,
+		raking = false,
+		gx = r.x + fx * 120,
+		gz = r.z + fz * 120,
+		sx = r.x,
+		sz = r.z,
+		heading = (r.facing + math.pi) % (2 * math.pi),
+	})
+end
 
 -- The current battle state (nil between battles).
 function BattleService.current(): any
@@ -157,6 +188,11 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?, override:
 						services.ReplicationService.whole()
 					end
 				end
+			end
+			local shoot = devKill
+			if shoot then
+				devKill = nil
+				shootOne(state, shoot)
 			end
 			services.ReplicationService.publish(state, battleId)
 			for _, hook in tickHooks do
@@ -312,6 +348,9 @@ function BattleService.start()
 	if game:GetService("RunService"):IsStudio() then
 		workspace:GetAttributeChangedSignal("DevDump"):Connect(function()
 			workspace:SetAttribute("DevDumpOut", dump())
+		end)
+		workspace:GetAttributeChangedSignal("DevKill"):Connect(function()
+			devKill = tostring(workspace:GetAttribute("DevKill"))
 		end)
 	end
 end
