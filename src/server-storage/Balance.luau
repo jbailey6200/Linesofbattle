@@ -54,7 +54,7 @@ local Balance = {
 		wheelThresholdDeg = 30,
 		wheelDegPerSec = 30, -- the block's turn and auto-face (Dec 23: was 50; 15 before that)
 		columnTurnDegPerSec = 45, -- Dec 23: was 90
-		gunTurnDegPerSec = 24, -- limbered guns: the leaders, 28 studs ahead, swing at a trot
+		gunTurnDegPerSec = 14, -- limbered guns: the leaders, 28 studs ahead, swing round at a trot (24 whipped the guns wide)
 		horseTurnDegPerSec = 50, -- horse comes about quicker than a line of men (the old 50)
 		arriveDistance = 0.5,
 		-- Moving like people (Jeremy Dec 21): speed by direction against the facing, and how far a
