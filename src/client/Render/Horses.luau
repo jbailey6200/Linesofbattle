@@ -28,6 +28,7 @@ local Horses = {}
 Horses.SCALE = 0.88
 Horses.FAR = 260 -- studs from the camera past which horses are parked
 Horses.HIDDEN = CFrame.new(0, -500, 0)
+Horses.BOLT, Horses.BOLT_SPEED, Horses.BOLT_ACCEL = 7, 26, 12 -- a riderless horse: seconds, studs/s, studs/s²
 Horses.ANIMATE = 140 -- studs from the camera within which the legs move (beyond, they stand)
 
 -- Coat tints over the pack's bay texture (multiplied, so they only darken).
@@ -64,7 +65,7 @@ export type Horse = {
 	speed: number, -- as last animated
 	fall: Fall?, -- shot: going down, or lying
 }
-type Fall = { t: number, speed: number, x: number, z: number, yaw: number, side: number }
+type Fall = { t: number, speed: number, x: number, z: number, yaw: number, side: number, bolt: boolean? }
 
 local pool: { Horse } = {}
 local falling: { Horse } = {} -- shot horses, until they are gone or their slot lives again
@@ -417,6 +418,19 @@ function Horses.fall(h: Horse, at: CFrame, seed: number)
 	table.insert(falling, h)
 end
 
+-- Its rider is dead and it isn't: it runs off the way it faces, and is gone after BOLT seconds.
+function Horses.bolt(h: Horse, at: CFrame, speed: number, seed: number)
+	if h.fall then
+		return
+	end
+	h.speed = speed
+	Horses.fall(h, at, seed)
+	local f: Fall? = h.fall
+	if f then
+		f.bolt = true
+	end
+end
+
 -- Back on its feet (the slot lives again, or the horse goes back to the pool).
 function Horses.up(h: Horse)
 	if h.fall == nil then
@@ -436,6 +450,21 @@ function Horses.stepFalls(dt: number, camPos: Vector3, parts: { BasePart }, cfra
 		local h = falling[k]
 		local f = h.fall :: Fall
 		f.t += dt
+		if f.bolt then
+			f.speed = math.min(f.speed + Horses.BOLT_ACCEL * dt, Horses.BOLT_SPEED)
+			f.x += math.sin(f.yaw) * f.speed * dt
+			f.z += math.cos(f.yaw) * f.speed * dt
+			local gone = f.t >= Horses.BOLT
+			local far = (Vector3.new(f.x, camPos.Y, f.z) - camPos).Magnitude
+			if gone then
+				table.remove(falling, k)
+			elseif far <= Horses.ANIMATE then
+				Horses.animate(h, f.speed, dt, 1)
+			end
+			table.insert(parts, h.root)
+			table.insert(cframes, if gone or far > Horses.FAR then Horses.HIDDEN else Horses.stand(h, f.x, f.z, f.yaw))
+			continue
+		end
 		local p = HorseFall.at(f.t, f.speed, h.rootUp, h.halfWidth)
 		local x, z = f.x + math.sin(f.yaw) * p.ahead, f.z + math.cos(f.yaw) * p.ahead
 		local cf = Horses.HIDDEN

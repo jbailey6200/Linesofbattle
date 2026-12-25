@@ -706,10 +706,11 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		-- The rider's legs (Dec 22): thigh down and a little forward round the barrel, the lower leg
 		-- hanging down the horse's side, heel under the hip, toe forward (the clips' own legs stick
 		-- the boot out ahead).
+		local seated = KeyClips.seated(name, u) -- (a rider killed in a scene falls out of the saddle, legs and all)
 		for j, jointName in KeyClips.JOINTS do
 			local leg = RIDER_LEGS[jointName]
 			if leg then
-				sampled[j] = leg
+				sampled[j] = sampled[j]:Lerp(leg, seated)
 			end
 		end
 	end

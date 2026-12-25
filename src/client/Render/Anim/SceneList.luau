@@ -163,4 +163,25 @@ SceneList.SCENES = {
 	},
 } :: { [string]: Scene }
 
+-- Cavalry's scenes (RideScenes): r a horseman, d the man on foot or q the other horseman; dead: which of them dies.
+export type Ride = { kind: string, seconds: number, contacts: { number }, kill: number?, down: number?, dead: string? }
+SceneList.PASS_SPEED = 26 -- studs/s a horse goes by at
+SceneList.PASS_LANE = 2.7 -- studs the man on foot stands to the right of the horse's line
+SceneList.PASS_REACH = 5 -- studs he is ahead of the rider as the sabre meets him
+SceneList.PASS_REACH_LANCE = 7.3
+SceneList.HALT_AWAY = 6.4 -- studs from a halted rider to the man on foot
+SceneList.HALT_OFF = 48.6 -- degrees to the right of the horse's head he stands
+SceneList.SIDE_BY_SIDE = 4.7 -- studs between two riders halted right side to right side
+SceneList.RIDES = {
+	pass_kill = { kind = "pass", seconds = 2.6, contacts = { 0.46 }, kill = 0.46, down = 1, dead = "d" },
+	pass_miss = { kind = "pass", seconds = 2.2, contacts = { 0.46 }, kill = nil, down = nil, dead = nil },
+	halt_press = { kind = "halt", seconds = 3.2, contacts = { 0.46, 1.3 }, kill = nil, down = nil, dead = nil },
+	halt_kill = { kind = "halt", seconds = 3, contacts = { 0.28, 0.7 }, kill = 0.7, down = 1.24, dead = "d" },
+	halt_fall = { kind = "halt", seconds = 3.2, contacts = { 0.3, 0.72 }, kill = 0.72, down = 1.66, dead = "r" },
+	rr_press = { kind = "rr", seconds = 3.2, contacts = { 0.46, 1.3 }, kill = nil, down = nil, dead = nil },
+	rr_kill = { kind = "rr", seconds = 3.2, contacts = { 0.28, 0.72 }, kill = 0.72, down = 1.66, dead = "q" },
+	rr_pass = { kind = "rrpass", seconds = 2, contacts = { 0.46 }, kill = nil, down = nil, dead = nil },
+	rr_pass_kill = { kind = "rrpass", seconds = 2.2, contacts = { 0.46 }, kill = 0.46, down = 0.62, dead = "q" },
+} :: { [string]: Ride }
+
 return SceneList

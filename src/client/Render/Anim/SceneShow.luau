@@ -2,8 +2,10 @@
 --[[
 	SceneShow: a melee scene on a loop before the camera, for looking at one closely (the unit testing
 	ground only). On the client, set workspace's attributes:
-	  MeleeShow   a scene of SceneList ("exchange", "kill_three", ...) or "all", one after another; nil: off
-	  MeleeArms   who has a sabre where the scene leaves it open: "sbs" for a, b (c) and d in turn; default bayonets
+	  MeleeShow   a scene of SceneList ("exchange", "kill_three", ...) or "all", one after another; nil: off;
+	              or one of cavalry's ("pass_kill", "halt_press", "rr_kill", ...), or "cavalry" for all of those
+	  MeleeArms   who has a sabre where the scene leaves it open: "sbs" for a, b (c) and d in turn; default bayonets;
+	              cavalry: the horseman's, then the other's: "s" a sabre, "l" a lance, "b" a bayonet ("sb", "ls", "sl")
 	  MeleeSlow   how fast it runs (default 1; 0.25 for a quarter)
 	  MeleeAt     (read only) the scene being shown and its second, "bind 1.35"
 	The men stand 16 studs ahead of where the camera was when the scene was asked for.
@@ -15,6 +17,8 @@ local Workspace = game:GetService("Workspace")
 local ArmsKit = require(script.Parent.Parent.ArmsKit)
 local Bouts = require(script.Parent.Bouts)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local Horses = require(script.Parent.Parent.Horses)
+local RideScenes = require(script.Parent.RideScenes)
 local SceneList = require(script.Parent.SceneList)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
 
@@ -30,8 +34,14 @@ for name in SceneList.SCENES do
 	table.insert(names, name)
 end
 table.sort(names)
+local rides: { string } = {}
+for name in SceneList.RIDES do
+	table.insert(rides, name)
+end
+table.sort(rides)
 
 local men: { [string]: SoldierFactory.Rig } = {}
+local horses: { [string]: Horses.Horse } = {}
 local swords: { [string]: boolean } = {} -- which of them have the sabre
 local shown: string? = nil -- the attribute the men stand for
 local armed: any = nil -- ... and MeleeArms
@@ -43,7 +53,86 @@ local function clear()
 		SoldierFactory.release(rig)
 	end
 	table.clear(men)
+	for _, h in horses do
+		Horses.release(h)
+	end
+	table.clear(horses)
 	place = nil
+end
+
+local RIDER_UP = CFrame.new(0, 1.05, 0) -- as RegimentView's
+
+-- Where the horse (or the man on foot) in `role` is `t` seconds into a cavalry scene, about a middle.
+local function ridePlace(name: string, role: string, t: number, lance: boolean): (number, number, number)
+	local s = SceneList.RIDES[name]
+	local on = SceneList.PASS_SPEED * (t - s.contacts[1]) + RideScenes.SEAT
+	if s.kind == "pass" then
+		if role == "d" then
+			return 0, 0, math.pi
+		end
+		return SceneList.PASS_LANE, on - (if lance then SceneList.PASS_REACH_LANCE else SceneList.PASS_REACH), 0
+	elseif s.kind == "halt" then
+		if role == "d" then
+			return RideScenes.beside(0, 0, 0)
+		end
+		return 0, 0, 0
+	elseif s.kind == "rr" then
+		if role == "q" then
+			return RideScenes.other(0, 0, 0)
+		end
+		return 0, 0, 0
+	end
+	local side = (SceneList.SIDE_BY_SIDE - 0.3) / 2
+	if role == "q" then
+		return -side, 1.6 - on, math.pi
+	end
+	return side, on - 1.6, 0
+end
+
+local function showRide(name: string, dt: number, now: number, parts: { BasePart }, cframes: { CFrame })
+	local scene = SceneList.RIDES[name]
+	local p = place :: Bouts.Bout
+	local arms = tostring(armed or "")
+	local sin, cos = math.sin(p.yaw), math.cos(p.yaw)
+	for k, role in { "r", if scene.kind == "rr" or scene.kind == "rrpass" then "q" else "d" } do
+		local arm = string.sub(arms, k, k)
+		local lance = arm == "l"
+		local x, z, yaw = ridePlace(name, role, clock, lance)
+		x, z, yaw = p.x + x * cos + z * sin, p.z - x * sin + z * cos, yaw + p.yaw
+		local look = SoldierFactory.sideLook(k)
+		local rig = men[role]
+		if rig == nil then
+			rig = SoldierFactory.acquire()
+			local carried: ArmsKit.Carried? = if role ~= "d"
+				then (if lance then { blade = "lance_french" } else nil)
+				elseif arm == "s" then SABRE
+				else nil
+			SoldierFactory.dress(rig, look, k, false, k, role == "d", false, nil, carried)
+			men[role] = rig
+			if role ~= "d" then
+				horses[role] = Horses.acquire(k, 1, look.coat, look.facings) :: any
+			end
+		end
+		SoldierFactory.gait(rig, "", 1)
+		local u = math.clamp(clock / scene.seconds, 0, 1)
+		local h = horses[role]
+		if h then
+			local hc = Horses.stand(h, x, z, yaw)
+			Horses.animate(h, if scene.kind == "pass" or scene.kind == "rrpass" then SceneList.PASS_SPEED else 0, dt, k)
+			SoldierFactory.mount(rig, true)
+			table.insert(parts, h.root)
+			table.insert(cframes, hc)
+			table.insert(parts, rig.root)
+			table.insert(cframes, Horses.seat(h, hc) * RIDER_UP)
+			SoldierFactory.playClip(rig, SoldierFactory.riderClip(rig, `ride_{name}_{role}`), u, now, false)
+		elseif role == "d" then
+			local pos = Vector3.new(x, TORSO_Y + Current.height(x, z), z)
+			table.insert(parts, rig.root)
+			table.insert(cframes, CFrame.lookAt(pos, pos + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
+			local clip, at = SoldierFactory.handClip(rig, `{if arm == "s" then "hand_" else ""}{name}_d`, u, now)
+			SoldierFactory.playClip(rig, clip, at, now, false)
+		end
+	end
 end
 
 function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: { CFrame })
@@ -58,18 +147,24 @@ function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: {
 		shown = if type(ask) == "string" then ask else nil
 		index, clock = 1, 0
 	end
-	if shown == nil or (shown ~= "all" and SceneList.SCENES[shown] == nil) then
+	local many = shown == "all" or shown == "cavalry"
+	if shown == nil or (not many and SceneList.SCENES[shown] == nil and SceneList.RIDES[shown] == nil) then
 		return
 	end
-	local list = if shown == "all" then names else { shown }
+	local list = if shown == "all" then names elseif shown == "cavalry" then rides else { shown }
 	local slow = Workspace:GetAttribute("MeleeSlow")
 	clock += dt * (if type(slow) == "number" then math.clamp(slow, 0, 2) else 1)
 	local name = list[index]
+	local ride = SceneList.RIDES[name]
 	local scene = SceneList.SCENES[name]
-	if clock > scene.seconds + REST then
+	if clock > (if ride then ride.seconds else scene.seconds) + REST then
 		index, clock = index % #list + 1, 0
 		name = list[index]
 		scene = SceneList.SCENES[name]
+		ride = SceneList.RIDES[name]
+		if ride then
+			clear() -- (whoever died gets up as a new man)
+		end
 	end
 	if place == nil then
 		local at = Workspace.CurrentCamera.CFrame
@@ -86,6 +181,11 @@ function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: {
 			pause = 0,
 			count = 0,
 		}
+	end
+	if ride then
+		showRide(name, dt, now, parts, cframes)
+		Workspace:SetAttribute("MeleeAt", string.format("%s %.2f", name, math.min(clock, ride.seconds)))
+		return
 	end
 	local n = 0
 	for k, role in ROLES do

@@ -20,6 +20,7 @@ local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle's top
 local PISTOL_MUZZLE = CFrame.new(1.15, 1.05, -4.4) -- the muzzle of a rider's levelled pistol, from his root
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local Bouts = require(script.Parent.Anim.Bouts)
+local RideScenes = require(script.Parent.Anim.RideScenes)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local SkirmishClips = require(script.Parent.Anim.SkirmishClips)
 local KeyClips = require(script.Parent.Anim.KeyClips)
@@ -94,8 +95,10 @@ export type View = {
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
 	bouts: Bouts.State?, -- the paired scenes (SoldierRenderer sets it)
+	rides: RideScenes.State?, -- ... and cavalry's
 	dying: { [number]: string }, -- men whose death a scene is showing: "up", then "down" once on the grass
 	serving: { [number]: { root: CFrame, joints: { CFrame }?, ride: CFrame?, wait: boolean? } }?, -- a battery's men at its guns, by slot (BatteryView)
+	saddles: { [number]: CFrame }, -- where a horseman dying in a scene left the saddle
 	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
@@ -202,6 +205,7 @@ function RegimentView.new(
 		armTiers = tiers,
 		gun = if role == "Artillery" and arms_ then arms_.gun else nil,
 		atGun = {},
+		saddles = {},
 		smokeFade = 0,
 		dieAt = {},
 		dying = {},
@@ -585,6 +589,9 @@ function RegimentView.update(
 				if view.bouts then
 					Bouts.forget(view.bouts, view.id * 1000 + i)
 				end
+				if view.rides then
+					RideScenes.forget(view.rides, view.id * 1000 + i)
+				end
 			end
 			if ride then
 				-- A battery's rider on a horse out of its team (BatteryView): he cuts at the men round him.
@@ -780,6 +787,12 @@ function RegimentView.update(
 					if fighter then
 						-- In a brawl: sabre up at his man, leaning out to hack down at him, the hits he takes.
 						local fname, fu = BrawlClips.ride(fighter, view.struck or {}, now)
+						if view.rides then
+							local part, pu = RideScenes.clip(view.rides, fighter.key, now) -- his part in a scene
+							if part then
+								fname, fu = part, pu
+							end
+						end
 						if fname then
 							name, cu = fname, fu
 						end
@@ -823,6 +836,9 @@ function RegimentView.update(
 							-- The clash (Dec 22): his own fight with the man he is on.
 							if view.bouts then
 								clipName, clipU = Bouts.clip(view.bouts, fighter.key, now) -- his part in the scene
+							end
+							if clipName == nil and view.rides then
+								clipName, clipU = RideScenes.clip(view.rides, fighter.key, now)
 							end
 							if clipName == nil then
 								clipName, clipU = BrawlClips.clip(fighter, view.struck or {}, now)
@@ -908,11 +924,54 @@ function RegimentView.update(
 		elseif view.dying[i] and not view.fallen[i] then
 			-- Killed in a paired scene: his half of it plays to its end, and he lies as it leaves him.
 			local m, share = nil, 1
+			local key = view.id * 1000 + i
 			if view.bouts then
-				m, share = Bouts.dying(view.bouts, view.id * 1000 + i, now)
+				m, share = Bouts.dying(view.bouts, key, now)
 			end
+			local off = if m == nil and view.rides then view.rides.dying[key] else nil -- (or a horseman's scene)
+			if m == nil and view.rides then
+				m, share = RideScenes.dying(view.rides, key, now)
+			end
+			local horse = if view.horses then view.horses[i] else nil
 			local onDown = RegimentView.onDown
-			if m then
+			if m and off and off.rider and horse then
+				-- A horseman: from the saddle, and once he is out of it his horse runs off.
+				if horse.fall == nil then
+					local hc = Horses.stand(horse, m.pos.x, m.pos.z, m.pos.yaw)
+					local last = view.drawn[i] or cf
+					local gone = math.sqrt((m.pos.x - last.X) ^ 2 + (m.pos.z - last.Z) ^ 2)
+					local pace = if dt > 0 then math.min(gone / dt, 40) else 0
+					Horses.animate(horse, pace, dt, i)
+					table.insert(parts, horse.root)
+					table.insert(cframes, hc)
+					cf = CFrame.new(m.pos.x, hc.Y, m.pos.z) * CFrame.Angles(0, m.pos.yaw + math.pi, 0)
+					view.drawn[i] = cf
+					view.saddles[i] = Horses.seat(horse, hc) * RIDER_UP
+					if now >= m.down then
+						Horses.bolt(horse, cf, if off.falls then pace else 4, i)
+					end
+				end
+				local seat = view.saddles[i] or cf
+				moved += 2
+				SoldierFactory.gait(rig, "", 1)
+				local hook = RegimentView.onDeath
+				if off.falls and now >= m.down then
+					-- Swept off at the gallop: he falls from there as a shot rider does.
+					view.dying[i] = nil
+					view.dieAt[i] = nil
+					view.fallen[i] = true
+					RideScenes.forget(view.rides :: RideScenes.State, key)
+					SoldierFactory.clipOff(rig)
+					if not (hook and hook(view, i, seat)) then
+						table.insert(parts, rig.root)
+						table.insert(cframes, seat * FALL)
+					end
+					continue
+				end
+				table.insert(parts, rig.root)
+				table.insert(cframes, seat)
+				SoldierFactory.playClip(rig, SoldierFactory.riderClip(rig, m.clip), share, now, false)
+			elseif m then
 				local at = Vector3.new(m.pos.x, TORSO_Y + Current.height(m.pos.x, m.pos.z), m.pos.z)
 				cf = CFrame.lookAt(at, at + Vector3.new(math.sin(m.pos.yaw), 0, math.cos(m.pos.yaw)))
 				view.drawn[i] = cf
@@ -934,7 +993,10 @@ function RegimentView.update(
 				view.dying[i] = nil
 				view.dieAt[i] = nil
 				if view.bouts then
-					Bouts.forget(view.bouts, view.id * 1000 + i)
+					Bouts.forget(view.bouts, key)
+				end
+				if view.rides then
+					RideScenes.forget(view.rides, key)
 				end
 			end
 		elseif

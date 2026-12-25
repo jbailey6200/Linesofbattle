@@ -28,6 +28,7 @@ local ArmsKit = require(script.Parent.Parent.Render.ArmsKit)
 local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local Bouts = require(script.Parent.Parent.Render.Anim.Bouts)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
+local RideScenes = require(script.Parent.Parent.Render.Anim.RideScenes)
 local SceneShow = require(script.Parent.Parent.Render.Anim.SceneShow)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
@@ -74,6 +75,8 @@ local ragdollStats = { started = 0, frozen = 0, skipped = 0 }
 
 local views: { RegimentView.View } = {}
 local brawlSince: { [number]: number } = {} -- client clock each regiment's current brawl began
+local rides = RideScenes.new() -- ... and cavalry's
+local everyone: { any } = {} -- every living fighter of every brawl drawn
 local bouts = Bouts.new() -- the paired scenes of every brawl (Dec 25)
 local byId: { [number]: RegimentView.View } = {}
 local clock = 0
@@ -266,7 +269,11 @@ end
 -- A man killed hand to hand near the camera: his opponent's scene shows it, if he has one (Bouts), and
 -- his skull waits for the blow.
 RegimentView.onSlain = function(view: any, slot: number): boolean
-	local taken, seconds = Bouts.slay(bouts, view.id * 1000 + slot, clock)
+	local key = view.id * 1000 + slot
+	local taken, seconds = Bouts.slay(bouts, key, clock)
+	if not taken then
+		taken, seconds = RideScenes.slay(rides, key, everyone, clock) -- (a horseman about to reach him, or on him)
+	end
 	if taken then
 		KillMarkers.timed(`{view.id}:{slot}`, seconds)
 	end
@@ -360,10 +367,10 @@ function SoldierRenderer.markKill(regimentId: number, slot: number, _cause: stri
 	KillMarkers.mark(`{regimentId}:{slot}`, if v then RegimentView.slotPosition(v, slot) else nil)
 	-- In a paired scene the skull waits for the blow (onSlain times it exactly).
 	local key = regimentId * 1000 + slot
-	local dying = bouts.dying[key]
+	local dying: { blow: number }? = bouts.dying[key] or rides.dying[key]
 	if dying then
 		KillMarkers.timed(`{regimentId}:{slot}`, math.max(dying.blow - clock, 0))
-	elseif bouts.of[key] then
+	elseif bouts.of[key] or rides.of[key] then
 		KillMarkers.timed(`{regimentId}:{slot}`, Bouts.BLOW_WITHIN)
 	end
 end
@@ -482,6 +489,8 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 						-- Men in the ranks fight in paired scenes; bearers and a battery's men don't.
 						f.alone = v.role == "Artillery" or slot > v.slots - Formations.BEARERS
 						f.blade = ArmsKit.hand(v.rigs[slot].model) ~= nil
+						local carried = v.rigs[slot].carried
+						f.lance = carried ~= nil and string.sub(carried.blade or "", 1, 6) == "lance_"
 						if charging and not bearers[slot] then
 							f.impact = 1 -- a move the moment he reaches a man (the server says who dies)
 							f.impactUntil = clock + 3
@@ -502,14 +511,16 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 	end
 	-- One drawn brawl per cluster of brawling regiments with both sides in it.
 	local done: { [number]: boolean } = {}
-	local everyone: { any } = {}
+	everyone = {}
 	for _, v in brawling do
 		v.bouts = bouts
+		v.rides = rides
 		for _, f in v.brawl :: any do
 			table.insert(everyone, f)
 		end
 	end
 	Bouts.step(bouts, everyone, dt, clock)
+	RideScenes.step(rides, everyone, dt, clock)
 	for _, v in brawling do
 		if not done[v.id] then
 			local group = { v }
@@ -608,6 +619,8 @@ function SoldierRenderer.clear()
 	table.clear(views)
 	table.clear(byId)
 	bouts = Bouts.new()
+	rides = RideScenes.new()
+	everyone = {}
 end
 
 -- Bumped on every start: warm() yields, and a second BattleStart (a join right at the start gets

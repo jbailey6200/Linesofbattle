@@ -46,6 +46,7 @@ Brawl.HORSE_ON_HORSE = 6.2 -- studs: two horsemen reach each other from here, si
 Brawl.HORSE_PAIR = 2.6 -- studs: ... and may come this close
 Brawl.HORSE_SPACE = 5.4 -- studs: two horses keep this far apart
 Brawl.HORSE_YIELD = 0.12 -- the share of a push the horse takes (the man on foot takes the rest)
+Brawl.GIVE_WAY = 30 -- studs/s, at most, he steps out of the way of a man in a scene (clients)
 Brawl.THROUGH = 22 -- studs a horseman rides on past the man he struck
 Brawl.THROUGH_SECONDS = 2.5 -- ... for at most this long
 Brawl.PASS_CUT = 5 -- studs: a man this close to a passing horseman is cut at
@@ -75,6 +76,7 @@ export type Fighter = {
 	lastCut: number?, -- the key of the man he last cut at in passing
 	alone: boolean?, -- (clients) never paired in a scene: a bearer, a battery's man
 	blade: boolean?, -- (clients) he fights with a sword, not the bayonet
+	lance: boolean?, -- (clients) a horseman's lance, not a sabre
 	held: boolean?, -- (clients) in a paired scene: Bouts moves him, not the brawl
 }
 
@@ -484,7 +486,7 @@ function Brawl.step(
 									if a.held or b.held then
 										-- A man in a scene keeps his mark; the other gives way (two such: Bouts).
 										share = if a.held then 0 else 1
-										push = if a.held and b.held then 0 else push
+										push = if a.held and b.held then 0 else math.min(push, Brawl.GIVE_WAY * dt)
 									end
 									a.pos.x -= dx / d * push * share
 									a.pos.z -= dz / d * push * share

@@ -20,6 +20,9 @@ local SceneKeys2 = require("./SceneKeys2")
 local SceneKeys3 = require("./SceneKeys3")
 local SceneKeys4 = require("./SceneKeys4")
 local SceneKeys5 = require("./SceneKeys5")
+local SceneKeys6 = require("./SceneKeys6")
+local SceneKeys7 = require("./SceneKeys7")
+local SceneKeys8 = require("./SceneKeys8")
 
 local SOURCES = {
 	DrillKeys,
@@ -34,20 +37,23 @@ local SOURCES = {
 	SceneKeys3,
 	SceneKeys4,
 	SceneKeys5,
+	SceneKeys6,
+	SceneKeys7,
+	SceneKeys8,
 }
 
 local KeyClips = {}
 
 local SCENE: { [string]: boolean } = {}
-for _, keys in { SceneKeys1, SceneKeys2, SceneKeys3, SceneKeys4, SceneKeys5 } do
-	for name in keys.clips do
+for i = #SOURCES - 7, #SOURCES do -- (the SceneKeys)
+	for name in SOURCES[i].clips do
 		SCENE[name] = true
 	end
 end
 
 export type Rod = { centre: Vector3, axis: Vector3 }
 type Frame = { joints: { CFrame }, rod: Rod?, cart: boolean }
-type Clip = { fps: number, seconds: number, frames: { Frame } }
+type Clip = { fps: number, seconds: number, frames: { Frame }, falls: number? }
 
 KeyClips.JOINTS = DrillKeys.JOINTS :: { string }
 KeyClips.MUSKET_SCALE = DrillKeys.MUSKET_SCALE :: number
@@ -60,7 +66,7 @@ local cache: { [string]: Clip } = {}
 	then quaternion, two letters a number in base 91 ("#" to "~" without the backslash); a position is a share of
 	SPAN studs. Returns the frames.
 ]]
-local BASE, SPAN = 91, 6
+local BASE, SPAN = 91, 7
 function KeyClips.unpack(text: string, joints: number): { Frame }
 	local at = 1
 	local function number(span: number): number
@@ -104,7 +110,7 @@ local function load(name: string): Clip
 			cart = row.cart,
 		}
 	end
-	local clip: Clip = { fps = raw.fps, seconds = raw.seconds, frames = frames }
+	local clip: Clip = { fps = raw.fps, seconds = raw.seconds, frames = frames, falls = raw.falls }
 	cache[name] = clip
 	return clip
 end
@@ -112,6 +118,13 @@ end
 -- A rider's clip (he sits: SoldierFactory sets his legs).
 function KeyClips.isRide(name: string): boolean
 	return string.sub(name, 1, 5) == "ride_" or string.sub(name, 1, 6) == "lance_"
+end
+
+-- How far a rider's legs are his seat's (1) or the clip's own (0: he is falling out of the saddle).
+function KeyClips.seated(name: string, u: number): number
+	local clip = load(name)
+	local falls = clip.falls
+	return if falls then 1 - math.clamp((u * clip.seconds - falls) / 0.25, 0, 1) else 1
 end
 
 -- One half of a paired melee scene (Bouts): the whole body, legs and all.

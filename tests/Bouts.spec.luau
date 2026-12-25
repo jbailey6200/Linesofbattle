@@ -250,7 +250,7 @@ return function(t: TestKit.Kit)
 			"each man fights with what he carries: every mix of swords and bayonets has its scenes and its deaths",
 			function()
 				local parts = {} -- every clip there is
-				for _, k in { 1, 2, 3, 4, 5 } do
+				for _, k in { 1, 2, 3, 4, 5, 6, 7, 8 } do
 					for name in (require(`../src/client/Render/Anim/SceneKeys{k}`) :: any).clips do
 						parts[name] = true
 					end
