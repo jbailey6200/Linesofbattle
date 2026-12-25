@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ArmsKit = require(script.Parent.Parent.Render.ArmsKit)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Arms = require(ReplicatedStorage.Shared.Config.Arms)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local FlagEmblems = require(ReplicatedStorage.Shared.Config.FlagEmblems)
@@ -41,7 +42,8 @@ SoldierFactory.DETAIL = true
 -- attribute FlatUniforms). Uploaded private for the test (Jeremy's yes, Dec 23).
 SoldierFactory.FLAT = false
 -- The new uniform set (UIConfig.NEW_UNIFORMS, read again in start from the Workspace attribute
--- NewUniforms): foot soldiers on the R15 body wear a coat cut's pictures and Render/UniformKit pieces.
+-- NewUniforms): every man on the R15 body, on foot or mounted, wears a coat cut's pictures and
+-- Render/UniformKit pieces.
 SoldierFactory.NEW = UIConfig.NEW_UNIFORMS
 SoldierFactory.BOTS_LIGHTER = UIConfig.BOTS_LIGHTER
 SoldierFactory.FLAT_SHIRT = "rbxassetid://119807124804028" -- tools/uniforms/out/shirt-line-infantry.png
@@ -77,7 +79,7 @@ local HAT_SKIP = { BattalionDot = true, ChinstrapUp = true }
 
 export type Look = { coat: Color3, trousers: Color3, facings: Color3 }
 -- A player's own look (docs/lobby-panels.md "Unit designer"), from a saved Looks/LookRules look by
--- SoldierFactory.custom: the flat uniform's dyes (foot) or a pack figure worn whole (cavalry), a hat,
+-- SoldierFactory.custom: the uniform's cut and dyes, a hat,
 -- and the regiment's flag. Worn the same in battle, in the designer's preview and outside the tent.
 export type Flag = { pattern: string, colours: { Color3 }, emblem: string, emblemColour: Color3 }
 export type Custom = {
@@ -87,11 +89,10 @@ export type Custom = {
 	felt: Color3,
 	trim: Color3,
 	plume: Color3,
-	hatAsset: string?, -- Assets/Hats model in place of the shako (foot)
-	figure: string?, -- Assets/Uniforms figure (cavalry)
+	hatAsset: string?, -- Assets/Hats model in place of the shako
 	plumed: boolean, -- the hat keeps the shako's plume
 	flag: Flag,
-	-- The new uniform set (foot): the coat cut (Config/UniformAssets.coats), the Config/UniformKit
+	-- The new uniform set: the coat cut (Config/UniformAssets.coats), the Config/UniformKit
 	-- items worn (hat, skirts, extras) and a colour per look slot (Catalog.SLOTS).
 	cut: string?,
 	kit: { string },
@@ -881,7 +882,6 @@ function SoldierFactory.custom(raw: any, unit: string): Custom
 		trim = base,
 		plume = dyeColour(d.plume, Color3.fromRGB(38, 88, 56)),
 		hatAsset = if hat then hat.asset else nil,
-		figure = if hat then hat.figure else nil,
 		plumed = d.plume ~= nil,
 		flag = {
 			pattern = f.pattern,
@@ -889,14 +889,13 @@ function SoldierFactory.custom(raw: any, unit: string): Custom
 			emblem = f.emblem,
 			emblemColour = dyeColour(f.emblemColour, base),
 		},
-		arms = look.arms :: any,
+		arms = (if unit == "Artillery" then Arms.default("Line") else look.arms) :: any, -- (the guns' guards: muskets)
 	}
 end
 
 -- The bots' dress in the new uniform set (LookRules.sideLook), made once per side and unit type.
 local botCustoms: { [string]: Custom } = {}
-function SoldierFactory.botCustom(side: number, light: boolean): Custom?
-	local unit = if light then "Light" else "Line"
+function SoldierFactory.botCustom(side: number, unit: string): Custom?
 	local key = `{unit}{side}`
 	if botCustoms[key] == nil then
 		local look = LookRules.sideLook(side, unit)
@@ -1916,7 +1915,7 @@ local function flatten(rig: Rig, side: number?, light: boolean?, custom: Custom?
 	end
 end
 
--- The new uniform set on an R15 foot soldier (tools/uniforms/README.md "Dressing one R15 block man"):
+-- The new uniform set on an R15 soldier (tools/uniforms/README.md "Dressing one R15 block man"):
 -- coat on the torso and arms, trousers on the legs and feet, the coat cut's two pictures (facings =
 -- Shirt.Color3, Pants white), and the hat, skirts and kit pieces (Render/UniformKit).
 local function wearKit(rig: Rig, custom: Custom, light: boolean)
@@ -1957,7 +1956,7 @@ local function wearKit(rig: Rig, custom: Custom, light: boolean)
 	UniformKit.wear(rig.model, { items = custom.kit, colours = colours, light = light })
 end
 
--- flat: wear the flat test uniform (foot only; SoldierFactory.FLAT must be on too).
+-- flat: a man on foot, with a musket (and the old flat test uniform, if SoldierFactory.FLAT is on); a rider: false.
 function SoldierFactory.dress(
 	rig: Rig,
 	look: Look,
@@ -1970,19 +1969,21 @@ function SoldierFactory.dress(
 	arms: ArmsKit.Carried? -- what his regiment carries in this battle; nil: his look's, or his unit's first
 )
 	rig.model:ScaleTo(1) -- dress at full size, then shrink everything together
-	-- The new uniform set: every foot soldier on the R15 body, a bot regiment in its side's dress.
+	-- The new uniform set: every man on the R15 body, a bot regiment in its side's dress.
 	local kitCustom: Custom? = nil
 	local bot = false
-	if SoldierFactory.NEW and rig.r15 and flat then
+	if SoldierFactory.NEW and rig.r15 then
 		kitCustom = custom
 		if kitCustom == nil then
-			kitCustom = SoldierFactory.botCustom(side or 1, light == true)
+			kitCustom =
+				SoldierFactory.botCustom(side or 1, if not flat then "Cavalry" elseif light then "Light" else "Line")
 			bot = true
 		end
 	end
 	if kitCustom == nil then
 		UniformKit.clear(rig.model) -- (a pooled rig may have worn it)
 	end
+	rig.model:SetAttribute("LongCoat", kitCustom ~= nil and table.find(kitCustom.kit, "greatcoat") ~= nil)
 	if custom then
 		-- The player's own look: his coat, facings and trousers on the body parts as well.
 		look = { coat = custom.coat, trousers = custom.trousers, facings = custom.facings }
@@ -2034,9 +2035,6 @@ function SoldierFactory.dress(
 			local figure = if flat and (SoldierFactory.FLAT or custom ~= nil)
 				then uniforms[1]
 				else uniforms[side or 1] or uniforms[1]
-			if custom and custom.figure then
-				figure = custom.figure -- cavalry: the pack uniform the player picked, worn whole
-			end
 			SoldierFactory.attachDetail(rig, look, "", figure)
 		else
 			SoldierFactory.attachDetail(

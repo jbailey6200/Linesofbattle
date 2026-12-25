@@ -31,14 +31,14 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, coat_, kit_, pat_, emb_, fin_
 	armoury = { [weaponId] = { 0, 1, 0, 0 } }, -- copies: Cracked, Standard, Fine, Masterwork (Lobby/Armoury)
 	pity = { pack_foot = 3 },               -- packs in a row with nothing Fine or better (Lobby/PackRules)
-	unit = "Line",                          -- chosen unit type: Line | Light | Cavalry
-	looks = { Line = Look, Light = Look, Cavalry = Look },
+	unit = "Line",                          -- chosen unit type: Line | Light | Cavalry | Artillery
+	looks = { Line = Look, Light = Look, Cavalry = Look, Artillery = Look },
 	regiments = { Line = { xp = 0, stars = { Aim = 1, Reload = 1, ... } }, Light = ..., Cavalry = ... }, -- Lobby/Experience
 	calendar = { day = 0, lastClaim = -1 }, -- login reward: last day claimed (0..7), UTC day number
 	kills = { total = 0, week = 0, weekId = 0 }, -- enemy soldiers killed while commanding
 	purchases = { recent = { [purchaseId] = unixTime }, count = 0 }, -- Robux receipts, last 100
 	battles = { [battleKey] = unixTime },   -- battles already paid, last 30
-	trials = { unit_light = 3, unit_cavalry = 3 }, -- free battles left with a locked unit type
+	trials = { unit_light = 3, unit_cavalry = 3, unit_artillery = 3 }, -- free battles left with a locked unit type
 	firstWin = -1,                          -- UTC day of the last first-win bonus
 	settings = { Sound = 0.3 },             -- Config/Settings: only what he changed
 	onboarding = 0,                         -- last step of the first-session funnel logged (0..7)

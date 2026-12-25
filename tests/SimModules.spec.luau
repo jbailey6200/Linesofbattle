@@ -45,6 +45,10 @@ return function(t: TestKit.Kit)
 				local source = stripComments(fs.readFile(SIM_DIR .. "/" .. name))
 				for arg in string.gmatch(source, "require%s*(%b())") do
 					local path = string.match(arg, '^%(%s*"(%./[%w_]+)"%s*%)$')
+					-- (The guns' names and real figures are Config's, shared with the camp's panels.)
+					if string.match(arg, '^%("%.%./Config/Gun[%w_]+"%)$') then
+						continue
+					end
 					assert(path, `{name}: require{arg} must be require("./Sibling")`)
 					assert(fs.isFile(SIM_DIR .. "/" .. string.sub(path, 3) .. ".luau"), `{name}: {path} not found`)
 				end

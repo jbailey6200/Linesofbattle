@@ -196,6 +196,36 @@ function Guns.warm(name: string)
 	end
 end
 
+-- The gun alone, as it stands in action, for a picture of it (the camp's arms list); nil while a mesh is still coming.
+function Guns.still(name: string): Model?
+	local kit = Config.guns[name]
+	local model = Instance.new("Model")
+	local whole = true
+	local function put(id: string, cf: CFrame)
+		local from = template(id)
+		if from == nil then
+			whole = false
+			return
+		end
+		local part = from:Clone()
+		part.TextureID = Config.paints[kit.paint]
+		part.CFrame = cf * CFrame.new(Config.items[id].middle)
+		part.Parent = model
+	end
+	local carriage = CFrame.new(kit.bed)
+	put(kit.carriage, carriage)
+	put(kit.barrel, carriage * CFrame.new(kit.trunnion) * CFrame.Angles(math.rad(kit.rest), 0, 0))
+	if kit.wheel ~= "" then
+		put(kit.wheel, CFrame.new(kit.hub))
+		put(kit.wheel, CFrame.new(-kit.hub.X, kit.hub.Y, kit.hub.Z) * CFrame.Angles(0, math.pi, 0))
+	end
+	if not whole then
+		model:Destroy()
+		return nil
+	end
+	return model
+end
+
 local function strap(parent: Instance, name: string, colour: Color3): BasePart
 	local p = Instance.new("Part")
 	p.Name = name

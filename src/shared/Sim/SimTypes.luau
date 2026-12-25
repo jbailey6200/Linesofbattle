@@ -388,6 +388,7 @@ export type Balance = {
 		turnOnly: number,
 		studsPerYard: number,
 		mortarStudsPerYard: number,
+		loadByRate: number,
 		canisterCurve: number,
 		canisterFar: number,
 		paceByBarrel: number,

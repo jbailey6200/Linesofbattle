@@ -1,14 +1,14 @@
 --!strict
 -- What a battery (20 men, two guns) does to a standing line of 40, and to one that walks at it:
 --   lune run tools/guntest           the 6-pounder of Balance, by load
---   lune run tools/guntest all       every gun against a standing line, by range
+--   lune run tools/guntest all [gun]   every gun (or one) against a standing line, by range
 local process = require("@lune/process")
 
 local Battle = require("../src/shared/Sim/Battle")
 local Fixtures = require("../tests/lib/Fixtures")
 
 local B = Fixtures.balance
-local RUNS = if process.args[1] == "all" then 16 else 40
+local RUNS = if process.args[1] == "all" then 8 else 40
 local ALL = process.args[1] == "all"
 
 local function fight(shot: string, far: number, seconds: number, order: any?, gun: string?): (number, number, number)
@@ -18,7 +18,16 @@ local function fight(shot: string, far: number, seconds: number, order: any?, gu
 			seed = seed,
 			balance = B,
 			regiments = {
-				{ id = 1, side = 1, role = "Artillery", strength = 20, x = 0, z = 0, facing = 0, arms = if gun then { gun = gun } else nil } :: any,
+				{
+					id = 1,
+					side = 1,
+					role = "Artillery",
+					strength = 20,
+					x = 0,
+					z = 0,
+					facing = 0,
+					arms = if gun then { gun = gun } else nil,
+				} :: any,
 				{ id = 2, side = 2, strength = 40, x = 0, z = far, facing = math.pi },
 			},
 		})
@@ -49,9 +58,9 @@ end
 if ALL then
 	local GunNames = require("../src/shared/Config/GunNames")
 	local Ordnance = require("../src/shared/Sim/Ordnance")
-	local far = { 60, 100, 150, 220, 300, 380, 500, 700 }
+	local far = { 60, 100, 150, 220, 300, 400, 700 }
 	print("men of a standing line of 40 killed in two minutes, best load, at " .. table.concat(far, ", ") .. " studs")
-	for _, name in GunNames.ORDER do
+	for _, name in if process.args[2] then { process.args[2] } else GunNames.ORDER do
 		local row = {}
 		for _, d in far do
 			local k = math.max((fight("round", d, 120, nil, name)), (fight("canister", d, 120, nil, name)))

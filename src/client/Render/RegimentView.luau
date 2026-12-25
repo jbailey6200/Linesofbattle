@@ -143,9 +143,7 @@ function RegimentView.new(
 	local look = SoldierFactory.sideLook(side)
 	local strength = slots - Formations.BEARERS
 	local rigs: { SoldierFactory.Rig } = {}
-	local custom = if type(saved) == "table" and role ~= "Artillery"
-		then SoldierFactory.custom(saved, role or "Line")
-		else nil
+	local custom = if type(saved) == "table" then SoldierFactory.custom(saved, role or "Line") else nil
 	for slot = 1, slots do
 		local rig = SoldierFactory.acquire()
 		SoldierFactory.dress(rig, look, slot, slot > strength, side, role ~= "Cavalry", role == "Light", custom, arms)
@@ -199,7 +197,8 @@ function RegimentView.new(
 	if role == "Cavalry" then
 		local horses = {}
 		for slot = 1, slots do
-			local h = Horses.acquire(id, slot, look.coat, look.facings)
+			local wears = custom or look -- its saddle cloth in the regiment's coat and facing colours
+			local h = Horses.acquire(id, slot, wears.coat, wears.facings)
 			if h then
 				horses[slot] = h
 			end
@@ -217,11 +216,11 @@ end
 function RegimentView.redress(view: View, saved: any?, arms: any?, tiers: any?)
 	if type(arms) == "table" and view.role ~= "Artillery" then
 		view.arms, view.armTiers = arms, tiers
+	elseif type(arms) == "table" then
+		view.gun = arms.gun
 	end
 	local role = view.role
-	local custom = if type(saved) == "table" and role ~= "Artillery"
-		then SoldierFactory.custom(saved, role or "Line")
-		else nil
+	local custom = if type(saved) == "table" then SoldierFactory.custom(saved, role or "Line") else nil
 	local strength = view.slots - Formations.BEARERS
 	for slot, rig in view.rigs do
 		SoldierFactory.dress(
@@ -235,6 +234,11 @@ function RegimentView.redress(view: View, saved: any?, arms: any?, tiers: any?)
 			custom,
 			view.arms
 		)
+		local horse = view.horses and view.horses[slot]
+		if horse then
+			local wears = custom or SoldierFactory.sideLook(view.side)
+			Horses.dress(horse, wears.coat, wears.facings)
+		end
 	end
 end
 

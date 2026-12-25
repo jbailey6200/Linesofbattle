@@ -14,6 +14,7 @@ local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local GunDrill = require(script.Parent.Anim.GunDrill)
 local GunKit = require(ReplicatedStorage.Shared.Config.GunKit)
 local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
+local GunStats = require(ReplicatedStorage.Shared.Config.GunStats)
 local GunState = require(script.Parent.GunState)
 local Guns = require(script.Parent.Guns)
 
@@ -36,8 +37,12 @@ export type Drawn = {
 	homes: { [number]: Vector3 }, -- by slot, where his place at the gun is
 }
 
+function BatteryView.kindOf(gun: string?): string
+	return GunNames.of(gun) or BatteryView.KIND
+end
+
 function BatteryView.new(id: number, cloth: Color3?, facings: Color3?, gun: string?): Drawn
-	local kind = if gun and GunKit.guns[gun] then gun else BatteryView.KIND
+	local kind = BatteryView.kindOf(gun)
 	Guns.warm(kind)
 	return {
 		id = id,
@@ -89,7 +94,7 @@ function BatteryView.step(
 	for k, posts in Battery.posts(mask, soldiers, guns) do
 		local along = Battery.gunX(k, guns)
 		local rate = Battery.loadRate(Battery.crew(posts), BatteryDrill.MEN_PER_GUN)
-		local state = GunState.of(b.id, k, along, rate, now, BatteryView.mortar(b.kind))
+		local state = GunState.of(b.id, k, along, rate, now, GunStats.seconds(b.kind))
 		if state then
 			local g = b.guns[k]
 			if g == nil then

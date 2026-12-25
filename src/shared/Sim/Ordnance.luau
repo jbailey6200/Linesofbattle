@@ -3,7 +3,8 @@
 	Ordnance (Jeremy, Dec 25: "give the bigger cannons their own range and damage instead of firing like 6-pounders"):
 	what each gun does, worked out from its real figures (Config/GunStats) and the 6-pounder's numbers in Balance:
 	- range and canister: its yards at Balance.artillery's scale (mortars have their own, smaller one).
-	- loading: its rounds a minute against the 6-pounder's two (a mortar's against one).
+	- loading: its rounds a minute against the 6-pounder's two, part of the way (loadByRate; at the full half the
+	  heavy guns killed a third fewer than a six at every range), a mortar's against one, in full.
 	- the ball: a heavier one sweeps a wider lane, further, and goes on through more men.
 	- canister: more balls in a bigger gun; thick close in, thin at the end of its reach.
 	- a bomb: its burst grows with the cube root of its weight.
@@ -76,10 +77,10 @@ local function build(name: string?, balance: SimTypes.Balance): Gun
 		}
 	end
 	local rs, c = balance.roundShot, balance.canister
-	local ball = real.pounds / SIX
+	local ball = real.pounds * (real.push or 1) / SIX
 	local wide = ball ^ (1 / 3)
 	local range = real.yards * a.studsPerYard
-	local interval = rs.interval * 2 / real.rounds
+	local interval = rs.interval * (2 / real.rounds) ^ a.loadByRate
 	return {
 		roundShot = with(rs, {
 			range = range,

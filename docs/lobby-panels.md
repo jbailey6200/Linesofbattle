@@ -59,7 +59,7 @@ time. Top 10 plus your own place, or your own count if you're outside the stored
 Jeremy: "needs to be its own popup frame", with "experience and customization". One window over the
 camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own buttons are hidden.
 - **Top:** the unit types (a locked one has a padlock; its price is on the big button), gold, close.
-- **Left, customization:** Coat, Hat, Kit, Flag and Arms down the side (cavalry: Uniform, Flag and Arms). Each shows its
+- **Left, customization:** Coat, Hat, Kit, Flag and Arms down the side. Each shows its
   pieces as pictures with prices, the parts that take a dye, and the 24 dyes (12 free), then Undo and
   Randomise (owned only). No typed text anywhere.
 - **Middle:** your own soldier, large, dressed by the battle's code and standing before your tent
@@ -73,12 +73,14 @@ camp, `UI/Lobby/DesignerPanel`; the camp round it is darkened and the camp's own
   take turns (Pieces, Colours) and each skill has its words under its name, so that every button is about 44 points.
 - The look shows in battle on every man, for every player, and on the soldier and flag outside your tent.
   Sides stay readable through today's side markers.
-- The new uniform set (Dec 24, `tools/uniforms`, `Config/UniformKit`): foot pick a coat cut (lapelled,
+- The new uniform set (Dec 24, `tools/uniforms`, `Config/UniformKit`), for foot and cavalry alike (Jeremy, Dec 25): pick a coat cut (lapelled,
   closed one row, closed two rows, greatcoat with its skirts), one of 12 hats, and worn kit (cross-belts,
   knapsack, sash or double sash, never both). Coat / Hat / Kit chips choose what the sideways-scrolling
   strip shows; the dye slots scroll the same way, one per dyed piece actually worn (`LookRules.slots`).
-  The cuirass is left out for foot: it covers the chest and back where belts, sashes and knapsack sit.
-  Cavalry keep their two pack uniforms. Bots wear the set in their side's colours (`LookRules.sideLook`).
+  The cuirass is left out: it covers the chest and back where belts, sashes and knapsack sit.
+  A rider has the same choices as a foot soldier, and his saddle cloth takes his coat and facing colours; his
+  first look has no knapsack. A save in one of the two old store uniforms becomes the shako or bearskin of the set.
+  Bots wear the set in their side's colours (`LookRules.sideLook`).
   Switches: `UIConfig.NEW_UNIFORMS`, `UIConfig.BOTS_LIGHTER` (Workspace attributes `NewUniforms`,
   `BotsLighter` override them; `build/lobby-uniforms.project.json`).
 - Server checks every save: known ids, owned or free, allowed for that unit, in camp, rate limited.
@@ -132,7 +134,7 @@ Weapons count in battle (Jeremy, Dec 24 11:54 PM, "build corrected"; the numbers
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Packs, Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
-- Gold: light infantry 4,000, cavalry 10,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
+- Gold: light infantry 4,000, cavalry 10,000, artillery 10,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
   Free: lapelled coat, flared shako, field cap, cross-belts, knapsack (`Config/Economy`, `Config/Catalog`).
 - Three free battles with each locked unit type; one is used when he marches out with it, and the type stays his
   until that battle ends. He can dress it and place its stars while any are left.

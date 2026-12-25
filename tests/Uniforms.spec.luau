@@ -78,10 +78,35 @@ return function(t: TestKit.Kit)
 				t.expect((Catalog.get(id) :: any).kit ~= "cuirass").toBe(true)
 			end
 		end)
-		t.it("cavalry keep their pack uniforms: no coats, no extras, no dyes", function()
-			t.expect(#Catalog.UNITS.Cavalry.coats).toBe(0)
-			t.expect(#Catalog.UNITS.Cavalry.extras).toBe(0)
-			t.expect(#LookRules.slots(LookRules.default("Cavalry"))).toBe(0)
+		t.it("cavalry pick from the same coats, hats, kit and dyes as the infantry", function()
+			local line, horse = Catalog.UNITS.Line, Catalog.UNITS.Cavalry
+			for _, list in { "coats", "hats", "extras" } do
+				t.expect((horse :: any)[list]).toEqual((line :: any)[list])
+				for _, id in (horse :: any)[list] do
+					t.expect(table.find((Catalog.get(id) :: any).units, "Cavalry") ~= nil).toBe(true)
+				end
+			end
+			local a: any, b: any = LookRules.default("Line"), LookRules.default("Cavalry")
+			b.extras = table.clone(a.extras)
+			t.expect(LookRules.slots(b)).toEqual(LookRules.slots(a))
+			t.expect(LookRules.default("Cavalry").dyes.coat).toBe(a.dyes.coat)
+		end)
+		t.it("a rider saved in one of the two old store uniforms wears the set, his flag kept", function()
+			for old, new in Catalog.OLD_HATS do
+				local was: any = LookRules.default("Cavalry")
+				was.hat, was.coat, was.extras, was.dyes = old, nil, {}, {}
+				was.flag.pattern = "pat_pales"
+				local look = LookRules.repair(was, "Cavalry")
+				t.expect(look.hat).toBe(new)
+				t.expect(look.coat).toBe("coat_lapelled")
+				t.expect(look.extras).toEqual({ "kit_belts" })
+				t.expect(look.dyes.coat).toBe(1)
+				t.expect(#LookRules.slots(look) > 3).toBe(true)
+				t.expect(look.flag.pattern).toBe("pat_pales")
+			end
+			local data = Profile.migrate({ dataVersion = Profile.VERSION, owned = { hat_cav_bearskin = true } }, 1)
+			t.expect(data.owned.hat_bearskin).toBe(true) -- what he paid for stays his
+			t.expect(data.owned.hat_cav_bearskin).toBe(nil)
 		end)
 	end)
 
@@ -123,10 +148,11 @@ return function(t: TestKit.Kit)
 			ALL[id] = true
 		end
 		t.it("the default and bot looks pass and wear the free set", function()
-			for _, unit in { "Line", "Light" } do
+			for _, unit in { "Line", "Light", "Cavalry" } do
 				local look = LookRules.default(unit)
 				t.expect(look.coat).toBe("coat_lapelled")
-				t.expect(table.concat(look.extras, ",")).toBe("kit_belts,kit_knapsack")
+				t.expect(table.concat(look.extras, ","))
+					.toBe(if unit == "Cavalry" then "kit_belts" else "kit_belts,kit_knapsack")
 				t.expect(#LookRules.missing(look, {})).toBe(0)
 				for side = 1, 2 do
 					local bot = LookRules.sideLook(side, unit) :: any
@@ -135,7 +161,7 @@ return function(t: TestKit.Kit)
 					t.expect(clean.hat).toBe(if side == 1 then "hat_shako" else "hat_shako_straight")
 				end
 			end
-			t.expect(LookRules.sideLook(1, "Cavalry")).toBe(nil)
+			t.expect((LookRules.sideLook(2, "Cavalry") :: any).dyes.coat).toBe(15)
 			t.expect((LookRules.sideLook(1, "Line") :: any).dyes.coat).toBe(1) -- red coats
 			t.expect((LookRules.sideLook(2, "Line") :: any).dyes.coat).toBe(15) -- blue coats
 		end)
@@ -173,15 +199,17 @@ return function(t: TestKit.Kit)
 				l.extras = { "kit_belts", "kit_knapsack", "kit_sash", "kit_double_sash", "kit_belts" }
 			end)).toBe("extra")
 		end)
-		t.it("refuses the cuirass for foot and coats or kit on cavalry", function()
+		t.it("refuses the cuirass, for a rider too; he wears a greatcoat and sash if he likes", function()
 			local look: any = LookRules.default("Line")
 			look.extras = { "kit_cuirass" }
 			t.expect(select(2, LookRules.validate(look, "Line", ALL, true))).toBe("extra")
 			local cav: any = LookRules.default("Cavalry")
-			cav.coat = "coat_lapelled"
-			t.expect(select(2, LookRules.validate(cav, "Cavalry", ALL, true))).toBe("coat")
-			cav = LookRules.default("Cavalry")
-			cav.extras = { "kit_belts" }
+			cav.coat, cav.hat, cav.extras = "coat_greatcoat", "hat_dragoon", { "kit_sash" }
+			cav.dyes.sash = 7
+			local worn = LookRules.validate(cav, "Cavalry", ALL, true) :: any
+			t.expect(worn.coat).toBe("coat_greatcoat")
+			t.expect(worn.dyes.sash).toBe(7)
+			cav.extras = { "kit_cuirass" }
 			t.expect(select(2, LookRules.validate(cav, "Cavalry", ALL, true))).toBe("extra")
 		end)
 		t.it("sash and double sash are not worn together", function()
@@ -300,8 +328,8 @@ return function(t: TestKit.Kit)
 			t.expect(line.dyes.plume).toBe(LookRules.SLOT_DEFAULTS.plume) -- the new bicorne has one
 			t.expect(data.looks.Light.hat).toBe("hat_shako")
 			t.expect(data.looks.Light.dyes.plume).toBe(10)
-			t.expect(data.looks.Cavalry.coat).toBe(nil)
-			t.expect(#data.looks.Cavalry.extras).toBe(0)
+			t.expect(data.looks.Cavalry.coat).toBe("coat_lapelled")
+			t.expect(data.looks.Cavalry.extras).toEqual({ "kit_belts" })
 			-- Bought things stay bought, and the migrated look passes the server's check as it is.
 			t.expect(data.owned.hat_bicorne).toBe(true)
 			t.expect(LookRules.validate(line, "Line", data.owned, false) ~= nil).toBe(true)

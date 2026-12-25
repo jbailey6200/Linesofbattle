@@ -293,7 +293,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 			r.model:PivotTo(CFrame.new())
 			-- A horseman: the pooled horse in the picture, the man in its saddle (as RegimentView).
 			if unit == "Cavalry" and not head then
-				local h = Horses.acquire(1, 1, look and nil, nil)
+				local h = Horses.acquire(1, 1, custom.coat, custom.facings)
 				if h then
 					table.insert(horses, { h = h, home = h.model.Parent })
 					h.model.Parent = world
@@ -509,12 +509,10 @@ function ShopPanel.build(root: Frame, panels: any): any
 				order += 1
 				local c = card(order, item.name)
 				local p = picture(c)
-				local cav = item.units and item.units[1] == "Cavalry"
-				local u = if cav then "Cavalry" else "Line"
-				local look = LookRules.default(u)
+				local look = LookRules.default("Line")
 				look.hat = item.id
-				man(p, u, look, true)
-				small(c, if cav then S.CavalryHat else S.FootHat)
+				man(p, "Line", look, true)
+				small(c, S.AnyHat)
 				itemButton(c, item)
 			end
 		elseif tab == "coats" or tab == "kit" then
