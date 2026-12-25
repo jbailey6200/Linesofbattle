@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ranks = require(ReplicatedStorage.Shared.Lobby.Ranks)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local SideColors = require(script.Parent.Parent.UI.SideColors)
@@ -32,20 +33,28 @@ local FADE = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 type Label = { attachment: Attachment, gui: BillboardGui, text: TextLabel, shownAt: number, tween: Tween? }
 
 local labels: { [number]: Label } = {}
-type Plate = { attachment: Attachment, gui: BillboardGui, fill: Frame, full: number, name: TextLabel, side: number }
+type Plate = {
+	attachment: Attachment,
+	gui: BillboardGui,
+	fill: Frame,
+	full: number,
+	name: TextLabel,
+	side: number,
+	role: string?,
+}
 local plates: { [number]: Plate } = {}
 local PLATE_W, PLATE_H = 220, 34
 local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th" }
 
--- "Capt. Jeremy's Regiment", or "3rd Line" for a bot's.
-local function title(player: Player?, id: number): string
+-- "Capt. Jeremy's Regiment", or "3rd Line" or "7th Battery" for a bot's.
+local function title(player: Player?, id: number, role: string?): string
 	local s = Strings.Labels :: any
 	return if player
 		then Strings.format(
 			s.Owned,
 			{ name = player.DisplayName, rank = Ranks.get(player:GetAttribute("OfficerRank")).short }
 		)
-		else Strings.format(s.Ai, { n = ORDINALS[id] or tostring(id) })
+		else Strings.format(s.Ai[role or "Line"] or s.Ai.Line, { n = ORDINALS[id] or tostring(id) })
 end
 
 local throttle: Words.Throttle = {}
@@ -101,7 +110,7 @@ local function plate(r: any, owners: { any }?): Plate
 		local player = Players:GetPlayerByUserId(now)
 		who = player or who
 	end
-	name.Text = title(who, r.id)
+	name.Text = title(who, r.id, r.role)
 	name.Parent = gui
 	local back = Instance.new("Frame")
 	back.BorderSizePixel = 0
@@ -124,6 +133,7 @@ local function plate(r: any, owners: { any }?): Plate
 		full = math.max(1, (r.slots or 82) - 2),
 		name = name,
 		side = r.side,
+		role = r.role,
 	}
 end
 
@@ -339,15 +349,25 @@ function LabelController.start()
 		end
 	end)
 	-- A regiment changed hands (the field camp's Play and Leave): its plate's name follows.
-	Workspace.AttributeChanged:Connect(function(key: string)
-		local id = tonumber(string.match(key, "^Owner(%d+)$"))
+	local function rename(id: number?)
 		local p = if id then plates[id] else nil
 		if id == nil or p == nil then
 			return
 		end
-		local userId = Workspace:GetAttribute(key)
+		local userId = Workspace:GetAttribute(`Owner{id}`)
 		local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
-		p.name.Text = title(player, id)
+		p.name.Text = title(player, id, p.role)
+	end
+	Workspace.AttributeChanged:Connect(function(key: string)
+		rename(tonumber(string.match(key, "^Owner(%d+)$")))
+	end)
+	-- Rebuilt as another unit type (SoldierRenderer rebuilds its men).
+	Remotes.event("RegimentLook").OnClientEvent:Connect(function(id: any, _look: any, role: any)
+		local p = if type(id) == "number" then plates[id] else nil
+		if p and type(role) == "string" then
+			p.role = role
+			rename(id)
+		end
 	end)
 end
 

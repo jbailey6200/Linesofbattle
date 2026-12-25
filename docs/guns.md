@@ -70,4 +70,4 @@ Jeremy: "give the bigger cannons their own range and damage instead of firing li
   of the field is within 0.8 of its reach (`Ordnance.site`); so does one that comes back after a loss.
 - Bots: one battery a side when at least three of its line are bots and no player there has guns (`SimpleBots.campRoles`).
   It marches until an enemy in sight is within 0.8 of its reach, unlimbers, and limbers up again after 12 s with nobody to
-  shoot at. Bots pick a light 6-pounder of either side or a 9-pounder, never a mortar.
+  shoot at. On the road it keeps 80 studs behind the foremost foot of its side, so it takes no points by itself. Bots pick a light 6-pounder of either side or a 9-pounder, never a mortar.

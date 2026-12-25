@@ -106,7 +106,12 @@ function PlayerListModel.view(
 		c.kills += l.kills
 		c.lost += l.lost
 		table.insert(c.rows, {
-			name = if p then p.name else strings.format(strings.Labels.Ai, { n = ORDINALS[id] or tostring(id) }),
+			name = if p
+				then p.name
+				else strings.format(
+					strings.Labels.Ai[l.unit] or strings.Labels.Ai.Line,
+					{ n = ORDINALS[id] or tostring(id) }
+				),
 			rank = if p then Ranks.get(p.rank).name else strings.PlayerList.Bot,
 			unit = strings.PlayerList.Units[l.unit] or l.unit,
 			kills = l.kills,
