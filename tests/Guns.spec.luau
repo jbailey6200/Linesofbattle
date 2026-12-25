@@ -170,6 +170,44 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(found).toBe(2)
 		end)
+		t.it("a rider takes his horse out of the team and it comes home; broken, the gun is left behind", function()
+			local kit = Kit.guns.british
+			local gun = Guns.new("british", 1, 1)
+			local function draw(phase: string, z: number, loose: any?): (any, { [string]: any })
+				local parts, cframes = {}, {}
+				local state = { phase = phase, t = 60, reload = 15, side = 1 }
+				local out = Guns.draw(gun, GunDrill.plan(state, kit), 0, z, 0, false, 1 / 30, parts, cframes, loose)
+				local by: { [string]: any } = {}
+				for i, p in parts do
+					by[p.Name] = cframes[i]
+				end
+				return out, by
+			end
+			local _, before
+			for _ = 1, 3 do
+				_, before = draw("Unlimbered", 0)
+			end
+			local home = gun.at[3].z
+			local out = draw("Unlimbered", 0, { ridden = { [3] = { x = 5, z = 9, yaw = 1 } }, left = false })
+			t.expect(math.abs(out.saddles[3].Position.X - 5) < 0.1).toBe(true)
+			t.expect(math.abs(out.saddles[3].Position.Z - 9) < 0.1).toBe(true)
+			t.expect(math.abs(out.men[7].root.Position.Z - home) < 1).toBe(true) -- his place is still by the team
+			draw("Unlimbered", 0)
+			t.expect(gun.at[3].away).toBe(true)
+			for _ = 1, 150 do
+				draw("Unlimbered", 0)
+			end
+			t.expect(gun.at[3].away).toBe(false)
+			t.expect(math.abs(gun.at[3].z - home) < 0.1).toBe(true)
+			local after
+			for i = 1, 200 do
+				_, after = draw("Limbered", -i * 11 / 30, { ridden = {}, left = true })
+			end
+			t.expect((after[kit.carriage].Position - before[kit.carriage].Position).Magnitude < 0.01).toBe(true)
+			t.expect((after[kit.limber].Position - before[kit.limber].Position).Magnitude > 20).toBe(true)
+			_, after = draw("Limbered", -80)
+			t.expect((after[kit.carriage].Position - before[kit.carriage].Position).Magnitude > 40).toBe(true)
+		end)
 		t.it("everyone of the crew has a place and his joints in action, and the drivers ride", function()
 			local out = drawn("austrian", { phase = "Unlimbered", t = 60, since = 5, reload = 15, side = 1 }, 2)
 			for place = 1, 6 do

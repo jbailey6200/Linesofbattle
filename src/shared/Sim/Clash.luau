@@ -6,8 +6,8 @@
 	  both of them, with no impact (nobody ran in). One marching off has until clashLate.
 	- A regiment whose men stand among an enemy's who are fighting someone else is drawn in likewise.
 	- Horse standing against a square is thrown back as by a charge.
-	Only real contact counts (Melee.inContact), so nobody charges who was not already there. Guns are
-	left to Melee (they are overrun).
+	Only real contact counts (Melee.inContact), so nobody charges who was not already there. Guns too:
+	their guards, riders and crews fight for them.
 ]]
 
 local BrawlSim = require("./BrawlSim")
@@ -25,11 +25,7 @@ Clash.GRACE = 0.6 -- seconds: contact lost for less than this is the same contac
 Clash.NEAR = 150 -- studs between two regiments' fronts beyond which their men are not compared
 
 local function able(r: Regiment): boolean
-	return r.role ~= "Artillery"
-		and r.strength > 0
-		and r.charge == nil
-		and r.moraleState ~= "Broken"
-		and r.moraleState ~= "Spent"
+	return r.strength > 0 and r.charge == nil and r.moraleState ~= "Broken" and r.moraleState ~= "Spent"
 end
 
 -- Do any two of their men stand within reach studs?

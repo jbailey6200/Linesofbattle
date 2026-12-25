@@ -80,6 +80,7 @@ export type Regiment = {
 	brawlFacing: number?, -- toward the enemy, for re-forming when it ends
 	fighters: { [number]: any }?, -- Brawl.Fighter by slot while in a brawl
 	impactTaken: number?, -- men lost to the charge's impact in this brawl
+	gunners: { [number]: boolean }?, -- in a brawl: a battery's men who served the guns, by slot
 	impactCapMen: number?, -- the most it may lose to impact
 	lockedSince: number?, -- locked into a charge, as charger or target (item 19)
 	fightingSince: number?, -- in melee since, while locked (falling back needs 3 s)
@@ -471,6 +472,7 @@ export type Balance = {
 		rear: number,
 		squareVsCavalry: number,
 		brawlHorse: number,
+		brawlCrew: number?,
 		brawlAtHorse: number,
 		wrapShare: number,
 		routedTaken: number,

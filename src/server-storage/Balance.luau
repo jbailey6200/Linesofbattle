@@ -384,6 +384,7 @@ local Balance = {
 		brawlBehind = 1.5, -- a blow on a man from behind
 		brawlHorse = 2.25, -- a horseman's blow (1.4 until Dec 24, tuned at 30 horse; they ride 20 now)
 		brawlAtHorse = 1.2, -- a man on foot's blow on a horseman
+		brawlCrew = 0.4, -- a gunner's blow, with a rammer or a handspike
 		partingBlow = 0.13, -- falling back: each man next to an enemy risks a parting blow
 		withdrawMorale = 10, -- 7B.11: an ordered withdrawal from melee (cavalry pays half)
 		withdrawDisorder = 3, -- 7B.9: leaving melee disorders (the bible gives no length; as charge contact)

@@ -20,6 +20,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Poses = require(script.Parent.Parent.Render.Poses)
 local Horses = require(script.Parent.Parent.Render.Horses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
+local Battery = require(ReplicatedStorage.Shared.Sim.Battery)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local BatteryView = require(script.Parent.Parent.Render.BatteryView)
@@ -389,6 +390,10 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				local fighters = {}
 				local charging = bit32.btest(pose.flags, F.charging)
 				local mounted = v.horses ~= nil
+				local riders: { [number]: boolean } = {}
+				if v.role == "Artillery" then
+					riders = Battery.riders(v.mask, v.slots - Formations.BEARERS, math.max(pose.files or 2, 1))
+				end
 				local speed = if mounted
 					then (if charging then Brawl.GALLOP else Brawl.CANTER)
 					else (if charging then 18 else Brawl.SURGE)
@@ -406,7 +411,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				local near = {}
 				for slot = 1, v.slots - Formations.BEARERS do
 					local st = v.loco[slot]
-					if st and v.mask[slot] and bn > 0 then
+					if st and v.mask[slot] and bn > 0 and not riders[slot] then
 						table.insert(near, { slot = slot, d = (st.x - bx / bn) ^ 2 + (st.z - bz / bn) ^ 2 })
 					end
 				end
@@ -419,7 +424,19 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				for slot = 1, v.slots do
 					local st = v.loco[slot]
 					if st and v.mask[slot] then
-						local f = Brawl.newFighter(v.id, slot, v.side, st, speed, bearers[slot] == true, clock, mounted)
+						local riding = riders[slot] == true
+						st.mounted = mounted or riding
+						local pace = if riding then Brawl.CANTER else speed
+						local f = Brawl.newFighter(
+							v.id,
+							slot,
+							v.side,
+							st,
+							pace,
+							bearers[slot] == true,
+							clock,
+							mounted or riding
+						)
 						if charging and not bearers[slot] then
 							f.impact = 1 -- a move the moment he reaches a man (the server says who dies)
 							f.impactUntil = clock + 3
@@ -669,7 +686,10 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					math.max(pose.files or 2, 1),
 					bit32.btest(pose.flags, SnapshotCodec.FLAGS.canister),
 					partsList,
-					cframeList
+					cframeList,
+					v.loco :: any,
+					v.brawl,
+					SnapshotCodec.MORALE_STATES[pose.moraleState] == "Broken"
 				)
 			end
 			if far then

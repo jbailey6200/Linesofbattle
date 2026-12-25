@@ -21,6 +21,7 @@ BatteryDrill.GUN_SPACING = 16 -- studs between two guns' middles: a gun, its gua
 BatteryDrill.MEN_PER_GUN = 10
 BatteryDrill.SERVING = 5 -- men it takes to serve a gun at full speed (the first places)
 BatteryDrill.FIRST_GUARD = 8
+BatteryDrill.RIDERS = { 6, 7 } -- the places with a horse to fight from
 
 BatteryDrill.Unlimbered = {
 	{ x = -2.6, z = 9.6 },

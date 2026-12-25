@@ -11,9 +11,12 @@
 	  facing the way the enemy was, and closes its gaps as usual (Men walks the men to their spots).
 	- leave: falling back by order (after 3 s of fighting, Orders): the block re-forms at the men's
 	  mean and marches off; the men run to their places.
+	- A battery (Jeremy Dec 24): its riders fight from the saddle, its guards as foot, and its gun crews
+	  with whatever is at hand (balance.melee.brawlCrew). Nobody serves the guns meanwhile.
 ]]
 
 local Arcs = require("./Arcs")
+local Battery = require("./Battery")
 local Brawl = require("./Brawl")
 local Melee = require("./Melee")
 local RegimentSim = require("./RegimentSim")
@@ -25,7 +28,7 @@ type BattleState = SimTypes.BattleState
 local BrawlSim = {}
 
 -- Soldiers who stay by the colours: the GUARD whose spots are nearest the bearers.
-local function colourGuard(r: Regiment): { [number]: boolean }
+local function colourGuard(r: Regiment, riders: { [number]: boolean }): { [number]: boolean }
 	local out: { [number]: boolean } = {}
 	local positions = RegimentSim.worldPositions(r)
 	local bx, bz, n = 0, 0, 0
@@ -43,7 +46,7 @@ local function colourGuard(r: Regiment): { [number]: boolean }
 	bx, bz = bx / n, bz / n
 	local near: { { slot: number, d: number } } = {}
 	for slot, p in positions do
-		if not RegimentSim.isBearer(r, slot) then
+		if not RegimentSim.isBearer(r, slot) and not riders[slot] then
 			table.insert(near, { slot = slot, d = (p.x - bx) ^ 2 + (p.z - bz) ^ 2 })
 		end
 	end
@@ -126,12 +129,30 @@ function BrawlSim.join(state: BattleState, r: Regiment, id: number, charging: bo
 	local speed = if horse
 		then (if charging then state.balance.charge.cavalrySpeed else Brawl.CANTER)
 		else (if charging then state.balance.charge.infantrySpeed else Brawl.SURGE)
-	local guard = colourGuard(r)
+	local riders: { [number]: boolean }, crew: { [number]: boolean } = {}, {}
+	if r.role == "Artillery" then
+		riders, crew = Battery.riders(r.alive, r.startingStrength, #r.gunReload)
+	end
+	r.gunners = crew
+	local guard = colourGuard(r, riders)
 	local fighters: { [number]: Brawl.Fighter } = {}
 	for slot = 1, #r.alive do
 		local m = men[slot]
 		if r.alive[slot] and m then
-			fighters[slot] = Brawl.newFighter(r.id, slot, r.side, m, speed, guard[slot] == true, state.time, horse)
+			local mounted = horse or riders[slot] == true
+			if riders[slot] then
+				m.mounted = true
+			end
+			fighters[slot] = Brawl.newFighter(
+				r.id,
+				slot,
+				r.side,
+				m,
+				if riders[slot] then Brawl.CANTER else speed,
+				guard[slot] == true,
+				state.time,
+				mounted
+			)
 			if horse and charging and r.charge then
 				-- The ranks are at the gallop already.
 				m.vx, m.vz = math.sin(m.yaw) * speed, math.cos(m.yaw) * speed
@@ -197,6 +218,11 @@ function BrawlSim.leave(r: Regiment, atColours: boolean)
 			r.x, r.z = cx / cn, cz / cn
 		elseif n > 0 then
 			r.x, r.z = sx / n, sz / n
+		end
+	end
+	if men and r.role == "Artillery" then
+		for _, m in men do
+			m.mounted = nil -- the riders bring the horses back to the team
 		end
 	end
 	if r.brawlFacing then
@@ -338,6 +364,9 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 						p *= balance.melee.brawlHorse
 					elseif b.defender.mounted then
 						p *= balance.melee.brawlAtHorse
+					end
+					if ar.gunners and ar.gunners[b.attacker.key - ar.id * 1000] then
+						p *= balance.melee.brawlCrew or 1
 					end
 					if b.behind then
 						p *= balance.melee.brawlBehind

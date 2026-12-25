@@ -11,6 +11,11 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - Order `Shot` (canister 1, round 0), snapshot flag `canister`. Told canister, guns hold fire beyond 120
   studs. A loaded gun takes 5 s to change over. Bots' guns choose by range.
 - The guards fire muskets at enemies within musket range.
+- Reached by the enemy (Jeremy Dec 24, "what should the riders do?"; my answer, his to change): touching
+  or charged, it is a brawl like any other. The 4 riders fight from the saddle with sabres (`BatteryDrill.RIDERS`),
+  the 6 guards as foot, the 10 gunners weakly (`brawlCrew`); no gun fires. They never flee by themselves.
+  A charging line loses about 8 men and wipes the battery out. Broken, the team gallops off with the men and
+  the guns are drawn where they stood; a battery that rallies has its guns again.
 - HUD: Round Shot (F) and Canister (C) stand where Fire and Charge are for foot; Limber Up / Unlimber is G.
 - Numbers: `Balance.artillery`, `roundShot`, `canister`; `lune run tools/guntest` measures them. A gun's
   round shot kills about 1.3 men at any range; canister about 3.5 at 30 studs, 2.6 at 60, 1.7 at 90 and
@@ -18,5 +23,6 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - Drawn by `Render/BatteryView` (guns, limbers, teams through `Render/Guns` and `Anim/GunDrill`; state in
   `Render/GunState`). The men with a place at a gun walk to it and are then moved by the drill, their
   muskets put by; the guards are ordinary foot. The shot is seen and heard 0.4 s after its event.
-- Not yet: the gun meshes' ids (`Config/GunKit`, until the upload is approved only horses, harness and men
-  show), a choice of gun, guns in the camp's choice of unit, bots with guns.
+- The 36 models and 3 paint pictures are on Jeremy's account, private (`tools/guns/meshids.json`, uploaded once: never
+  again). They come in 100 times too big; `Render/Guns` sets each to its size.
+- Not yet: a choice of gun, guns in the camp's choice of unit, bots with guns, rules for the bigger guns and the mortar.

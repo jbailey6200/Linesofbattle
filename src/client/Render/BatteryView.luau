@@ -3,6 +3,8 @@
 	BatteryView: a battery's guns, limbers and teams as drawn (Guns), and which of its men are at them.
 	SoldierRenderer calls step before RegimentView.update; view.serving then says where the men with a place
 	at a gun are, and RegimentView puts them there (the guards and anyone else are ordinary foot).
+	Hand to hand (Jeremy Dec 24) its riders take the near wheeler and the near leader out of the team, ride
+	them where the brawl has them, and bring them back. If it breaks, the guns stay and the team goes.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +19,8 @@ local Guns = require(script.Parent.Guns)
 local BatteryView = {}
 
 BatteryView.KIND = "british" -- until a player can pick his gun
+BatteryView.HORSES = { [6] = 1, [7] = 3 } -- the horse of the team each rider takes
+BatteryView.HOME = 4 -- studs: a rider this near his place gets off, or is back in the team
 
 export type Drawn = {
 	id: number,
@@ -26,11 +30,23 @@ export type Drawn = {
 	guns: { Guns.Gun },
 	muzzles: { CFrame },
 	at: number, -- clock of the last step
+	riding: { [number]: { [number]: number } }, -- per gun, by slot, the horse he has out of the team
+	homes: { [number]: Vector3 }, -- by slot, where his place at the gun is
 }
 
 function BatteryView.new(id: number, cloth: Color3?, facings: Color3?): Drawn
 	Guns.warm(BatteryView.KIND)
-	return { id = id, kind = BatteryView.KIND, cloth = cloth, facings = facings, guns = {}, muzzles = {}, at = 0 }
+	return {
+		id = id,
+		kind = BatteryView.KIND,
+		cloth = cloth,
+		facings = facings,
+		guns = {},
+		muzzles = {},
+		at = 0,
+		riding = {},
+		homes = {},
+	}
 end
 
 function BatteryView.destroy(b: Drawn)
@@ -43,6 +59,7 @@ end
 --[[
 	Draws the battery with its front's middle at (x, z) and returns each serving man by slot: his root, and
 	his joints or nil if he is in a saddle. mask: who lives. guns: how many it has (the snapshot's files).
+	loco: where each man is; brawl: the fighters while it is hand to hand; broken: it runs.
 ]]
 function BatteryView.step(
 	b: Drawn,
@@ -53,7 +70,10 @@ function BatteryView.step(
 	guns: number,
 	canister: boolean,
 	parts: { BasePart },
-	cframes: { CFrame }
+	cframes: { CFrame },
+	loco: { [number]: { x: number, z: number, yaw: number } },
+	brawl: { [number]: any }?,
+	broken: boolean
 ): { [number]: Guns.Man }
 	local now = os.clock()
 	local dt = math.clamp(now - b.at, 0, 0.5)
@@ -72,11 +92,47 @@ function BatteryView.step(
 				b.guns[k] = g
 			end
 			local plan = GunDrill.plan(state, GunKit.guns[b.kind] :: any)
-			local drawn = Guns.draw(g, plan, x + rx * along, z + rz * along, facing, canister, dt, parts, cframes)
+			local riding = b.riding[k] or {}
+			b.riding[k] = riding
+			local teamed = #g.horses > 0
+			for place, horse in BatteryView.HORSES do
+				local slot = posts[place]
+				if teamed and brawl and slot and brawl[slot] then
+					local taken = false -- (another man has it since the places changed)
+					for other, h in riding do
+						taken = taken or (h == horse and other ~= slot)
+					end
+					if not taken then
+						riding[slot] = horse
+					end
+				end
+			end
+			local loose: Guns.Loose = { ridden = {}, left = broken }
+			for slot, horse in riding do
+				local st, home = loco[slot], b.homes[slot]
+				local back = not (brawl and brawl[slot])
+					and (st == nil or home == nil or (st.x - home.X) ^ 2 + (st.z - home.Z) ^ 2 < BatteryView.HOME ^ 2)
+				if not mask[slot] or st == nil or back then
+					(riding :: any)[slot] = nil
+				else
+					loose.ridden[horse] = { x = st.x, z = st.z, yaw = st.yaw }
+				end
+			end
+			local drawn =
+				Guns.draw(g, plan, x + rx * along, z + rz * along, facing, canister, dt, parts, cframes, loose)
 			b.muzzles[k] = drawn.muzzle
 			for place, man in drawn.men do
 				local slot = posts[place]
 				if slot then
+					serving[slot] = man
+					b.homes[slot] = man.root.Position
+				end
+			end
+			for slot, horse in riding do
+				local saddle = drawn.saddles[horse]
+				if saddle then
+					local man: Guns.Man = serving[slot] or ({ root = saddle } :: Guns.Man)
+					man.ride = saddle
 					serving[slot] = man
 				end
 			end

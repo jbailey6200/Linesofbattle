@@ -10,6 +10,9 @@
 
 	x, z is the ground under the gun's axle and facing the battery's way (radians, 0 = +Z). A mesh without an
 	id yet, or still loading, just isn't there; the men and horses are.
+	loose (Jeremy Dec 24: the riders fight from the saddle, and if the unit breaks gallop off and leave the guns):
+	  ridden: a horse taken out of the team, where its rider has it. Put back, it walks home.
+	  left: the gun stands where it was dropped, the limber and team go on.
 	The harness is plain dark leather on our horse's own torso; its traces are drawn anew each frame, from
 	the leaders to the wheelers and from them to the limber's bar.
 ]]
@@ -55,12 +58,69 @@ export type Gun = {
 	traces: { BasePart },
 	roll: { [string]: number }, -- how far the gun's and the limber's wheels have turned, radians
 	last: { [string]: Vector3 }, -- where their axles were
+	base: CFrame?, -- where the gun was last drawn
+	left: CFrame?, -- where it was dropped
+	at: { [string | number]: Rover }, -- each horse of the team and "limber": where it is
 }
+-- away: not where the plan has it, but on its way there.
+export type Rover = { x: number, z: number, yaw: number, speed: number, away: boolean }
+export type Ridden = { x: number, z: number, yaw: number }
+export type Loose = { ridden: { [number]: Ridden }, left: boolean }
 export type Man = {
 	root: CFrame, -- his HumanoidRootPart
 	joints: { CFrame }?, -- Motor6D.Transform in KeyClips.JOINTS order but the musket's, or nil: on a horse
+	ride: CFrame?, -- his root on the horse he has out of the team (BatteryView)
 }
-export type Drawn = { men: { [number]: Man }, muzzle: CFrame, vent: CFrame }
+export type Drawn = {
+	men: { [number]: Man },
+	muzzle: CFrame,
+	vent: CFrame,
+	saddles: { [number]: CFrame }, -- a rider's root on each ridden horse
+}
+
+Guns.HOME_SPEED = 24 -- studs/s: how fast a horse or the limber gets back to its place
+local NONE: Loose = { ridden = {}, left = false }
+
+-- Where rover `key` is now, its place being (x, z, yaw): there, or on its way there if it was away.
+local function rove(
+	gun: Gun,
+	key: string | number,
+	x: number,
+	z: number,
+	yaw: number,
+	dt: number,
+	taken: Ridden?
+): Rover
+	local r = gun.at[key]
+	if r == nil then
+		r = { x = x, z = z, yaw = yaw, speed = 0, away = false }
+		gun.at[key] = r
+	end
+	local fromX, fromZ = r.x, r.z
+	if taken then
+		r.x, r.z, r.yaw, r.away = taken.x, taken.z, taken.yaw, true
+	elseif r.away then
+		local dx, dz = x - r.x, z - r.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		local step = Guns.HOME_SPEED * dt
+		if d <= step + 0.05 or d > 200 then
+			r.x, r.z, r.yaw, r.away = x, z, yaw, false
+		else
+			r.x += dx / d * step
+			r.z += dz / d * step
+			local want = if d > 6 then math.atan2(dx, dz) else yaw
+			local turn = math.atan2(math.sin(want - r.yaw), math.cos(want - r.yaw))
+			r.yaw += turn * math.min(1, dt * 6)
+		end
+	else
+		r.x, r.z, r.yaw = x, z, yaw
+	end
+	if dt > 0 then
+		local gone = math.sqrt((r.x - fromX) ^ 2 + (r.z - fromZ) ^ 2) / dt
+		r.speed += (math.min(gone, 30) - r.speed) * math.min(1, dt * 8)
+	end
+	return r
+end
 
 local templates: { [string]: MeshPart | false } = {}
 local function template(id: string): MeshPart?
@@ -193,6 +253,7 @@ function Guns.new(name: string, regimentId: number, k: number, cloth: Color3?, f
 		traces = {},
 		roll = { gun = 0, limber = 0 },
 		last = {},
+		at = {},
 	}
 	local team = if kit.limber ~= "" then 4 else 0
 	for i = 1, team do
@@ -236,9 +297,11 @@ function Guns.draw(
 	canister: boolean,
 	dt: number,
 	parts: { BasePart },
-	cframes: { CFrame }
+	cframes: { CFrame },
+	loose_: Loose?
 ): Drawn
 	local kit = gun.kit
+	local loose = loose_ or NONE
 	local level = CFrame.new(x, 0, z) * CFrame.Angles(0, facing + math.pi, 0)
 	-- A spot of the plan, on the ground there.
 	local function on(sx: number, sz: number, yaw: number): CFrame
@@ -286,11 +349,32 @@ function Guns.draw(
 		put(left, base * CFrame.new(-hub.X, hub.Y, hub.Z) * CFrame.Angles(turned, math.pi, 0))
 	end
 
-	local limber = if plan.limber then on(plan.limber.x, plan.limber.z, plan.limber.yaw) else level
+	-- Dropped the moment the unit breaks; the team and limber make their way to where the men run.
+	if loose.left and gun.left == nil then
+		gun.left = gun.base
+		for _, r in gun.at do
+			r.away = true
+		end
+	elseif not loose.left then
+		gun.left = nil
+	end
+	local left = gun.left
+	local limber = level
+	local limberAway = false
+	if plan.limber then
+		limber = on(plan.limber.x, plan.limber.z, plan.limber.yaw)
+		local p = limber.Position
+		local r = rove(gun, "limber", p.X, p.Z, facing + math.rad(plan.limber.yaw), dt, nil)
+		limberAway = r.away
+		if r.away then
+			limber = CFrame.new(r.x, Current.height(r.x, r.z), r.z) * CFrame.Angles(0, r.yaw + math.pi, 0)
+		end
+	end
 	local g = plan.gun
-	local base = on(0, g.back, g.yaw)
-	local tip = g.tip
-	if g.yaw > 179.9 and tip > kit.towTurn * 0.99 then
+	local base = left or on(0, g.back, g.yaw)
+	gun.base = base
+	local tip = if left then 0 else g.tip
+	if left == nil and g.yaw > 179.9 and tip > kit.towTurn * 0.99 then
 		-- Hooked on: over uneven ground the trail follows the limber up and down.
 		tip += math.atan2(limber.Y - base.Y, kit.towBehind)
 	end
@@ -307,7 +391,7 @@ function Guns.draw(
 		put("limber", limber)
 		wheels(limber, kit.limberHub, roll("limber", limber, kit.limberHub.Y), "limberWheelR", "limberWheelL")
 	end
-	local inAction = plan.limber == nil or g.yaw < 1
+	local inAction = plan.limber == nil or (g.yaw < 1 and left == nil)
 	for i, s in kit.still do
 		put(`still{i}`, if inAction then on(s.at.X, s.at.Z, 0) * CFrame.new(0, s.at.Y, 0) else HIDDEN)
 	end
@@ -323,13 +407,19 @@ function Guns.draw(
 
 	-- The horses, and the traces between them.
 	local stood: { CFrame } = {}
+	local home: { CFrame } = {}
+	local away: { [number]: boolean } = {}
 	for i, spot in plan.team do
 		local h = gun.horses[i]
 		if h then
 			local p = level * Vector3.new(spot.x, 0, spot.z)
-			local cf = Horses.stand(h, p.X, p.Z, facing + math.rad(spot.yaw))
-			stood[i] = cf
-			Horses.animate(h, plan.teamSpeed, dt, i)
+			local yaw = facing + math.rad(spot.yaw)
+			local r = rove(gun, i, p.X, p.Z, yaw, dt, loose.ridden[i])
+			local cf = Horses.stand(h, r.x, r.z, r.yaw)
+			stood[i], away[i] = cf, r.away
+			home[i] = if r.away then Horses.stand(h, p.X, p.Z, yaw) else cf
+			-- (Its legs go by the ground it covers: on the road the plan's own speed is 0.)
+			Horses.animate(h, math.max(plan.teamSpeed, r.speed), dt, i)
 			table.insert(parts, h.root)
 			table.insert(cframes, cf)
 		end
@@ -340,7 +430,8 @@ function Guns.draw(
 		for n, k in { -1, 1 } do
 			local trace = gun.traces[(i - 1) * 2 + n]
 			local torso = h and h.torso
-			if h and torso and cf then
+			local slack = away[i] or away[i - 2] or (i <= 2 and limberAway) -- (traces off)
+			if h and torso and cf and not slack then
 				local body = cf * h.root.CFrame:ToObjectSpace(torso.CFrame)
 				local s = torso.Size
 				local from = body * Vector3.new(k * s.X * 0.515, -s.Y * 0.02, s.Z * 0.5)
@@ -381,7 +472,7 @@ function Guns.draw(
 			if f.what and f.held then
 				tool, held = f.what, root * toCFrame(f.held)
 			end
-		elseif m and m.seat and kit.seats[m.seat] then
+		elseif m and m.seat and kit.seats[m.seat] and (left == nil or kit.seats[m.seat].on == "limber") then
 			local seat = kit.seats[m.seat]
 			local by = if seat.on == "limber" then limber else carriage
 			local flat = if seat.on == "limber" then limber else base
@@ -396,7 +487,8 @@ function Guns.draw(
 				joints = joints,
 			}
 		elseif m and m.horse then
-			local h, cf = gun.horses[m.horse], stood[m.horse]
+			-- (On a ridden horse: the place he comes back to.)
+			local h, cf = gun.horses[m.horse], (if loose.ridden[m.horse] then home else stood)[m.horse]
 			if h and cf then
 				men[place] = { root = Horses.seat(h, cf) * RIDER_UP }
 			end
@@ -409,8 +501,16 @@ function Guns.draw(
 			put(slot, HIDDEN)
 		end
 	end
+	local saddles: { [number]: CFrame } = {}
+	for i in loose.ridden do
+		local h, cf = gun.horses[i], stood[i]
+		if h and cf then
+			saddles[i] = Horses.seat(h, cf) * RIDER_UP
+		end
+	end
 	return {
 		men = men,
+		saddles = saddles,
 		muzzle = barrel * CFrame.new(kit.muzzle),
 		vent = barrel * CFrame.new(kit.vent),
 	}

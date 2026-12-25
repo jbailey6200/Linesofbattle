@@ -144,6 +144,30 @@ function Battery.guards(r: Regiment): { number }
 	return out
 end
 
+-- The men who fight from the saddle when the guns are reached (Jeremy Dec 24), and by slot too: whether he
+-- serves a gun (nil: a guard).
+function Battery.riders(
+	alive: { boolean },
+	soldiers: number,
+	guns: number
+): ({ [number]: boolean }, { [number]: boolean })
+	local riders: { [number]: boolean } = {}
+	local crew: { [number]: boolean } = {}
+	for _, posts in Battery.posts(alive, soldiers, guns) do
+		for _, place in BatteryDrill.RIDERS do
+			if posts[place] then
+				riders[posts[place]] = true
+			end
+		end
+		for place = 1, BatteryDrill.SERVING do
+			if posts[place] then
+				crew[posts[place]] = true
+			end
+		end
+	end
+	return riders, crew
+end
+
 -- How many men gun k has left (nobody: it can't fire).
 function Battery.crew(posts: { [number]: number }): number
 	local n = 0

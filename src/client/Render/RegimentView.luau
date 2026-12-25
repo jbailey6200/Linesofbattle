@@ -88,7 +88,7 @@ export type View = {
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
-	serving: { [number]: { root: CFrame, joints: { CFrame }? } }?, -- a battery's men at its guns, by slot (BatteryView)
+	serving: { [number]: { root: CFrame, joints: { CFrame }?, ride: CFrame? } }?, -- a battery's men at its guns, by slot (BatteryView)
 	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
@@ -483,7 +483,9 @@ function RegimentView.update(
 			-- A gunner walks to his place at the gun (a guard taking a fallen man's); there, the gun's
 			-- drill moves him.
 			local arrived: number? = nil
-			if served and not fighter then
+			local ride = if served then served.ride else nil
+			st.mounted = view.horses ~= nil or ride ~= nil
+			if served and not fighter and not ride then
 				if view.atGun[i] == nil and math.abs(st.x - at.X) + math.abs(st.z - at.Z) < GUN_REACH then
 					view.atGun[i] = now
 				end
@@ -491,7 +493,15 @@ function RegimentView.update(
 			else
 				view.atGun[i] = nil
 			end
-			SoldierFactory.disarm(rig, arrived ~= nil)
+			if ride then
+				SoldierFactory.disarm(rig, false)
+				SoldierFactory.mount(rig, true) -- a battery's rider: his sabre out
+			else
+				if view.horses == nil and rig.mounted then
+					SoldierFactory.mount(rig, false)
+				end
+				SoldierFactory.disarm(rig, arrived ~= nil)
+			end
 			local pos = Vector3.new(st.x, TORSO_Y + Current.height(st.x, st.z), st.z)
 			local yaw = st.yaw
 			if aim and since < AIM_TURN_END and not fighter and view.horses == nil then
@@ -518,6 +528,29 @@ function RegimentView.update(
 				end
 			end
 			view.pending[i] = false
+			if ride then
+				-- A battery's rider on a horse out of its team (BatteryView): he cuts at the men round him.
+				table.insert(parts, rig.root)
+				table.insert(cframes, ride)
+				view.drawn[i] = ride
+				moved += 1
+				SoldierFactory.gait(rig, "", 1)
+				local name: string?, cu = "ride_sit", ((now + i * 0.37) / 2.4) % 1
+				if fighter then
+					local cut, at2 = BrawlClips.ride(fighter, view.struck or {}, now)
+					if cut then
+						name, cu = cut, at2
+					end
+				end
+				SoldierFactory.playClip(
+					rig,
+					SoldierFactory.riderClip(rig, name :: string),
+					math.clamp(cu, 0, 1),
+					now,
+					false
+				)
+				continue
+			end
 			if served and arrived then
 				local root = served.root
 				local k = math.clamp((now - arrived) / GUN_BLEND, 0, 1)
