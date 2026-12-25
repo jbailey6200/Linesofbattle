@@ -3,10 +3,11 @@
 A scene is one clock and one clip per role. Every man stands on his own mark (MARKS: x, z, facing), and his
 clip carries his steps, so the game only has to put the men on their marks and start both clips together.
 Roles: a = the man who gets the better of it, d = the other. opp() turns a point in the other man's frame
-into this man's, so a blade can be aimed at a chest. Same key format and solver as drill.py, plus:
+into this man's, so a blade can be aimed at a chest. A role's sword version is `<role>_s` (sword_scenes.py). Same key format and solver as drill.py, plus:
 - stance keys: tilt (pitch, roll of the whole body, for falls), step (lift of a foot that moves);
 - an ease per key: how he comes INTO it: 's' smooth, 'hit' speeding up into a contact, 'out' slowing from one.
 """
+import sys
 import numpy as np, drill
 from rig import *
 from drill import mk, spot, slerp, G, F, FULL
@@ -174,7 +175,9 @@ IDLE={'scene_guard':[key(0,GUARD,ON),key(1,GUARD,BREATH),key(2,GUARD,ON)]}   # o
 EASE={'s':smooth,'hit':lambda u:u**2.2,'out':lambda u:1-(1-u)**2.4}
 def frame(name,role,t):
     """One man of a scene at t: (world parts, pose) in his own mark's frame, like drill.frame."""
-    K=IDLE[name] if name in IDLE else SC[name][role]; t=min(max(t,0),K[-1][0])
+    K=IDLE[name] if name in IDLE else SC[name][role]
+    if isinstance(K,str): ride.cur[0]=K; return ride.frame(min(max(t,0),ride.CL[K][-1][0]))[:2]   # a sword's
+    t=min(max(t,0),K[-1][0])
     i=max(j for j in range(len(K)) if K[j][0]<=t+1e-9); a=K[i]; b=K[min(i+1,len(K)-1)]
     u=0 if b[0]==a[0] else (t-a[0])/(b[0]-a[0]); e=float(EASE[b[5]](min(1,max(0,u))))
     M=T(slerp(a[1].R,b[1].R,e),a[1].p*(1-e)+b[1].p*e)
@@ -188,18 +191,32 @@ def frame(name,role,t):
     return solve(p),p
 def world(role,W):
     """A man's parts in the scene's frame: d stands at the origin facing -Z, a faces him from D studs off."""
-    if role=='d': return W
-    R=T(rot(Y,MARK[role]))*T(rot(Y,180),(0,0,-D)); return {k:R*v for k,v in W.items()}
-def seg(M): return M.pt(AX+np.array([0,0,3.08*MS])),M.pt(AX+np.array([0,0,3.08*MS-TIP]))
+    if role[0]=='d': return W
+    R=T(rot(Y,MARK[role[0]]))*T(rot(Y,180),(0,0,-D)); return {k:R*v for k,v in W.items()}
+BLADE=3.05                # studs from the middle of the hand to a foot sabre's point, about
+def seg(M,sword=False):
+    if sword: return M.pt((0,0,0)),M.pt((0,0,-BLADE+.24))
+    return M.pt(AX+np.array([0,0,3.08*MS])),M.pt(AX+np.array([0,0,3.08*MS-TIP]))
+ROLES=('a','b','c','d','a_s','b_s','c_s','d_s')
+def last(n,r): K=SC[n][r]; return ride.CL[K][-1][0] if isinstance(K,str) else K[-1][0]
 def gap(P,Q):
     """Shortest distance between two muskets (segments)."""
     s=np.linspace(0,1,60)[:,None]; A=P[0]*(1-s)+P[1]*s; B=Q[0]*(1-s)+Q[1]*s; return np.linalg.norm(A[:,None]-B[None],axis=2).min()
+sys.modules.setdefault("scenes",sys.modules[__name__])
+import ride, sword_scenes   # (adds the sword's scenes and roles to SC)
 if __name__=='__main__':
     for n,s in SC.items():
-        roles=[r for r in 'abcd' if r in s]
+        if len(sys.argv)>1 and sys.argv[1] not in n: continue
+        roles=[r for r in ROLES if r in s]
         for r in roles:
-            assert all(x[0]<y[0] for x,y in zip(s[r],s[r][1:])) and s[r][-1][0]>=s['seconds']-1e-6,(n,r,[round(x[0],2) for x in s[r]])
-            m=[(t,frame(n,r,t)[1]) for t in np.arange(0,s['seconds']+.01,.05)]
-            print(n,r,'hand misses:',[('%.2f R%.2f L%.2f'%(t,p['missR'],p['missL'])) for t,p in m if max(p['missR'],p['missL'])>.12])
-        mk_=lambda r,t:seg(world(r,frame(n,r,t)[0])['Musket'])
-        print('  contacts',[(c,min((round(float(gap(mk_(r,c),mk_('d',c))),2),r) for r in roles if r!='d')) for c in s['contacts']])
+            assert abs(last(n,r)-s['seconds'])<1e-6,(n,r,last(n,r))
+            if r.endswith('_s'): continue
+            assert all(x[0]<y[0] for x,y in zip(s[r],s[r][1:])),(n,r)
+            bad=[(t,p) for t,p in((t,frame(n,r,t)[1]) for t in np.arange(0,s['seconds']+.01,.05)) if max(p['missR'],p['missL'])>.12 and not s.get('kill')]
+            if bad: print(n,r,'hand misses:',' '.join('%.2f:R%.2f,L%.2f'%(t,p['missR'],p['missL']) for t,p in bad[:6]))
+        arm=lambda r,t:seg(world(r,frame(n,r,t)[0])['Musket'],r.endswith('_s'))
+        for d in roles:
+            if d[0]!='d': continue
+            for f in roles:
+                if f[0]=='d': continue
+                g_=[(t,gap(arm(f,t),arm(d,t))) for c in s['contacts'] for t in(c-.03,c,c+.03)]; print('%-13s %-4s on %-4s'%(n,f,d),'weapons apart at each contact:',' '.join('%.2f'%min(x[1] for x in g_[3*i:3*i+3]) for i in range(len(s['contacts']))))
