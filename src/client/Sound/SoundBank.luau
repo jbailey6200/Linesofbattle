@@ -265,25 +265,25 @@ local SOUNDS: { [string]: Def } = {
 		reach = { 10, 220 },
 		loop = true,
 	}),
-	-- Three loops: hooves on hard dirt, hooves prancing, and a coach team at full gallop with its harness
+	-- Three loops: hooves on hard dirt, the same quicker, and hooves prancing, quicker still
 	hoofWalk = sound({
 		ids = { "rbxassetid://9114128012" },
 		loud = 45,
-		pitch = { 0.9, 0.9 },
+		pitch = { 0.85, 0.85 },
 		reach = { 12, 220 },
 		loop = true,
 	}),
 	hoofTrot = sound({
-		ids = { "rbxassetid://9114127078" },
+		ids = { "rbxassetid://9114128012" },
 		loud = 70,
-		pitch = { 1.05, 1.05 },
+		pitch = { 1.2, 1.2 },
 		reach = { 14, 260 },
 		loop = true,
 	}),
 	hoofGallop = sound({
-		ids = { "rbxassetid://9119568427" },
+		ids = { "rbxassetid://9114127078" },
 		loud = 100,
-		pitch = { 1, 1 },
+		pitch = { 1.5, 1.5 },
 		reach = { 18, 320 },
 		loop = true,
 	}),

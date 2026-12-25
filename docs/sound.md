@@ -65,7 +65,7 @@ A change of mood fades the old tune out. While a marching regiment's drum is hea
 | uiRank, uiCrate | a promotion on the results card; a pack is opened |
 | uiNote, uiOrder | a short message comes up; a small order in battle (pace, fire at will) |
 
-Not done: a real horse's neigh and a real troop at the gallop (neither library has one: a donkey's steps, a coach's team and pitched-up grunts stand in), spoken orders, vibration.
+Not done: a real horse's neigh and a real troop at the gallop (neither library has one: a donkey's steps and pitched-up grunts stand in), spoken orders, vibration.
 
 ## Effects that come with them
 
