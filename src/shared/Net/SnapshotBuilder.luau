@@ -9,6 +9,7 @@
 local EventCodec = require("./EventCodec")
 local Movement = require("../Sim/Movement")
 local OrderCodec = require("./OrderCodec")
+local Ordnance = require("../Sim/Ordnance")
 local RegimentSim = require("../Sim/RegimentSim")
 local SimTypes = require("../Sim/SimTypes")
 local SnapshotCodec = require("./SnapshotCodec")
@@ -90,8 +91,8 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 			reload = math.min(table.unpack(r.gunReload))
 			reloadTotal = if r.gunType == "howitzer"
 				then balance.shell.reload
-				elseif r.gunType == "mortar" then balance.mortar.interval
-				else balance.roundShot.interval
+				elseif r.gunType == "mortar" then Ordnance.of(r, balance).mortar.interval
+				else Ordnance.of(r, balance).interval
 		end
 		table.insert(regiments, {
 			id = r.id,

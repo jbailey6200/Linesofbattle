@@ -69,7 +69,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("and gets three trials, today's first win, default settings, and no first-session funnel", function()
 			local d = Profile.migrate(saved4(), 99)
-			t.expect(d.trials).toEqual({ unit_light = 3, unit_cavalry = 3 })
+			t.expect(d.trials).toEqual({ unit_light = 3, unit_cavalry = 3, unit_artillery = 3 })
 			t.expect(d.firstWin).toBe(-1)
 			t.expect(next(d.settings)).toBe(nil)
 			t.expect(d.onboarding).toBe(Profile.ONBOARDING_DONE)
@@ -113,7 +113,7 @@ return function(t: TestKit.Kit)
 			d.firstWin, d.onboarding = 0 / 0, 400
 			d.settings = { Sound = 7, Smoke = "no", Hack = true }
 			local r = Profile.migrate(d, 6)
-			t.expect(r.trials).toEqual({ unit_light = 3, unit_cavalry = 3 })
+			t.expect(r.trials).toEqual({ unit_light = 3, unit_cavalry = 3, unit_artillery = 3 })
 			t.expect(r.firstWin).toBe(-1)
 			t.expect(r.onboarding).toBe(Profile.ONBOARDING_DONE)
 			t.expect(r.settings).toEqual({ Sound = 1 })
@@ -212,8 +212,8 @@ return function(t: TestKit.Kit)
 			t.expect(Wardrobe.wearable(loaded.looks.Line, "Line", { hat_bearskin = true }).hat).toBe("hat_bearskin")
 			-- Cavalry too.
 			local cav: any = LookRules.default("Cavalry")
-			cav.hat = "hat_cav_bearskin"
-			t.expect(Wardrobe.wearable(cav, "Cavalry", {}).hat).toBe("hat_cav_shako")
+			cav.hat = "hat_bearskin"
+			t.expect(Wardrobe.wearable(cav, "Cavalry", {}).hat).toBe("hat_shako")
 		end)
 		t.it("a weapon he has a copy of is in the men's hands; without one they carry what they are issued", function()
 			local look: any = LookRules.default("Line")

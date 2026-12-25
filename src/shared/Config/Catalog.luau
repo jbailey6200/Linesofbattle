@@ -2,9 +2,9 @@
 --[[
 	Catalog (bible 5.3, docs/lobby-panels.md): every item the camp's designer and shop know, by id.
 	Ids are strings with a type prefix and are saved in profiles, so they are never renamed or reused:
-	- unit_  a unit type unlock (Light, Cavalry; Line is free)
+	- unit_  a unit type unlock (Light, Cavalry, Artillery; Line is free)
 	- dye_   a palette dye, dye_1 .. dye_24 (Config/Palette; 12 free)
-	- hat_   a hat (foot: the new uniform set's 12) or the cavalry's helmet and uniform
+	- hat_   a hat (the new uniform set's 12, for every unit type)
 	- coat_  a coat cut of the new uniform set (foot)
 	- kit_   worn kit of the new uniform set (foot): cross-belts, knapsack, sash, double sash
 	- pat_   a flag field pattern
@@ -15,16 +15,17 @@
 	them (`pieces`, every one but "fixed"); PIECE_SLOT says which look dye each follows. The old hat
 	ids keep their meaning: hat_shako is the flared shako, hat_bicorne and hat_tricorne the new
 	bicorne and tricorne (`asset`: the old Assets/Hats model, worn while UIConfig.NEW_UNIFORMS is
-	off). Cavalry keep their two pack uniforms. Pure data (Lune and Roblox).
+	off). Cavalry wear the same set as the foot (Jeremy, Dec 25). Pure data (Lune and Roblox).
 ]]
 
 local Arms = require("./Arms")
 local WeaponStats = require("./WeaponStats")
 local FlagEmblems = require("./FlagEmblems")
+local GunStats = require("./GunStats")
 local Lobby = require("./Economy")
 local Palette = require("./Palette")
 
-export type UnitType = "Line" | "Light" | "Cavalry"
+export type UnitType = "Line" | "Light" | "Cavalry" | "Artillery"
 
 export type Item = {
 	id: string,
@@ -34,13 +35,11 @@ export type Item = {
 	free: boolean,
 	shop: boolean, -- sold in the shop
 	units: { UnitType }?, -- hats, coats, extras: who may wear it
-	slots: { string }?, -- cavalry hats: the dye slots of that pack uniform (none)
 	kit: string?, -- hats, extras: the item in Config/UniformKit; coats: the cut in Config/UniformAssets.coats
 	skirts: string?, -- coats: the Config/UniformKit.skirts item worn with this cut (the greatcoat's)
 	pieces: { string }?, -- hats, coats, extras: the dyed pieces of the item (Config/UniformKit names)
 	excludes: { string }?, -- extras: may not be worn with these
 	asset: string?, -- hats: Assets/Hats model (nil: the flat uniform's own shako)
-	figure: string?, -- cavalry hats: the Assets/Uniforms figure worn whole
 	colours: number?, -- patterns: field colours used (1..3)
 	unit: UnitType?, -- units
 	dye: number?, -- dyes: palette index
@@ -50,7 +49,7 @@ export type Item = {
 
 local Catalog = {}
 
-Catalog.UNIT_TYPES = table.freeze({ "Line", "Light", "Cavalry" }) :: { UnitType }
+Catalog.UNIT_TYPES = table.freeze({ "Line", "Light", "Cavalry", "Artillery" }) :: { UnitType }
 
 -- Each unit type: its name, the item that unlocks it (nil: free), its uniform and hats.
 export type UnitDef = {
@@ -58,7 +57,7 @@ export type UnitDef = {
 	item: string?,
 	uniform: string,
 	hats: { string },
-	coats: { string }, -- (none: cavalry)
+	coats: { string },
 	extras: { string },
 	men: number,
 }
@@ -102,11 +101,20 @@ Catalog.UNITS = table.freeze({
 	Cavalry = table.freeze({
 		name = "Cavalry",
 		item = "unit_cavalry",
-		uniform = "pack_cavalry",
-		hats = table.freeze({ "hat_cav_shako", "hat_cav_bearskin" }),
-		coats = table.freeze({}),
-		extras = table.freeze({}),
+		uniform = "flat_line",
+		hats = FOOT_HATS,
+		coats = FOOT_COATS,
+		extras = FOOT_EXTRAS,
 		men = 20,
+	}),
+	Artillery = table.freeze({
+		name = "Artillery",
+		item = "unit_artillery",
+		uniform = "flat_line",
+		hats = FOOT_HATS,
+		coats = FOOT_COATS,
+		extras = FOOT_EXTRAS,
+		men = 20, -- two guns
 	}),
 }) :: { [string]: UnitDef }
 
@@ -185,6 +193,15 @@ add({
 	shop = true,
 	unit = "Cavalry",
 })
+add({
+	id = "unit_artillery",
+	kind = "unit",
+	name = "Artillery",
+	price = Lobby.PRICES.unit_artillery,
+	free = false,
+	shop = true,
+	unit = "Artillery",
+})
 
 for n, d in Palette.DYES do
 	add({
@@ -198,8 +215,8 @@ for n, d in Palette.DYES do
 	})
 end
 
-local FOOT = table.freeze({ "Line", "Light" }) :: { UnitType }
--- Foot hats: id, name, Config/UniformKit item, dyed pieces, free?, old Assets/Hats model.
+local WEARERS = table.freeze({ "Line", "Light", "Cavalry", "Artillery" }) :: { UnitType } -- the one uniform set
+-- Hats: id, name, Config/UniformKit item, dyed pieces, free?, old Assets/Hats model.
 local HATS: { { any } } = {
 	{ "hat_shako", "Flared shako", "shako-flared", { "cord", "facing", "felt", "plume" }, true },
 	{ "hat_shako_straight", "Straight shako", "shako-straight", { "cord", "facing", "felt", "plume" } },
@@ -228,7 +245,7 @@ for _, h in HATS do
 		price = if free then 0 else Lobby.PRICES.hat,
 		free = free,
 		shop = not free,
-		units = FOOT,
+		units = WEARERS,
 		kit = h[3],
 		pieces = table.freeze(h[4]),
 		asset = h[6],
@@ -250,7 +267,7 @@ for _, c in COATS do
 		price = if free then 0 else Lobby.PRICES.coat,
 		free = free,
 		shop = not free,
-		units = FOOT,
+		units = WEARERS,
 		kit = c[3],
 		skirts = c[5],
 		pieces = table.freeze(c[6] or {}),
@@ -272,35 +289,15 @@ for _, e in EXTRAS do
 		price = if free then 0 else Lobby.PRICES.extra,
 		free = free,
 		shop = not free,
-		units = FOOT,
+		units = WEARERS,
 		kit = e[3],
 		pieces = table.freeze(e[4]),
 		excludes = if e[6] then table.freeze(e[6]) else nil,
 	})
 end
--- Cavalry wear a pack uniform whole, in its maker's colours: no dye slots.
-add({
-	id = "hat_cav_shako",
-	kind = "hat",
-	name = "Shako and red coat",
-	price = 0,
-	free = true,
-	shop = false,
-	units = { "Cavalry" },
-	slots = {},
-	figure = "uniform_red_swiss",
-})
-add({
-	id = "hat_cav_bearskin",
-	kind = "hat",
-	name = "Bearskin and blue coat",
-	price = Lobby.PRICES.hat,
-	free = false,
-	shop = true,
-	units = { "Cavalry" },
-	slots = {},
-	figure = "uniform_borodino_bearskin",
-})
+-- The two store-bought riders the cavalry wore until Dec 25: the hats of the set that take their places, for old saves.
+Catalog.OLD_HATS =
+	table.freeze({ hat_cav_shako = "hat_shako", hat_cav_bearskin = "hat_bearskin" }) :: { [string]: string }
 
 -- Flag field patterns, drawn from parts on the bearers' flag (SoldierFactory) and from frames in
 -- the panels (UI/Lobby/FlagView). `colours`: how many field colours it uses.
@@ -401,6 +398,19 @@ for _, a in Arms.ITEMS do
 	})
 end
 
+for _, g in Arms.GUNS do
+	add({
+		id = g.id,
+		kind = "arms",
+		name = g.name,
+		price = 0,
+		free = true,
+		shop = false,
+		units = g.units :: any,
+		slot = g.slot,
+	})
+end
+
 Catalog.ITEMS = table.freeze(items)
 Catalog.ORDER = table.freeze(order) -- every id, in shop order
 
@@ -451,7 +461,7 @@ end
 -- display copy of Balance.weapons). arms: what it carries; nil: what its unit type is issued.
 function Catalog.reloadSeconds(role: string?, arms: { [string]: string }?): number
 	if role == "Artillery" then
-		return 15
+		return GunStats.seconds(if arms then arms.gun else nil)
 	end
 	local a = arms or Arms.default(role or "Line")
 	local gun = WeaponStats.get(if role == "Cavalry" then a.carbine or a.pistol else a.musket)

@@ -11,6 +11,8 @@
 local Armoury = require("./Armoury")
 local Arms = require("../Config/Arms")
 local Catalog = require("../Config/Catalog")
+local GunNames = require("../Config/GunNames")
+local GunStats = require("../Config/GunStats")
 local Packs = require("../Config/Packs")
 local WeaponStats = require("../Config/WeaponStats")
 
@@ -89,6 +91,17 @@ function ArmsModel.tile(s: State, slot: string, id: string): Tile
 			worn = worn,
 		}
 	end
+	if slot == "gun" then -- a battery's to pick, all of them, in one condition
+		local worn = s.worn[slot] == id
+		return {
+			words = if not worn
+				then `Reaches {math.floor(GunStats.reach(id) + 0.5)}`
+				elseif s.saved[slot] == id then "In use"
+				else "Trying",
+			mine = true,
+			worn = worn,
+		}
+	end
 	local best = ArmsModel.best(s.stock, s.unit, id)
 	if s.worn[slot] == id then
 		local tier = tierIn(s.tiers, slot)
@@ -119,9 +132,31 @@ local function unitName(unit: string): string
 	return Catalog.UNITS[unit].name
 end
 
+-- A gun: its bars against the one the battery has now. No tiers, nothing to combine or sell.
+local function gunCard(s: State, id: string, name: string): Card
+	local bars: { Bar } = {}
+	local now = s.saved.gun
+	for _, bar in GunStats.BARS do
+		local score = GunStats.score(id, bar) or 0
+		local other = if now and now ~= id then GunStats.score(now, bar) else nil
+		table.insert(bars, { name = bar, score = score, delta = if other then score - other else nil })
+	end
+	return {
+		id = id,
+		name = name,
+		load = string.format("Loads in %.0f s", GunStats.seconds(id) * (s.reload or 1)),
+		note = if GunNames.isMortar(id) then "Set up forward. It never moves" else nil,
+		tiers = {},
+		bars = bars,
+	}
+end
+
 function ArmsModel.card(s: State, slot: string): Card?
 	local id = s.worn[slot]
 	local item = if id then Arms.get(id) else nil
+	if item and slot == "gun" then
+		return gunCard(s, id, item.name)
+	end
 	local stats = WeaponStats.get(id)
 	if item == nil or stats == nil then
 		return nil

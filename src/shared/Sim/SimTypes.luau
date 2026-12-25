@@ -62,6 +62,7 @@ export type Regiment = {
 	pluggedUntil: number?, -- plug bayonets are in the muzzles until then (Arsenal)
 	drawnAt: number?, -- riders with pistols: may fire from this time (Fire)
 	gunType: "gun" | "howitzer" | "mortar",
+	gun: string?, -- a battery's gun (Config/GunNames); nil: Balance's own numbers
 	formation: SimFormation,
 	files: number, -- the width ordered (the most files the block shows)
 	ranks: number?, -- the depth ordered: as men fall the block keeps it and loses width (Dec 21)
@@ -222,7 +223,7 @@ export type Event =
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
 	| { kind: "Charge", regiment: number, target: number, what: string } -- what: start, locked, impact, braced, bounce, faltered, missed, pursuit, end, refused, held
 
-export type Bomb = { from: number, x: number, z: number, at: number, toX: number, toZ: number }
+export type Bomb = { from: number, x: number, z: number, at: number, toX: number, toZ: number, gun: string? }
 
 export type BattleState = {
 	time: number,
@@ -381,7 +382,18 @@ export type Balance = {
 		killFar: number,
 		maxKills: number,
 	},
-	artillery: { limberSeconds: number, swapSeconds: number, turnOnly: number },
+	artillery: {
+		limberSeconds: number,
+		swapSeconds: number,
+		turnOnly: number,
+		studsPerYard: number,
+		mortarStudsPerYard: number,
+		loadByRate: number,
+		canisterCurve: number,
+		canisterFar: number,
+		paceByBarrel: number,
+		limberByBarrel: number,
+	},
 	roundShot: {
 		range: number,
 		traverseDegPerSec: number,
@@ -405,6 +417,7 @@ export type Balance = {
 		p: number,
 		nearRange: number,
 		farFalloff: number,
+		curve: number?, -- how the falloff bends (Sim/Ordnance); nil: straight
 		flank: number,
 	},
 	shell: { radius: number, killChance: number, maxKills: number, minRange: number, reload: number },

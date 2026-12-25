@@ -47,6 +47,7 @@ local IN_FIST = Vector3.new(0, 0.25, -0.2)
 -- A rider's pistol when it isn't in his hand: on his right thigh, muzzle down, the lock outward. (On his back the
 -- knapsack hid it.)
 local THIGH = CFrame.fromMatrix(Vector3.new(0.62, 0.45, -0.05), Vector3.new(1, 0, 0), Vector3.new(0, 0, -1))
+local OVER_COAT = Vector3.new(0.17, 0, 0) -- a greatcoat's skirt covers the thigh: outside it (model attribute LongCoat)
 
 -- The size a gun and the blade on its end are drawn at.
 function ArmsKit.gunSize(id: string): number
@@ -228,24 +229,32 @@ end
 local function holster(model: Model, carried: Carried)
 	local worn = model:FindFirstChild("BeltPistol")
 	local id = carried.pistol
+	local item = if id then Config.items[id] else nil
+	local scale = model:GetScale()
+	local at = if item then THIGH * CFrame.new(item.middle * PISTOL) else CFrame.identity
+	if model:GetAttribute("LongCoat") then
+		at += OVER_COAT
+	end
+	local place = CFrame.new(at.Position * scale) * at.Rotation
 	if id and already(worn, id, carried.finish) then
+		local fix = (worn :: Instance):FindFirstChildOfClass("Weld")
+		if fix then
+			fix.C0 = place
+		end
 		return
 	end
 	if worn then
 		worn:Destroy()
 	end
 	local leg = model:FindFirstChild("RightUpperLeg")
-	local item = if id then Config.items[id] else nil
 	if id == nil or item == nil or leg == nil or not leg:IsA("BasePart") then
 		return
 	end
-	local scale = model:GetScale()
 	local pistol = make(id, "BeltPistol", carried.finish, PISTOL * scale, nil)
 	if pistol then
 		local fix = Instance.new("Weld")
 		fix.Part0, fix.Part1 = leg, pistol
-		local at = THIGH * CFrame.new(item.middle * PISTOL)
-		fix.C0 = CFrame.new(at.Position * scale) * at.Rotation
+		fix.C0 = place
 		fix.Parent = pistol
 		pistol.Parent = model
 	elseif coming(id) and waiting[model] == nil then

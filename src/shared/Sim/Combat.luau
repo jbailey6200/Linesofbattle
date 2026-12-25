@@ -66,7 +66,7 @@ export type ShotResult = {
 
 -- Extra round-shot and shell inputs: range (a gun on a hill reaches 20% further), aim error
 -- multiplier (a hill: ×0.7), kill chance multiplier (reverse slope ×0.3, dead ground shells ×0.7).
-export type ShotExtra = { range: number?, errorMult: number?, killMult: number? }
+export type ShotExtra = { range: number?, errorMult: number?, killMult: number?, gun: any? } -- gun: Sim/Ordnance
 
 -- Base hit chance at a range for a weapon (0 beyond max range).
 function Combat.baseHit(range: number, maxRange: number, balance: Balance): number
@@ -330,7 +330,7 @@ function Combat.roundShot(
 	errorDeg: number?,
 	extra: ShotExtra?
 ): ShotResult?
-	local rs = balance.roundShot
+	local rs = if extra and extra.gun then extra.gun.roundShot else balance.roundShot
 	-- Laid on the target's middle; a square is laid on its near face (R7: a square is ~100 across,
 	-- and a ball laid on its hollow middle grazed past the near face and fell short of the far one).
 	local ax, az = RegimentSim.center(target)
@@ -401,13 +401,13 @@ function Combat.roundShot(
 end
 
 -- Canister falloff by range (7.4): 1 at 20 studs or less, down to 0.25 at 120. Always deadlier closer.
-function Combat.canisterFalloff(range: number, balance: Balance): number
-	local c = balance.canister
+function Combat.canisterFalloff(range: number, balance: Balance, gun: any?): number
+	local c = if gun then gun.canister else balance.canister
 	if range <= c.nearRange then
 		return 1
 	end
 	local t = math.clamp((range - c.nearRange) / (c.range - c.nearRange), 0, 1)
-	return 1 + (c.farFalloff - 1) * t
+	return c.farFalloff + (1 - c.farFalloff) * (1 - t) ^ (c.curve or 1)
 end
 
 export type CanisterResult = { victims: { number }, band: SimTypes.Band, range: number, expected: number }
@@ -426,7 +426,7 @@ function Combat.canister(
 	balance: Balance,
 	extra: ShotExtra?
 ): CanisterResult?
-	local c = balance.canister
+	local c = if extra and extra.gun then extra.gun.canister else balance.canister
 	local x: ShotExtra = extra or {}
 	local ax, az = RegimentSim.center(target)
 	local range = RegimentSim.distance(gx, gz, ax, az)
@@ -448,7 +448,7 @@ function Combat.canister(
 		end
 	end
 	local p = c.p
-		* Combat.canisterFalloff(range, balance)
+		* Combat.canisterFalloff(range, balance, x.gun)
 		* (x.killMult or 1)
 		* (if band == "Front" then 1 else c.flank)
 	local n = 0

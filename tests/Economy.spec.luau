@@ -176,7 +176,7 @@ return function(t: TestKit.Kit)
 			t.expect(data.calendar.day).toBe(3)
 			t.expect(data.calendar.lastClaim).toBe(Calendar.utcDay(1797811200)) -- 2026-12-21 00:00 UTC
 			t.expect(data.kills.total).toBe(77)
-			t.expect(data.looks.Cavalry.hat).toBe("hat_cav_shako")
+			t.expect(data.looks.Cavalry.hat).toBe("hat_shako")
 		end)
 		t.it("a bare early save (no lock wrapper) loads", function()
 			local store = MemoryDataStore.new()
@@ -492,7 +492,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("refuses a hat of another unit, bad ids and colours out of range", function()
 			local look: any = LookRules.default("Line")
-			look.hat = "hat_cav_bearskin"
+			look.hat = "fin_plain"
 			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("hat")
 			look = LookRules.default("Line")
 			look.dyes.coat = 25
@@ -504,9 +504,9 @@ return function(t: TestKit.Kit)
 			look.flag.pattern = "pat_swastika"
 			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("pattern")
 			t.expect(select(2, LookRules.validate("hello", "Line", {}, true))).toBe("shape")
-			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Artillery", {}, true))).toBe("unit")
+			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Navy", {}, true))).toBe("unit")
 		end)
-		t.it("drops slots the uniform doesn't have (no plume on a field cap, no dyes for cavalry)", function()
+		t.it("drops slots the uniform doesn't have (no plume on a field cap)", function()
 			-- (Dec 24: the new set's bicorne has a plume; the field cap has none, and no belts are worn.)
 			local look: any = LookRules.default("Line")
 			look.hat = "hat_field_cap"
@@ -516,10 +516,6 @@ return function(t: TestKit.Kit)
 			local clean = LookRules.validate(look, "Line", {}, true) :: any
 			t.expect(clean.dyes.plume).toBe(nil)
 			t.expect(clean.dyes.belts).toBe(nil)
-			local cav: any = LookRules.default("Cavalry")
-			cav.dyes = { coat = 14 }
-			local c = LookRules.validate(cav, "Cavalry", {}, true) :: any
-			t.expect(next(c.dyes)).toBe(nil)
 		end)
 		t.it("a locked unit can't be dressed while units aren't open", function()
 			t.expect(select(2, LookRules.validate(LookRules.default("Cavalry"), "Cavalry", {}, false)))

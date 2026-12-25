@@ -6,7 +6,7 @@
 
 	A look (saved per unit type in the profile, sent in the battle roster):
 	{
-		coat = "coat_lapelled",                              -- Catalog coat cut (foot; nil for cavalry)
+		coat = "coat_lapelled",                              -- Catalog coat cut
 		hat = "hat_shako",                                   -- Catalog hat for that unit type
 		extras = { "kit_belts", "kit_knapsack" },            -- Catalog worn kit, in Catalog.UNITS order
 		dyes = { coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9, cord = 19, belts = 19, ... },
@@ -75,25 +75,36 @@ local DEFAULTS: { [string]: any } = {
 		dyes = { coat = 10, facings = 1, trousers = 21, hat = 23, plume = 10, cord = 23, belts = 23, blanket = 21 },
 		flag = { pattern = "pat_hoist", colours = { 10, 1, 19 }, emblem = "emb_muskets", emblemColour = 7 },
 	},
+	Artillery = { -- blue with red, as gunners wore in most armies
+		coat = "coat_lapelled",
+		hat = "hat_shako",
+		extras = { "kit_belts", "kit_knapsack" },
+		dyes = { coat = 15, facings = 1, trousers = 21, hat = 23, plume = 1, cord = 19, belts = 19, blanket = 21 },
+		flag = { pattern = "pat_hoist", colours = { 15, 1, 19 }, emblem = "emb_muskets", emblemColour = 7 },
+	},
 	Cavalry = {
-		coat = nil,
-		hat = "hat_cav_shako",
-		extras = {},
-		dyes = {},
+		coat = "coat_lapelled",
+		hat = "hat_shako",
+		extras = { "kit_belts" }, -- (a rider's pack is on his saddle)
+		dyes = { coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9, cord = 19, belts = 19 },
 		flag = { pattern = "pat_hoist", colours = { 1, 15, 19 }, emblem = "emb_muskets", emblemColour = 7 },
 	},
 }
 
 --[[
-	The bots' dress (UIConfig.NEW_UNIFORMS): every foot regiment no player commands wears the new set
+	The bots' dress (UIConfig.NEW_UNIFORMS): every regiment no player commands wears the new set
 	in its side's colours (SoldierFactory.FLAT_LOOKS, FLAT_LIGHT_LOOKS in palette dyes): side 1 red
 	coats, green facings and a flared shako; side 2 blue coats, red facings and a straight shako;
-	light infantry rifle green with the side's colour on the facings. Not bought: never saved.
+	cavalry the same as the line; light infantry rifle green with the side's colour on the facings. Not bought: never saved.
 ]]
 local SIDE_DYES: { [string]: { { [string]: number } } } = {
 	Line = {
 		{ coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9, cord = 19, belts = 19, blanket = 21 },
 		{ coat = 15, facings = 1, trousers = 19, hat = 23, plume = 1, cord = 1, belts = 19, blanket = 21 },
+	},
+	Cavalry = {
+		{ coat = 1, facings = 9, trousers = 20, hat = 23, plume = 9, cord = 19, belts = 19 },
+		{ coat = 15, facings = 1, trousers = 19, hat = 23, plume = 1, cord = 1, belts = 19 },
 	},
 	Light = {
 		{ coat = 10, facings = 1, trousers = 21, hat = 23, plume = 9, cord = 1, belts = 23, blanket = 21 },
@@ -124,7 +135,7 @@ function LookRules.default(unit: string): Look
 	return copyLook(DEFAULTS[known], known)
 end
 
--- A foot regiment's dress when no player commands it (side 1 or 2; nil for cavalry: unchanged).
+-- A regiment's dress when no player commands it (side 1 or 2; nil for an unknown unit type).
 function LookRules.sideLook(side: number, unit: string): Look?
 	local dyes = SIDE_DYES[unit]
 	if dyes == nil then
@@ -161,8 +172,7 @@ function LookRules.worn(look: any): { Catalog.Item }
 end
 
 --[[
-	The dye slots this look really has, in Catalog.SLOTS order: none for cavalry's pack uniforms; for
-	foot the body's three and one per dyed piece of the coat cut, hat and extras (Catalog.PIECE_SLOT).
+	The dye slots this look really has, in Catalog.SLOTS order: the body's three and one per dyed piece of the coat cut, hat and extras (Catalog.PIECE_SLOT).
 	Takes a look, or a hat id alone (that hat with the lapelled coat and no extras).
 ]]
 function LookRules.slots(look: any): { string }
@@ -172,9 +182,6 @@ function LookRules.slots(look: any): { string }
 	local hat = if type(look) == "table" then Catalog.get(look.hat) else nil
 	if hat == nil or hat.kind ~= "hat" then
 		return {}
-	end
-	if hat.slots then
-		return hat.slots -- cavalry: the pack uniform, no dyes
 	end
 	local has: { [string]: boolean } = {}
 	for _, s in Catalog.BODY_SLOTS do
@@ -302,23 +309,19 @@ function LookRules.clean(raw: any, unit: string): (Look?, string?)
 		return nil, "shape"
 	end
 	local base = LookRules.default(unit)
-	local hat = raw.hat
+	local hat = Catalog.OLD_HATS[raw.hat] or raw.hat
 	if type(hat) ~= "string" or not Catalog.hatFits(hat, unit) then
 		return nil, "hat"
 	end
 	local def = Catalog.UNITS[unit]
 	local coat = raw.coat
-	if #def.coats == 0 then
-		if coat ~= nil then
-			return nil, "coat"
-		end
-	elseif coat == nil then
+	if coat == nil then
 		coat = base.coat
 	elseif not Catalog.fits(coat, "coat", unit) then
 		return nil, "coat"
 	end
 	local extras: { string } = {}
-	local rawExtras = raw.extras
+	local rawExtras = if Catalog.OLD_HATS[raw.hat] then nil else raw.extras -- (the old riders had none to pick)
 	if rawExtras == nil then
 		extras = table.clone(base.extras)
 	elseif type(rawExtras) ~= "table" or #rawExtras > #def.extras then

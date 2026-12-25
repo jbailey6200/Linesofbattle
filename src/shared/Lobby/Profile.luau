@@ -166,7 +166,7 @@ local migrations: { [number]: (any) -> any } = {
 		if type(old.looks) == "table" then
 			for unit, look in old.looks do
 				local def = Catalog.UNITS[unit]
-				if type(look) == "table" and def and #def.coats > 0 then
+				if type(look) == "table" and def and unit ~= "Cavalry" then
 					if look.coat == nil then
 						look.coat = "coat_lapelled"
 					end
@@ -268,6 +268,7 @@ function Profile.migrate(raw: any, now: number?): (Data, boolean)
 	out.gold = whole(data.gold, 0)
 	if type(data.owned) == "table" then
 		for id, v in data.owned do
+			id = Catalog.OLD_HATS[id] or id
 			if v == true and Catalog.get(id) and not Arms.isWeapon(id) then
 				out.owned[id] = true
 			end

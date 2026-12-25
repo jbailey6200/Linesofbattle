@@ -24,6 +24,7 @@ local Fire = require("./Fire")
 local Formations = require("./Formations")
 local Grid = require("./Grid")
 local Objectives = require("./Objectives")
+local Ordnance = require("./Ordnance")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 local Targeting = require("./Targeting")
@@ -42,15 +43,19 @@ SimpleBots.KEEP = 15 -- studs: it keeps the enemy it shoots at unless another is
 SimpleBots.AGAIN = 25 -- studs: a goal this near the last one is the same, no new order
 SimpleBots.RETRY = 10 -- seconds: a bot standing short of its goal is sent again after this
 SimpleBots.ARRIVED = 30 -- studs from its goal: there
+SimpleBots.FOOT_BESIDE_GUNS = 3 -- a side with fewer line bots than this (the guns' own place counted) brings no guns
+SimpleBots.GUNS_REACH = 0.8 -- of the guns' range: an enemy in sight this near, they unlimber
+SimpleBots.GUNS_WAIT = 12 -- seconds with nobody in range and sight before they limber up and go on
 
 export type Bots = {
 	isHuman: (number) -> boolean,
 	goals: { [number]: { x: number, z: number, at: number, back: boolean? } }, -- last move sent, by regiment (back: falling back)
+	seen: { [number]: number }, -- when each battery last had an enemy to fire on
 	charged: { [number]: number }, -- when each regiment last charged an opening (it outlives a wipe-out)
 }
 
 function SimpleBots.new(isHuman: (number) -> boolean): Bots
-	return { isHuman = isHuman, goals = {}, charged = {} }
+	return { isHuman = isHuman, goals = {}, seen = {}, charged = {} }
 end
 
 -- The camp's unit types: each player's own pick (roles, by regiment id), and on each side one bot, the
@@ -65,6 +70,20 @@ function SimpleBots.campRoles(roles: { [number]: string }?, regimentsPerSide: nu
 				break
 			end
 		end
+		-- ... and the next one guns (Jeremy, Dec 25), unless a player of its side brings some or few bots are left.
+		local free, last, guns = 0, nil :: number?, false
+		for k = 1, regimentsPerSide do
+			local id = (k - 1) * 2 + side
+			if out[id] == nil then
+				free += 1
+				last = id
+			elseif out[id] == "Artillery" then
+				guns = true
+			end
+		end
+		if last and not guns and free >= SimpleBots.FOOT_BESIDE_GUNS then
+			out[last] = "Artillery"
+		end
 	end
 	return out
 end
@@ -75,12 +94,19 @@ function SimpleBots.respawnRole(state: BattleState, r: Regiment, isHuman: (numbe
 	if isHuman(r.id) then
 		return nil
 	end
+	local light, guns, foot = false, false, 0
 	for _, o in state.regiments do
-		if o ~= r and o.side == r.side and o.role == "Light" and not isHuman(o.id) then
-			return "Line"
+		if o ~= r and o.side == r.side then
+			local bot = not isHuman(o.id)
+			light = light or (bot and o.role == "Light")
+			guns = guns or o.role == "Artillery"
+			foot += if bot and o.role == "Line" then 1 else 0
 		end
 	end
-	return "Light"
+	if not light then
+		return "Light"
+	end
+	return if not guns and foot + 1 >= SimpleBots.FOOT_BESIDE_GUNS then "Artillery" else "Line"
 end
 
 -- What a bot carries, by its unit type, the same every time it comes back: line infantry one of the full-length
@@ -88,6 +114,7 @@ end
 -- alternate between the sides (LobbyRules.roster), so the k-th regiment of each side carries the same.
 local BOT_LINE = { "wpn_musket_line", "wpn_musket_long", "wpn_line_springfield", "wpn_line_potsdam" }
 local BOT_LIGHT = { "wpn_rifle", "wpn_rifle_harpers" }
+local BOT_GUNS = { "gun_british", "gun_french", "gun_nine" }
 function SimpleBots.arms(id: number, role: string): { [string]: string }?
 	if role == "Line" then
 		return { musket = BOT_LINE[(id - 1) // 2 % #BOT_LINE + 1], blade = "side_bayonet" }
@@ -95,6 +122,8 @@ function SimpleBots.arms(id: number, role: string): { [string]: string }?
 		return { musket = BOT_LIGHT[(id - 1) // 2 % #BOT_LIGHT + 1], blade = "side_bayonet" }
 	elseif role == "Cavalry" then
 		return { blade = "side_sabre", pistol = "pist_american" }
+	elseif role == "Artillery" then
+		return { gun = BOT_GUNS[(id - 1) // 2 % #BOT_GUNS + 1] }
 	end
 	return nil
 end
@@ -330,11 +359,40 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	return true
 end
 
+-- A battery: goes along behind the foot until an enemy is in sight and range, unlimbers there and fires (the Sim lays
+-- the guns and picks the load) until nobody has been for GUNS_WAIT seconds; then limbers up and goes on. Returns
+-- whether it is staying where it is.
+local function battery(bots: Bots, state: BattleState, r: Regiment): boolean
+	if r.gunType == "mortar" then
+		return true -- (one a player left: it never moves, and fires by itself)
+	end
+	local reach = Ordnance.of(r, state.balance).range
+	local limbered = r.formation == "Limbered"
+	local engage = reach * (if limbered then SimpleBots.GUNS_REACH else 1)
+	local enemy, d = nearestEnemy(state, r, engage)
+	if enemy and d <= engage then
+		bots.seen[r.id] = state.time
+		if limbered then
+			bots.goals[r.id] = nil
+			Battle.order(state, r.id, { kind = "Formation", formation = "Unlimbered" })
+		end
+		return true
+	end
+	if not limbered then
+		if state.time - (bots.seen[r.id] or -math.huge) < SimpleBots.GUNS_WAIT then
+			return true
+		end
+		Battle.order(state, r.id, { kind = "Formation", formation = "Limbered" })
+	end
+	return r.formingTo ~= nil
+end
+
 -- What a player left it with that a bot never uses: hold fire, Square, Follow, a kept facing
 -- (Dec 24: a regiment left holding its fire stood silent for the rest of the battle).
 local function takeOver(state: BattleState, r: Regiment)
 	r.following = false
 	r.holdFacing = false
+	r.shot = nil -- (bots' guns choose their load)
 	if r.holdFire then
 		Battle.order(state, r.id, { kind = "FireMode", holdFire = false })
 	end
@@ -351,9 +409,12 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 		if r.role == "Light" and light(bots, state, r) then
 			continue
 		end
+		if r.role == "Artillery" and battery(bots, state, r) then
+			continue
+		end
 		local enemy, d = nearestEnemy(state, r, SimpleBots.ENGAGE)
 		enemy, d = keepTarget(state, r, enemy, d)
-		if enemy and d <= SimpleBots.ENGAGE then
+		if enemy and d <= SimpleBots.ENGAGE and r.role ~= "Artillery" then
 			if SimpleBots.opening(bots, state, r, enemy, d) then
 				bots.goals[r.id] = nil
 				bots.charged[r.id] = state.time
