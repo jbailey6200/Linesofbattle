@@ -74,6 +74,7 @@ export type Fighter = {
 	throughUntil: number,
 	lastCut: number?, -- the key of the man he last cut at in passing
 	alone: boolean?, -- (clients) never paired in a scene: a bearer, a battery's man
+	blade: boolean?, -- (clients) he fights with a sword, not the bayonet
 	held: boolean?, -- (clients) in a paired scene: Bouts moves him, not the brawl
 }
 

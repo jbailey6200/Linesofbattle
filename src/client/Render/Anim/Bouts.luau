@@ -10,6 +10,8 @@
 	- The server alone says who dies. slay() then plays the scene that ends with that man run through or
 	  clubbed down; it comes in just before the blow (Scene.from), which lands within BLOW_WITHIN s. A man
 	  nobody is on, or whose own opponent is already dying, isn't taken: he falls at once, as before.
+	- Each fights with what he carries (Fighter.blade: a sword): the scenes for one against one are made for
+	  each pair of weapons, those for two and three on one have a sword's and a bayonet's version of every part.
 	- A dying man needs nobody else: his clip runs to its end whatever becomes of the man who killed him.
 	Horsemen, gun crews and colour bearers are never paired (Fighter.alone): they fight as before.
 	Pure, on the Brawl fighters, so Lune tests it. SoldierRenderer steps it, RegimentView plays clip().
@@ -33,11 +35,10 @@ Bouts.WAIT = 2 -- ... for at most this many seconds
 Bouts.AFTER = 1.1 -- seconds after his blow the man who killed is free to look for another
 
 local OFF: { [string]: number } = { a = 0, b = SIDE, c = -SIDE } -- (yaw grows to a man's left)
-local CLIPS: { [string]: { [string]: string } } = {} -- scene -> role -> clip name
-local SCENES: { { string } } = { {}, {}, {} } -- the scenes nobody dies in, and those somebody does, by foes
+-- The scenes nobody dies in, and those somebody does, by foes.
+local SCENES: { { string } } = { {}, {}, {} }
 local KILLS: { { string } } = { {}, {}, {} }
 for name, s in SceneList.SCENES do
-	CLIPS[name] = { a = name .. "_a", b = name .. "_b", c = name .. "_c", d = name .. "_d" }
 	table.insert(if s.kill then KILLS[s.foes] else SCENES[s.foes], name)
 end
 for foes = 1, 3 do
@@ -53,6 +54,7 @@ export type Man = {
 	target: number?,
 	mounted: boolean?,
 	alone: boolean?, -- never paired: a bearer, a gunner
+	blade: boolean?, -- he fights with a sword; else the bayonet
 	held: boolean?,
 	blowStart: number?,
 	nextPick: number?,
@@ -167,7 +169,47 @@ local function open(state: State, d: Man, a: Man, now: number, x: number?, z: nu
 	return b
 end
 
-local function pick(b: Bout, list: { string }, now: number): string
+-- The clip of the man in `role`: a sword has its own.
+local function clipOf(scene: string, role: string, m: Man): string
+	return if m.blade then `hand_{scene}_{role}` else `{scene}_{role}`
+end
+
+-- Which of the scenes suit the weapons of the men in it.
+local suited: { [string]: { string } } = {}
+local function suiting(b: Bout, all: { string }, kind: string): { string }
+	local key = kind
+	for _, role in { "a", "b", "c", "d" } do
+		local m = b.men[role]
+		if m then
+			key ..= role .. (if m.blade then "s" else "b")
+		end
+	end
+	local list = suited[key]
+	if list == nil then
+		list = {}
+		for _, name in all do
+			local ok = true
+			for role, arms in SceneList.SCENES[name].arms do
+				local m = b.men[role]
+				ok = ok and m ~= nil and string.find(arms, if m.blade then "s" else "b", 1, true) ~= nil
+			end
+			if ok then
+				table.insert(list, name)
+			end
+		end
+		suited[key] = list
+	end
+	return list
+end
+
+local function pick(b: Bout, kills: boolean, now: number): string
+	local n = foes(b)
+	if n == 1 and not kills and b.men.d.blade and not b.men.a.blade then
+		-- A sword against a bayonet: the scenes have the swordsman as `a`.
+		b.x, b.z, b.yaw = Bouts.mark(b, "a")
+		b.men.a, b.men.d = b.men.d, b.men.a
+	end
+	local list = suiting(b, if kills then KILLS[n] else SCENES[n], if kills then "k" else "s")
 	local i = math.floor(hash01(b.men.d.key + b.count * 7, now) * #list) + 1
 	if #list > 1 and list[i] == b.last then
 		i = i % #list + 1
@@ -220,14 +262,14 @@ function Bouts.slay(state: State, key: number, now: number): (boolean, number)
 		end
 	end
 	closeUp(b)
-	local name = pick(b, KILLS[foes(b)], now)
+	local name = pick(b, true, now)
 	local s = SceneList.SCENES[name]
 	b.scene, b.since = name, now - s.from
 	b.ends = b.since + (s.kill :: number) + Bouts.AFTER
 	state.of[key] = nil
 	b.men.d = nil :: any
 	state.dying[key] = {
-		clip = CLIPS[name].d,
+		clip = clipOf(name, "d", dead),
 		since = b.since,
 		seconds = s.seconds,
 		blow = b.since + (s.kill :: number),
@@ -257,16 +299,20 @@ function Bouts.clip(state: State, key: number, now: number): (string?, number)
 	if b.scene then
 		for role, m in b.men do
 			if m.key == key then
-				return CLIPS[b.scene][role], math.clamp((now - b.since) / SceneList.SCENES[b.scene].seconds, 0, 1)
+				return clipOf(b.scene, role, m), math.clamp((now - b.since) / SceneList.SCENES[b.scene].seconds, 0, 1)
 			end
 		end
 	end
+	local blade = false
 	for _, m in b.men do
-		if m.key == key and m.walking then
-			return "charge", ((now + hash01(key, 1)) % 0.62) / 0.62
+		if m.key == key then
+			if m.walking then
+				return "charge", ((now + hash01(key, 1)) % 0.62) / 0.62
+			end
+			blade = m.blade == true
 		end
 	end
-	return "scene_guard", ((now + hash01(key, 1) * 2) % 2) / 2
+	return if blade then "hand_scene_guard" else "scene_guard", ((now + hash01(key, 1) * 2) % 2) / 2
 end
 
 -- Walks a man to his mark and turns him there; whether he is on it.
@@ -450,7 +496,7 @@ function Bouts.step(state: State, fighters: { Man }, dt: number, now: number)
 				b.pause = hash01(b.men.d.key, now) * Bouts.PAUSE
 			end
 		elseif ready and now - b.since >= b.pause and (b.clear or now - b.since >= Bouts.WAIT) then
-			b.scene, b.since = pick(b, SCENES[foes(b)], now), now
+			b.scene, b.since = pick(b, false, now), now
 		end
 	end
 	-- The sound and sparks of each contact (BattleSound.blows listens for a blow landing).

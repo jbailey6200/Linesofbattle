@@ -24,6 +24,7 @@ local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local Battery = require(ReplicatedStorage.Shared.Sim.Battery)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local ArmsKit = require(script.Parent.Parent.Render.ArmsKit)
 local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local Bouts = require(script.Parent.Parent.Render.Anim.Bouts)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
@@ -480,6 +481,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 						)
 						-- Men in the ranks fight in paired scenes; bearers and a battery's men don't.
 						f.alone = v.role == "Artillery" or slot > v.slots - Formations.BEARERS
+						f.blade = ArmsKit.hand(v.rigs[slot].model) ~= nil
 						if charging and not bearers[slot] then
 							f.impact = 1 -- a move the moment he reaches a man (the server says who dies)
 							f.impactUntil = clock + 3

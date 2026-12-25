@@ -246,6 +246,51 @@ return function(t: TestKit.Kit)
 			t.expect(crowded / spots < 0.1).toBe(true)
 		end)
 
+		t.it(
+			"each man fights with what he carries: every mix of swords and bayonets has its scenes and its deaths",
+			function()
+				local parts = {} -- every clip there is
+				for _, k in { 1, 2, 3, 4, 5 } do
+					for name in (require(`../src/client/Render/Anim/SceneKeys{k}`) :: any).clips do
+						parts[name] = true
+					end
+				end
+				for foes = 1, 3 do
+					for mix = 0, 2 ^ (foes + 1) - 1 do
+						for _, lone in { true, false } do
+							local d = man(2, 1, 2, 0, 20, math.pi, { blade = mix % 2 == 1 })
+							local men = { d }
+							for k = 1, foes do
+								local blade = math.floor(mix / 2 ^ k) % 2 == 1
+								table.insert(men, man(1, k, 1, (k - 2) * 4, -k * 2, 0, { blade = blade }))
+							end
+							local w: World = { state = Bouts.new(), men = men, now = 0 }
+							local seen = 0
+							run(w, 13, function()
+								for _, f in men do
+									local clip = Bouts.clip(w.state, f.key, w.now)
+									if clip and clip ~= "charge" then
+										t.expect(parts[clip]).toBe(true)
+										t.expect(string.sub(clip, 1, 5) == "hand_").toBe(f.blade == true)
+										seen += 1
+									end
+								end
+							end)
+							t.expect(seen > 60).toBe(true)
+							local dead = if lone then d else men[2]
+							local b = w.state.of[dead.key]
+							if b and not dead.walking then
+								t.expect((kill(w, dead))).toBe(true)
+								local dying = w.state.dying[dead.key] :: Bouts.Dying
+								t.expect(parts[dying.clip]).toBe(true)
+								t.expect(string.sub(dying.clip, 1, 5) == "hand_").toBe(dead.blade == true)
+							end
+						end
+					end
+				end
+			end
+		)
+
 		t.it("bouts that begin on the same spot part before either plays a scene", function()
 			local men = {}
 			for k = 1, 3 do

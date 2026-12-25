@@ -204,6 +204,7 @@ def gap(P,Q):
     s=np.linspace(0,1,60)[:,None]; A=P[0]*(1-s)+P[1]*s; B=Q[0]*(1-s)+Q[1]*s; return np.linalg.norm(A[:,None]-B[None],axis=2).min()
 sys.modules.setdefault("scenes",sys.modules[__name__])
 import ride, sword_scenes   # (adds the sword's scenes and roles to SC)
+IDLE.update(sword_scenes.IDLE)
 if __name__=='__main__':
     for n,s in SC.items():
         if len(sys.argv)>1 and sys.argv[1] not in n: continue

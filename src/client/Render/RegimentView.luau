@@ -864,7 +864,7 @@ function RegimentView.update(
 							end
 						end
 						if clipName then
-							clipName, clipU = SoldierFactory.handClip(rig, clipName, clipU, now)
+							clipName, clipU = SoldierFactory.handClip(rig, clipName :: string, clipU, now)
 							SoldierFactory.playClip(
 								rig,
 								clipName :: string,
@@ -920,7 +920,8 @@ function RegimentView.update(
 				table.insert(cframes, cf)
 				moved += 1
 				SoldierFactory.gait(rig, "", 1)
-				SoldierFactory.playClip(rig, m.clip, share, now, false)
+				local name, at2 = SoldierFactory.handClip(rig, m.clip, share, now)
+				SoldierFactory.playClip(rig, name, at2, now, false)
 			end
 			if view.dying[i] == "up" and (m == nil or now >= m.down) then
 				view.dying[i] = "down"

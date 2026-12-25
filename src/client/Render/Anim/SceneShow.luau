@@ -3,6 +3,7 @@
 	SceneShow: a melee scene on a loop before the camera, for looking at one closely (the unit testing
 	ground only). On the client, set workspace's attributes:
 	  MeleeShow   a scene of SceneList ("exchange", "kill_three", ...) or "all", one after another; nil: off
+	  MeleeArms   who has a sabre where the scene leaves it open: "sbs" for a, b (c) and d in turn; default bayonets
 	  MeleeSlow   how fast it runs (default 1; 0.25 for a quarter)
 	  MeleeAt     (read only) the scene being shown and its second, "bind 1.35"
 	The men stand 16 studs ahead of where the camera was when the scene was asked for.
@@ -11,6 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local ArmsKit = require(script.Parent.Parent.ArmsKit)
 local Bouts = require(script.Parent.Bouts)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SceneList = require(script.Parent.SceneList)
@@ -19,6 +21,7 @@ local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFa
 local SceneShow = {}
 
 local AHEAD, TORSO_Y, REST = 16, 3, 0.8
+local SABRE: ArmsKit.Carried = { blade = "side_briquet" }
 local ROLES = { "a", "b", "c", "d" }
 
 local on = Workspace:GetAttribute("GameMode") == "UnitTest"
@@ -29,7 +32,9 @@ end
 table.sort(names)
 
 local men: { [string]: SoldierFactory.Rig } = {}
+local swords: { [string]: boolean } = {} -- which of them have the sabre
 local shown: string? = nil -- the attribute the men stand for
+local armed: any = nil -- ... and MeleeArms
 local index, clock = 1, 0
 local place: Bouts.Bout? = nil
 
@@ -46,8 +51,10 @@ function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: {
 		return
 	end
 	local ask = Workspace:GetAttribute("MeleeShow")
-	if ask ~= shown then
+	local carry = Workspace:GetAttribute("MeleeArms")
+	if ask ~= shown or carry ~= armed then
 		clear()
+		armed = carry
 		shown = if type(ask) == "string" then ask else nil
 		index, clock = 1, 0
 	end
@@ -80,25 +87,37 @@ function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: {
 			count = 0,
 		}
 	end
+	local n = 0
 	for k, role in ROLES do
-		local wanted = role == "d" or k <= scene.foes
+		local arms = scene.arms[role]
 		local rig = men[role]
-		if wanted and rig == nil then
-			rig = SoldierFactory.acquire()
-			local side = if role == "d" then 2 else 1
-			SoldierFactory.dress(rig, SoldierFactory.sideLook(side), k, false, side, true, false, nil, nil)
-			men[role] = rig
-		elseif rig and not wanted then
+		local sword = false
+		if arms then
+			n += 1
+			sword = arms == "s" or (arms == "bs" and string.sub(tostring(armed or ""), n, n) == "s")
+		end
+		if rig and (arms == nil or swords[role] ~= sword) then
 			SoldierFactory.release(rig)
 			men[role] = nil
+			rig = nil :: any
 		end
-		if wanted then
+		if arms then
+			if rig == nil then
+				rig = SoldierFactory.acquire()
+				local side = if role == "d" then 2 else 1
+				local look = SoldierFactory.sideLook(side)
+				SoldierFactory.dress(rig, look, k, false, side, true, false, nil, if sword then SABRE else nil)
+				men[role] = rig
+				swords[role] = sword
+			end
 			local x, z, yaw = Bouts.mark(place :: Bouts.Bout, role)
 			local pos = Vector3.new(x, TORSO_Y + Current.height(x, z), z)
 			table.insert(parts, rig.root)
 			table.insert(cframes, CFrame.lookAt(pos, pos + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
 			SoldierFactory.gait(rig, "", 1)
-			SoldierFactory.playClip(rig, `{name}_{role}`, math.clamp(clock / scene.seconds, 0, 1), now, false)
+			local u = math.clamp(clock / scene.seconds, 0, 1)
+			local clip, at = SoldierFactory.handClip(rig, `{if sword then "hand_" else ""}{name}_{role}`, u, now)
+			SoldierFactory.playClip(rig, clip, at, now, false)
 		end
 	end
 	Workspace:SetAttribute("MeleeAt", string.format("%s %.2f", name, math.min(clock, scene.seconds)))

@@ -55,6 +55,32 @@ KeyClips.ROD_LENGTH = DrillKeys.ROD_LENGTH :: number
 
 local cache: { [string]: Clip } = {}
 
+--[[
+	A clip written as one string (tools/anim/export_scenes.py): per frame, per joint in JOINTS order, position
+	then quaternion, two letters a number in base 91 ("#" to "~" without the backslash); a position is a share of
+	SPAN studs. Returns the frames.
+]]
+local BASE, SPAN = 91, 6
+function KeyClips.unpack(text: string, joints: number): { Frame }
+	local at = 1
+	local function number(span: number): number
+		local a, b = string.byte(text, at, at + 1)
+		at += 2
+		a, b = if a > 92 then a - 36 else a - 35, if b > 92 then b - 36 else b - 35
+		return ((a * BASE + b) / (BASE * BASE - 1) * 2 - 1) * span
+	end
+	local frames: { Frame } = {}
+	for i = 1, #text // (joints * 14) do
+		local row: { CFrame } = {}
+		for k = 1, joints do
+			local x, y, z = number(SPAN), number(SPAN), number(SPAN)
+			row[k] = CFrame.new(x, y, z, number(1), number(1), number(1), number(1))
+		end
+		frames[i] = { joints = row, rod = nil, cart = false }
+	end
+	return frames
+end
+
 local function load(name: string): Clip
 	local done = cache[name]
 	if done then
@@ -65,8 +91,8 @@ local function load(name: string): Clip
 		raw = raw or keys.clips[name]
 	end
 	assert(raw, "no clip called " .. name)
-	local frames: { Frame } = {}
-	for i, row in raw.frames do
+	local frames: { Frame } = if raw.packed then KeyClips.unpack(raw.packed, #KeyClips.JOINTS) else {}
+	for i, row in raw.frames or {} do
 		local joints: { CFrame } = {}
 		for k, v in row.j do
 			joints[k] = CFrame.new(v[1], v[2], v[3], v[4], v[5], v[6], v[7])

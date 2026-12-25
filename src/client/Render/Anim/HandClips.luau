@@ -33,7 +33,8 @@ end
 	hip and the musket is his). A blow or a parry doesn't wait for the draw: that would leave it unseen.
 ]]
 function HandClips.clip(hand: Hand, name: string, u: number, now: number): (string, number, boolean)
-	local twin = HandClips.TWINS[name]
+	-- (A part in a paired scene, Bouts, is made for the sabre already.)
+	local twin: string? = HandClips.TWINS[name] or (if string.sub(name, 1, 5) == "hand_" then name else nil)
 	local wants = twin ~= nil
 	if hand.wants ~= wants then
 		-- Turned round half way through, he goes back from where he is.
@@ -42,10 +43,10 @@ function HandClips.clip(hand: Hand, name: string, u: number, now: number): (stri
 	end
 	local t = now - hand.since
 	if wants then
-		if t < HandClips.DRAW and (name == "charge" or name == "guard") then
+		if t < HandClips.DRAW and (name == "charge" or name == "guard" or name == "hand_scene_guard") then
 			return "hand_draw", t / HandClips.DRAW, t >= HandClips.GRASP
 		end
-		return twin, u, true
+		return twin :: string, u, true
 	end
 	if t < HandClips.DRAW then
 		return "hand_draw", 1 - t / HandClips.DRAW, HandClips.DRAW - t >= HandClips.GRASP
