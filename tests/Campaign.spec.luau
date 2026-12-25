@@ -175,6 +175,17 @@ return function(t: TestKit.Kit)
 			t.expect(a.z).toBeLessThan(az - 20)
 			t.expect(b.x == bx and b.z == bz and b.move == nil).toBe(true)
 		end)
+		t.it("a square ordered just before he switches still forms, and holds", function()
+			local s = begin()
+			run(s, 60)
+			local a = Battle.regiment(s, mine[1]) :: any
+			Battle.order(s, mine[1], { kind = "Formation", formation = "Square" })
+			Battle.order(s, mine[2], { kind = "Move", x = -330, z = -90, facing = 0 }) -- his orders go here now
+			run(s, 68)
+			t.expect(a.formation).toBe("Square")
+			run(s, 78)
+			t.expect(a.formation).toBe("Square")
+		end)
 		t.it("the front counts until the road is clear, then only the lodge", function()
 			local s, ctx = begin()
 			local cross, saw, lodge = s.hold.nodes[1], s.hold.nodes[2], s.hold.nodes[3]

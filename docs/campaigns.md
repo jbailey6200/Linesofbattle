@@ -37,7 +37,7 @@ How hard (Dec 25, 12 seeds each): `idle` won 2, `one` (the script with only the 
 Switching: tap the other regiment's men or its button at the left edge, or press 1 to 4, or the right stick on a gamepad. Orders go to that one from then on; the rest keep doing the last thing they were told, and no bot touches them. The officer stays where he is; press the button (or key) of the regiment you already command and he goes to it. Each regiment keeps the enemy it was told to fire on.
 Code: `OrderService.brigade` and the `SelectRegiment` remote (server), `BrigadeController` and `UI/BrigadeLayout` (buttons), `InputController` (the tap, keys, pad). `OrderService.regimentOf` is the one commanded now, `regimentsOf` all of them. With one regiment nothing changes.
 
-Not seen in Studio yet.
+Studio look, Dec 25: a whole battle at 60 fps, no errors; buttons, keys, the officer, the change of stage and the way back to camp all worked. Not tried: a click on the other regiment's men, a win, a phone.
 
 ## Playing it
 
