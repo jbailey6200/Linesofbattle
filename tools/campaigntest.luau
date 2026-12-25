@@ -5,7 +5,9 @@
 	  lune run tools/campaigntest [campaign = valley_road] [battle = bridge] [seeds = 8] [first seed = 1]
 	A line a battle: won or lost and why, when, stars, your side's losses against the reserve, the
 	enemy's losses, when a crossing first fell; then the totals.
-	CAMPAIGN_IDLE=1: the player's regiment gets no orders at all, like a person who does nothing.
+	CAMPAIGN_PLAYER=idle: the player's regiment gets no orders at all, like a person who does nothing.
+	CAMPAIGN_PLAYER=fight: a simple person: goes to the crossing that needs him most, stands behind it to
+	fire, and charges an enemy on it. Idle should lose, fight should mostly win.
 ]]
 
 local process = require("@lune/process")
@@ -15,6 +17,7 @@ local Battle = require("../src/shared/Sim/Battle")
 local CampaignBattle = require("../src/shared/Campaign/CampaignBattle")
 local Campaigns = require("../src/shared/Config/Campaigns")
 local Objectives = require("../src/shared/Sim/Objectives")
+local RegimentSim = require("../src/shared/Sim/RegimentSim")
 local Scenario = require("../src/shared/Campaign/Scenario")
 local StatTiers = require("../src/shared/Config/StatTiers")
 
@@ -22,6 +25,8 @@ local CAMPAIGN = process.args[1] or "valley_road"
 local BATTLE = process.args[2] or "bridge"
 local SEEDS = tonumber(process.args[3]) or 8
 local FIRST = tonumber(process.args[4]) or 1
+
+local PLAYER = process.env.CAMPAIGN_PLAYER
 
 local def = Campaigns.battle(CAMPAIGN, BATTLE)
 assert(def and not def.planned, `no playable battle {CAMPAIGN}/{BATTLE}`)
@@ -32,6 +37,75 @@ local function clock(t: number): string
 	return string.format("%d:%02d", t // 60, t % 60)
 end
 
+type Fighter = { post: number, sent: string, at: number }
+
+local function able(r: any): boolean
+	return RegimentSim.isAlive(r) and r.goneAt == nil and r.moraleState ~= "Broken" and r.moraleState ~= "Spent"
+end
+
+local function gap(r: any, x: number, z: number): number
+	local cx, cz = RegimentSim.center(r)
+	return RegimentSim.distance(cx, cz, x, z)
+end
+
+-- Once a second, the fighting player's orders.
+local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
+	local r = Battle.regiment(s, player) :: any
+	if not able(r) or r.charge or r.brawl then
+		f.sent = ""
+		return
+	end
+	local nodes = (s.hold :: any).nodes
+	local need: { number } = {}
+	for i, n in nodes do
+		need[i] = if Objectives.holder(n) ~= 1 then 40 else 0
+		for _, q in s.regiments do
+			if q.id == player or not able(q) then
+				continue
+			end
+			if q.side == 2 and ctx.released[q.id] and gap(q, n.x, n.z) < 300 then
+				need[i] += q.strength
+			elseif q.side == 1 and q.role ~= "Artillery" and gap(q, n.x, n.z) < 130 then
+				need[i] -= q.strength
+			end
+		end
+	end
+	for i, n in nodes do
+		local lost = Objectives.holder(n) == 2 and Objectives.holder(nodes[f.post]) ~= 2
+		if i ~= f.post and (need[i] > need[f.post] + 10 or lost) then
+			f.post = i
+			break
+		end
+	end
+	local n = nodes[f.post]
+	local cx, cz = RegimentSim.center(r)
+	local target, near = nil :: any, 110
+	for _, e in s.regiments do
+		if e.side == 2 and able(e) then
+			local d = gap(e, cx, cz)
+			local _, ez = RegimentSim.center(e)
+			local worth = gap(e, n.x, n.z) < 75 or e.strength < r.strength * 0.6
+			if d < near and ez < 80 and worth and r.strength > e.strength * 0.7 then
+				target, near = e, d
+			end
+		end
+	end
+	if target and f.sent ~= "charge" then
+		f.sent, f.at = "charge", s.time
+		Battle.order(s, player, { kind = "Charge", targetId = target.id })
+	elseif s.time - f.at > 3 then
+		local z = n.z - (if Objectives.holder(n) ~= 1 then 10 else 45)
+		local key = `{n.id},{z}`
+		if key ~= f.sent then
+			f.sent, f.at = key, s.time
+			if gap(r, n.x, z) > 100 then
+				Battle.order(s, player, { kind = "Pace", run = true })
+			end
+			Battle.order(s, player, { kind = "Move", x = n.x, z = z, facing = 0 })
+		end
+	end
+end
+
 local wins, stars, length = 0, 0, 0
 local reasons: { [string]: number } = {}
 for seed = FIRST, FIRST + SEEDS - 1 do
@@ -40,12 +114,13 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		seed = seed * 7919,
 		balance = Balance,
 		statTiers = StatTiers,
-		isHuman = if process.env.CAMPAIGN_IDLE
+		isHuman = if PLAYER
 			then function(id: number): boolean
 				return id == player
 			end
 			else nil,
 	})
+	local fighter: Fighter = { post = 1, sent = "", at = -math.huge }
 	local firstFell: number? = nil
 	local respawns = 0
 	local o: Scenario.Outcome? = nil
@@ -76,6 +151,9 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 				)
 			end
 			print(`  {clock(s.time)} t{s.tickets[1]}  {table.concat(row, "  ")}`)
+		end
+		if PLAYER == "fight" and s.tick % 10 == 0 then
+			fight(fighter, s, ctx)
 		end
 		if firstFell == nil and ctx.fell then
 			firstFell = s.time

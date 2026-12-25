@@ -19,7 +19,7 @@
 	    an ally worn under PULL_BACK of its men: it walks back to the nearest camp and is filled up
 	    there (a player does this himself; Respawn.fresh, as the camp's Play).
 	- outcome: won when the clock runs out, or when every wave is out and none of them can fight;
-	  lost when the reserve is spent or the enemy holds every crossing at once. Stars as Campaigns says.
+	  lost when the reserve is spent, the enemy holds every crossing at once or keeps one too long. Stars as Campaigns says.
 ]]
 
 local Battle = require("../Sim/Battle")
@@ -69,6 +69,7 @@ export type Ctx = {
 	sent: { [number]: { x: number, z: number, at: number } }, -- last march ordered, by regiment
 	bots: SimpleBots.Bots,
 	fell: boolean, -- the enemy has held a crossing at some time
+	since: { [number]: number }, -- node id -> when the enemy took it (battle time), while he holds it
 	state: BattleState?,
 }
 
@@ -140,6 +141,7 @@ function Scenario.build(
 		sent = {},
 		bots = nil :: any,
 		fell = false,
+		since = {},
 		state = nil,
 	}
 	ctx.bots = SimpleBots.new(function(id: number): boolean
@@ -294,6 +296,9 @@ function Scenario.step(ctx: Ctx, state: BattleState)
 		for _, n in hold.nodes do
 			if Objectives.holder(n) == 2 then
 				ctx.fell = true
+				ctx.since[n.id] = ctx.since[n.id] or state.time
+			else
+				ctx.since[n.id] = nil
 			end
 		end
 	end
@@ -315,6 +320,23 @@ local function allHeld(state: BattleState): boolean
 		end
 	end
 	return true
+end
+
+-- The crossing the enemy has held longest, and the seconds left to take it back; nil when none, or
+-- when the battle has no such rule.
+function Scenario.fallen(ctx: Ctx, state: BattleState): (SimTypes.HoldNode?, number)
+	local limit = ctx.def.loseIfHeldFor
+	local worst: SimTypes.HoldNode? = nil
+	local left = math.huge
+	if limit then
+		for id, at in ctx.since do
+			local l = limit - (state.time - at)
+			if l < left then
+				worst, left = nodeOf(state, id), l
+			end
+		end
+	end
+	return worst, math.max(left, 0)
 end
 
 -- Every wave is out and not one of them can fight.
@@ -346,10 +368,13 @@ function Scenario.outcome(ctx: Ctx, state: BattleState): Outcome?
 	local def = ctx.def
 	local reason: string? = nil
 	local won = false
+	local node, left = Scenario.fallen(ctx, state)
 	if state.tickets[1] <= 0 then
 		reason = "reserve"
 	elseif def.loseIfAllHeld and allHeld(state) then
 		reason = "crossings"
+	elseif node ~= nil and left <= 0 then
+		reason = "fallen"
 	elseif state.time >= def.seconds then
 		reason, won = "held", true
 	elseif attackBroken(ctx, state) then

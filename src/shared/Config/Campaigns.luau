@@ -15,6 +15,7 @@
 	  reserve        men your side may lose in all (its tickets); every one gone and it is lost
 	  nodes          the map's node ids that are in play (the crossings); yours at the start
 	  loseIfAllHeld  the enemy holding every one of them at once loses the battle
+	  loseIfHeldFor  ... and so does his keeping any one of them this many seconds
 	  camps          where your side's wiped-out regiments come back (nil: the map's camps)
 	  regiments      ids: side 1 odd, side 2 even (as LobbyRules.roster). player = the one you command.
 	                 enemy groups wait out of sight until `release` s, march to `goal` (a node id), then
@@ -42,7 +43,8 @@ Campaigns.LIST = table.freeze({
 				free = true,
 				briefing = {
 					"The army is crossing behind you. Hold the stone bridge and the broad ford for ten minutes.",
-					"If the enemy raises his colours on both crossings, the road is lost.",
+					"If a crossing falls, take it back within a minute and a half. Lose both at once and the road is lost.",
+					"Your friends can't hold the ford alone. Go where you are needed.",
 				},
 				after = "The last wagons are over. Fall back along the valley road.",
 				map = "Rivercross",
@@ -50,6 +52,7 @@ Campaigns.LIST = table.freeze({
 				reserve = 200,
 				nodes = { 1, 2 }, -- Stone bridge, Broad ford
 				loseIfAllHeld = true,
+				loseIfHeldFor = 90,
 				-- Fresh regiments come up from the hamlet behind the crossings, not from the map's far camps.
 				camps = {
 					{ x = -190, z = -210, facing = N },
@@ -77,7 +80,7 @@ Campaigns.LIST = table.freeze({
 						id = 2,
 						side = 2,
 						role = "Line",
-						strength = 30,
+						strength = 27,
 						x = -200,
 						z = 430,
 						facing = S,
@@ -88,19 +91,19 @@ Campaigns.LIST = table.freeze({
 						id = 4,
 						side = 2,
 						role = "Line",
-						strength = 30,
+						strength = 27,
 						x = 200,
 						z = 430,
 						facing = S,
 						release = 15,
 						goal = 2,
 					},
-					-- Second wave, at the bridge.
+					-- Second wave, at both: more than the ford's own regiment can stop.
 					{
 						id = 8,
 						side = 2,
 						role = "Line",
-						strength = 30,
+						strength = 27,
 						x = -320,
 						z = 560,
 						facing = S,
@@ -111,19 +114,19 @@ Campaigns.LIST = table.freeze({
 						id = 10,
 						side = 2,
 						role = "Line",
-						strength = 30,
-						x = -80,
+						strength = 27,
+						x = 80,
 						z = 560,
 						facing = S,
 						release = 165,
-						goal = 1,
+						goal = 2,
 					},
 					-- Third: foot at the ford and horse looking for a flank.
 					{
 						id = 12,
 						side = 2,
 						role = "Line",
-						strength = 30,
+						strength = 27,
 						x = 320,
 						z = 560,
 						facing = S,
@@ -136,7 +139,7 @@ Campaigns.LIST = table.freeze({
 						id = 16,
 						side = 2,
 						role = "Line",
-						strength = 30,
+						strength = 27,
 						x = -200,
 						z = 580,
 						facing = S,
@@ -147,7 +150,7 @@ Campaigns.LIST = table.freeze({
 						id = 18,
 						side = 2,
 						role = "Line",
-						strength = 30,
+						strength = 27,
 						x = 200,
 						z = 580,
 						facing = S,

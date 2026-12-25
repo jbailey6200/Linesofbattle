@@ -15,7 +15,8 @@
 	The end (Scenario.outcome, every tick): the battle holds still, his Player attribute CampaignResult
 	says how it went (JSON: campaign, battle, won, reason, stars, lines), and RESULTS_SECONDS later he is
 	back in camp (on a reserved server: back to a public one). Leaving the battle loses it.
-	While it runs: Workspace CampaignEndsAt (server time it is won), CampaignName, CampaignGoal.
+	While it runs: Workspace CampaignEndsAt (server time it is won), CampaignName, CampaignGoal; and
+	CampaignFallen, CampaignFallenUntil while the enemy holds a crossing that must be taken back.
 	Not yet: saving the record (CampaignRules.record), pay, a pass, co-op.
 ]]
 
@@ -65,6 +66,16 @@ local function setWorld(def: any, endsAt: number)
 	Workspace:SetAttribute("CampaignEndsAt", endsAt)
 	Workspace:SetAttribute("CampaignName", def.name)
 	Workspace:SetAttribute("CampaignGoal", if def.briefing then def.briefing[1] else nil)
+end
+
+-- The crossing he must take back, and the server time by which.
+local function publishFallen(ctx: Scenario.Ctx, state: any)
+	local node, left = Scenario.fallen(ctx, state)
+	local name = if node then node.name else nil
+	if Workspace:GetAttribute("CampaignFallen") ~= name then
+		Workspace:SetAttribute("CampaignFallenUntil", if name then Workspace:GetServerTimeNow() + left else nil)
+		Workspace:SetAttribute("CampaignFallen", name)
+	end
 end
 
 -- May he start this battle now; why not if not.
@@ -236,6 +247,9 @@ function CampaignService.start()
 		if not r.player.Parent or services.OrderService.regimentOf(r.player) == nil then
 			finish(r, false, "left", 0, { false, false, false })
 			return
+		end
+		if state.tick % 5 == 0 then
+			publishFallen(r.ctx :: Scenario.Ctx, state)
 		end
 		local o = Scenario.outcome(r.ctx :: Scenario.Ctx, state)
 		if o then

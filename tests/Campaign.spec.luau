@@ -102,6 +102,22 @@ return function(t: TestKit.Kit)
 			local o = Scenario.outcome(ctx, s) :: any
 			t.expect(o.reason).toBe("crossings")
 		end)
+		t.it("is lost when the enemy keeps one crossing too long, and taking it back stops the clock", function()
+			local s, ctx = start()
+			local ford = s.hold.nodes[2]
+			ctx.since[ford.id] = s.time
+			local node, left = Scenario.fallen(ctx, s)
+			t.expect(node and node.id).toBe(ford.id)
+			t.expect(left).toBe(def.loseIfHeldFor)
+			t.expect(Scenario.outcome(ctx, s) == nil).toBe(true)
+			ctx.since[ford.id] = s.time - def.loseIfHeldFor
+			local o = Scenario.outcome(ctx, s) :: any
+			t.expect(o.won).toBe(false)
+			t.expect(o.reason).toBe("fallen")
+			Battle.step(s) -- (its banner is still ours: the step sees that)
+			t.expect(Scenario.fallen(ctx, s) == nil).toBe(true)
+			t.expect(Scenario.outcome(ctx, s) == nil).toBe(true)
+		end)
 		t.it("is won at the clock, with stars for losses and the bonus", function()
 			local s, ctx = start()
 			s.time = def.seconds
