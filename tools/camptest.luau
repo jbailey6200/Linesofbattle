@@ -5,12 +5,14 @@
 	  lune run tools/camptest [hold | standard] [seeds = 3] [first seed = 1]
 	  CAMP_MAP=Ridge (or another) for another map than Millfield.
 	  CAMP_HORSE=1 for a horse regiment a side (bots ride it as they do one its player left).
+	  CAMP_GUNS=twelve (or another of Config/GunNames): that gun for the batteries, which come back with it.
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
 	horse, share of the dead that fell to volleys, frozen pairs (two enemy regiments touching, neither
 	in a hand to hand fight, for over 10 s, and the longest), share of bots' marching time spent at a
-	run, and by role: kills and losses.
+	run, and by role: kills and losses. The average gives the kills of one regiment's place a battle by
+	role, which is what Economy.PAY.perKill is set from.
 ]]
 
 local process = require("@lune/process")
@@ -66,6 +68,7 @@ local HOLD = (process.args[1] or "hold") ~= "standard"
 local SEEDS = tonumber(process.args[2]) or 3
 local FIRST = tonumber(process.args[3]) or 1
 local HORSE = process.env.CAMP_HORSE == "1"
+local GUNS = process.env.CAMP_GUNS
 local ROLES = { "Line", "Light", "Cavalry", "Artillery" }
 
 local function nobody(_: number): boolean
@@ -88,6 +91,9 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	local specs = LobbyRules.roster(Map.STARTS, 40, { 1, 1 }, Lobby :: any, roles, 20)
 	for _, spec in specs :: { any } do -- (HoldMode.roster)
 		spec.arms = SimpleBots.arms(spec.id, spec.role)
+		if GUNS and spec.role == "Artillery" then
+			spec.arms = { gun = "gun_" .. GUNS }
+		end
 	end
 	for _, spec in specs do
 		spec.strength = Catalog.UNITS[spec.role].men
@@ -105,7 +111,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		camps = Map.CAMPS,
 		respawnAs = if bots.respawnRole
 			then function(state: any, r: any): any
-				if HORSE and r.role == "Cavalry" then
+				if HORSE and r.role == "Cavalry" or GUNS and r.role == "Artillery" then
 					return nil
 				end
 				local as = bots.respawnRole(state, r, nobody)
@@ -122,12 +128,14 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	local touching: { [number]: number } = {}
 	local frozen, longest = 0, 0
 	local ran, marched = 0, 0
+	local places: { [string]: number } = {} -- regiment-seconds by role
 	local kills: { [string]: number }, lost: { [string]: number } = {}, {}
 	local role: { [number]: string } = {}
 	local o: any = nil
 	while o == nil do
 		for _, r in s.regiments do
 			role[r.id] = r.role
+			places[r.role] = (places[r.role] or 0) + B.tickSeconds
 		end
 		for _, e in Battle.step(s) :: { any } do
 			if e.kind == "Volley" then
@@ -210,6 +218,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			table.insert(by, `{name} {kills[name] or 0}/{lost[name] or 0}`)
 			add("k" .. name, kills[name] or 0)
 			add("l" .. name, lost[name] or 0)
+			add("p" .. name, (places[name] or 0) / s.time)
 		end
 	end
 	print(
@@ -268,3 +277,8 @@ print(
 		sum.longest or 0
 	)
 )
+for _, name in ROLES do
+	if (sum["p" .. name] or 0) > 0 then
+		print(string.format("  a place of %s kills %.0f a battle", name, sum["k" .. name] / sum["p" .. name]))
+	end
+end

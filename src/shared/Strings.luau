@@ -240,6 +240,7 @@ local Strings = {
 		Invite = "Invite",
 		StarReady = "Star ready",
 		Soon = "Battle starts in {time}. Close this to join.",
+		SoonShort = "Battle starts in {time}",
 		NotLoaded = "Your regiment didn't load. We're still trying. Nothing you own is lost, but nothing you do now is saved.",
 		Yes = "Yes",
 		No = "No",

@@ -26,7 +26,7 @@ The settings panel's choices (`Config/Settings`) are saved here too.
 A new profile starts with 4,000, enough for one hat or coat. Gold and experience come from the same lines (`Lobby/Pay`,
 numbers in `Config/Economy` PAY), mostly from the enemies his regiment brought down while he commanded it (Jeremy, Dec 24:
 "Xp and gold should be based on kills mostly"):
-- a kill: 1.5 for line infantry, 6 for light, 0.6 for cavalry, up to 300 a battle. A light regiment brings down about a
+- a kill: 1.5 for line infantry, 6 for light, 0.6 for cavalry, 1.5 for cannon, 3 for mortars, up to 300 a battle, each kill priced by what made it. A light regiment brings down about a
   fifth of a line's, a cavalry regiment over twice as many, so each type earns about the same (`tools/camptest`).
 - 10 for each objective taken (up to 100), 20 for finishing and 30 for winning (these two by the share commanded).
 - The first win of a UTC day: 100 gold and 50 experience more.

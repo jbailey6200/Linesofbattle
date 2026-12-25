@@ -423,6 +423,7 @@ As today: Pieces and Colours chips become Pieces and Stats, so the stat strip ta
 - Jeremy: “build corrected”. Weapons, blades, tiers, misfires, no-bayonet guns, the plug bayonet, star curves, pay, the shared equipment list, packs, combining, selling and the screens are in the game.
 - A weapon’s numbers lie over the experience panel on the right while a weapon list is open, instead of under the soldier: there the bars fit on a phone and he stays in view.
 - Cavalry earns 0.6 a kill, because in eight bot battles a horse regiment brought down about 290 men against a line’s 134.
+- Cannon earn 1.5 a kill and mortars 3: in bot battles on three maps a battery of cannon brought down about 100 men a battle (42 battles) and one of mortars about 56 (33 battles).
 - Rifles on line infantry (30 fights each): standing at 200 studs a line of rifles beats a line of muskets every time without losing a man; at 100 studs it loses 9 in 10; a musket line that marches in to 90 studs wins nearly every time.
 - Not built: the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
 

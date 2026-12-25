@@ -50,6 +50,7 @@ export type Panel = {
 	hide: (() -> ())?,
 	mayClose: (() -> boolean)?,
 	resize: ((width: number, height: number, clear: number) -> ())?,
+	soonAt: { X: number, Y: number, Width: number }?, -- a window's own place for the "battle starts" strip
 }
 type Entry = { module: any, panel: Panel?, root: Frame? }
 
@@ -135,6 +136,11 @@ local function fit()
 		placeSoon(clear)
 		if e.panel and e.panel.resize then
 			e.panel.resize(width, height, clear)
+			local at = e.panel.soonAt -- where this window has room for the strip (its top is full of buttons)
+			if soon and at then
+				soon.Position = UDim2.fromOffset(at.X, at.Y)
+				soon.Size = UDim2.fromOffset(at.Width, 52)
+			end
 		end
 		return
 	end
@@ -379,7 +385,12 @@ function LobbyPanels.march()
 		and Workspace:GetAttribute("MatchState") == "Camp"
 		and left < 60
 	if near then
-		strip.Text = Strings.format((Strings.Lobby :: any).Soon, { time = TimeWords.clock(left) })
+		local e = entries[currentName :: string]
+		local words = Strings.Lobby :: any
+		strip.Text = Strings.format(
+			if e and e.panel and e.panel.soonAt then words.SoonShort else words.Soon,
+			{ time = TimeWords.clock(left) }
+		)
 	end
 	if near and not strip.Visible then
 		UiSound.play("deny")

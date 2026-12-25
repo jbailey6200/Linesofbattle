@@ -312,7 +312,11 @@ end
 
 -- The root's CFrame for a horse standing at (x, z) facing `yaw` (radians, 0 = +Z), its hooves on
 -- the ground: pitched between the ground under the fore and hind hooves, rolled across.
-function Horses.stand(h: Horse, x: number, z: number, yaw: number): CFrame
+-- flat: the camp's level ground, not the battlefield's (whose edge would be read there).
+function Horses.stand(h: Horse, x: number, z: number, yaw: number, flat: boolean?): CFrame
+	if flat then
+		return CFrame.new(x, h.rootUp, z) * CFrame.Angles(0, yaw + math.pi, 0)
+	end
 	local fx, fz = math.sin(yaw), math.cos(yaw)
 	-- The rig faces its own -Z: the fore hooves sit at foreZ (negative), the hind at hindZ.
 	local fore, hind = -h.foreZ, -h.hindZ -- distances ahead of the root (fore positive)
