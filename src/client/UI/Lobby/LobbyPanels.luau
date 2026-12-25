@@ -135,7 +135,7 @@ local function fit()
 		local clear = clearOf(g, width, k)
 		placeSoon(clear)
 		if e.panel and e.panel.resize then
-			e.panel.resize(width, height, clear)
+			e.panel.resize(width, height, clear, k)
 			local at = e.panel.soonAt -- where this window has room for the strip (its top is full of buttons)
 			if soon and at then
 				soon.Position = UDim2.fromOffset(at.X, at.Y)

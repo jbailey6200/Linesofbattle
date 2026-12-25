@@ -57,6 +57,13 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		t.it("leaves the vote cards room for a map's name and its votes", function()
+			for _, s in SCREENS do
+				local l = CampLayout.new(s[1], s[2], s[3], 3, 4, true)
+				t.expect(l.cards[1].w >= 105).toBe(true)
+			end
+		end)
+
 		t.it("makes every button a thumb's size", function()
 			for _, s in SCREENS do
 				local l = CampLayout.new(s[1], s[2], s[3], 3, 4, true)

@@ -22,7 +22,7 @@ local SettingsPanel = {}
 local S: any = (Strings :: any).Settings
 local STEPS = 10
 local SEND_AFTER = 0.5
-local ROW, TOP = 64, 78
+local ROW, TOP, VIEW = 60, 72, 332 -- the list is VIEW tall and scrolls when there are more rows
 
 function SettingsPanel.value(key: string): any
 	local v = Players.LocalPlayer:GetAttribute(Settings.ATTRIBUTE .. key)
@@ -53,14 +53,16 @@ function SettingsPanel.build(root: Frame, panels: any): any
 		gold.Visible = false -- nothing to buy here
 	end
 	local redraw: { () -> () } = {}
+	local list = Kit.scroller(frame, UDim2.fromOffset(680, VIEW), UDim2.fromOffset(30, TOP))
+	list.Name = "List"
 	for i, def in Settings.LIST do
 		local key = def.key
 		local row = Instance.new("Frame")
 		row.Name = key
 		row.BackgroundTransparency = 1
 		row.Size = UDim2.fromOffset(660, ROW)
-		row.Position = UDim2.fromOffset(30, TOP + (i - 1) * ROW)
-		row.Parent = frame
+		row.Position = UDim2.fromOffset(0, (i - 1) * ROW)
+		row.Parent = list
 		if i > 1 then
 			local rule = Instance.new("Frame")
 			rule.BorderSizePixel = 0
@@ -72,18 +74,18 @@ function SettingsPanel.build(root: Frame, panels: any): any
 		local note = S.Notes[key]
 		local name = Kit.label(row, S.Names[key] or key, Kit.TEXT_SIZE, Kit.TEXT, true)
 		name.Size = UDim2.fromOffset(300, if note then 26 else ROW)
-		name.Position = UDim2.fromOffset(0, if note then 8 else 0)
+		name.Position = UDim2.fromOffset(0, if note then 6 else 0)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		if note then
 			local n = Kit.label(row, note, 15, Kit.DIM)
 			n.Size = UDim2.fromOffset(330, 22)
-			n.Position = UDim2.fromOffset(0, 34)
+			n.Position = UDim2.fromOffset(0, 32)
 			n.TextXAlignment = Enum.TextXAlignment.Left
 		end
 		if type(def.default) == "number" then
-			local less = Kit.button(row, "-", "navy", UDim2.fromOffset(54, 52), UDim2.fromOffset(310, 6))
+			local less = Kit.button(row, "-", "navy", UDim2.fromOffset(54, 52), UDim2.fromOffset(310, 4))
 			less.Name = "Less"
-			local more = Kit.button(row, "+", "navy", UDim2.fromOffset(54, 52), UDim2.fromOffset(606, 6))
+			local more = Kit.button(row, "+", "navy", UDim2.fromOffset(54, 52), UDim2.fromOffset(606, 4))
 			more.Name = "More"
 			local steps: { Frame } = {}
 			for k = 1, STEPS do
@@ -94,7 +96,7 @@ function SettingsPanel.build(root: Frame, panels: any): any
 				b.BackgroundTransparency = 1
 				b.Selectable = false
 				b.Size = UDim2.fromOffset(17, 52)
-				b.Position = UDim2.fromOffset(372 + (k - 1) * 17, 6)
+				b.Position = UDim2.fromOffset(372 + (k - 1) * 17, 4)
 				b.Parent = row
 				local mark = Instance.new("Frame")
 				mark.BorderSizePixel = 0
@@ -110,7 +112,7 @@ function SettingsPanel.build(root: Frame, panels: any): any
 			end
 			local amount = Kit.label(row, "", 16, Kit.TEXT, true)
 			amount.Size = UDim2.fromOffset(56, 52)
-			amount.Position = UDim2.fromOffset(546, 6)
+			amount.Position = UDim2.fromOffset(546, 4)
 			local function step(by: number)
 				local now = math.floor((SettingsPanel.value(key) :: number) * STEPS + 0.5)
 				set(key, math.clamp(now + by, 0, STEPS) / STEPS)
@@ -130,7 +132,7 @@ function SettingsPanel.build(root: Frame, panels: any): any
 				amount.Text = if v <= 0 then S.Mute else Strings.format(S.Percent, { n = math.floor(v * 100 + 0.5) })
 			end)
 		else
-			local b = Kit.button(row, "", "navy", UDim2.fromOffset(110, 52), UDim2.fromOffset(550, 6))
+			local b = Kit.button(row, "", "navy", UDim2.fromOffset(110, 52), UDim2.fromOffset(550, 4))
 			b.Name = "Switch"
 			b.Activated:Connect(function()
 				set(key, SettingsPanel.value(key) ~= true)
@@ -142,7 +144,7 @@ function SettingsPanel.build(root: Frame, panels: any): any
 					chip.Name = `Side{side}`
 					chip.BorderSizePixel = 0
 					chip.Size = UDim2.fromOffset(84, 34)
-					chip.Position = UDim2.fromOffset(350 + (side - 1) * 96, 15)
+					chip.Position = UDim2.fromOffset(350 + (side - 1) * 96, 13)
 					Kit.corner(chip, 4)
 					Kit.stroke(chip, Kit.BRASS, 1.5)
 					local words = Kit.label(chip, "", 15, Kit.TEXT, true)

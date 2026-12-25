@@ -91,7 +91,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 		status.Text = if not LobbyState.inCamp()
 			then S.CampOnly
 			elseif LobbyState.readOnly() then (Strings.Lobby :: any).NotLoaded
-			elseif LobbyState.tester() then S.Tester
+			elseif LobbyState.tester() then (if tab == "packs" then S.TesterPacks else S.Tester)
 			else ""
 	end
 
@@ -210,6 +210,9 @@ function ShopPanel.build(root: Frame, panels: any): any
 		b.Selectable = forSale
 		if say.dim then
 			b.TextTransparency = 0.4 -- not enough gold yet (pink on navy was hard to read)
+		end
+		if pack and say.coin then -- half a card wide: the coin says "gold"
+			b.Text = if say.act == "buy" then S.SureShort else ShopModel.comma(price)
 		end
 		if say.coin then
 			local pad = b:FindFirstChildOfClass("UIPadding")

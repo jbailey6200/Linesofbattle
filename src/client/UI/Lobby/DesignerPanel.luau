@@ -198,6 +198,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local open = false
 	local note: string? = nil -- the server's last answer, until the next change
 	local armed: string? = nil -- the item whose price was tapped once: the next tap pays
+	local tap = 42 -- how tall a button is
 	local big = false -- a phone: bigger buttons, the pieces and the dyes take turns
 	local colours = false -- (on a phone) the dyes' turn
 	local armsOpen: string? = nil -- the arms slot whose list is open
@@ -820,7 +821,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			stars = earnedStars(),
 			owned = LobbyState.owned(),
 			seen = seenArms,
-			big = big,
+			tap = if big then tap else nil,
 			pickSlot = function(s: string?)
 				-- Leaving a list: everything in it has been seen.
 				if armsOpen then
@@ -1163,11 +1164,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local soonAt = { X = 0, Y = 0, Width = 0 }
 
 	-- Extra width goes to the pieces and dyes first, then to him and the stars.
-	local function resize(w: number, h: number, clear: number)
+	-- scale: how large the window is drawn.
+	local function resize(w: number, h: number, clear: number, scale: number)
 		local camera = Workspace.CurrentCamera
 		big = camera ~= nil and camera.ViewportSize.Y < PHONE
-		local tap = if big then 50 else 42 -- a phone draws these at 0.85 or so: a finger's 44 points
-		local head = if big then 56 else 52
+		tap = if big then math.clamp(math.ceil(44 / scale), 50, 60) else 42 -- a finger's 44 points on a phone
+		local head = if big then tap + 6 else 52
 		local body = h - head
 		local taller = h - DesignerPanel.WINDOW.minHeight
 		local more = w - DesignerPanel.WINDOW.minWidth
@@ -1197,9 +1199,15 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local ux = if clear < 20 then 204 else math.ceil(clear) + 10
 		local uw = math.min(170, math.floor((w - ux - 190) / #Catalog.UNIT_TYPES) - 6)
 		for i, u in Catalog.UNIT_TYPES do
-			place(unitButtons[u], ux + (i - 1) * (uw + 6), if big then 3 else 6, uw, if big then 50 else 40)
+			place(unitButtons[u], ux + (i - 1) * (uw + 6), if big then 3 else 6, uw, if big then tap else 40)
 		end
-		place(close, w - (if big then 60 else 56), if big then 3 else 6, if big then 54 else 48, if big then 50 else 40)
+		place(
+			close,
+			w - (if big then 60 else 56),
+			if big then 3 else 6,
+			if big then 57 else 48,
+			if big then tap else 40
+		)
 		-- Left.
 		local px, pw = 12 + RAIL + 10, lw - RAIL - 34
 		place(rail, 12, 14, RAIL, body - 28)
@@ -1211,10 +1219,11 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			for i, b in { piecesTab, coloursTab, undo, randomise } do
 				place(b, px + (i - 1) * (tw + 6), 12, tw, tap)
 			end
-			place(pieces, px, 70, pw, body - 82)
-			place(chips, px, 70, pw, tap)
-			place(flags, px, 128, pw, body - 140)
-			place(dyes, px, 126, pw, body - 138)
+			local below = 12 + tap + 8
+			place(pieces, px, below, pw, body - below - 12)
+			place(chips, px, below, pw, tap)
+			place(flags, px, below + tap + 6, pw, body - below - tap - 18)
+			place(dyes, px, below + tap + 6, pw, body - below - tap - 18)
 		else
 			place(pieces, px, 14, pw, 148 + taller)
 			place(flags, px, 14, pw, 148 + taller)
@@ -1225,7 +1234,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		undoX, undoY = undo.Position.X.Offset, undo.Position.Y.Offset
 		-- Middle.
-		local fh = if big then 90 else 86
+		local fh = if big then tap + 39 else 86
 		place(name, 8, 8, sw - 16, 32)
 		place(under, 8, 40, sw - 16, 22)
 		place(opening, 6, 64, sw - 12, body - 64 - fh - 8) -- his feet stay above the buttons
@@ -1233,7 +1242,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(hint, 8, body - fh - 28, 96, 22) -- in the corner, clear of his feet
 		place(foot, 2, body - fh - 2, sw - 4, fh)
 		place(caption, 8, 4, sw - 20, 26)
-		place(action, 12, 32, sw - 28, if big then 51 else 48)
+		place(action, 12, 32, sw - 28, if big then tap else 48)
 		-- Right.
 		local cw = rw - 32
 		local top = if big then 5 else 12
@@ -1243,7 +1252,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(progress, 16, if big then 45 else 62, cw, if big then 20 else 22)
 		local first, step = 90, 30 + taller / 10
 		if big then
-			first, step = 67, (body - 62 - 67) / 5
+			first, step = 67, (body - tap - 13 - 67) / 5
 		end
 		for i, row in rows do
 			place(row.button, 10, first + (i - 1) * step, rw - 20, if big then step - 1 else 29)
@@ -1263,11 +1272,18 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 	end
 
-	local function load(u: string)
-		unit = u
+	-- The look the server has for a unit type (nil until his profile is here).
+	local function serverLook(u: string): any?
 		local view = LobbyState.view()
 		local looks: any = if view and type(view.looks) == "table" then view.looks else {}
-		saved = LookRules.clean(looks[u], u) or LookRules.default(u)
+		return LookRules.clean(looks[u], u)
+	end
+	local loaded = false -- his profile was here when this unit type was last shown
+
+	local function load(u: string)
+		unit = u
+		loaded = LobbyState.view() ~= nil
+		saved = serverLook(u) or LookRules.default(u)
 		working = copy(saved)
 		table.clear(history)
 		note, armed, armsOpen = nil, nil, nil
@@ -1291,9 +1307,15 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local n = if savable then 3 else 2
 		local bw = (440 - 36 - (n - 1) * 8) / n
 		for i, b in if savable then { askSave, askDrop, askStay } else { askDrop, askStay } do
-			place(b, 18 + (i - 1) * (bw + 8), 118, bw, 52)
+			place(b, 18 + (i - 1) * (bw + 8), 118, bw, if big then tap else 52)
 		end
 		veil.Visible, ask.Visible = true, true
+	end
+	-- What was sent to be saved: he may go on changing things before the answer comes.
+	local sent: { unit: string, look: any }? = nil
+	local function save()
+		sent = { unit = unit, look = copy(working) }
+		LobbyState.saveLook(unit, working)
 	end
 	local function stay()
 		leaving = nil
@@ -1313,7 +1335,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	end)
 	askSave.Activated:Connect(function()
 		askWords.Text = "Saving..."
-		LobbyState.saveLook(unit, working) -- (goes on when the server says yes: LobbyState.replied)
+		save() -- (goes on when the server says yes: LobbyState.replied)
 	end)
 
 	for u, b in unitButtons do
@@ -1415,7 +1437,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				end)
 			end
 		elseif missing() == nil and not FlagRules.blocked(working.flag) and not sameLook(working, saved) then
-			LobbyState.saveLook(unit, working)
+			save()
 			caption.Text = "Saving..."
 		end
 	end)
@@ -1445,10 +1467,28 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			refresh()
 		end
 	end)
-	LobbyState.changed(function(_view: any)
-		if open then
-			refresh()
+	LobbyState.changed(function(view: any)
+		if not open then
+			return
 		end
+		local clean = sameLook(working, saved)
+		if not loaded and clean then -- the window was opened before his profile came
+			load(if Catalog.isUnit(view.unit) then view.unit else unit)
+			return
+		end
+		loaded = true
+		-- What is saved is always the server's look (his real save can take a stand-in's place while he
+		-- looks), or Save would write a default over it. Changes he has made stay on.
+		local look = serverLook(unit)
+		if look and not sameLook(look, saved) then
+			saved = look
+			if clean then
+				working = copy(look)
+				table.clear(history)
+				dressStage()
+			end
+		end
+		refresh()
 	end)
 	LobbyState.replied(function(what: string, ok: boolean, reason: string?, extra: any)
 		if not open then
@@ -1457,9 +1497,14 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local why = LobbyState.REASONS[reason or ""]
 		if what == "look" then
 			if ok then
-				saved = copy(working)
-				table.clear(history)
-				note = "Saved for your next battle."
+				local was = sent
+				if was and was.unit == unit then
+					saved = was.look
+				end
+				if sameLook(working, saved) then
+					table.clear(history)
+					note = "Saved for your next battle."
+				end
 				if leaving then
 					goOn()
 					return
@@ -1499,7 +1544,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		refresh()
 	end)
-	resize(DesignerPanel.WINDOW.minWidth, DesignerPanel.WINDOW.minHeight, 0)
+	resize(DesignerPanel.WINDOW.minWidth, DesignerPanel.WINDOW.minHeight, 0, 1)
 
 	return {
 		show = function(arg: any?)

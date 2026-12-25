@@ -30,6 +30,9 @@ local MIN = 44 -- a thumb
 
 function CampLayout.new(w: number, h: number, touch: boolean, cards: number, panels: number, invite: boolean): Layout
 	local k = if touch then math.clamp(h / 390, 0.85, 1.6) else math.clamp(h / 560, 0.9, 1.8)
+	if touch then
+		k = math.max(math.min(k, w / 760), 0.85) -- a square tablet: the right hand block left the vote cards no room
+	end
 	local cx, top = w / 2, 4 * k
 	-- The right hand block.
 	local bw, bh, bg = 80 * k, math.max(58 * k, MIN), 6 * k
