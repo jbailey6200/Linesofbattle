@@ -105,7 +105,7 @@ local Strings = {
 
 	Labels = { -- name plates over regiments (bible 1.1)
 		Owned = "{rank} {name}'s Regiment",
-		Ai = "{n} Line",
+		Ai = { Line = "{n} Line", Light = "{n} Light", Cavalry = "{n} Horse", Artillery = "{n} Battery" }, -- a bot's
 	},
 
 	Belt = { -- the battle HUD (docs/ui-concept)
