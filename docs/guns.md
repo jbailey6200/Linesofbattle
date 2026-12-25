@@ -35,7 +35,9 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - Mortars (`gunType = "mortar"`, `Balance.mortar`): they throw a bomb at 45 degrees at where the target stands, and it
   bursts when it lands (about 3.6 s at 300 studs). Every enemy man within 13 studs can die (60% beside it, 10% at the
   edge, at most 10 a bomb), of any regiment; a regiment that moves off in time is missed. 90 to 380 studs, 22 s to
-  load, no line of sight needed. They have no team: they turn on the spot but never limber or move, and their bar has
+  load, over anything, but only at an enemy that they or a friendly regiment can see
+  (`Visibility.spotted`): the player's pick, else the closest (Jeremy Dec 25). Choosing a target, one only friends see reads
+  "Spotted by friendly units" (`MortarMarks` on the player). They have no team: they turn on the spot but never limber or move, and their bar has
   one button, Bombs. A bomb in the air is in `state.bombs`; the `Shell` event tells clients where and when it lands
   (`VfxController.bomb`).
 - The testing ground's panel also picks the gun for both sides (`Config/GunNames`).

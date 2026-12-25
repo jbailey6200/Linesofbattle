@@ -18,7 +18,7 @@ TargetButtons.ABOVE = 7 -- studs over the men's chests (over the red marker's he
 TargetButtons.SIZE_PC = Vector2.new(84, 30)
 TargetButtons.SIZE_PHONE = Vector2.new(104, 40) -- a thumb's width
 
-type Item = { gui: BillboardGui, att: Attachment, button: TextButton }
+type Item = { gui: BillboardGui, att: Attachment, button: TextButton, note: TextLabel }
 
 local items: { [number]: Item } = {}
 local onPick: ((number) -> ())? = nil
@@ -31,6 +31,7 @@ local function make(id: number): Item
 	gui.Name = `TargetButton{id}`
 	gui.AlwaysOnTop = true
 	gui.Active = true
+	gui.ClipsDescendants = false -- (the note stands above it)
 	gui.LightInfluence = 0
 	gui.ResetOnSpawn = false
 	gui.Adornee = att
@@ -66,13 +67,32 @@ local function make(id: number): Item
 			fn(id)
 		end
 	end)
+	local note = Instance.new("TextLabel")
+	note.Name = "Note"
+	note.AnchorPoint = Vector2.new(0.5, 1)
+	note.Position = UDim2.new(0.5, 0, 0, -5)
+	note.Size = UDim2.fromOffset(200, 18)
+	note.BackgroundTransparency = 1
+	note.TextColor3 = Theme.Belt.Pipeclay
+	note.Font = Enum.Font.GothamBold
+	note.TextSize = if touch then 15 else 14
+	note.Visible = false
+	local edge = Instance.new("UIStroke") -- (legible over smoke and grass)
+	edge.Thickness = 1.5
+	edge.Parent = note
+	note.Parent = gui
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	return { gui = gui, att = att, button = button }
+	return { gui = gui, att = att, button = button, note = note }
 end
 
 -- Buttons over these enemies (id -> the middle of his men), labelled `label`; any other is put
--- away. `pick` is called with the id of the one tapped.
-function TargetButtons.place(at: { [number]: Vector3 }, label: string, pick: (number) -> ())
+-- away. `pick` is called with the id of the one tapped. notes: a line over some of the buttons.
+function TargetButtons.place(
+	at: { [number]: Vector3 },
+	label: string,
+	pick: (number) -> (),
+	notes: { [number]: string }?
+)
 	onPick = pick
 	for id, item in items do
 		if at[id] == nil then
@@ -87,6 +107,9 @@ function TargetButtons.place(at: { [number]: Vector3 }, label: string, pick: (nu
 		end
 		item.att.WorldPosition = pos + Vector3.new(0, TargetButtons.ABOVE, 0)
 		item.button.Text = label
+		local note = if notes then notes[id] else nil
+		item.note.Text = note or ""
+		item.note.Visible = note ~= nil
 		item.gui.Enabled = true
 	end
 end

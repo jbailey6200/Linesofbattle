@@ -14,6 +14,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Artillery = require(ReplicatedStorage.Shared.Sim.Artillery)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local CampaignBattle = require(ReplicatedStorage.Shared.Campaign.CampaignBattle)
 local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
@@ -43,6 +44,29 @@ local heartbeat: RBXScriptConnection? = nil
 local running = false -- held still at Results; runs through Deploy (marching only) and Battle
 local devKill: string? = nil -- Studio checks only: the workspace attribute DevKill, for the next tick
 local tickHooks: { (state: any) -> () } = {}
+
+--[[
+	A mortar's player chooses among the enemies its side has spotted, which only the server knows: their ids,
+	closest first, on the player as MortarMarks, "4,7s" (s: only friends see that one). Twice a second.
+]]
+local function mortarMarks(s: any)
+	if s.tick % 5 ~= 0 then
+		return
+	end
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local id = player:GetAttribute("RegimentId")
+		local r = if type(id) == "number" then Battle.regiment(s, id) else nil
+		local text: string? = nil
+		if r and r.gunType == "mortar" then
+			local parts = {}
+			for _, mark in Artillery.marks(s, r) do
+				table.insert(parts, `{mark.target.id}{if mark.spotted == "friend" then "s" else ""}`)
+			end
+			text = table.concat(parts, ",")
+		end
+		player:SetAttribute("MortarMarks", text)
+	end
+end
 
 -- Studio checks only: DevKill = "regiment,slot": a round shot from straight ahead takes that man (a battery's
 -- drivers are 6, 7, 16 and 17 of 20).
@@ -195,6 +219,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?, override:
 				shootOne(state, shoot)
 			end
 			services.ReplicationService.publish(state, battleId)
+			mortarMarks(state)
 			for _, hook in tickHooks do
 				hook(state)
 			end

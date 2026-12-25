@@ -33,6 +33,7 @@ end
 Targeting.footprint = Visibility.footprint
 Targeting.sightFrom = Visibility.sightFrom
 Targeting.sight = Visibility.sight
+Targeting.spotted = Visibility.spotted
 Targeting.ground = Visibility.ground
 Targeting.partialShare = Visibility.partialShare
 

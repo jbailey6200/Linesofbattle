@@ -1,12 +1,15 @@
 --!strict
 -- Mortars (Jeremy Dec 24): bombs thrown in a high arc, hurting everyone near where they land.
 local BrassLayout = require("../src/client/UI/BrassLayout")
+local Artillery = require("../src/shared/Sim/Artillery")
 local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
 local ContextBar = require("../src/client/Input/ContextBar")
+local Grid = require("../src/shared/Sim/Grid")
 local GunStats = require("../src/shared/Config/GunStats")
 local SimTypes = require("../src/shared/Sim/SimTypes")
 local Strings = require("../src/shared/Strings")
+local TargetChoice = require("../src/client/Input/TargetChoice")
 local TestKit = require("./lib/TestKit")
 local UnitTest = require("../src/shared/Net/UnitTestRules")
 
@@ -102,6 +105,69 @@ return function(t: TestKit.Kit)
 			t.expect(bombs).toBe(0)
 			t.expect(s.regiments[1].formation).toBe("Unlimbered")
 			t.expect(math.abs(s.regiments[1].z) < 1).toBe(true)
+		end)
+
+		t.it("throws over a hill only at whom its side can see: friends spot for it", function()
+			local grid = Grid.new(100, 100, 10, -500, -500)
+			for i = 0, 100 do
+				grid.heights[60 * 101 + i + 1] = 40 -- a ridge along z = 100
+			end
+			local function bombs(friend: any?, pick: number?, seconds: number?): { [number]: number }
+				local list: { any } = { battery(), line(2, 2, 0, 200), line(4, 2, 60, 260) }
+				if friend then
+					table.insert(list, friend)
+				end
+				local s = Battle.new({ seed = 1, balance = B, grid = grid, regiments = list } :: any)
+				if pick then
+					Battle.order(s, 1, { kind = "Target", targetId = pick } :: any)
+				end
+				local at: { [number]: number } = {}
+				run(s, seconds or 40, function(e)
+					if e.kind == "Shell" then
+						at[e.to] = (at[e.to] or 0) + 1
+					end
+				end)
+				return at
+			end
+			t.expect(next(bombs(nil))).toBe(nil)
+			local eyes = line(3, 1, -200, 180) -- beyond the ridge
+			local closest = bombs(eyes)
+			t.expect(closest[2] or 0).toBeGreaterThan(1)
+			t.expect(closest[4]).toBe(nil)
+			local picked = bombs(eyes, 4)
+			t.expect(picked[4] or 0).toBeGreaterThan(1)
+			t.expect(picked[2]).toBe(nil)
+
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				grid = grid,
+				regiments = { battery(), line(2, 2, 0, 200), eyes, line(5, 2, 0, 95) },
+			} :: any)
+			s.regiments[4].z = 92 -- on this side of it: the battery sees that one itself
+			local marks = Artillery.marks(s, s.regiments[1])
+			t.expect(#marks).toBe(2)
+			t.expect(marks[1].spotted).toBe("own")
+			t.expect(marks[2].spotted).toBe("friend")
+		end)
+
+		t.it("turns to the closest it can throw at, not to one too near or unseen", function()
+			local s = Battle.new({
+				seed = 1,
+				balance = B,
+				regiments = { battery(), line(2, 2, 0, -80), line(4, 2, -200, 0) },
+			} :: any)
+			run(s, 25, function() end)
+			local f = s.regiments[1].facing
+			t.expect(math.sin(f)).toBeLessThan(-0.8)
+		end)
+
+		t.it("reads the server's list of them", function()
+			local ids, spotted = TargetChoice.marks("4,7s")
+			t.expect(ids).toEqual({ 4, 7 })
+			t.expect(spotted[7]).toBe(true)
+			t.expect(spotted[4]).toBe(nil)
+			t.expect(#(TargetChoice.marks(nil))).toBe(0)
 		end)
 
 		t.it("the testing ground serves the gun that was picked, on both sides", function()

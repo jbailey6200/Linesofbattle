@@ -93,6 +93,38 @@ function Visibility.sight(state: BattleState, a: Regiment, b: Regiment): LineOfS
 	return result
 end
 
+-- Can regiment a see b at all? As sight, but friends in the way only stop fire, not eyes. Cached the same.
+function Visibility.sees(state: BattleState, a: Regiment, b: Regiment): boolean
+	local key = `{a.id}:eyes:{b.id}`
+	local balance = state.balance
+	local cached = state.losCache[key]
+	if cached and state.time - cached.at < balance.los.cacheSeconds then
+		return cached.result ~= "blocked"
+	end
+	local cx, cz = RegimentSim.center(b)
+	local eye = balance.los.eye
+	local result, reason, crest =
+		LineOfSight.detail(state.grid, a.x, a.z, eye[a.role], cx, cz, eye[b.role], balance, nil)
+	state.losCache[key] = { result = result, at = state.time, reason = reason, crest = crest } :: any
+	return result ~= "blocked"
+end
+
+--[[
+	Who spots enemy e for regiment r (Jeremy Dec 25, mortars: "spotted by friendly units"): "own" if r sees it
+	itself, "friend" if another regiment of its side with men left does, nil if nobody can.
+]]
+function Visibility.spotted(state: BattleState, r: Regiment, e: Regiment): ("own" | "friend")?
+	if Visibility.sees(state, r, e) then
+		return "own"
+	end
+	for _, f in state.regiments do
+		if f ~= r and f.side == r.side and RegimentSim.isAlive(f) and Visibility.sees(state, f, e) then
+			return "friend"
+		end
+	end
+	return nil
+end
+
 -- Ground height at a point (0 without a grid).
 function Visibility.ground(state: BattleState, x: number, z: number): number
 	return groundAt(state, x, z)

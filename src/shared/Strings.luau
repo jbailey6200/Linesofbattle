@@ -147,6 +147,8 @@ local Strings = {
 		ChooseTarget = "Tap a target, or press again for the nearest",
 		ChooseTargetMouse = "Click a target, or press again for the nearest",
 		TargetButton = "Target",
+		SpottedByFriends = "Spotted by friendly units", -- a mortar's target its own crew can't see
+		NoneSpotted = "No enemy spotted in range",
 		ChargeButton = "Charge!",
 		-- Why a charge ordered at a target won't go (OrderService's ChargeRefused).
 		ChargeRefused = {
@@ -329,7 +331,7 @@ local Strings = {
 		Unlimbering = "Unlimbering",
 		RoundTip = "One heavy ball. Reaches far and tears through ranks.",
 		Bombs = "Bombs",
-		BombsTip = "Thrown high, over anything. Hurts everyone near where it lands.",
+		BombsTip = "Thrown high, over anything, at any enemy your side can see. Hurts everyone near where it lands.",
 		CanisterTip = "A blast of small balls. Deadly, but only up close.",
 		FormLimberedTip = "Hitch the guns to their horses so they can move.",
 		FormUnlimberedTip = "Set the guns up here so they can fire.",

@@ -802,6 +802,11 @@ local function nearestByGap(): (number?, number)
 	return best, bestGap
 end
 
+-- A mortar's enemies, from the server: ids closest first, and those only friends see.
+local function mortarMarks(): ({ number }, { [number]: boolean })
+	return TargetChoice.marks(Players.LocalPlayer:GetAttribute("MortarMarks"))
+end
+
 -- The enemies within `reach` of my front (by their nearest man), nearest first, my pick first.
 local function enemiesInReach(reach: number): { number }
 	local info = battleInfo()
@@ -810,15 +815,20 @@ local function enemiesInReach(reach: number): { number }
 	if info == nil or own == nil or entry == nil then
 		return {}
 	end
-	local x, z = own.x + info.originX, own.z + info.originZ
-	local list: { TargetChoice.Enemy } = {}
-	for id, pose in controllers.SnapshotController.poses() do
-		local e = rosterEntry(id)
-		if e and e.side ~= entry.side and pose.strength > 0 then
-			table.insert(list, { id = id, gap = controllers.SoldierRenderer.gapTo(id, x, z) })
+	local ids: { number }
+	if ownMortar() then
+		ids = mortarMarks()
+	else
+		local x, z = own.x + info.originX, own.z + info.originZ
+		local list: { TargetChoice.Enemy } = {}
+		for id, pose in controllers.SnapshotController.poses() do
+			local e = rosterEntry(id)
+			if e and e.side ~= entry.side and pose.strength > 0 then
+				table.insert(list, { id = id, gap = controllers.SoldierRenderer.gapTo(id, x, z) })
+			end
 		end
+		ids = TargetChoice.inReach(list, reach)
 	end
-	local ids = TargetChoice.inReach(list, reach)
 	local at = if focusId then table.find(ids, focusId) else nil
 	if at and at > 1 then
 		table.insert(ids, 1, table.remove(ids, at) :: number)
@@ -934,7 +944,19 @@ local function updateChoice()
 		return
 	end
 	local belt = Strings.Belt :: any
-	TargetButtons.place(at, if choice.action == "Charge" then belt.ChargeButton else belt.TargetButton, pickTarget)
+	local notes: { [number]: string } = {}
+	if ownMortar() then
+		local _, spotted = mortarMarks()
+		for id in spotted do
+			notes[id] = belt.SpottedByFriends
+		end
+	end
+	TargetButtons.place(
+		at,
+		if choice.action == "Charge" then belt.ChargeButton else belt.TargetButton,
+		pickTarget,
+		notes
+	)
 end
 
 local function press(id: string, arg: any?)
@@ -1069,7 +1091,11 @@ local function press(id: string, arg: any?)
 				return -- the volley goes with the button tapped (or the next press of Fire)
 			end
 			local _, d = nearestByGap()
-			if d > fireRange() then
+			if ownMortar() then
+				if result.kind == "none" then
+					hint((Strings.Belt :: any).NoneSpotted, 1.5)
+				end
+			elseif d > fireRange() then
 				hint((Strings.Belt :: any).TooFar, 1.5)
 			elseif pose.targetId == 0 then
 				hint((Strings.Belt :: any).NoEnemy, 1.5)
@@ -1082,7 +1108,9 @@ local function press(id: string, arg: any?)
 			hint(chooseHint(), 3)
 		elseif result.kind == "none" then
 			local nearest, gap = nearestByGap()
-			if nearest == nil then
+			if ownMortar() then
+				hint((Strings.Belt :: any).NoneSpotted, 1.5)
+			elseif nearest == nil then
 				hint((Strings.Belt :: any).NoEnemy, 1.5)
 			elseif id == "Canister" or gap > choiceReach("Round") * UPHILL then
 				hint((Strings.Belt :: any).TooFar, 1.5)

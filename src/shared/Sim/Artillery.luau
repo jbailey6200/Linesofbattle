@@ -12,6 +12,8 @@
 	- Round shot needs sight, except into a reverse slope (the target 10+ studs behind the crest that
 	  hides it), where the ball mostly skips over: kill chance ×0.3. Dead ground can't be targeted.
 	- Shells ignore sight; into dead ground they are ×0.7 accurate (kill chance), reverse slopes normal.
+	- Mortars throw over anything, but only at an enemy that they or any friendly regiment can see (Jeremy Dec 25:
+	  "spotted by friendly units"): the one the player picked, else the closest.
 	- A gun 6+ studs above its target (a hill) reaches 20% further with 30% less aim error.
 ]]
 
@@ -137,6 +139,32 @@ local function burst(state: BattleState, bomb: SimTypes.Bomb, applyHits: ApplyHi
 	end
 end
 
+export type Mark = { target: Regiment, spotted: "own" | "friend", d: number }
+
+-- The enemies a mortar battery can throw at once it faces them, closest first: in range and spotted.
+function Artillery.marks(state: BattleState, r: Regiment): { Mark }
+	local balance = state.balance
+	local reach = Ordnance.of(r, balance).mortar.range
+	local list: { Mark } = {}
+	for _, e in state.regiments do
+		if e.side ~= r.side and Targeting.canBeTargeted(e) and not Targeting.inFriendlyMelee(state, r.side, e) then
+			local cx, cz = RegimentSim.center(e)
+			local d = RegimentSim.distance(r.x, r.z, cx, cz)
+			local high = Targeting.ground(state, r.x, r.z) - Targeting.ground(state, cx, cz) >= balance.height.hill
+			if d >= balance.mortar.minRange and d <= reach * (if high then balance.height.gunRange else 1) then
+				local spotted = Targeting.spotted(state, r, e)
+				if spotted then
+					table.insert(list, { target = e, spotted = spotted, d = d })
+				end
+			end
+		end
+	end
+	table.sort(list, function(a: Mark, b: Mark): boolean
+		return if a.d == b.d then a.target.id < b.target.id else a.d < b.d
+	end)
+	return list
+end
+
 type Choice = { target: Regiment, killMult: number, range: number, errorMult: number }
 
 -- Picks gun k's target: the assigned one if it can reach it, else the nearest in arc and range that
@@ -175,7 +203,9 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 				local killMult: number? = nil
 				if howitzer then
 					killMult = if result == "blocked" and not reverseSlope then balance.defilade.deadGroundShell else 1
-				elseif mortar or result ~= "blocked" then -- (a mortar throws over anything)
+				elseif mortar then -- (it throws over anything, at whoever its side can see)
+					killMult = if Targeting.spotted(state, r, e) then 1 else nil
+				elseif result ~= "blocked" then
 					killMult = 1
 				elseif reverseSlope then
 					killMult = balance.defilade.reverseSlopeBall
@@ -229,13 +259,20 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 				end
 			elseif ready and not r.holdFacing and not r.marching and r.move == nil then
 				local enemy: Regiment? = nil
-				for _, e in state.regiments do
-					if e.id == r.assignedTargetId and e.side ~= r.side and Targeting.canBeTargeted(e) then
-						enemy = e -- the Target order's comes first
+				if r.gunType == "mortar" then
+					for i, mark in Artillery.marks(state, r) do
+						if i == 1 or mark.target.id == r.assignedTargetId then
+							enemy = mark.target -- (one it can throw at: the Target order's, else the closest)
+						end
 					end
+				else
+					for _, e in state.regiments do
+						if e.id == r.assignedTargetId and e.side ~= r.side and Targeting.canBeTargeted(e) then
+							enemy = e -- the Target order's comes first
+						end
+					end
+					enemy = enemy or Targeting.nearest(state, r, own.range, nil)
 				end
-				enemy = enemy
-					or Targeting.nearest(state, r, if r.gunType == "mortar" then own.mortar.range else own.range, nil)
 				if enemy then
 					local cx, cz = RegimentSim.center(enemy)
 					local diff = RegimentSim.angleDiff(RegimentSim.headingTo(r.x, r.z, cx, cz), r.facing)

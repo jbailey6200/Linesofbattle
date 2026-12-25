@@ -44,6 +44,18 @@ function TargetChoice.inReach(enemies: { Enemy }, reach: number): { number }
 	return ids
 end
 
+-- A mortar's enemies as the server lists them (BattleService MortarMarks, "4,7s"): their ids, closest first, and
+-- which of them only friendly units can see.
+function TargetChoice.marks(text: any): ({ number }, { [number]: boolean })
+	local ids: { number }, spotted: { [number]: boolean } = {}, {}
+	for id, friends in string.gmatch(if type(text) == "string" then text else "", "(%d+)(s?)") do
+		local n = tonumber(id) :: number
+		table.insert(ids, n)
+		spotted[n] = if friends == "s" then true else nil
+	end
+	return ids, spotted
+end
+
 -- Are the buttons up now?
 function TargetChoice.open(s: State, now: number): boolean
 	if s.action ~= nil and now >= s.closesAt then
