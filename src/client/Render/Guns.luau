@@ -530,7 +530,11 @@ function Guns.draw(
 			-- (On a ridden horse: the place he comes back to.)
 			local h, cf = gun.horses[m.horse], (if loose.ridden[m.horse] then home else stood)[m.horse]
 			if h and cf then
-				men[place] = { root = Horses.seat(h, cf) * RIDER_UP }
+				local joints: { CFrame } = {}
+				for j, pose in GunClips.DRIVER do
+					joints[j] = toCFrame(pose)
+				end
+				men[place] = { root = Horses.seat(h, cf) * RIDER_UP, joints = joints }
 			end
 		end
 		local slot = `tool{place}`

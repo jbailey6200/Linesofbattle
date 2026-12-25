@@ -32,6 +32,17 @@ return function(t: TestKit.Kit)
 			t.expect(GunClips.sample("load", "load", 6).what).toBe("round")
 			t.expect(GunClips.sample("load", "load", 9).what).toBe(nil)
 		end)
+		t.it("a driver has both hands on the reins, one arm the other turned over", function()
+			local at: { [string]: number } = {}
+			for j, name in GunClips.JOINTS do
+				at[name] = j
+			end
+			t.expect(#GunClips.DRIVER).toBe(#GunClips.JOINTS)
+			local r, l = GunClips.DRIVER[at.RightElbow], GunClips.DRIVER[at.LeftElbow]
+			t.expect(l[4]).toBeNear(r[4], 1e-6)
+			t.expect(l[4]).toBeGreaterThan(0.5) -- bent
+			t.expect(GunClips.DRIVER[at.LeftShoulder][5]).toBeNear(-GunClips.DRIVER[at.RightShoulder][5], 1e-6)
+		end)
 		t.it("the crew stands where the rules put it once loaded", function()
 			local p = plan("Unlimbered", 60)
 			for place = 1, 6 do
@@ -166,6 +177,41 @@ return function(t: TestKit.Kit)
 					last = p
 				end
 			end
+		end)
+
+		t.it("no man or horse of either gun goes through a guard, in action or changing (Dec 24)", function()
+			local nearest = math.huge
+			for _, phase in { "Unlimbering", "Unlimbered", "Limbering" } do
+				for at = 0, if phase == "Unlimbered" then 18 else 6, 0.2 do
+					local crew: { { x: number, z: number, room: number } } = {}
+					local guards: { { x: number, z: number } } = {}
+					for _, gx in { -8, 8 } do -- as BatteryView puts them on the field
+						local side = if gx < 0 then 1 else -1
+						local since = if phase == "Unlimbered" and at > 3 then at - 3 else nil
+						local p = plan(phase, at, since, 15, side)
+						for _, man in p.men do
+							local f = man.frame :: any
+							if f then
+								table.insert(crew, { x = gx - f.x, z = f.z, room = 0 })
+							end
+						end
+						for _, horse in p.team do
+							table.insert(crew, { x = gx - horse.x, z = horse.z, room = 1 })
+						end
+						for i = BatteryDrill.FIRST_GUARD, BatteryDrill.MEN_PER_GUN do
+							local wx, wz = GunDrill.guard({ phase = phase, t = at, side = side } :: any, i)
+							local home = BatteryDrill.place(false, i, gx) :: BatteryDrill.Place
+							table.insert(guards, { x = if wx then gx - wx else gx + home.x, z = wz or home.z })
+						end
+					end
+					for _, g in guards do
+						for _, c in crew do
+							nearest = math.min(nearest, apart(g, c) - c.room)
+						end
+					end
+				end
+			end
+			t.expect(nearest > 2.2).toBe(true)
 		end)
 	end)
 end

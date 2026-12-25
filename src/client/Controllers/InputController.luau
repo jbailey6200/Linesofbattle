@@ -585,6 +585,7 @@ local function send(order: { [string]: any })
 	remote:FireServer(OrderCodec.encode(wire))
 	sent += 1
 	Players.LocalPlayer:SetAttribute("OrdersSent", sent)
+	Players.LocalPlayer:SetAttribute("LastOrder", `{sent} {kind} {wire.arg}`) -- (for checks in Studio)
 	for _, fn in orderHooks do
 		fn(order)
 	end
@@ -825,6 +826,14 @@ end
 local function pickTarget(id: number)
 	local action = TargetChoice.pick(choice, id, os.clock())
 	TargetButtons.hide()
+	-- This click is the button's alone: whatever it began on the ground is dropped, or letting go would give a
+	-- Move there and call the charge off.
+	local m = machine
+	if pointer and m then
+		pointer, lastPointerPos = nil, nil
+		m.state = if m.selected then "Selected" else "Idle"
+		clearGhost()
+	end
 	if action == nil then
 		return
 	end
@@ -1480,7 +1489,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{view.canister}{view.changing}{ContextBar.tired(
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{view.canister}{view.changing}{view.mortar}{ContextBar.tired(
 			view
 		)}`
 	if key ~= barKey then
@@ -1502,6 +1511,13 @@ function InputController.start()
 	controllers.HudController.onPress(press)
 	resetMachine()
 	Players.LocalPlayer:GetAttributeChangedSignal("RegimentId"):Connect(resetMachine)
+	Players.LocalPlayer:GetAttributeChangedSignal("ChargeRefused"):Connect(function()
+		local why, left = string.match(tostring(Players.LocalPlayer:GetAttribute("ChargeRefused")), "^(%a+),(%d+)")
+		local text = if why then (Strings.Belt :: any).ChargeRefused[why] else nil
+		if text then
+			hint((string.gsub(text, "{n}", left or "")), 2.5)
+		end
+	end)
 	UserInputService.InputBegan:Connect(onBegan)
 	UserInputService.InputChanged:Connect(onChanged)
 	UserInputService.InputEnded:Connect(onEnded)

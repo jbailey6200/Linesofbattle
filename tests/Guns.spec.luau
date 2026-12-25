@@ -240,13 +240,13 @@ return function(t: TestKit.Kit)
 			for place = 1, 6 do
 				t.expect(#out.men[place].joints).toBe(15)
 			end
-			t.expect(out.men[7].joints).toBe(nil)
+			t.expect(#(out.men[7].joints :: any)).toBe(15)
 			local road = drawn("austrian", { phase = "Limbered", t = 60, reload = 15, side = 1 }, 2)
 			for place = 1, 4 do
 				t.expect(road.men[place].root.Position.Y > 4).toBe(true) -- on the bench
 			end
 			t.expect(road.men[5]).toBe(nil) -- he runs beside it, where the rules have him
-			t.expect(road.men[6].joints).toBe(nil)
+			t.expect(#(road.men[6].joints :: any)).toBe(15)
 		end)
 	end)
 end

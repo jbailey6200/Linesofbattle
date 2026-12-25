@@ -19,7 +19,7 @@ return function(t: TestKit.Kit)
 			s = GunState.of(1, 1, -8, 1, 114)
 			t.expect(s.phase).toBe("Limbered")
 			t.expect(s.t).toBeNear(0, 1e-6)
-			t.expect(s.side).toBe(-1)
+			t.expect(s.side).toBe(1) -- (at -8: the right-hand gun)
 		end)
 
 		t.it("knows which gun fired and how long it loads", function()

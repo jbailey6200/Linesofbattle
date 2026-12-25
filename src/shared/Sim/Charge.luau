@@ -84,7 +84,7 @@ function Charge.distances(r: Regiment, balance: SimTypes.Balance): (number, numb
 	return c.infantryRange, c.infantryLock
 end
 
--- May r charge target now? Returns ok and, if not, why: "busy", "tooFar", "tooClose", "hidden",
+-- May r charge target now? Returns ok and, if not, why: "busy", "resting" (since the last charge), "tired", "tooFar", "tooClose", "hidden",
 -- "invalid" (for the HUD's lit or dimmed Charge button and the AI).
 function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (boolean, string?)
 	local c = state.balance.charge
@@ -106,7 +106,7 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 		return false, "busy"
 	end
 	if state.time - (r.chargeStartedAt or -math.huge) < c.cooldown then
-		return false, "busy"
+		return false, "resting"
 	end
 	if r.stamina < state.balance.stamina.minRun then
 		return false, "tired" -- no wind for the run (Stamina)

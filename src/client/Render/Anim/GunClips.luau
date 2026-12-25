@@ -14,6 +14,7 @@ local GunKeysRoyal = require("./GunKeysRoyal")
 local GunKeysTeninch = require("./GunKeysTeninch")
 local GunKeysTwelve = require("./GunKeysTwelve")
 local GunKeysUnicorn = require("./GunKeysUnicorn")
+local RideKeys = require("./RideKeys")
 
 local GunClips = {}
 
@@ -42,6 +43,27 @@ local DRILLS: { [string]: Keys } = {
 }
 
 GunClips.JOINTS = GunKeys.JOINTS :: { string }
+-- A driver on his team horse: the horseman's seat, but both hands before him on the reins (the left as the right
+-- turned over; the horseman's own left arm reaches across to the pommel, which looked awkward).
+local function driver(): { Pose }
+	local at: { [string]: number } = {}
+	for j, name in RideKeys.JOINTS :: { string } do
+		at[name] = j
+	end
+	local out: { Pose } = {}
+	for j, name in GunKeys.JOINTS :: { string } do
+		local other = string.match(name, "^Left(%a+)$")
+		if other == "Shoulder" or other == "Elbow" or other == "Wrist" then
+			local p = RideKeys.clips.ride_sit.frames[1].j[at[`Right{other}`]]
+			out[j] = { -p[1], p[2], p[3], p[4], -p[5], -p[6], p[7] }
+		else
+			out[j] = RideKeys.clips.ride_sit.frames[1].j[at[name]]
+		end
+	end
+	return out
+end
+GunClips.DRIVER = driver()
+
 GunClips.STAND = 3 -- a man's middle above the ground in these clips
 
 local WIDTH = 2 * (1 + 3 + 3 * #GunKeys.JOINTS + 3 + 6) -- characters a frame
