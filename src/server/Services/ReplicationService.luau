@@ -30,6 +30,7 @@ local current: any = nil
 local currentId = 0
 local startInfo: { [string]: any }? = nil
 local lastFullState: { [Player]: number } = {}
+local wholeNext = false -- a regiment came back or was rebuilt: the next tick goes out with every man alive
 local owners: { { regiment: number, userId: number } } = {}
 -- ShopService: a player's saved look for a unit type (nil: the side's default dress).
 local lookProvider: ((userId: number, unit: string) -> any?)? = nil
@@ -95,6 +96,7 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 	for _, entry in roster do
 		sentLooks[entry.id] = lookKey(entry.look)
 	end
+	wholeNext = false
 	startInfo = {
 		battleId = battleId,
 		startedAt = Workspace:GetServerTimeNow(),
@@ -167,6 +169,12 @@ function ReplicationService.setRole(
 	end
 end
 
+-- A regiment is whole again (respawned, or taken over fresh): who is alive goes to every client with the
+-- next tick. Until the next keyframe, up to 2 s, they drew its men dead at the camp.
+function ReplicationService.whole()
+	wholeNext = true
+end
+
 -- Called by BattleService after every tick.
 function ReplicationService.publish(state: any, battleId: number)
 	current = state
@@ -176,6 +184,10 @@ function ReplicationService.publish(state: any, battleId: number)
 	local batch = SnapshotBuilder.events(state, options())
 	if #batch.records > 0 then
 		Remotes.event("BattleEvent"):FireAllClients(EventCodec.encode(batch))
+	end
+	if wholeNext then
+		wholeNext = false -- (after this tick's deaths, on the same reliable channel)
+		Remotes.event("FullState"):FireAllClients(SnapshotCodec.encode(SnapshotBuilder.snapshot(state, options(true))))
 	end
 end
 

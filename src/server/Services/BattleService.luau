@@ -154,6 +154,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?, override:
 					local r = Battle.regiment(state, e.regiment)
 					if r then
 						services.ReplicationService.setRole(r.id, r.role, #r.alive, r.arms, r.armTiers)
+						services.ReplicationService.whole()
 					end
 				end
 			end

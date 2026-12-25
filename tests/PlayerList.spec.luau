@@ -63,7 +63,7 @@ return function(t: TestKit.Kit)
 			r.killed = 5
 			KillTally.step(tally, { r }, { [3] = 77 })
 			r.killed = 9
-			local state = { regiments = { r }, events = { { kind = "Death", regiment = 3, cause = "volley" } } }
+			local state = { regiments = { r }, events = { { kind = "Death", regiment = 3, cause = "volley", by = 2 } } }
 			KillTally.step(tally, { r }, { [3] = Roll.botKey(3) }, state)
 			t.expect(tally.kills[77]).toBe(5)
 			t.expect(tally.kills[Roll.botKey(3)]).toBe(4)

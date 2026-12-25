@@ -256,7 +256,10 @@ local function ensure(player: Player)
 			return
 		end
 		retryAt[player] = nil
-		if player.Parent == nil then
+		-- His looks took a moment to load: meanwhile he may have left, lost the regiment or got another, or it may
+		-- be of another type (on foot or mounted). The next step builds the right one.
+		local still = services.BattleService.current() == state and services.OrderService.regimentOf(player) == id
+		if player.Parent == nil or not still or OfficerRules.mounted(r.role) ~= officer.mounted then
 			officer.model:Destroy()
 			return
 		end

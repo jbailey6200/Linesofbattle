@@ -10,7 +10,7 @@ local LIFT = Vector3.new(0, 0.2, 0) -- its hooves would sink this far into the g
 
 local OfficerHorse = {}
 
-type Mount = { horse: Horses.Horse, shown: BasePart, last: Vector3, speed: number }
+type Mount = { horse: Horses.Horse, shown: BasePart, last: Vector3, speed: number, stiff: { BasePart } }
 local mounts: { [Model]: Mount } = {}
 
 local function make(character: Model): Mount?
@@ -23,15 +23,17 @@ local function make(character: Model): Mount?
 	if horse == nil then
 		return nil
 	end
+	local parts: { BasePart } = {}
 	for _, d in stiff:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.LocalTransparencyModifier = 1
+			table.insert(parts, d)
 		end
 	end
-	return { horse = horse, shown = root, last = root.Position, speed = 0 }
+	return { horse = horse, shown = root, last = root.Position, speed = 0, stiff = parts }
 end
 
-function OfficerHorse.step(officers: { Model }, dt: number)
+-- unseen: the officer whose horse isn't drawn (this player, looking through his spyglass).
+function OfficerHorse.step(officers: { Model }, dt: number, unseen: Model?)
 	local seen: { [Model]: boolean } = {}
 	for _, character in officers do
 		if character:FindFirstChild("Horse") == nil then
@@ -43,13 +45,20 @@ function OfficerHorse.step(officers: { Model }, dt: number)
 		end
 		seen[character] = true
 		mounts[character] = m
+		-- Every frame: Roblox's camera shows the whole character again when it leaves the first person, and he
+		-- sat on two horses.
+		for _, p in m.stiff do
+			if p.LocalTransparencyModifier ~= 1 then
+				p.LocalTransparencyModifier = 1
+			end
+		end
 		local at = m.shown.CFrame
 		local gone = (at.Position - m.last) * Vector3.new(1, 0, 1)
 		m.last = at.Position
 		if dt > 0 then
 			m.speed += (math.min(gone.Magnitude / dt, 40) - m.speed) * math.min(1, dt * 8)
 		end
-		m.horse.root.CFrame = at + LIFT
+		m.horse.root.CFrame = if character == unseen then Horses.HIDDEN else at + LIFT
 		Horses.animate(m.horse, if m.speed < 0.3 then 0 else m.speed, dt, 1)
 	end
 	for character, m in mounts do

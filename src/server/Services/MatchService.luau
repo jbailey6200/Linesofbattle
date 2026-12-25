@@ -160,6 +160,7 @@ end
 -- alone. On again while it is on: its clock starts now (the map was being built). Off: back to camp
 -- with a fresh countdown. False if the camp isn't running or is mid-battle.
 local campaignOn = false
+local marching = false -- the march out has begun (it waits for the map): no campaign may start under it
 local decided: any = nil -- the vote's winner, from its close to the march out
 function MatchService.campaign(on: boolean, seconds: number?): boolean
 	local l = loop
@@ -171,7 +172,7 @@ function MatchService.campaign(on: boolean, seconds: number?): boolean
 			endsAt = now() + (seconds or 0)
 			publish()
 			return true
-		elseif matchState ~= "Camp" then
+		elseif matchState ~= "Camp" or marching then
 			return false
 		end
 		campaignOn = true
@@ -395,10 +396,10 @@ local function marchOut()
 	local battleSeconds = if timersSet then timers.battle else BattleMode.seconds(choice.mode, timers.battle)
 	watch.battleSeconds = battleSeconds
 	-- Who goes where is settled first, so each player's regiment is built as his own unit type.
-	local marching = {}
+	local going = {}
 	for _, p in Players:GetPlayers() do
 		if not busy[p] then
-			table.insert(marching, p)
+			table.insert(going, p)
 		else
 			LobbyRequests.reply(p, "camp", false, "busy") -- he had a panel open: he can press Play
 		end
@@ -410,7 +411,7 @@ local function marchOut()
 		end
 	end
 	local roles, stars, arms = {}, {}, {}
-	local places = LobbyRules.marchOut(marching, seats, lobbyRules, services.SocialService.linked)
+	local places = LobbyRules.marchOut(going, seats, lobbyRules, services.SocialService.linked)
 	for p, id in places do
 		local unit = services.ShopService.unitOf(p)
 		roles[id] = unit
@@ -516,7 +517,9 @@ local function startLobby()
 				local ev = LobbyRules.step(l, now(), #Players:GetPlayers(), lobbyRules)
 				local open = LobbyRules.voteOpen(l, now(), lobbyRules.voteClosesAt)
 				if ev == "marchOut" then
+					marching = true
 					marchOut()
+					marching = false
 				elseif ev == "changed" or dropped or open ~= voteOpen then
 					if voteOpen and not open and l.endsAt > now() then
 						-- The vote is closed: its map is built while the last seconds run.
@@ -729,8 +732,21 @@ function MatchService.start()
 				local key = `RegimentBack{r.id}`
 				if back == nil then
 					Workspace:SetAttribute(key, nil)
-				elseif Workspace:GetAttribute(key) == nil then
-					Workspace:SetAttribute(key, now() + back - state.time)
+				else
+					local was = Workspace:GetAttribute(key)
+					local at = now() + back - state.time
+					if type(was) ~= "number" or math.abs(was - at) > 1 then
+						Workspace:SetAttribute(key, at)
+					end
+				end
+			end
+			local l = loop
+			if l and matchState == "Battle" and outcome == nil and not campaignOn then
+				local left = watch.battleSeconds - (state.time - watch.startTime)
+				local real = LobbyRules.resync(endsAt, now(), left)
+				if real ~= endsAt then
+					endsAt, l.endsAt = real, real
+					publish()
 				end
 			end
 		end
