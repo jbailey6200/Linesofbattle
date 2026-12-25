@@ -246,7 +246,7 @@ return function(t: TestKit.Kit)
 				t.expect(road.men[place].root.Position.Y > 4).toBe(true) -- on the bench
 			end
 			t.expect(road.men[5]).toBe(nil) -- he runs beside it, where the rules have him
-			t.expect(road.men[6].joints).toBe(nil)
+			t.expect(#(road.men[6].joints :: any)).toBe(15)
 		end)
 	end)
 end
