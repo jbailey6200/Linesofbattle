@@ -7,9 +7,11 @@
 	in seconds). To change a tune, change its number; an empty list is silent.
 ]]
 
+local SoundBank = require("./SoundBank")
+
 export type Track = { id: string, name: string }
 export type Mood = {
-	volume: number,
+	loud: number, -- as SoundBank's: a volley near by is 250
 	wait: number, -- before the first tune, as the mood begins
 	rest: { number }, -- between tunes, from / to
 	tracks: { Track },
@@ -21,9 +23,9 @@ local function track(number: string, name: string): Track
 	return table.freeze({ id = "rbxassetid://" .. number, name = name }) :: any
 end
 
-local function mood(volume: number, wait: number, rest: { number }, tracks: { Track }): Mood
+local function mood(loud: number, wait: number, rest: { number }, tracks: { Track }): Mood
 	return table.freeze({
-		volume = volume,
+		loud = loud,
 		wait = wait,
 		rest = table.freeze(rest),
 		tracks = table.freeze(tracks),
@@ -32,7 +34,7 @@ end
 
 MusicBank.MOODS = table.freeze({
 	-- Round the fire: fiddle, whistle, folk tunes.
-	camp = mood(0.5, 2, { 8, 20 }, {
+	camp = mood(110, 2, { 8, 20 }, {
 		track("9048268739", "There Must be a Volunteer"),
 		track("9048268745", "There Must be a Volunteer (shorter)"),
 		track("1840464918", "The Girl I Left Behind Me"),
@@ -42,13 +44,13 @@ MusicBank.MOODS = table.freeze({
 		track("1845882634", "Tin Whistle"),
 	}),
 	-- Forming up before the battle.
-	muster = mood(0.45, 0, { 1, 2 }, {
+	muster = mood(100, 0, { 1, 2 }, {
 		track("1842335432", "British Grenadiers, fife and drums"),
 		track("1840246134", "Infantry Fife and Drum A"),
 		track("1840246207", "Infantry Fife and Drum B"),
 	}),
 	-- The battle: quiet, under the guns, with long rests.
-	battle = mood(0.3, 12, { 20, 45 }, {
+	battle = mood(70, 12, { 20, 45 }, {
 		track("9046457633", "Armies on the March"),
 		track("9046459302", "The Italian Campaign"),
 		track("9046460810", "The Egyptian Campaign"),
@@ -56,18 +58,23 @@ MusicBank.MOODS = table.freeze({
 		track("9040111018", "Large Scale Maneuvers"),
 	}),
 	-- Its last minute.
-	closing = mood(0.4, 0, { 0, 0 }, {
+	closing = mood(95, 0, { 0, 0 }, {
 		track("9046458489", "The Revolutionary Army"),
 		track("9046458014", "A Desperate Venture"),
 	}),
 	-- After the fanfare or the sting.
-	victory = mood(0.5, 7, { 60, 60 }, {
+	victory = mood(110, 7, { 60, 60 }, {
 		track("1842367914", "British Grenadiers, piccolos and drums"),
 		track("1840172722", "Rule Britannia"),
 	}),
-	defeat = mood(0.4, 6, { 60, 60 }, {
+	defeat = mood(100, 6, { 60, 60 }, {
 		track("9046457389", "Military Pantheon"),
 	}),
 }) :: { [string]: Mood }
+
+-- A tune's volume in a mood. Only its opening was measured, so it is moved less than a sound would be.
+function MusicBank.volume(id: string, loud: number): number
+	return math.clamp(SoundBank.volume(id, loud), 0.2, 0.8)
+end
 
 return MusicBank

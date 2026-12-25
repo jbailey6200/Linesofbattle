@@ -37,7 +37,7 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 
 ## Sounds and music from Roblox's two partner libraries
 
-APM Music (user APMOfficial, 7462718749) and Pro Sound Effects (user ProSoundEffects, 7462895450), the verified accounts through which Roblox licenses audio for use in any game on Roblox. All 134 were listed as free by the store on 2026-12-25; each has its page at `https://create.roblox.com/store/asset/<id>`. Played by id; nothing is uploaded or copied. They may not be used outside Roblox (a trailer on another site, for example) without a licence of our own.
+APM Music (user APMOfficial, 7462718749) and Pro Sound Effects (user ProSoundEffects, 7462895450), the verified accounts through which Roblox licenses audio for use in any game on Roblox. All 136 were listed as free by the store on 2026-12-25; each has its page at `https://create.roblox.com/store/asset/<id>`. Played by id; nothing is uploaded or copied. They may not be used outside Roblox (a trailer on another site, for example) without a licence of our own.
 
 | Asset id | Library | Used for |
 |---|---|---|
@@ -107,7 +107,8 @@ APM Music (user APMOfficial, 7462718749) and Pro Sound Effects (user ProSoundEff
 | 9114034537 | Pro Sound Effects | debris |
 | 9114036511 | Pro Sound Effects | impact |
 | 9114126591 | Pro Sound Effects | horseFall |
-| 9114127078 | Pro Sound Effects | hoofWalk, hoofTrot, hoofGallop |
+| 9114127078 | Pro Sound Effects | hoofTrot |
+| 9114128012 | Pro Sound Effects | hoofWalk |
 | 9114128071 | Pro Sound Effects | hoofBeat |
 | 9114128509 | Pro Sound Effects | hoofBeat |
 | 9114128595 | Pro Sound Effects | hoofBeat |
@@ -148,6 +149,7 @@ APM Music (user APMOfficial, 7462718749) and Pro Sound Effects (user ProSoundEff
 | 9118688017 | Pro Sound Effects | shotDirt |
 | 9119072660 | Pro Sound Effects | steel |
 | 9119072674 | Pro Sound Effects | steel |
+| 9119568427 | Pro Sound Effects | hoofGallop |
 | 9119747120 | Pro Sound Effects | steel |
 | 9119747138 | Pro Sound Effects | steel |
 | 9119747163 | Pro Sound Effects | steel |

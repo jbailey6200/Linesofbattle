@@ -2,7 +2,9 @@
 
 Every sound is a named slot in `src/client/Sound/SoundBank.luau`, every tune a line in `src/client/Sound/MusicBank.luau`. To replace one, change its number; several ids take turns at random. An empty list is silent and safe. Each clip has its row in `docs/licenses.md`.
 
-**Nobody has listened to these clips in the game yet.** They were chosen from the store by title and description. `tools/soundcheck.luau`, run in Studio, says which load and how loud each one is; then listen, and level the volumes.
+**Nobody has listened to these clips yet.** They were chosen from the store by title and description. All load in Studio (2026-12-25), and each was measured there with `tools/soundcheck.luau`.
+
+**Volume:** a slot says how loud it plays (`loud`; a volley near by is 250, a gun 450, a click 80), `src/client/Sound/Loudness.luau` how loud each clip was recorded, and the player works out the rest, so a slot's clips come out even. For a new clip, run the check and add its line.
 
 Take new clips from APM Music and Pro Sound Effects (search the store by those creators): Roblox licenses them for every game. A clip from another player needs his permission for "lines", or Studio refuses to save the place. Only the two musket shots and the marching feet are such clips.
 
@@ -63,7 +65,7 @@ A change of mood fades the old tune out. While a marching regiment's drum is hea
 | uiRank, uiCrate | a promotion on the results card; a pack is opened |
 | uiNote, uiOrder | a short message comes up; a small order in battle (pace, fire at will) |
 
-Not done: a real horse's neigh and a real troop at the gallop (neither library has one: a donkey's steps and pitched-up grunts stand in), spoken orders, vibration.
+Not done: a real horse's neigh and a real troop at the gallop (neither library has one: a donkey's steps, a coach's team and pitched-up grunts stand in), spoken orders, vibration.
 
 ## Effects that come with them
 

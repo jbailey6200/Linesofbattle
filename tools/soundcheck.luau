@@ -22,12 +22,15 @@ type Job = { slot: string, id: string, volume: number, speed: number }
 local jobs: { Job } = {}
 for slot, d in bank.SOUNDS do
 	for _, id in d.ids do
-		table.insert(jobs, { slot = slot, id = id, volume = d.volume, speed = d.pitch[1] })
+		table.insert(jobs, { slot = slot, id = id, volume = bank.volume(id, d.loud), speed = d.pitch[1] })
 	end
 end
 for name, m in music.MOODS do
 	for _, track in m.tracks do
-		table.insert(jobs, { slot = `music {name}: {track.name}`, id = track.id, volume = m.volume, speed = 1 })
+		table.insert(
+			jobs,
+			{ slot = `music {name}: {track.name}`, id = track.id, volume = music.volume(track.id, m.loud), speed = 1 }
+		)
 	end
 end
 table.sort(jobs, function(a, b)

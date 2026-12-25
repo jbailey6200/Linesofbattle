@@ -173,8 +173,8 @@ local function setUp(s: Sound, def: SoundBank.Def)
 end
 
 --[[
-	Plays a sound, at a place in the world or (at = nil) in the player's ears. gain: a share of the
-	bank's volume. True if it started; false when it is unknown, empty, muted, out of reach, too soon
+	Plays a sound, at a place in the world or (at = nil) in the player's ears. gain: a share of its
+	usual volume. True if it started; false when it is unknown, empty, muted, out of reach, too soon
 	or crowded out.
 ]]
 function SoundPlayer.play(name: string, at: Vector3?, gain: number?): boolean
@@ -217,8 +217,9 @@ function SoundPlayer.play(name: string, at: Vector3?, gain: number?): boolean
 	else
 		s.Parent = groups[def.group] -- not under a part: the same everywhere
 	end
-	s.SoundId = def.ids[math.random(1, #def.ids)]
-	v.volume, v.cut = def.volume * (gain or 1), def.cut == true
+	local id = def.ids[math.random(1, #def.ids)]
+	v.volume, v.cut = SoundBank.volume(id, def.loud) * (gain or 1), def.cut == true
+	s.SoundId = id
 	s.Volume = v.volume
 	s.PlaybackSpeed = def.pitch[1] + (def.pitch[2] - def.pitch[1]) * math.random()
 	s.TimePosition = 0
@@ -260,7 +261,7 @@ function SoundPlayer.loop(name: string, on: boolean, at: Vector3?): boolean
 		s.PlaybackSpeed = def.pitch[1]
 		setUp(s, def)
 		s.Parent = part or groups[def.group]
-		l = { sound = s, part = part, volume = def.volume, want = 0 }
+		l = { sound = s, part = part, volume = SoundBank.volume(def.ids[1], def.loud), want = 0 }
 		loops[name] = l
 	end
 	local made = l :: Loop
