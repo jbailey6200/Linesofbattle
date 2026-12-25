@@ -15,7 +15,7 @@ Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and th
 
 Hold the stone bridge and the broad ford for 10:00. Your side: your line at the bridge, a bot line at the ford, bot light infantry beside the bridge, and a bot battery (gun_british, in action from the start) on the rise west of the bridge. Reserve 200 men (your side's tickets); wiped-out regiments come back at the hamlet behind the crossings, or at a crossing you hold.
 Lost if the reserve is spent, the enemy holds both crossings at once, or he keeps either one for 90 s (`loseIfHeldFor`; the plate counts it down, "Retake Broad ford: 1:12").
-Enemy (none come back): a line at each crossing at once (contact at about 0:42), again at 1:45, line and horse at the ford at 5:00, a line at each at 7:20. Enemy line regiments are 27 men (a tired pursuit). Later waves wait out of sight at the north edge until their time.
+Enemy (none come back): a line at each crossing at once (contact at about 0:38), again at 1:45, line and horse at the ford at 5:00, a line at each at 7:20. Enemy line regiments are 27 men (a tired pursuit). Later waves wait out of sight at the north edge until their time.
 Stars: the win; lost at most 120 men (`keepShare` of the reserve); neither crossing ever fell.
 
 How hard (Dec 25 evening, 12 seeds each): `CAMPAIGN_PLAYER=idle` (no orders at all) won 0; `CAMPAIGN_PLAYER=fight` (a simple script that goes where it is needed, charges, and goes back to be filled up) won 11, 1.3 stars on average. The first version lost only on both crossings at once and sent the second wave to the bridge alone: idle won 11 of 12.
@@ -48,6 +48,18 @@ Code: `OrderService.brigade` and the `SelectRegiment` remote (server), `BrigadeC
 
 Studio look, Dec 25: a whole battle at 60 fps, no errors; buttons, keys, the officer, the change of stage and the way back to camp all worked. Not tried: a click on the other regiment's men, a win, a phone.
 
+## Scenes and voices (Dec 25)
+
+Jeremy: "We should probably do cutscenes and voices and stuff for the campaign." Only The Crossings has them yet. The script for people: the Claude Doc "The Crossings: script and scenes".
+
+- `Config/CampaignScenes`: the lines (who, words, seconds, clip), the shots of the opening and the endings, and which line belongs to which moment. A line with no `clip` is a subtitle alone.
+- `Campaign/Moments` (pure): what just happened that somebody speaks of. `UI/Film`: plays a scene, or one line in battle.
+- The opening: the server runs 5 ticks, holds the battle still and sets `CampaignScene`; the client plays it and sends "ready" at the shot marked `go`, or when it is skipped. With no word the battle starts by itself 8 s after the scene's length. Its clock starts then. "Play again" on the same battle has no opening.
+- The endings play before the result card, by the reason it ended; none when the player left. The card's time is 20 s and the ending's.
+- Skip: the button, Space, Enter, or B on a gamepad. It skips the whole scene.
+- In battle one line plays at a time; a newer one waits up to 5 s. While somebody speaks the music is at 30%.
+- The voices are made with Kokoro (Apache 2.0). Clips, script and maker: the project folder `war-game/campaign/voices/`. They are not uploaded: that needs Jeremy's yes. Then put each number in its line's `clip` and its row in docs/licenses.md.
+
 ## Playing it
 
 In camp, the "Campaign" button at the left edge opens the campaign card: the battles, the briefing and Play. In battle the left ribbon is your reserve, and a plate shows the goal and the time to hold. At the end a card shows the result, why, and what each star was for, with two buttons: "Next battle" (after a win, if he may play it) or "Play again", and "To camp". After 20 s it goes to camp by itself (3 s if he left). Leaving the battle loses it.
@@ -66,6 +78,8 @@ Code: `CampaignService` (server), `CampaignController` (screens), `Campaign/Camp
 | `CampaignTimer` | Workspace | The words around the time, when the stage has its own ("Fall back in {time}") |
 | `CampaignWave` | Workspace | The attack that has set out: "2\|4\|Stone bridge,Broad ford" |
 | `CampaignRefit` | Workspace | Where a worn regiment is filled up, in words |
+| `CampaignBattle` | Workspace | "valley_road/bridge": which battle, for its scenes |
+| `CampaignScene` = "opening" | Workspace | The battle waits for the opening scene |
 | `CampaignResult` | Player | JSON for the result card: campaign, battle, won, reason, stars, lines, place (which one fell) |
 
 Studio look, Dec 25 (main c044ffa): a whole battle played, no errors, about 60 fps, camp clean afterwards. The battery at the bridge wasn't looked at closely.

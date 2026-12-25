@@ -49,13 +49,13 @@ Campaigns.LIST = table.freeze({
 				name = "The Crossings",
 				free = true,
 				briefing = {
-					"The army is crossing behind you. Hold the stone bridge and the broad ford for ten minutes.",
+					"The army is getting away down the south road. Hold the stone bridge and the broad ford for ten minutes.",
 					"If a crossing falls, take it back within a minute and a half. Lose both at once and the road is lost.",
 					"Your friends can't hold the ford alone. Go where you are needed. When few of your men are left, bring them back to the hamlet and fresh ones join them.",
 				},
 				goal = "Hold the stone bridge and the broad ford.",
 				refit = "the hamlet south of the bridge",
-				after = "The last wagons are over. Fall back along the valley road.",
+				after = "The last wagons are away. Fall back along the valley road.",
 				map = "Rivercross",
 				seconds = 10 * 60,
 				reserve = 200,
@@ -93,7 +93,7 @@ Campaigns.LIST = table.freeze({
 						x = -200,
 						z = 330,
 						facing = S,
-						release = 5,
+						release = 1,
 						goal = 1,
 					},
 					{
@@ -104,7 +104,7 @@ Campaigns.LIST = table.freeze({
 						x = 200,
 						z = 330,
 						facing = S,
-						release = 5,
+						release = 1,
 						goal = 2,
 					},
 					-- Second wave, at both: more than the ford's own regiment can stop.
