@@ -112,6 +112,7 @@ export type Rig = {
 	mounted: boolean?, -- cavalry: on a horse (musket stowed, sabre out)
 	sabreGrip: Motor6D?, -- cavalry: the sabre's (or lance's) joint from the right hand
 	pistolGrip: Motor6D?, -- a pistol's joint from the right hand (SoldierFactory.sidearm)
+	disarmed: boolean?, -- serving a gun: his musket put by
 	sidearm: string?, -- the pistol in his hand (Config/ArmsKit id), his other weapon stowed
 	oldGrip: CFrame, -- the grip on the old musket, which the clips were made for (ArmsKit)
 	rodBase: CFrame?, -- turns a place on the old musket into one on the musket he carries now
@@ -647,7 +648,8 @@ local function handGrip(rig: Rig, name: string): Motor6D?
 	return if KeyClips.isPistol(name) then rig.pistolGrip else rig.sabreGrip
 end
 
-function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number, upperOnly: boolean)
+-- The rig's clip player, made the first time it plays one.
+local function clipState(rig: Rig): any
 	local state = rig.clip
 	if state == nil then
 		state = {
@@ -663,6 +665,11 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 		}
 		rig.clip = state
 	end
+	return state
+end
+
+function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number, upperOnly: boolean)
+	local state = clipState(rig)
 	if state.name ~= name then
 		-- Blend from what he shows now (the old pose, or the last clip).
 		for j, m in state.motors do
@@ -723,6 +730,46 @@ function SoldierFactory.playClip(rig: Rig, name: string, u: number, now: number,
 	if not state.queued then
 		state.queued = true
 		table.insert(clipped, rig)
+	end
+end
+
+--[[
+	A gunner's drill (GunClips): the joints as they are to be, in KeyClips.JOINTS order without the
+	musket's, blended in from what he showed before. Written after the Animator like the clips.
+]]
+function SoldierFactory.playJoints(rig: Rig, joints: { CFrame }, now: number)
+	local state = clipState(rig)
+	if state.name ~= "gun" then
+		SoldierFactory.clipOff(rig) -- no ramrod or cartridge
+		for j, m in state.motors do
+			state.from[j] = if m then m.Transform else CFrame.identity
+		end
+		state.name = "gun"
+		state.changedAt = now
+	end
+	local k = math.clamp((now - state.changedAt) / AnimConfig.BLEND, 0, 1)
+	for j = 1, #KeyClips.JOINTS do
+		local to = joints[j]
+		local from: CFrame = state.from[j] or CFrame.identity
+		state.out[j] = if to == nil then nil elseif k >= 1 then to else from:Lerp(to, k)
+	end
+	if not state.queued then
+		state.queued = true
+		table.insert(clipped, rig)
+	end
+end
+
+-- His musket put by (a man serving a gun), or back in his hands.
+function SoldierFactory.disarm(rig: Rig, on: boolean)
+	if (rig.disarmed == true) == on then
+		return
+	end
+	rig.disarmed = on
+	for _, name in { "Musket", "MusketMetal", "Bayonet" } do
+		local p = rig.model:FindFirstChild(name) :: BasePart?
+		if p then
+			p.Transparency = if on then 1 else 0
+		end
 	end
 end
 
@@ -2292,6 +2339,7 @@ function SoldierFactory.sidearm(rig: Rig, id: string?): boolean
 end
 
 function SoldierFactory.release(rig: Rig)
+	SoldierFactory.disarm(rig, false)
 	SoldierFactory.sidearm(rig, nil)
 	SoldierFactory.mount(rig, false)
 	SoldierFactory.gait(rig, "", 1)

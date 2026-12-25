@@ -129,12 +129,13 @@ end
 
 -- A gun fired: its crew's clip starts now, and the match comes down first, so what is seen and heard of
 -- the shot comes GunClips.SHOT later (`show`).
-local function gunFired(id: number, gx: number, gz: number, show: () -> ())
+local function gunFired(id: number, gx: number, gz: number, show: (muzzle: Vector3?) -> ())
 	local p = lastPoses[id]
-	if p then
-		GunState.fired(id, Battery.gunAt(p.x, p.z, p.facing, p.files or 2, gx, gz), os.clock())
-	end
-	task.delay(GunClips.SHOT, show)
+	local k = if p then Battery.gunAt(p.x, p.z, p.facing, p.files or 2, gx, gz) else 1
+	GunState.fired(id, k, os.clock())
+	task.delay(GunClips.SHOT, function()
+		show(controllers.SoldierRenderer.muzzle(id, k))
+	end)
 end
 
 local function onEvents(b: buffer)
@@ -175,6 +176,7 @@ local function onEvents(b: buffer)
 			end
 		elseif rec.kind == "Volley" then
 			controllers.LabelController.fire(rec.from, rec.to, rec.band, rec.cover, false)
+			controllers.SoldierRenderer.volleyed(rec.from)
 			local p = lastPoses[rec.from]
 			local victims = volleyDeaths[rec.to] or {}
 			volleyDeaths[rec.to] = nil
@@ -214,9 +216,9 @@ local function onEvents(b: buffer)
 			controllers.LabelController.fire(rec.from, rec.to, nil, nil, rec.raking)
 			local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
 			local sx, sz, heading = rec.sx + meta.originX, rec.sz + meta.originZ, rec.heading
-			gunFired(rec.from, rec.gx, rec.gz, function()
-				controllers.VfxController.cannon(gx, gz, sx, sz)
-				controllers.VfxController.ball(gx, gz, sx, sz, heading)
+			gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
+				controllers.VfxController.cannon(gx, gz, sx, sz, muzzle)
+				controllers.VfxController.ball(gx, gz, sx, sz, heading, muzzle)
 			end)
 			local victims = ballDeaths[rec.to]
 			if victims then
@@ -247,8 +249,8 @@ local function onEvents(b: buffer)
 				-- A flash and a cone of smoke toward the target; canister kills fall, no ragdoll.
 				local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
 				local tx, tz = t.x + meta.originX, t.z + meta.originZ
-				gunFired(rec.from, rec.gx, rec.gz, function()
-					controllers.VfxController.cannon(gx, gz, tx, tz)
+				gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
+					controllers.VfxController.cannon(gx, gz, tx, tz, muzzle)
 				end)
 				local flight = math.sqrt((tx - gx) ^ 2 + (tz - gz) ^ 2) / controllers.VfxController.BALL_SPEED
 				controllers.SoldierRenderer.holdShots(rec.to, canisterDeaths[rec.to] or {}, GunClips.SHOT + flight)

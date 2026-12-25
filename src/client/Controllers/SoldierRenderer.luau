@@ -22,6 +22,7 @@ local Horses = require(script.Parent.Parent.Render.Horses)
 local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
@@ -485,6 +486,35 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 	end
 end
 
+-- The guns of each battery on the field, and when its guards' muskets last fired.
+local batteries: { [number]: BatteryView.Drawn } = {}
+local guardsFired: { [number]: number } = {}
+
+local function battery(v: RegimentView.View): BatteryView.Drawn?
+	if v.role ~= "Artillery" then
+		return nil
+	end
+	local b = batteries[v.id]
+	if b == nil then
+		local look = SoldierFactory.sideLook(v.side)
+		b = BatteryView.new(v.id, look.coat, look.facings)
+		batteries[v.id] = b
+	end
+	return b
+end
+
+-- A volley's event (a battery's snapshot flag is its guns' fire, not its guards').
+function SoldierRenderer.volleyed(regimentId: number)
+	guardsFired[regimentId] = clock
+end
+
+-- The muzzle of a battery's gun k as drawn, or nil.
+function SoldierRenderer.muzzle(regimentId: number, k: number): Vector3?
+	local b = batteries[regimentId]
+	local m = b and b.muzzles[k]
+	return if m then m.Position else nil
+end
+
 function SoldierRenderer.clear()
 	table.clear(pendingShots)
 	table.clear(pendingBalls)
@@ -493,6 +523,11 @@ function SoldierRenderer.clear()
 		showAll(b) -- a restart: no faded body comes back half-transparent
 	end
 	table.clear(bodies)
+	for _, b in batteries do
+		BatteryView.destroy(b)
+	end
+	table.clear(batteries)
+	table.clear(guardsFired)
 	for _, v in views do
 		RegimentView.destroy(v)
 	end
@@ -571,11 +606,11 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		local pose = poses[v.id]
 		if pose then
 			local x, z = pose.x + info.originX, pose.z + info.originZ
-			-- The drum and the marching feet are the foot's; horse has its hooves.
-			if pose.speed > 0 and pose.strength > 0 and v.role == "Cavalry" then
+			-- The drum and the marching feet are the foot's; horse and the guns' teams have their hooves.
+			if pose.speed > 0 and pose.strength > 0 and (v.role == "Cavalry" or v.role == "Artillery") then
 				controllers.VfxController.hooves(v.id, Vector3.new(x, Current.height(x, z) + 2, z), pose.speed)
 			end
-			if pose.speed > 0 and pose.strength > 0 and v.role ~= "Cavalry" then
+			if pose.speed > 0 and pose.strength > 0 and v.role ~= "Cavalry" and v.role ~= "Artillery" then
 				local d = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
 				if d < marchDist then
 					marchDist = d
@@ -622,6 +657,21 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				local look = SoldierFactory.sideLook(v.side)
 				moved += RegimentView.setFar(v, far, look.coat, FACTION[v.side] or look.coat, partsList, cframeList)
 			end
+			local guns = battery(v)
+			if guns and visible and clock >= v.nextUpdate then
+				-- (Before the men: it says where those at the guns are.)
+				v.serving = BatteryView.step(
+					guns,
+					x,
+					z,
+					pose.facing,
+					v.mask,
+					math.max(pose.files or 2, 1),
+					bit32.btest(pose.flags, SnapshotCodec.FLAGS.canister),
+					partsList,
+					cframeList
+				)
+			end
 			if far then
 				if visible and clock >= v.nextUpdate then
 					v.nextUpdate = clock + interval
@@ -630,14 +680,20 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			elseif visible and clock >= v.nextUpdate then
 				v.nextUpdate = clock + interval
 				local F = SnapshotCodec.FLAGS
-				if bit32.btest(pose.flags, F.firing) then
+				local loaded = (pose.reloadPhase or 255) / 255
+				if guns then
+					-- The guards' own muskets: the snapshot's firing and loading are the guns'.
+					local at = guardsFired[v.id] or -math.huge
+					v.firedAt = at
+					loaded = math.clamp((clock - at) / RELOAD_SECONDS, 0, 1)
+				elseif bit32.btest(pose.flags, F.firing) then
 					v.firedAt = clock
 				end
 				local poseName = Poses.choose({
 					inMelee = bit32.btest(pose.flags, F.inMelee),
 					charging = bit32.btest(pose.flags, F.charging),
 					firedAgo = clock - v.firedAt,
-					reloadPhase = pose.reloadPhase or 255,
+					reloadPhase = math.floor(loaded * 255),
 					marching = pose.speed > 0,
 					holdFire = bit32.btest(pose.flags, F.holdFire),
 					hasTarget = pose.targetId ~= 0,
@@ -648,7 +704,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				end
 				-- The loading drill goes by how far the regiment has really loaded (the server's reload
 				-- phase, kept smooth between snapshots): it waits while they march (Dec 22).
-				local loadedTo = (pose.reloadPhase or 255) / 255 * RELOAD_SECONDS
+				local loadedTo = loaded * RELOAD_SECONDS
 				local step = if pose.speed > 0 then 0 else math.clamp(clock - v.loadAt, 0, 1)
 				v.loadAt = clock
 				v.loadTime = math.clamp(v.loadTime + step, loadedTo - 0.3, loadedTo + 0.3)
@@ -722,6 +778,11 @@ function SoldierRenderer.start()
 			return
 		end
 		if type(role) == "string" and type(slots) == "number" and (role ~= v.role or slots ~= #v.rigs) then
+			local b = batteries[regimentId]
+			if b then
+				BatteryView.destroy(b)
+				batteries[regimentId] = nil
+			end
 			local side = v.side
 			RegimentView.destroy(v)
 			local fresh = RegimentView.new(regimentId, side, slots, role, look)
