@@ -49,6 +49,10 @@ edges are meant: the wood's outer face and the tyre's inner one lie against each
   trail. The 9-pounder, the 12-pounder and the mortar have their own (`GunKit.guns[...].drill`): a longer staff and one
   more stroke of it, a kick of 2.2 and 3 studs (1.6 for a 6-pounder), run up again in two heaves. The 12-pounder takes
   two of the guards for its ropes (places 8 and 9). The bigger sponge and round are the same meshes, scaled (`tools`).
+- The mortars' beds stand loose on their platforms and slide straight back, front down. Adye's pocket gunner of 1804 gives
+  a 10-inch iron land service mortar 2 ft 10 in of recoil (3 lb charge), a 13-inch 4 ft 2 1/2 in; Griffiths has them run up
+  again after every round, to a plank nailed to the platform beside the bed; Roberts (1860s) says the recoil forces the bed
+  downwards. Ours slide about half a foot, so the crew keeps its place.
 - The mortar (6 men, no team): bed run forward, tube upright, sponge, powder, ram, two men lower a bomb from a bar, tube
   down to 45 degrees, aim by a plumb line, prime, fire with hands over the ears. The whole takes 20 s; `GunDrill`
   stretches it to the real reload, and it should not be much shorter than 15 s.
