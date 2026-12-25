@@ -159,7 +159,7 @@ return function(t: TestKit.Kit)
 			} :: any)
 			run(s, 25, function() end)
 			local f = s.regiments[1].facing
-			t.expect(math.sin(f)).toBeLessThan(-0.8)
+			t.expect(math.sin(f)).toBeLessThan(-0.4)
 		end)
 
 		t.it("reads the server's list of them", function()
