@@ -310,6 +310,12 @@ RegimentView.onRevive = function(view: any, slot: number)
 		table.remove(bodies, k)
 		showAll(b)
 	end
+	-- He is up: freezing him later as a body would pin his limbs where he fell while his horse rode on.
+	for j = #activeRagdolls, 1, -1 do
+		if activeRagdolls[j].rig == view.rigs[slot] then
+			table.remove(activeRagdolls, j)
+		end
+	end
 end
 
 -- The gap from (x, z) to a regiment's nearest living man, as the charge measures it (item 19).

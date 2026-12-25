@@ -1169,8 +1169,10 @@ function RegimentView.update(
 					local fate = HorseHit.fate(hit, flat.X, flat.Z, pace, i)
 					local from = if horse then view.drawn[i] or cf else up.root.CFrame
 					side, thrown = -fate.side, Vector3.new(fate.vx, fate.vy, fate.vz)
-					-- (Of a team's pair one always lives, to pull the gun and carry the next driver.)
-					if fate.down and (horse or (team.mate and team.mate.fall == nil)) then
+					-- (A team's horse can't run off in its traces: it goes down with its driver. But of a pair one
+					-- always lives, to pull the gun.)
+					local down = if horse then fate.down else team.mate ~= nil and team.mate.fall == nil
+					if down then
 						local shove = Vector3.new(hit.dirX, 0, hit.dirZ) * fate.shove
 						Horses.fall(up, from, i, fate.side, shove)
 					elseif horse then
