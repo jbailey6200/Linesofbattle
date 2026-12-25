@@ -36,8 +36,10 @@ Code: `CampaignService` (server), `CampaignController` (screens), `Campaign/Camp
 | `CampaignEndsAt`, `CampaignName`, `CampaignGoal` | Workspace | Server time it is won, its name, its goal |
 | `CampaignResult` | Player | JSON for the result card: campaign, battle, won, reason, stars, lines |
 
+Studio look, Dec 25 (main c044ffa): a whole battle played, no errors, about 60 fps, camp clean afterwards. The battery at the bridge wasn't looked at closely.
+
 ## Not done
 
-- Not seen in Studio.
+- Difficulty: with no orders at all to the player's regiment it is still won 11 of 12 times (`CAMPAIGN_IDLE=1 lune run tools/campaigntest`). Doing nothing should lose.
 - The profile's campaigns record, pay, the pass and its check, co-op, battles 2 to 5. Nothing is saved or sold. Kills in a campaign battle don't count or pay.
 - The player's regiment is the config's line infantry, not his own unit, weapons or stars.
