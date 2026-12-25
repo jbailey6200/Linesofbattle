@@ -2,8 +2,7 @@
 --[[
 	DesignerPanel (docs/lobby-panels.md "Regiment window"): the Regiment button and your tent open it.
 	A window of its own in three parts:
-	- Left, customization. A rail picks Coat, Hat, Kit, Flag or Arms (cavalry wear a pack uniform whole:
-	  Uniform, Flag and Arms); beside it the pieces as pictures, the parts of them that take a dye, and the
+	- Left, customization. A rail picks Coat, Hat, Kit, Flag or Arms ; beside it the pieces as pictures, the parts of them that take a dye, and the
 	  24 dyes. One look at a time, nothing scrolls but the pieces. On a phone the pieces and the dyes take
 	  turns (Pieces, Colours), so that every button is a finger's size. Arms: ArmsView; with a list of weapons open, the
 	  picked one's numbers, conditions, Combine and Sell lie over the experience (ArmsView.paintCard).
@@ -56,15 +55,10 @@ local SKY = Color3.fromRGB(126, 152, 176)
 
 type Group = { id: string, name: string, slots: { string } }
 local ARMS: Group = { id = "arms", name = "Arms", slots = {} }
-local FOOT_GROUPS: { Group } = {
+local GROUPS: { Group } = {
 	{ id = "coat", name = "Coat", slots = { "coat", "facings", "trousers" } },
 	{ id = "hat", name = "Hat", slots = { "hat", "plume", "cord", "tartan", "tartan_2" } },
 	{ id = "kit", name = "Kit", slots = { "belts", "blanket", "sash", "sash_under" } },
-	{ id = "flag", name = "Flag", slots = {} },
-	ARMS,
-}
-local HORSE_GROUPS: { Group } = {
-	{ id = "hat", name = "Uniform", slots = {} },
 	{ id = "flag", name = "Flag", slots = {} },
 	ARMS,
 }
@@ -401,9 +395,6 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local undoX, undoY = 0, 0
 
 	-- ── What is worn ────────────────────────────────────────────────────────────────────────
-	local function groups(): { Group }
-		return if unit == "Cavalry" then HORSE_GROUPS else FOOT_GROUPS
-	end
 
 	local function regiment(): Experience.Regiment
 		local view = LobbyState.view()
@@ -517,9 +508,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local top = if head and head:IsA("BasePart") then head.Position.Y else 1.6
 		local kind = (Catalog.get(id) :: any).kind
 		local centre, distance = Vector3.new(0, top + 0.75, 0), 8.5
-		if unit == "Cavalry" then
-			centre, distance = Vector3.new(0, top - 0.6, 0), 16
-		elseif kind == "coat" then
+		if kind == "coat" then
 			centre, distance = Vector3.new(0, top - 2.1, 0), 11.5
 		elseif kind == "extra" then
 			centre, distance = Vector3.new(0, top - 1.5, 0), 9
@@ -679,7 +668,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		local worn = LookRules.slots(working)
 		local out = {}
-		for _, g in groups() do
+		for _, g in GROUPS do
 			if g.id == group then
 				for _, s in g.slots do
 					if table.find(worn, s) then
@@ -732,10 +721,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		local list = parts()
 		if #list == 0 then
-			local words = if group == "kit"
-				then "Put some kit on to colour it."
-				else "Cavalry wear this uniform whole, in its own colours."
-			local l = Kit.label(chips, words, Kit.SMALL, Kit.DIM)
+			local l = Kit.label(chips, "Put some kit on to colour it.", Kit.SMALL, Kit.DIM)
 			l.Size = UDim2.new(1, 0, 0, 40)
 			return
 		end
@@ -935,7 +921,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 
 	local function paintRail()
 		Kit.clear(rail)
-		for i, g in groups() do
+		for i, g in GROUPS do
 			local b = Kit.button(
 				rail,
 				g.name,
@@ -1276,9 +1262,6 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		working = copy(saved)
 		table.clear(history)
 		note, armed, armsOpen = nil, nil, nil
-		if u == "Cavalry" and group ~= "flag" and group ~= "arms" then
-			group = "hat"
-		end
 		refresh()
 		dressStage()
 	end

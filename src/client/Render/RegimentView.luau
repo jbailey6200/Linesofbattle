@@ -199,7 +199,8 @@ function RegimentView.new(
 	if role == "Cavalry" then
 		local horses = {}
 		for slot = 1, slots do
-			local h = Horses.acquire(id, slot, look.coat, look.facings)
+			local wears = custom or look -- its saddle cloth in the regiment's coat and facing colours
+			local h = Horses.acquire(id, slot, wears.coat, wears.facings)
 			if h then
 				horses[slot] = h
 			end
@@ -235,6 +236,11 @@ function RegimentView.redress(view: View, saved: any?, arms: any?, tiers: any?)
 			custom,
 			view.arms
 		)
+		local horse = view.horses and view.horses[slot]
+		if horse then
+			local wears = custom or SoldierFactory.sideLook(view.side)
+			Horses.dress(horse, wears.coat, wears.facings)
+		end
 	end
 end
 

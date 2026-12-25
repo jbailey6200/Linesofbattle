@@ -212,8 +212,8 @@ return function(t: TestKit.Kit)
 			t.expect(Wardrobe.wearable(loaded.looks.Line, "Line", { hat_bearskin = true }).hat).toBe("hat_bearskin")
 			-- Cavalry too.
 			local cav: any = LookRules.default("Cavalry")
-			cav.hat = "hat_cav_bearskin"
-			t.expect(Wardrobe.wearable(cav, "Cavalry", {}).hat).toBe("hat_cav_shako")
+			cav.hat = "hat_bearskin"
+			t.expect(Wardrobe.wearable(cav, "Cavalry", {}).hat).toBe("hat_shako")
 		end)
 		t.it("a weapon he has a copy of is in the men's hands; without one they carry what they are issued", function()
 			local look: any = LookRules.default("Line")
