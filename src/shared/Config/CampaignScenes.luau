@@ -12,7 +12,7 @@
 	A shot goes from one view to another in `seconds`: from, to = where the camera is; at, toAt = what it
 	looks at. x and z are the map's, or studs from `of` ("regiment": his; "place": the one that fell);
 	the second number is studs above the ground there. wait: seconds before the line is spoken.
-	A line about the player calls him nothing: no "sir", no rank.
+	The player is "Lieutenant" in The Crossings (Jeremy, Dec 25), so nobody else is one.
 ]]
 
 export type Line = { who: string, words: string, seconds: number, clip: string? }
@@ -36,7 +36,7 @@ export type Scenes = {
 	battle: { [string]: string },
 }
 
-local HALE, PIKE, WARD = "General Hale", "Sergeant Pike", "Lieutenant Ward"
+local HALE, PIKE, WARD = "General Hale", "Sergeant Pike", "Ensign Ward"
 
 local function line(who: string, words: string, seconds: number, clip: string?): Line
 	return { who = who, words = words, seconds = seconds, clip = clip }
@@ -49,7 +49,7 @@ local function lost(of: string, first: string): { Shot }
 			line = first,
 			of = of,
 			wait = 1.5,
-			seconds = 5,
+			seconds = 5.8,
 			from = { 30, 26, -70 },
 			at = { 0, 3, 0 },
 			to = { 24, 28, -76 },
@@ -58,7 +58,7 @@ local function lost(of: string, first: string): { Shot }
 		{
 			line = "lost2",
 			of = of,
-			seconds = 5.6,
+			seconds = 6.4,
 			from = { 24, 28, -76 },
 			at = { 0, 3, 0 },
 			to = { 10, 44, -96 },
@@ -71,37 +71,41 @@ local bridge: Scenes = {
 	lines = {
 		open1 = line(
 			HALE,
-			"The army is strung out along the south road, wagons, wounded and all. It needs ten more minutes.",
-			6.7
+			"Lieutenant, the army is strung out along the south road, wagons, wounded and all. It needs ten more minutes.",
+			7.5
 		),
 		open2 = line(
 			HALE,
-			"There are two ways over this river. You have the stone bridge. Lieutenant Ward has the broad ford, and not enough men to hold it.",
-			8.7
+			"There are two ways over this river. You have the stone bridge. Ensign Ward has the broad ford, and not enough men to hold it.",
+			8.6
 		),
-		open3 = line(HALE, "Keep them on the far bank until the wagons are clear. Then come and find us.", 5.5),
-		open4 = line(PIKE, "Drums on the north road. Here they come.", 2.7),
-		wave2 = line(PIKE, "There's more of them! Both crossings again.", 2.7),
-		wave3 = line(PIKE, "Horse and foot, and they're all going for the ford! Ward can't stop that alone.", 4.9),
+		open3 = line(HALE, "Keep them on the far bank until the wagons are clear. Then come and find us.", 5.6),
+		open4 = line(PIKE, "Drums on the north road, Lieutenant. Here they come.", 3.4),
+		wave2 = line(PIKE, "There's more of them! Both crossings again.", 2.8),
+		wave3 = line(
+			PIKE,
+			"Horse and foot, Lieutenant, and they're all going for the ford! Ward can't stop that alone.",
+			5.9
+		),
 		wave4 = line(PIKE, "That's everything they have left. Both crossings, all at once!", 3.9),
-		fellBridge = line(PIKE, "They've got the bridge! We take it back now, or not at all.", 3.5),
-		fellFord = line(WARD, "The ford's gone! I need your regiment here, quickly!", 3.5),
+		fellBridge = line(PIKE, "They've got the bridge! We take it back now, or not at all.", 3.6),
+		fellFord = line(WARD, "The ford's gone, Lieutenant! I need your regiment here, quickly!", 4.2),
 		retaken = line(PIKE, "It's ours again. Get them back in line.", 2.7),
-		worn = line(PIKE, "There's not many of us left. There are fresh men at the hamlet.", 3.8),
+		worn = line(PIKE, "There's not many of us left, Lieutenant. There are fresh men at the hamlet.", 4.4),
 		filled = line(PIKE, "New men. They'll do.", 1.6),
-		twoMinutes = line(PIKE, "The last wagons are moving. Two more minutes.", 3),
-		won1 = line(HALE, "The wagons are clear, every last one. I wasn't sure you could do it.", 4.6),
-		won2 = line(PIKE, "They'll be back by dark. We'd best be gone.", 2.7),
-		lostReserve = line(PIKE, "There's nobody left to send. We have to go.", 2.9),
+		twoMinutes = line(PIKE, "The last wagons are moving. Two more minutes.", 3.0),
+		won1 = line(HALE, "The wagons are clear, every last one. I wasn't sure you could do it, Lieutenant.", 5.3),
+		won2 = line(PIKE, "They'll be back by dark. We'd best be gone.", 2.8),
+		lostReserve = line(PIKE, "There's nobody left to send, Lieutenant. We have to go.", 3.7),
 		lostCrossing = line(PIKE, "They're over the river. We can't hold them now.", 2.9),
-		lost2 = line(HALE, "They're in among the wagons. Get your men out, and save what you can.", 4.8),
+		lost2 = line(HALE, "They're in among the wagons. Get your men out, Lieutenant, and save what you can.", 5.7),
 	},
 	opening = {
 		-- High over the south road and the hamlet.
 		{
 			line = "open1",
 			wait = 0.6,
-			seconds = 7.8,
+			seconds = 8.6,
 			from = { 60, 70, -480 },
 			at = { 0, 0, -330 },
 			to = { 25, 52, -400 },
@@ -129,7 +133,7 @@ local bridge: Scenes = {
 		{
 			line = "open4",
 			go = true,
-			seconds = 3.6,
+			seconds = 4.2,
 			from = { -172, 10, 252 },
 			at = { -200, 5, 326 },
 			to = { -178, 14, 226 },
@@ -141,7 +145,7 @@ local bridge: Scenes = {
 			line = "won1",
 			of = "regiment",
 			wait = 1.5,
-			seconds = 6.6,
+			seconds = 7.4,
 			from = { 22, 10, 40 },
 			at = { 0, 3, 0 },
 			to = { 16, 24, 52 },
