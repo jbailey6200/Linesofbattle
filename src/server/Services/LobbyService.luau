@@ -30,6 +30,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
 local Camp = require(ReplicatedStorage.Shared.Maps.Camp)
 local LobbyRules = require(ReplicatedStorage.Shared.Sim.LobbyRules)
+local Ranks = require(ReplicatedStorage.Shared.Lobby.Ranks)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Stats = require(ReplicatedStorage.Shared.Sim.Stats)
 local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
@@ -108,6 +109,15 @@ local function spawnCFrame(): CFrame
 	return CFrame.lookAt(pos, pos + Vector3.new(math.sin(s.facing), 0, math.cos(s.facing)))
 end
 
+-- His rank before his name, over his head in camp ("Lt. Jeremy").
+local function wearRank(player: Player)
+	local body = bodies[player]
+	local humanoid = body and body:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayName = `{Ranks.get(player:GetAttribute("OfficerRank")).short} {player.DisplayName}`
+	end
+end
+
 -- His own avatar at the fire (yields while it loads).
 local function spawnBody(player: Player)
 	loading[player] = true
@@ -131,6 +141,7 @@ local function spawnBody(player: Player)
 		end
 		body:PivotTo(spawnCFrame())
 		bodies[player] = body
+		wearRank(player)
 		services.TelemetryService.step(player, "Camp ready")
 		local humanoid = body:FindFirstChildOfClass("Humanoid")
 		if humanoid then
@@ -317,6 +328,15 @@ function LobbyService.start()
 	Workspace:SetAttribute("CampZ", Camp.Z)
 	buildCamp()
 	Remotes.event("Lobby").OnServerEvent:Connect(onRequest)
+	local function follow(player: Player)
+		player:GetAttributeChangedSignal("OfficerRank"):Connect(function() -- (his save may load after his body)
+			wearRank(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(follow)
+	for _, player in Players:GetPlayers() do
+		follow(player)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		RateLimiter.forget(limiter, player)
 		bodies[player] = nil

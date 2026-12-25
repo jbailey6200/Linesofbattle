@@ -16,7 +16,7 @@ local SideColors = require(script.Parent.SideColors)
 local PlayerList = {}
 
 local S: any = (Strings :: any).PlayerList
-local FAINT = Color3.fromRGB(112, 88, 56)
+local FAINT = Color3.fromRGB(84, 62, 36)
 local P = Model.PARTS
 
 local function words(

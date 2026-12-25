@@ -109,7 +109,7 @@ end
 local function placeSoon(clear: number)
 	if soon then
 		soon.Position = UDim2.fromOffset(clear + 8, 8)
-		soon.Size = UDim2.new(1, -clear - 84, 0, 52)
+		soon.Size = UDim2.new(1, -clear - 140, 0, 52) -- short of the X, and of the wider Back of the pack odds
 	end
 end
 

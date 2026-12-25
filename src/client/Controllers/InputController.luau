@@ -895,11 +895,6 @@ local function press(id: string, arg: any?)
 		return
 	end
 	if id == "Eagle" then
-		local rest = chargeRest()
-		if rest >= 1 then
-			hint((string.gsub((Strings.Belt :: any).ChargeRefused.resting, "{n}", tostring(math.ceil(rest)))), 2)
-			return
-		end
 		if controllers.SpyglassController.isUp() then
 			controllers.SpyglassController.lower()
 		end
@@ -973,6 +968,11 @@ local function press(id: string, arg: any?)
 	end
 	local pose = ownPose()
 	if id == "Charge" then
+		local rest = chargeRest()
+		if rest >= 1 then
+			hint((string.gsub((Strings.Belt :: any).ChargeRefused.resting, "{n}", tostring(math.ceil(rest)))), 2)
+			return
+		end
 		-- One press charges at once: the enemy under the mouse, else the nearest (Jeremy Dec 21).
 		-- Dec 24: then the picked target (Target order), and only with neither the nearest.
 		local target: number? = nil

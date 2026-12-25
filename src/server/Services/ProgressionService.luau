@@ -299,6 +299,7 @@ local function test(player: Player, what: any)
 	elseif what == "xp" then
 		services.DataService.update(player, function(d: any)
 			d.regiments[d.unit].xp += Lobby.TEST_XP
+			publishRank(player, d)
 		end)
 		LobbyRequests.reply(player, "test", true, nil, "xp")
 	elseif what == "day" then
