@@ -15,4 +15,8 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - Numbers: `Balance.artillery`, `roundShot`, `canister`. `lune run tools/guntest` measures them: a standing
   line of 40 loses about 10 men a minute to round shot at 100 to 350 studs, 16 to canister at 60; a line
   that walks up and fires loses 8 to 14 and wins, so guns need friends beside them.
-- Not yet: the gun, limber and horses drawn in battle, guns in the camp's choice of unit, bots with guns.
+- Drawn by `Render/BatteryView` (guns, limbers, teams through `Render/Guns` and `Anim/GunDrill`; state in
+  `Render/GunState`). The men with a place at a gun walk to it and are then moved by the drill, their
+  muskets put by; the guards are ordinary foot. The shot is seen and heard 0.4 s after its event.
+- Not yet: the gun meshes' ids (`Config/GunKit`, until the upload is approved only horses, harness and men
+  show), a choice of gun, guns in the camp's choice of unit, bots with guns.

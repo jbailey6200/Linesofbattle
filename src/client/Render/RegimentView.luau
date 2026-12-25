@@ -88,6 +88,8 @@ export type View = {
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
+	serving: { [number]: { root: CFrame, joints: { CFrame }? } }?, -- a battery's men at its guns, by slot (BatteryView)
+	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
@@ -159,6 +161,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		skirmish = {},
 		pistols = {},
 		arms = arms,
+		atGun = {},
 		smokeFade = 0,
 		dieAt = {},
 		lastNow = 0,
@@ -206,6 +209,9 @@ function RegimentView.redress(view: View, saved: any?)
 end
 
 -- New target slots for a formation and alive mask; men ease there from where they stand now.
+local GUN_REACH = 4 -- studs: a gunner this near his place at the gun is at it
+local GUN_BLEND = 0.3 -- seconds: he steps into it
+
 RegimentView.SMOKE_LIFE = 12 -- seconds a volley's smoke bank lasts (VfxController CLOUD_LIFE)
 RegimentView.SMOKE_AHEAD = 20 -- the camera this far in front of the regiment: the bank is between
 RegimentView.SMOKE_FAR = 90 -- and this far away
@@ -333,7 +339,7 @@ function RegimentView.relayout(
 	view.easeStart = now
 	view.formation = formation
 	view.mask = table.clone(mask)
-	if widthChanged or lost then
+	if (widthChanged or lost) and view.role ~= "Artillery" then -- (gunners keep their places: Battery.posts)
 		-- Men walk from where they stand (their drawn spots) to the nearest new spot.
 		for i = 1, view.slots do
 			view.from[i] = view.to[i]
@@ -375,7 +381,7 @@ function RegimentView.update(
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
-	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil then
+	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil and view.role ~= "Artillery" then
 		-- An about-face: everyone turns where he stands and takes the nearest spot in the new front.
 		remap(view, function(slot: number): Vector3?
 			local p = view.to[slot]
@@ -453,7 +459,8 @@ function RegimentView.update(
 			-- walks and turns to the ordered facing when there. A big jump (a new battle, a long
 			-- hitch) puts him there at once.
 			local st = view.loco[i]
-			local at = spot.Position
+			local served = if view.serving then view.serving[i] else nil
+			local at = if served then served.root.Position else spot.Position
 			if st == nil or view.fallen[i] or math.abs(st.x - at.X) + math.abs(st.z - at.Z) > 150 then
 				st = Locomotion.new(at.X, at.Z, facing + lean, view.horses ~= nil)
 				view.loco[i] = st
@@ -473,6 +480,18 @@ function RegimentView.update(
 				-- Round trees the same way the Sim's men go (Steer, item 11).
 				speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, cap, delay)
 			end
+			-- A gunner walks to his place at the gun (a guard taking a fallen man's); there, the gun's
+			-- drill moves him.
+			local arrived: number? = nil
+			if served and not fighter then
+				if view.atGun[i] == nil and math.abs(st.x - at.X) + math.abs(st.z - at.Z) < GUN_REACH then
+					view.atGun[i] = now
+				end
+				arrived = view.atGun[i]
+			else
+				view.atGun[i] = nil
+			end
+			SoldierFactory.disarm(rig, arrived ~= nil)
 			local pos = Vector3.new(st.x, TORSO_Y + Current.height(st.x, st.z), st.z)
 			local yaw = st.yaw
 			if aim and since < AIM_TURN_END and not fighter and view.horses == nil then
@@ -499,6 +518,25 @@ function RegimentView.update(
 				end
 			end
 			view.pending[i] = false
+			if served and arrived then
+				local root = served.root
+				local k = math.clamp((now - arrived) / GUN_BLEND, 0, 1)
+				cf = if k >= 1 then root else cf:Lerp(root, k)
+				view.drawn[i] = cf
+				st.x, st.z = root.X, root.Z
+				local look = root.LookVector
+				st.yaw = math.atan2(look.X, look.Z)
+				table.insert(parts, rig.root)
+				table.insert(cframes, cf)
+				moved += 1
+				SoldierFactory.gait(rig, "", 1)
+				if served.joints then
+					SoldierFactory.playJoints(rig, served.joints, now)
+				else
+					SoldierFactory.playClip(rig, "ride_sit", ((now + i * 0.37) / 2.4) % 1, now, false)
+				end
+				continue
+			end
 			local horse = if view.horses then view.horses[i] else nil
 			local saddle = cf
 			if horse then
