@@ -1,0 +1,153 @@
+Sound check, main b58c8ca, build\lines-campaign-2.rbxl, Studio Play test as the client (tools/soundcheck.luau), 2026-12-25.
+No permission prompt or load refusal appeared for any clip.
+
+ok   ballDirt                                        0.4 s  peak  251  as played   50  rbxassetid://9118598279
+ok   ballDirt                                        0.3 s  peak  329  as played   65  rbxassetid://9118598729
+ok   ballDirt                                        0.4 s  peak  284  as played   56  rbxassetid://9118598469
+ok   ballWhiz                                        0.6 s  peak  399  as played  199  rbxassetid://9113634444
+ok   ballWhiz                                        0.4 s  peak  187  as played   93  rbxassetid://9113634361
+ok   ballWhiz                                        1.5 s  peak   99  as played   49  rbxassetid://9113634517
+ok   battleStart                                     9.2 s  peak  393  as played  235  rbxassetid://1842251033
+ok   bombBurst                                       1.1 s  peak  255  as played  255  rbxassetid://9116973611
+ok   bombBurst                                       0.6 s  peak  320  as played  320  rbxassetid://9116973350
+ok   bombBurst                                       0.7 s  peak  332  as played  332  rbxassetid://9116973593
+ok   bombBurst                                       1.2 s  peak  282  as played  282  rbxassetid://9116973852
+ok   butt                                            0.6 s  peak  740  as played  259  rbxassetid://9120888847
+ok   butt                                            0.8 s  peak  120  as played   42  rbxassetid://9113485712
+ok   butt                                            0.5 s  peak  303  as played  106  rbxassetid://9120888980
+ok   callBugle                                       2.9 s  peak   47  as played   19  rbxassetid://1840120155
+ok   callBugle                                       3.9 s  peak   66  as played   26  rbxassetid://1842335210
+ok   callDrum                                        6.1 s  peak  306  as played  122  rbxassetid://1840271646
+ok   campAir                                        42.0 s  peak   39  as played    7  rbxassetid://9112750833
+ok   campFire                                       36.0 s  peak   23  as played   11  rbxassetid://9112780212
+ok   campWork                                        0.8 s  peak  142  as played   35  rbxassetid://9113133597
+ok   campWork                                        0.7 s  peak  330  as played   82  rbxassetid://9113225734
+ok   campWork                                        8.1 s  peak  242  as played   60  rbxassetid://9114754246
+ok   canister                                        4.6 s  peak  592  as played  533  rbxassetid://9114361763
+ok   canister                                        6.2 s  peak  670  as played  603  rbxassetid://9114361755
+ok   cannonFar                                       2.2 s  peak  115  as played   80  rbxassetid://9114361853
+ok   cannonFar                                       2.5 s  peak  145  as played  101  rbxassetid://9114362114
+ok   cannonFar                                       1.5 s  peak  124  as played   87  rbxassetid://9114361856
+ok   cannonMid                                       3.9 s  peak  216  as played  172  rbxassetid://9114363528
+ok   cannonMid                                       3.5 s  peak  228  as played  182  rbxassetid://9114363540
+ok   cannonMid                                       4.2 s  peak  219  as played  175  rbxassetid://9114363548
+ok   cannonNear                                      6.9 s  peak  167  as played  151  rbxassetid://9114363087
+ok   cannonNear                                      5.3 s  peak  241  as played  217  rbxassetid://9114362943
+ok   cannonNear                                      5.7 s  peak  202  as played  182  rbxassetid://9114363084
+ok   chargeFoot                                      6.9 s  peak  127  as played   82  rbxassetid://9114013719
+ok   chargeFoot                                      5.3 s  peak   59  as played   38  rbxassetid://9114013718
+ok   chargeFoot                                      4.4 s  peak   77  as played   50  rbxassetid://9114013892
+ok   chargeHorse                                     7.0 s  peak  166  as played  116  rbxassetid://1838998408
+ok   cheer                                           8.7 s  peak   69  as played   34  rbxassetid://9114360476
+ok   cheer                                           4.3 s  peak  103  as played   51  rbxassetid://9114360647
+ok   countdown                                       2.5 s  peak  519  as played  233  rbxassetid://9125514393
+ok   cry                                             0.5 s  peak   80  as played   24  rbxassetid://9125651609
+ok   cry                                             0.7 s  peak  468  as played  140  rbxassetid://9125652443
+ok   cry                                             0.8 s  peak  145  as played   43  rbxassetid://9125652956
+ok   cry                                             0.9 s  peak  235  as played   70  rbxassetid://9125652949
+ok   debris                                          3.6 s  peak   41  as played   16  rbxassetid://9114034537
+ok   defeat                                          3.7 s  peak   42  as played   21  rbxassetid://9045918379
+ok   fall                                            3.1 s  peak   78  as played   27  rbxassetid://9113469775
+ok   fall                                            4.0 s  peak  117  as played   41  rbxassetid://9113469779
+ok   fall                                            2.7 s  peak  618  as played  216  rbxassetid://9113469796
+ok   fall                                            3.8 s  peak  635  as played  222  rbxassetid://9113469691
+ok   flagDown                                        1.7 s  peak   14  as played    5  rbxassetid://9114461305
+ok   flagDown                                        2.1 s  peak   16  as played    6  rbxassetid://9114461561
+ok   flagUp                                          3.4 s  peak   23  as played    9  rbxassetid://9114461101
+ok   flagUp                                          3.4 s  peak   17  as played    7  rbxassetid://9114461164
+ok   gunLoad                                         1.2 s  peak  112  as played   39  rbxassetid://9116973855
+ok   gunLoad                                         0.7 s  peak  158  as played   55  rbxassetid://9116973840
+ok   gunLoad                                         1.0 s  peak  258  as played   90  rbxassetid://9116974047
+ok   gunRam                                          1.2 s  peak  293  as played   88  rbxassetid://9120892084
+ok   gunRam                                          1.4 s  peak  321  as played   96  rbxassetid://9120891730
+ok   gunRam                                          1.0 s  peak  530  as played  159  rbxassetid://9120891443
+ok   gunWheels                                      27.0 s  peak  309  as played  154  rbxassetid://9112778661
+ok   hoofBeat                                        4.1 s  peak  286  as played  114  rbxassetid://9114128071
+ok   hoofBeat                                        2.5 s  peak  203  as played   81  rbxassetid://9114128595
+ok   hoofBeat                                        3.0 s  peak  188  as played   75  rbxassetid://9114128509
+ok   hoofGallop                                     30.1 s  peak   74  as played   52  rbxassetid://9114127078
+ok   hoofTrot                                       30.1 s  peak   78  as played   43  rbxassetid://9114127078
+ok   hoofWalk                                       30.1 s  peak   57  as played   23  rbxassetid://9114127078
+ok   horseCry                                        9.0 s  peak  132  as played   59  rbxassetid://9113636149
+ok   horseCry                                        5.0 s  peak  137  as played   61  rbxassetid://9113636283
+ok   horseCry                                        3.8 s  peak   27  as played   12  rbxassetid://9113635297
+ok   horseCry                                        5.3 s  peak  151  as played   68  rbxassetid://9113636346
+ok   horseFall                                       3.0 s  peak  717  as played  430  rbxassetid://9114126591
+ok   horseSnort                                      2.4 s  peak  206  as played   61  rbxassetid://9113636194
+ok   horseSnort                                      0.9 s  peak  145  as played   43  rbxassetid://9113636057
+ok   horseSnort                                      1.6 s  peak   62  as played   18  rbxassetid://9113636328
+ok   impact                                          1.3 s  peak  659  as played  461  rbxassetid://9114036511
+ok   killTick                                        0.3 s  peak  158  as played   34  rbxasset://sounds/clickfast.wav
+ok   limber                                          2.1 s  peak   55  as played   22  rbxassetid://9113967209
+ok   limber                                          2.5 s  peak  368  as played  147  rbxassetid://9120796401
+ok   marchDrum                                      21.4 s  peak  263  as played  118  rbxassetid://1842279455
+ok   marchFeet                                       6.2 s  peak   54  as played   32  rbxassetid://86035037107172
+ok   mortar                                          4.6 s  peak  701  as played  595  rbxassetid://9114361763
+ok   mortar                                          6.2 s  peak  723  as played  614  rbxassetid://9114361755
+ok   music battle: Armies on the March             148.9 s  peak  314  as played   94  rbxassetid://9046457633
+ok   music battle: Large Scale Maneuvers            97.1 s  peak  297  as played   89  rbxassetid://9040111018
+ok   music battle: Marching Drums                   69.5 s  peak  114  as played   34  rbxassetid://1836342097
+ok   music battle: The Egyptian Campaign            99.0 s  peak  101  as played   30  rbxassetid://9046460810
+ok   music battle: The Italian Campaign             74.5 s  peak  430  as played  129  rbxassetid://9046459302
+ok   music camp: Over the Hills and Far Away        72.7 s  peak   82  as played   41  rbxassetid://1840461308
+ok   music camp: Portsmouth Hornpipe                96.2 s  peak  520  as played  260  rbxassetid://1845957801
+ok   music camp: Soldier's Joy                     132.9 s  peak  283  as played  141  rbxassetid://1845957519
+ok   music camp: The Girl I Left Behind Me         125.9 s  peak  429  as played  214  rbxassetid://1840464918
+ok   music camp: There Must be a Volunteer          86.2 s  peak  330  as played  165  rbxassetid://9048268739
+ok   music camp: There Must be a Volunteer (shorter)   63.7 s  peak  208  as played  104  rbxassetid://9048268745
+ok   music camp: Tin Whistle                        49.1 s  peak  355  as played  177  rbxassetid://1845882634
+ok   music closing: A Desperate Venture            149.9 s  peak  260  as played  104  rbxassetid://9046458014
+ok   music closing: The Revolutionary Army          58.3 s  peak  215  as played   86  rbxassetid://9046458489
+ok   music defeat: Military Pantheon               109.0 s  peak  330  as played  132  rbxassetid://9046457389
+ok   music muster: British Grenadiers, fife and drums   40.3 s  peak  290  as played  130  rbxassetid://1842335432
+ok   music muster: Infantry Fife and Drum A         57.1 s  peak  184  as played   83  rbxassetid://1840246134
+ok   music muster: Infantry Fife and Drum B         89.5 s  peak  151  as played   68  rbxassetid://1840246207
+ok   music victory: British Grenadiers, piccolos and drums   52.7 s  peak  230  as played  115  rbxassetid://1842367914
+ok   music victory: Rule Britannia                 114.1 s  peak   58  as played   29  rbxassetid://1840172722
+ok   musketFar                                       3.4 s  peak  224  as played  112  rbxassetid://129944384098631
+ok   musketMid                                       3.4 s  peak  189  as played   94  rbxassetid://129944384098631
+ok   musketNear                                      2.6 s  peak  493  as played  246  rbxassetid://130729359112925
+ok   pistolNear                                      2.6 s  peak  450  as played  157  rbxassetid://130729359112925
+ok   pointLost                                       4.1 s  peak   68  as played   30  rbxassetid://1840120074
+ok   pointTaken                                      2.8 s  peak   45  as played   22  rbxassetid://1842368482
+ok   reload                                          0.4 s  peak  336  as played   23  rbxasset://sounds/snap.mp3
+ok   respawn                                         4.1 s  peak   56  as played   25  rbxassetid://1842335206
+ok   shotDirt                                        0.3 s  peak   32  as played   19  rbxassetid://9118688006
+ok   shotDirt                                        0.8 s  peak  252  as played  151  rbxassetid://9118616398
+ok   shotDirt                                        0.8 s  peak  202  as played  121  rbxassetid://9118616114
+ok   shotDirt                                        0.5 s  peak   22  as played   13  rbxassetid://9118688017
+ok   shout                                           0.4 s  peak   57  as played   20  rbxassetid://9120417872
+ok   shout                                           0.4 s  peak   58  as played   20  rbxassetid://9120417141
+ok   shout                                           0.4 s  peak   48  as played   17  rbxassetid://9120415873
+ok   shout                                           0.6 s  peak   48  as played   17  rbxassetid://9120415788
+ok   shout                                           0.8 s  peak   63  as played   22  rbxassetid://9120415730
+ok   shout                                           0.7 s  peak   49  as played   17  rbxassetid://9120416707
+ok   stake                                           1.3 s  peak  241  as played   96  rbxassetid://9125573400
+ok   stake                                           0.5 s  peak  190  as played   76  rbxassetid://9125573849
+ok   stake                                           0.6 s  peak  369  as played  147  rbxassetid://9120889557
+ok   steel                                           1.4 s  peak  380  as played  152  rbxassetid://9119747163
+ok   steel                                           0.7 s  peak  338  as played  135  rbxassetid://9119747120
+ok   steel                                           1.3 s  peak  427  as played  170  rbxassetid://9119072674
+ok   steel                                           0.7 s  peak  677  as played  270  rbxassetid://9119072660
+ok   steel                                           1.3 s  peak  426  as played  170  rbxassetid://9119747138
+ok   thrust                                          1.1 s  peak  143  as played   57  rbxassetid://9113487470
+ok   thrust                                          0.8 s  peak  192  as played   76  rbxassetid://9113514100
+ok   thrust                                          0.5 s  peak  285  as played  114  rbxassetid://9113484620
+ok   uiClick                                         0.3 s  peak  231  as played   92  rbxasset://sounds/clickfast.wav
+ok   uiClose                                         2.2 s  peak  535  as played  160  rbxassetid://9117231359
+ok   uiCoin                                          1.2 s  peak   65  as played   32  rbxassetid://9113849492
+ok   uiCoin                                          1.4 s  peak  254  as played  127  rbxassetid://9113849651
+ok   uiConfirm                                       0.9 s  peak  175  as played   70  rbxassetid://9125573576
+ok   uiCrate                                         2.1 s  peak   52  as played   26  rbxassetid://9113967209
+ok   uiDeny                                          0.6 s  peak  311  as played  124  rbxasset://sounds/button.wav
+ok   uiNote                                          1.2 s  peak  258  as played   90  rbxassetid://9117231479
+ok   uiOpen                                          1.6 s  peak  150  as played   52  rbxassetid://9117231544
+ok   uiOrder                                         0.5 s  peak  162  as played   40  rbxassetid://9125573849
+ok   uiRank                                          5.1 s  peak  180  as played   99  rbxassetid://1845415163
+ok   uiReward                                       22.4 s  peak  199  as played   79  rbxassetid://1842415022
+ok   uiStar                                          1.2 s  peak   70  as played   28  rbxassetid://9126073001
+ok   unsheath                                        2.3 s  peak  559  as played  279  rbxassetid://9119747260
+ok   unsheath                                        2.7 s  peak  606  as played  303  rbxassetid://9119747269
+ok   victory                                         6.6 s  peak  252  as played  151  rbxassetid://1845391871
+ok   wind                                           31.5 s  peak    8  as played    1  rbxassetid://9112832288
+soundcheck: 149 clips, 0 did not load
