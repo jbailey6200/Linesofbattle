@@ -39,6 +39,9 @@ local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local TargetMark = require(script.Parent.Parent.Render.TargetMark)
+local TargetButtons = require(script.Parent.Parent.UI.TargetButtons)
+local TargetChoice = require(script.Parent.Parent.Input.TargetChoice)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local InputController = {}
@@ -57,6 +60,7 @@ local cardAt = 0
 local fullStrength: { [number]: number } = {}
 local orderHooks: { (order: { [string]: any }) -> () } = {}
 local focusId: number? = nil -- the enemy regiment I told mine to fire on (Target order), if any
+local choice = TargetChoice.new() -- the Target buttons after Fire / Charge / Round / Canister
 local padTurn = 0 -- gamepad placing: the line's turn from the way the camera looks (radians)
 local padAt = 0
 
@@ -520,10 +524,18 @@ local function send(order: { [string]: any })
 			end
 			local belt = Strings.Belt :: any
 			local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-			hint(
-				if focusId == nil then belt.TargetCleared elseif touch then belt.TargetPicked else belt.TargetPickedMouse,
-				2.5
-			)
+			local entry = rosterEntry(ownId())
+			local guns = entry ~= nil and entry.role == "Artillery"
+			local picked = if guns
+				then (if touch then belt.TargetPickedGuns else belt.TargetPickedGunsMouse)
+				else (if touch then belt.TargetPicked else belt.TargetPickedMouse)
+			hint(if focusId == nil then belt.TargetCleared else picked, 2.5)
+			if focusId ~= nil then
+				-- Confirmation (Dec 24, Jeremy: "What type of confirmation does a player have"): a
+				-- sound and the marker's pop, as well as the words.
+				UiSound.play("confirm")
+				TargetMark.flash()
+			end
 		end
 	elseif kind == "FireMode" then
 		wire.arg = if order.holdFire then 1 else 0
@@ -724,6 +736,43 @@ local function nearestByGap(): (number?, number)
 	return best, bestGap
 end
 
+-- The enemies within `reach` of my front (by their nearest man), nearest first, my pick first.
+local function enemiesInReach(reach: number): { number }
+	local info = battleInfo()
+	local own = ownPose()
+	local entry = rosterEntry(ownId())
+	if info == nil or own == nil or entry == nil then
+		return {}
+	end
+	local x, z = own.x + info.originX, own.z + info.originZ
+	local list: { TargetChoice.Enemy } = {}
+	for id, pose in controllers.SnapshotController.poses() do
+		local e = rosterEntry(id)
+		if e and e.side ~= entry.side and pose.strength > 0 then
+			table.insert(list, { id = id, gap = controllers.SoldierRenderer.gapTo(id, x, z) })
+		end
+	end
+	local ids = TargetChoice.inReach(list, reach)
+	local at = if focusId then table.find(ids, focusId) else nil
+	if at and at > 1 then
+		table.insert(ids, 1, table.remove(ids, at) :: number)
+	end
+	return ids
+end
+
+-- How far each button's order reaches: muskets out to their longest shot (a third past the
+-- effective range the HUD uses), the guns by their load (the server's numbers).
+local function choiceReach(action: TargetChoice.Action): number
+	if action == "Charge" then
+		return (chargeDistances())
+	elseif action == "Round" or action == "Canister" then
+		local name = if action == "Round" then "GunRange" else "CanisterRange"
+		local r = Workspace:GetAttribute(name)
+		return if type(r) == "number" then r else (if action == "Round" then 400 else 120)
+	end
+	return fireRange() * 4 / 3
+end
+
 -- The gap from my front to the picked enemy's nearest man (math.huge with no pick).
 local function focusGap(): number
 	local info = battleInfo()
@@ -743,6 +792,54 @@ local function lookedAt(): (InputMachine.Ground?, number)
 	local ahead = camera.CFrame.LookVector
 	local middle = camera.ViewportSize / 2 - GuiService:GetGuiInset()
 	return groundAt(middle), math.atan2(ahead.X, ahead.Z)
+end
+
+local function chooseHint(): string
+	local belt = Strings.Belt :: any
+	return if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		then belt.ChooseTarget
+		else belt.ChooseTargetMouse
+end
+
+-- A tap on a Target button: pick that enemy and do what the button pressed before it asked.
+local function pickTarget(id: number)
+	local action = TargetChoice.pick(choice, id, os.clock())
+	TargetButtons.hide()
+	if action == nil then
+		return
+	end
+	send({ kind = "Target", targetId = id })
+	if action == "Charge" then
+		send({ kind = "Charge", targetId = id })
+	elseif action == "Fire" then
+		send({ kind = "FireNow" })
+	end
+end
+
+-- The Target buttons follow their enemies while they are up.
+local function updateChoice()
+	if not TargetChoice.open(choice, os.clock()) then
+		TargetButtons.hide()
+		return
+	end
+	local at: { [number]: Vector3 } = {}
+	for _, id in choice.ids do
+		local men = controllers.SoldierRenderer.menOf(id)
+		if #men > 0 then
+			local sum = Vector3.zero
+			for _, p in men do
+				sum += p
+			end
+			at[id] = sum / #men
+		end
+	end
+	if next(at) == nil then
+		TargetChoice.close(choice)
+		TargetButtons.hide()
+		return
+	end
+	local belt = Strings.Belt :: any
+	TargetButtons.place(at, if choice.action == "Charge" then belt.ChargeButton else belt.TargetButton, pickTarget)
 end
 
 local function press(id: string, arg: any?)
@@ -842,25 +939,21 @@ local function press(id: string, arg: any?)
 				end
 			end
 		end
-		local nearest, gap = nearestByGap()
-		local reach = chargeDistances()
-		if target == nil and focusId ~= nil then
-			if focusGap() > reach then
-				hint((Strings.Belt :: any).TooFarChargePick, 2)
-				return
-			end
-			target = focusId
-		end
 		if target == nil then
-			if nearest == nil then
-				hint((Strings.Belt :: any).NoEnemy, 2)
+			-- Dec 24, Jeremy: "a 'select' or 'target' button over enemy units when you press the fire
+			-- or charge button". One in reach: at him now; more: a button over each.
+			local result = TargetChoice.press(choice, "Charge", enemiesInReach(choiceReach("Charge")), os.clock())
+			if result.kind == "none" then
+				local nearest = nearestByGap()
+				hint((Strings.Belt :: any)[if nearest == nil then "NoEnemy" else "TooFarCharge"], 2)
+				return
+			elseif result.kind == "choose" then
+				hint(chooseHint(), 3)
 				return
 			end
-			if gap > reach then
-				hint((Strings.Belt :: any).TooFarCharge, 2)
-				return
-			end
-			target = nearest
+			target = result.targetId
+		else
+			TargetChoice.close(choice)
 		end
 		send({ kind = "Charge", targetId = target })
 		hint(nil)
@@ -868,7 +961,13 @@ local function press(id: string, arg: any?)
 	elseif id == "FireNow" and pose then
 		if (pose.reloadPhase or 255) < 255 then
 			hint((Strings.Belt :: any)[if (pose.speed or 0) > 0 then "ReloadingHalt" else "Reloading"], 1.5)
+			TargetChoice.close(choice)
 		else
+			local result = TargetChoice.press(choice, "Fire", enemiesInReach(choiceReach("Fire")), os.clock())
+			if result.kind == "choose" then
+				hint(chooseHint(), 3)
+				return -- the volley goes with the button tapped (or the next press of Fire)
+			end
 			local _, d = nearestByGap()
 			if d > fireRange() then
 				hint((Strings.Belt :: any).TooFar, 1.5)
@@ -876,6 +975,14 @@ local function press(id: string, arg: any?)
 				hint((Strings.Belt :: any).NoEnemy, 1.5)
 			end
 		end
+	elseif id == "Round" or id == "Canister" then
+		-- The load goes at once (below); then, with more than one enemy in reach, the buttons to aim.
+		local result = TargetChoice.press(choice, id :: any, enemiesInReach(choiceReach(id :: any)), os.clock())
+		if result.kind == "choose" then
+			hint(chooseHint(), 3)
+		end
+	else
+		TargetChoice.close(choice)
 	end
 	if id == "Formation" and (arg == "Stakes" or arg == "NoStakes") then
 		send({ kind = "Stakes", on = arg == "Stakes" })
@@ -1280,6 +1387,8 @@ local function resetMachine()
 	holdFacing = false
 	focusId = nil
 	TargetMark.show(nil)
+	TargetChoice.close(choice)
+	TargetButtons.hide()
 	dialHold, heldMove, heldGhost = false, nil, nil
 	clearGhost()
 	lockWheel(false)
@@ -1312,6 +1421,7 @@ function InputController.update(_dt: number)
 	end
 	local now = os.clock()
 	updateFocus()
+	updateChoice()
 	updateCharge(now)
 	aimLine(now)
 	local view = InputController.view()

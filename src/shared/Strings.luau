@@ -128,6 +128,13 @@ local Strings = {
 		TargetPicked = "Your men will fire on them. Charge goes at them too. Tap them again to clear.",
 		TargetPickedMouse = "Your men will fire on them. Charge goes at them too. Click them again to clear.",
 		TargetCleared = "Target cleared: your men pick the nearest",
+		TargetPickedGuns = "Your guns will fire on them. Tap them again to clear.",
+		TargetPickedGunsMouse = "Your guns will fire on them. Click them again to clear.",
+		-- The Target buttons after Fire, Charge, Round or Canister (Dec 24).
+		ChooseTarget = "Tap a target, or press again for the nearest",
+		ChooseTargetMouse = "Click a target, or press again for the nearest",
+		TargetButton = "Target",
+		ChargeButton = "Charge!",
 		TooFarChargePick = "Too far to charge your target",
 		Locked = "Locked in: orders wait until the fight is decided",
 		FallBack = "Drag back to fall back",
