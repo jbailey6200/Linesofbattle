@@ -21,7 +21,7 @@
 	changes). The X and Escape ask it (LobbyPanels.ask); marching out to a battle does not.
 	A module with WINDOW = { minHeight, maxHeight, minWidth, maxWidth } is a window of its own (the
 	designer): as big as the screen allows, with nothing dimmed behind it (it draws its own surround).
-	Its object's resize(width, height, clear) is called when the size changes. On a phone it also uses
+	Its object's resize(width, height, clear, scale) is called when the size changes. On a phone it also uses
 	the top bar's height; clear is how much of its top left lies under Roblox's own buttons.
 	Require from client code: StarterPlayerScripts.Client.UI.Lobby.LobbyPanels.
 ]]
@@ -49,7 +49,7 @@ export type Panel = {
 	show: ((arg: any?) -> ())?,
 	hide: (() -> ())?,
 	mayClose: (() -> boolean)?,
-	resize: ((width: number, height: number, clear: number) -> ())?,
+	resize: ((width: number, height: number, clear: number, scale: number) -> ())?,
 	soonAt: { X: number, Y: number, Width: number }?, -- a window's own place for the "battle starts" strip
 }
 type Entry = { module: any, panel: Panel?, root: Frame? }
