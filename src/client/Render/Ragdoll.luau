@@ -9,8 +9,6 @@
 	Ragdolls only run on this client; nobody else sees the same tumble, which is fine for a cosmetic.
 ]]
 
-local ArmsKit = require(script.Parent.ArmsKit)
-
 local Ragdoll = {}
 
 local TAG = "RagdollJoint"
@@ -93,8 +91,12 @@ end
 -- Puts a ragdolled rig back to its pooled state (joints on, only the root anchored, no collisions).
 function Ragdoll.restore(rig: Rig)
 	for _, d in rig.model:GetDescendants() do
-		if d.Name == TAG then
-			d:Destroy()
+		if d.Name == TAG or d.Name == "Sling" then
+			d:Destroy() -- (Sling: ArmsKit's, his musket off his back)
+		elseif d:IsA("Weld") and d.Name == "HipWeld" then
+			d.Enabled = true -- an infantry sabre back in its scabbard, out of his fist
+		elseif d.Name == "Hand Grip" and d:IsA("Motor6D") then
+			d.Enabled = false
 		elseif d:IsA("Motor6D") then
 			d.Enabled = true
 			d.Transform = CFrame.identity
@@ -110,7 +112,6 @@ function Ragdoll.restore(rig: Rig)
 			d.AssemblyAngularVelocity = Vector3.zero
 		end
 	end
-	ArmsKit.draw(rig.model, false) -- his sabre back in its scabbard, his musket off his back
 end
 
 return Ragdoll
