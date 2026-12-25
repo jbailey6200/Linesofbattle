@@ -131,6 +131,11 @@ function DataService.isTester(player: Player): boolean
 	)
 end
 
+-- Is that settled? Only a group's place has to ask Roblox first (his rank, while his save loads).
+function DataService.testerKnown(player: Player): boolean
+	return not Lobby.TESTER_FREE or game.CreatorType ~= Enum.CreatorType.Group or groupRank[player] ~= nil
+end
+
 -- What he may use: his own items, or everything for a tester. Every ownership check goes through this;
 -- never write to it.
 function DataService.owned(player: Player): { [string]: boolean }

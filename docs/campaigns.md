@@ -4,7 +4,7 @@ Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and th
 
 ## What exists
 
-- `src/shared/Config/Campaigns.luau`: the campaigns. The Valley Road: battle 1 "The Crossings" is built and free; battle 2 "The Rearguard" is built and can only be played in Studio, to test it; battles 3 to 5 are listed as planned. `passId` 0: nothing is sold.
+- `src/shared/Config/Campaigns.luau`: the campaigns. The Valley Road: battle 1 "The Crossings" is built and free; battle 2 "The Rearguard" is built and open to testers only (`Economy.TESTER_FREE`: anyone in Studio, the place's owner on a live server; turn it off before launch and it is locked everywhere, Studio too); battles 3 to 5 are listed as planned. `passId` 0: nothing is sold.
 - `src/shared/Campaign/Scenario.luau`: runs a campaign battle on the ordinary Sim through Battle's `ai` hook. Battle, SimpleBots and the rest are unchanged.
 - `src/shared/Campaign/CampaignRules.luau`: battle 1 free, later battles need the pass and the one before won; best stars kept; a replay pays half.
 - `src/shared/Campaign/Brigade.luau`: which regiments a player commands and which one his orders go to.

@@ -13,7 +13,8 @@ local Lobby = {}
 Lobby.ALL_UNITS_OPEN = false
 
 -- Testing (Jeremy, Dec 24: "everything in the designer is just reskins and should be free to me for
--- testing"): with this on, a tester has every catalog item for nothing. A tester is anyone in Studio
+-- testing"): with this on, a tester has every catalog item for nothing, and can play every built
+-- campaign battle. A tester is anyone in Studio
 -- or, in a live server, the place's owner only (Util/Tester). Ordinary players see no difference, and
 -- nothing is written to the tester's saved items. In Studio the Workspace attribute DevOrdinary = true
 -- shows the game as an ordinary player gets it.

@@ -45,11 +45,11 @@ function CampaignRules.canPlay(campaign: any, index: number, record: Record?, ow
 	return true, "ok"
 end
 
--- As canPlay, but in Studio every built battle is open, to test it: nothing is sold yet, so on a live
--- server only the free ones are.
-function CampaignRules.open(campaign: any, index: number, studio: boolean): (boolean, Why)
+-- As canPlay, but every built battle is open to a tester (Economy.TESTER_FREE, server Util/Tester: anyone in
+-- Studio, the place's owner live). Nothing is sold yet, so everyone else gets only the free ones.
+function CampaignRules.open(campaign: any, index: number, tester: boolean): (boolean, Why)
 	local ok, why = CampaignRules.canPlay(campaign, index, nil, false)
-	if studio and (why == "pass" or why == "previous") then
+	if tester and (why == "pass" or why == "previous") then
 		return true, "ok"
 	end
 	return ok, why

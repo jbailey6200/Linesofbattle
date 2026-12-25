@@ -25,7 +25,7 @@ dropped, never kicked for; the first one dropped in a burst is answered with the
 | `BattlePay` | S→one | gold, kills, lines {reason, amount, xp}, xp, unit, result (below) | |
 | `SetSetting` | C→S | key, value | `Config/Settings.clean`; anywhere, also in battle |
 | `Lobby` | C→S | action, arg (below) | |
-| `Campaign` | C→S | "start", campaign id, battle id | in camp between battles, commanding nothing; a built battle he may play (battle 1 is free, the others only in Studio); 1 per 2 s |
+| `Campaign` | C→S | "start", campaign id, battle id | in camp between battles, commanding nothing; a built battle he may play (battle 1 is free, the others for testers only, `Economy.TESTER_FREE`); 1 per 2 s |
 | `Campaign` | S→one | "refused", why (`Strings.Campaign.Refused`) | |
 | `SelectRegiment` | C→S | regiment id | one of his own, when he commands several; 8 per 2 s. His orders go to it; the one they already go to: his officer goes to it |
 | `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Economy TEST_TOOLS |

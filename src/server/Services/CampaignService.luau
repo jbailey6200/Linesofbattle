@@ -5,7 +5,7 @@
 	The Campaign remote, from a player in camp: ("start", campaignId, battleId). Checked: the camp is
 	running and between battles, he commands nothing, the battle is built and he may play it
 	(Campaign/CampaignRules: battle 1 is free; there is no pass yet, so nobody owns one, and the others
-	can only be tried in Studio).
+	are open to testers only: DataService.isTester, Economy.TESTER_FREE).
 	- In Studio, and on a server reserved for a campaign, it is played right here: the camp's loop
 	  pauses (MatchService.campaign), the battle's map is built (MapService.use), the battle starts
 	  with the scenario's own config (BattleService.startBattle's override) and he commands its player
@@ -95,7 +95,7 @@ local function check(player: Player, campaignId: any, battleId: any): (any?, str
 	if campaign == nil or def == nil or index == nil then
 		return nil, "unknown"
 	end
-	local ok, why = CampaignRules.open(campaign, index, RunService:IsStudio())
+	local ok, why = CampaignRules.open(campaign, index, services.DataService.isTester(player))
 	if not ok then
 		return nil, why
 	end
@@ -279,9 +279,12 @@ function CampaignService.start()
 			if type(data) ~= "table" then
 				return
 			end
-			-- Wait for the camp to be up (MatchService starts last).
+			-- Wait for the camp to be up (MatchService starts last), and to know whether he is a tester.
 			local deadline = os.clock() + 30
-			while services.MatchService.getState() ~= "Camp" and os.clock() < deadline do
+			while
+				(services.MatchService.getState() ~= "Camp" or not services.DataService.testerKnown(player))
+				and os.clock() < deadline
+			do
 				task.wait(0.5)
 			end
 			last[player] = os.clock()

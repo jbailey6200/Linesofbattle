@@ -4,7 +4,7 @@
 	(Workspace LobbyOn).
 	- In camp (MatchState Camp, commanding nothing): a "Campaign" button at the left edge. It opens the
 	  campaign card: each campaign's battles in order, battle 1 "Free" with its briefing and Play, the rest
-	  "Coming soon" (in Studio every built one can be tried). Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
+	  "Coming soon" (a tester can try every built one: Economy.TESTER_FREE). Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
 	  as ("refused", why) and shows as a toast.
 	- In a campaign battle (MatchMode Campaign, commanding a regiment): a plate at the top left with the
 	  battle's name, its goal and the time left to hold (Workspace CampaignName, CampaignGoal,
@@ -30,6 +30,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
 local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
+local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TimeWords = require(script.Parent.Parent.UI.TimeWords)
@@ -69,9 +70,9 @@ local function scale(h: number): number
 	return BrigadeLayout.scale(h, touch())
 end
 
--- May it be played here (the server checks again): the free ones, and in Studio every built one.
+-- May it be played here (the server checks again): the free ones, and for a tester every built one.
 local function playable(campaign: any, index: number): boolean
-	return (CampaignRules.open(campaign, index, RunService:IsStudio()))
+	return (CampaignRules.open(campaign, index, LobbyState.tester()))
 end
 
 local function skin(o: ImageLabel | ImageButton, name: string, corner: number, plain: Color3)
