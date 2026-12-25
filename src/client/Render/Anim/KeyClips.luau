@@ -2,7 +2,8 @@
 --[[
 	KeyClips: plays the soldier clips made in tools/anim (DrillKeys: port, aim, fire, reload;
 	FightKeys: charge, guard, thrust, parry, butt, hit; KneelKeys: light infantry on one knee; RideKeys:
-	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted). sample() returns one CFrame per joint, in
+	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted; SceneKeys:
+	the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
 	KeyClips.JOINTS order, to write to each Motor6D.Transform, plus the ramrod and cartridge.
 
 	Frames are turned into CFrames once per clip, on first use.
@@ -13,10 +14,34 @@ local KneelKeys = require("./KneelKeys")
 local LanceKeys = require("./LanceKeys")
 local PistolKeys = require("./PistolKeys")
 local RideKeys = require("./RideKeys")
+local SceneKeys1 = require("./SceneKeys1")
+local SceneKeys2 = require("./SceneKeys2")
+local SceneKeys3 = require("./SceneKeys3")
+local SceneKeys4 = require("./SceneKeys4")
+local SceneKeys5 = require("./SceneKeys5")
 
-local SOURCES = { DrillKeys, FightKeys, KneelKeys, RideKeys, LanceKeys, PistolKeys }
+local SOURCES = {
+	DrillKeys,
+	FightKeys,
+	KneelKeys,
+	RideKeys,
+	LanceKeys,
+	PistolKeys,
+	SceneKeys1,
+	SceneKeys2,
+	SceneKeys3,
+	SceneKeys4,
+	SceneKeys5,
+}
 
 local KeyClips = {}
+
+local SCENE: { [string]: boolean } = {}
+for _, keys in { SceneKeys1, SceneKeys2, SceneKeys3, SceneKeys4, SceneKeys5 } do
+	for name in keys.clips do
+		SCENE[name] = true
+	end
+end
 
 export type Rod = { centre: Vector3, axis: Vector3 }
 type Frame = { joints: { CFrame }, rod: Rod?, cart: boolean }
@@ -59,6 +84,11 @@ end
 -- A rider's clip (he sits: SoldierFactory sets his legs).
 function KeyClips.isRide(name: string): boolean
 	return string.sub(name, 1, 5) == "ride_" or string.sub(name, 1, 6) == "lance_"
+end
+
+-- One half of a paired melee scene (Bouts): the whole body, legs and all.
+function KeyClips.isScene(name: string): boolean
+	return SCENE[name] == true
 end
 
 function KeyClips.isPistol(name: string): boolean

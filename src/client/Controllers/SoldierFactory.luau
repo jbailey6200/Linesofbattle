@@ -752,10 +752,21 @@ function SoldierFactory.disarm(rig: Rig, on: boolean)
 	end
 end
 
+-- His joints back to standing over the next frames (applyArms), whatever pose a clip left his legs in.
+function SoldierFactory.stand(rig: Rig)
+	if rig.rest == nil then
+		table.insert(resting, rig)
+	end
+	rig.rest = 3
+end
+
 function SoldierFactory.clipOff(rig: Rig)
 	local state = rig.clip
 	if state == nil or state.name == "" then
 		return
+	end
+	if KeyClips.isScene(state.name) then
+		SoldierFactory.stand(rig) -- (a lunge, a fall)
 	end
 	state.name = ""
 	if state.rod then
@@ -2319,6 +2330,7 @@ function SoldierFactory.release(rig: Rig)
 	SoldierFactory.sidearm(rig, nil)
 	SoldierFactory.mount(rig, false)
 	SoldierFactory.gait(rig, "", 1)
+	SoldierFactory.clipOff(rig)
 	rig.root.CFrame = CFrame.new(0, -500, 0)
 	for _, j in rig.joints do
 		j.Transform = CFrame.identity
