@@ -105,13 +105,18 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Guns", function()
-		for name in Kit.guns do
+		for _, name in Kit.ORDER do
+			if name == "mortar" then
+				continue
+			end
 			t.it(`the {name} gun points the way the battery faces, and hangs on its limber on the road`, function()
 				local kit = Kit.guns[name]
 				local out = drawn(name, { phase = "Unlimbered", t = 60, reload = 15, side = 1 }, 0)
 				-- facing 0 is +Z in the world
 				t.expect(math.abs(out.muzzle.Position.X - 30) < 0.01).toBe(true)
-				t.expect(out.muzzle.Position.Z > -20 + 3 and out.muzzle.Position.Z < -20 + 4).toBe(true)
+				local ahead = -kit.trunnion.Z - kit.muzzle.Z
+				t.expect(math.abs(out.muzzle.Position.Z - (-20 + ahead)) < 0.02).toBe(true)
+				t.expect(ahead > 3 and ahead < 5).toBe(true)
 				t.expect(math.abs(out.muzzle.Position.Y - 3.95) < 0.15).toBe(true)
 				local _, by = drawn(name, { phase = "Limbered", t = 9, reload = 15, side = 1 }, 0.7)
 				local carriage = by[kit.carriage] * CFrame.new(Kit.items[kit.carriage].middle):Inverse()
@@ -119,6 +124,52 @@ return function(t: TestKit.Kit)
 				t.expect((carriage * kit.eye - limber * kit.pintle).Magnitude < 0.06).toBe(true)
 			end)
 		end
+		t.it("the mortar stands on its platform, a bomb goes in at its mouth, and its tools come and go", function()
+			local kit = Kit.guns.mortar
+			local out, by = drawn("mortar", { phase = "Unlimbered", t = 60, reload = 15, side = 1 }, 0)
+			t.expect(by.limber_british_body).toBe(nil)
+			t.expect(by.mortar_platform ~= nil and by.mortar_pile ~= nil).toBe(true)
+			t.expect(math.abs(out.muzzle.Position.X - 30) < 0.01).toBe(true)
+			t.expect(out.muzzle.Position.Z > -20 + 1.4 and out.muzzle.Position.Y > 3.3).toBe(true) -- up and ahead
+			for place = 1, 6 do
+				t.expect(#out.men[place].joints).toBe(15)
+			end
+			-- 11.2 s into the loading the bomb is in the mouth of the upright tube
+			local whole = GunClips.seconds("load", "mortar")
+			local down, parts =
+				drawn("mortar", { phase = "Unlimbered", t = 60, since = 11.2 + 0.4, reload = whole + 0.8, side = 1 }, 0)
+			local bomb = parts.mortar_shell * CFrame.new(Kit.items.mortar_shell.middle):Inverse()
+			t.expect((bomb.Position - down.muzzle.Position).Magnitude < 1.2).toBe(true)
+			t.expect(math.abs(bomb.Position.X - 30) < 0.05).toBe(true)
+			t.expect(kit.limber).toBe("")
+		end)
+		t.it("a bigger gun's tools are bigger, and its rope pulls at the axle's end", function()
+			local gun = Guns.new("twelve", 1, 1)
+			local parts, cframes
+			for _ = 1, 2 do
+				parts, cframes = {}, {}
+				local state = {
+					phase = "Unlimbered",
+					t = 60,
+					since = 2.4,
+					reload = GunClips.seconds("load", "twelve") + 0.8,
+					side = 1,
+				}
+				Guns.draw(gun, GunDrill.plan(state, Kit.guns.twelve), 0, 0, math.pi, false, 1 / 30, parts, cframes)
+			end
+			local found = 0
+			for i, p in parts do
+				if p.Name == "gun_sponge" then
+					local long = p.Size.Z / Kit.items.gun_sponge.size.Z
+					t.expect(long > 1.3 and long < 1.4).toBe(true)
+				elseif p.Name == "gun_rope" then
+					local hook = cframes[i] * CFrame.new(Kit.items.gun_rope.middle):Inverse()
+					t.expect(math.abs(math.abs(hook.Position.X) - 3.95) < 0.1).toBe(true)
+					found += 1
+				end
+			end
+			t.expect(found).toBe(2)
+		end)
 		t.it("everyone of the crew has a place and his joints in action, and the drivers ride", function()
 			local out = drawn("austrian", { phase = "Unlimbered", t = 60, since = 5, reload = 15, side = 1 }, 2)
 			for place = 1, 6 do

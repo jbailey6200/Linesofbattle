@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Guns: draws one horse artillery gun with its limber, four harnessed horses and the crew's tools, where
+	Guns: draws one gun with its limber, four harnessed horses and the crew's tools, or a mortar on its platform, where
 	GunDrill puts them. Meshes and measures: Config/GunKit (tools/guns). RegimentView makes one a gun:
 
 		local g = Guns.new("british", regimentId, k, cloth, facing)
@@ -29,9 +29,20 @@ local ROPE = Color3.fromRGB(150, 128, 92)
 local HIDDEN = CFrame.new(0, -500, 0)
 local SEAT_UP = 1.2 -- a sitting man's root above what he sits on
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- the same in a saddle (RegimentView)
-local BUCKET = Vector3.new(4.3, 0.85, -6.9) -- where the sponge man dips
-local COFFER = { at = Vector3.new(0, 2.12, 4.77), tip = 0.51 } -- the French ready rounds ride on the trail
-local TOOLS = { staff = "gun_sponge", handspike = "gun_handspike", portfire = "gun_portfire", round = "gun_round" }
+local TOOLS = {
+	staff = "gun_sponge",
+	handspike = "gun_handspike",
+	portfire = "gun_portfire",
+	round = "gun_round",
+	rope = "gun_rope",
+	bar = "mortar_bar",
+	shell = "mortar_shell",
+	powder = "mortar_powder",
+	plumb = "mortar_plumb",
+}
+-- What a drill's men take in hand, besides the first four of TOOLS and canister.
+local OWN: { [string]: { string } } =
+	{ twelve = { "gun_rope" }, mortar = { "mortar_bar", "mortar_shell", "mortar_powder", "mortar_plumb" } }
 
 type Piece = { id: string, part: MeshPart? }
 export type Gun = {
@@ -82,15 +93,33 @@ end
 
 -- Every mesh of a gun, asked for now.
 function Guns.warm(name: string)
-	for id in Config.items do
-		if
-			string.find(id, name, 1, true)
-			or not string.find(id, "british") and not string.find(id, "french") and not string.find(id, "austrian")
-		then
-			template(id)
-		end
+	local kit = Config.guns[name]
+	local ids = {
+		kit.barrel,
+		kit.carriage,
+		kit.wheel,
+		kit.limber,
+		kit.limberWheel,
+		"gun_sponge",
+		"gun_handspike",
+		"gun_portfire",
+	}
+	if kit.drill ~= "mortar" then
+		table.insert(ids, "gun_round")
+		table.insert(ids, "gun_canister")
 	end
-	template(Config.guns[name].limberWheel)
+	if kit.coffer then
+		table.insert(ids, "gun_coffer")
+	end
+	for _, s in kit.still do
+		table.insert(ids, s.mesh)
+	end
+	for _, id in OWN[kit.drill] or {} do
+		table.insert(ids, id)
+	end
+	for _, id in ids do
+		template(id)
+	end
 end
 
 local function strap(parent: Instance, name: string, colour: Color3): BasePart
@@ -140,14 +169,18 @@ function Guns.new(name: string, regimentId: number, k: number, cloth: Color3?, f
 	local pieces: { [string]: Piece } = {
 		carriage = { id = kit.carriage },
 		barrel = { id = kit.barrel },
-		wheelR = { id = kit.wheel },
-		wheelL = { id = kit.wheel },
-		limber = { id = kit.limber },
-		limberWheelR = { id = kit.limberWheel },
-		limberWheelL = { id = kit.limberWheel },
-		bucket = { id = "gun_bucket" },
 	}
-	if name == "french" then
+	if kit.wheel ~= "" then
+		pieces.wheelR, pieces.wheelL = { id = kit.wheel }, { id = kit.wheel }
+	end
+	if kit.limber ~= "" then
+		pieces.limber = { id = kit.limber }
+		pieces.limberWheelR, pieces.limberWheelL = { id = kit.limberWheel }, { id = kit.limberWheel }
+	end
+	for i, s in kit.still do
+		pieces[`still{i}`] = { id = s.mesh }
+	end
+	if kit.coffer then
 		pieces.coffer = { id = "gun_coffer" }
 	end
 	local gun: Gun = {
@@ -161,12 +194,13 @@ function Guns.new(name: string, regimentId: number, k: number, cloth: Color3?, f
 		roll = { gun = 0, limber = 0 },
 		last = {},
 	}
-	for i = 1, 4 do
+	local team = if kit.limber ~= "" then 4 else 0
+	for i = 1, team do
 		local h = Horses.acquire(regimentId, 100 + k * 10 + i, cloth, facing)
 		gun.horses[i] = h
 		gun.harness[i] = if h then harness(h) else {}
 	end
-	for i = 1, 8 do
+	for i = 1, team * 2 do
 		gun.traces[i] = strap(folder, "Trace", ROPE)
 	end
 	return gun
@@ -211,7 +245,7 @@ function Guns.draw(
 		local p = level * Vector3.new(sx, 0, sz)
 		return CFrame.new(p.X, Current.height(p.X, p.Z), p.Z) * CFrame.Angles(0, facing + math.pi + math.rad(yaw), 0)
 	end
-	local function put(piece: string, cf: CFrame, id: string?)
+	local function put(piece: string, cf: CFrame, id: string?, scale: Vector3?)
 		local e: Piece = gun.pieces[piece] or { id = id or "", part = nil }
 		gun.pieces[piece] = e
 		local part: MeshPart? = e.part
@@ -229,12 +263,13 @@ function Guns.draw(
 			end
 			part = from:Clone()
 			part.Name = e.id
+			part.Size *= scale or Vector3.one
 			part.TextureID = Config.paints[kit.paint]
 			part.Parent = gun.folder
 			e.part = part
 		end
 		table.insert(parts, part :: MeshPart)
-		table.insert(cframes, cf * CFrame.new(Config.items[e.id].middle))
+		table.insert(cframes, cf * CFrame.new(Config.items[e.id].middle * (scale or Vector3.one)))
 	end
 	-- Wheels turn by the way their axle went.
 	local function roll(which: string, base: CFrame, radius: number): number
@@ -251,7 +286,7 @@ function Guns.draw(
 		put(left, base * CFrame.new(-hub.X, hub.Y, hub.Z) * CFrame.Angles(turned, math.pi, 0))
 	end
 
-	local limber = on(plan.limber.x, plan.limber.z, plan.limber.yaw)
+	local limber = if plan.limber then on(plan.limber.x, plan.limber.z, plan.limber.yaw) else level
 	local g = plan.gun
 	local base = on(0, g.back, g.yaw)
 	local tip = g.tip
@@ -259,22 +294,30 @@ function Guns.draw(
 		-- Hooked on: over uneven ground the trail follows the limber up and down.
 		tip += math.atan2(limber.Y - base.Y, kit.towBehind)
 	end
-	local axle = CFrame.new(0, kit.hub.Y, 0)
+	local axle = CFrame.new(kit.tips)
 	local carriage = base * axle * CFrame.Angles(-tip, 0, 0) * axle:Inverse()
-	local barrel = carriage * CFrame.new(kit.trunnion) * CFrame.Angles(math.rad(kit.rest + g.up), 0, 0)
+	carriage *= CFrame.new(kit.bed)
+	local barrel = carriage * CFrame.new(kit.trunnion) * CFrame.Angles(math.rad((g.tube or kit.rest) + g.up), 0, 0)
 	put("carriage", carriage)
 	put("barrel", barrel)
-	wheels(base, kit.hub, roll("gun", base, kit.hub.Y), "wheelR", "wheelL")
-	put("limber", limber)
-	wheels(limber, kit.limberHub, roll("limber", limber, kit.limberHub.Y), "limberWheelR", "limberWheelL")
-	local inAction = g.yaw < 1
-	put("bucket", if inAction then on(BUCKET.X, BUCKET.Z, 0) * CFrame.new(0, BUCKET.Y, 0) else HIDDEN)
-	if gun.pieces.coffer then
+	if kit.wheel ~= "" then
+		wheels(base, kit.hub, roll("gun", base, kit.hub.Y), "wheelR", "wheelL")
+	end
+	if plan.limber then
+		put("limber", limber)
+		wheels(limber, kit.limberHub, roll("limber", limber, kit.limberHub.Y), "limberWheelR", "limberWheelL")
+	end
+	local inAction = plan.limber == nil or g.yaw < 1
+	for i, s in kit.still do
+		put(`still{i}`, if inAction then on(s.at.X, s.at.Z, 0) * CFrame.new(0, s.at.Y, 0) else HIDDEN)
+	end
+	local coffer = kit.coffer
+	if coffer then
 		put(
 			"coffer",
 			if inAction
 				then limber * CFrame.new(0, 3, 0.6)
-				else carriage * CFrame.new(COFFER.at) * CFrame.Angles(COFFER.tip, 0, 0)
+				else carriage * CFrame.new(coffer.at) * CFrame.Angles(coffer.tip, 0, 0)
 		)
 	end
 
@@ -292,7 +335,7 @@ function Guns.draw(
 		end
 	end
 	local bar = Vector3.new(0, kit.pole.Y * 0.95, -2.4)
-	for i = 1, 4 do
+	for i in plan.team do
 		local h, cf = gun.horses[i], stood[i]
 		for n, k in { -1, 1 } do
 			local trace = gun.traces[(i - 1) * 2 + n]
@@ -324,7 +367,7 @@ function Guns.draw(
 
 	-- The men, and what they hold.
 	local men: { [number]: Man } = {}
-	for place = 1, 7 do
+	for place = 1, 9 do
 		local m = plan.men[place]
 		local tool, held = nil :: string?, HIDDEN
 		if m and m.frame then
@@ -361,7 +404,7 @@ function Guns.draw(
 		local slot = `tool{place}`
 		if tool then
 			local id = if tool == "round" and canister then "gun_canister" else TOOLS[tool]
-			put(slot, held, id)
+			put(slot, held, id, kit.tools[tool])
 		elseif gun.pieces[slot] then
 			put(slot, HIDDEN)
 		end

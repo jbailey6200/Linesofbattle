@@ -42,7 +42,7 @@ return function(t: TestKit.Kit)
 			local l = plan("Limbered", 0)
 			t.expect(apart(l.team[1], BatteryDrill.Limbered[6]) < 0.1).toBe(true)
 			t.expect(apart(l.team[3], BatteryDrill.Limbered[7]) < 0.1).toBe(true)
-			t.expect(math.abs(l.limber.z + 9.4) < 0.01).toBe(true)
+			t.expect(math.abs((l.limber :: any).z + 9.4) < 0.01).toBe(true)
 			t.expect(l.gun.yaw).toBe(180)
 		end)
 		t.it("loading fills the reload, whatever it takes, and the gun recoils at one speed", function()
@@ -55,9 +55,61 @@ return function(t: TestKit.Kit)
 					) < 1e-6
 				).toBe(true)
 			end
-			t.expect(plan("Unlimbered", 60, 0.2).gun.back).toBe(0)
+			t.expect(math.abs(plan("Unlimbered", 60, 0.2).gun.back) < 1e-3).toBe(true)
 			t.expect(plan("Unlimbered", 60, 0.8).gun.back > 1.5).toBe(true)
-			t.expect(plan("Unlimbered", 60, 14).gun.back).toBe(0)
+			t.expect(math.abs(plan("Unlimbered", 60, 14).gun.back) < 1e-3).toBe(true)
+		end)
+		t.it("each bigger piece has its own drill: more men, a harder kick, its own time", function()
+			for drill, crew in { nine = 6, twelve = 8, mortar = 6 } do
+				local gun: any = table.clone(GUN)
+				gun.drill, gun.limber = drill, if drill == "mortar" then "" else "limber"
+				local function at(since: number?): GunDrill.Plan
+					return GunDrill.plan({ phase = "Unlimbered", t = 60, since = since, reload = 30, side = 1 }, gun)
+				end
+				local ready, seconds = at(nil), GunClips.seconds("load", drill)
+				local serving = 0
+				for place, man in ready.men do
+					local f = man.frame
+					if f then
+						serving += 1
+						local job = (GunDrill.CREWS[drill] or GunDrill.JOBS :: any)[place]
+						-- What he ends the loading as, he starts the shot as.
+						local f2, f3 =
+							GunClips.sample("load", job, seconds, drill), GunClips.sample("fire", job, 0, drill)
+						t.expect(apart(f2, f3) < 0.05).toBe(true)
+						local shot = GunClips.sample("fire", job, GunClips.SHOT, drill)
+						t.expect(apart(shot, GunClips.sample("load", job, 0, drill)) < 0.3).toBe(true)
+						for s = 0, seconds, 0.4 do
+							for _, p in GunClips.sample("load", job, s, drill).joints do
+								t.expect(math.abs(p[4] ^ 2 + p[5] ^ 2 + p[6] ^ 2 + p[7] ^ 2 - 1) < 1e-3).toBe(true)
+							end
+						end
+					end
+				end
+				t.expect(serving).toBe(crew)
+				t.expect(math.abs(GunDrill.loadTime(30 - GunClips.SHOT, 30, drill) - seconds) < 1e-6).toBe(true)
+				local back = at(GunClips.SHOT + 0.4).gun.back
+				t.expect(if drill == "mortar" then back > 0.3 else back > 2).toBe(true)
+				t.expect(math.abs(at(29).gun.back) < 1e-3).toBe(true)
+			end
+		end)
+		t.it("a mortar needs no team, stands its tube up to load and lays it at 45 degrees to fire", function()
+			local gun: any = table.clone(GUN)
+			gun.drill, gun.limber = "mortar", ""
+			local highest = 0
+			for since = 0, 20, 0.25 do
+				local p = GunDrill.plan({ phase = "Limbered", t = 1, since = since, reload = 20.8, side = 1 }, gun)
+				t.expect(p.limber).toBe(nil)
+				t.expect(#p.team).toBe(0)
+				highest = math.max(highest, p.gun.tube :: number)
+			end
+			t.expect(math.abs(highest - 88) < 0.2).toBe(true)
+			local ready = GunDrill.plan({ phase = "Unlimbered", t = 1, reload = 15, side = 1 }, gun)
+			t.expect(math.abs((ready.gun.tube :: number) - 45) < 0.1).toBe(true)
+			t.expect(GunClips.sample("load", "left", 9, "mortar").what).toBe("shell")
+			t.expect(GunClips.sample("load", "left", 12, "mortar").what).toBe(nil)
+			t.expect(GunClips.sample("load", "chief", 7, "mortar").what).toBe("powder")
+			t.expect(GunClips.sample("load", "chief", 16, "mortar").what).toBe("plumb")
 		end)
 		t.it("nothing jumps while it changes over, and the team keeps clear of the gun", function()
 			for _, side in { -1, 1 } do

@@ -1,6 +1,6 @@
 """
 Packs the horse artillery for the game: tools/guns/game/ gets a light FBX for every piece and a picture for every
-paint; src/shared/Config/GunKit.luau their sizes, places and ids; src/client/Render/Anim/GunKeys.luau the crew's drill.
+paint; src/shared/Config/GunKit.luau their sizes, places and ids; src/client/Render/Anim/GunKeys*.luau the crews' drills.
 
     python tools/guns/make_config.py [build] [keys]
 
@@ -49,21 +49,51 @@ SEATS = {
 }
 
 
+DRILL = {"nine": "nine", "twelve": "twelve", "mortar": "mortar"}  # the others use the 6-pounder's
+DRILLS = crew.drills()
+CALIBRE = {"nine": 4.2 / 3.67, "twelve": 4.76 / 3.67, "mortar": 1.5}  # against the 6-pounder's tools
+
+
+def extras(g):
+    """The tools' sizes and what lies about."""
+    drill = DRILLS[DRILL.get(g, "six")]
+    out = []
+    if g in CALIBRE:
+        k = CALIBRE[g]
+        out += ["\t\ttools = {", f"\t\t\tstaff = Vector3.new({k:.3f}, {k:.3f}, {drill.STAFF / DRILLS['six'].STAFF:.3f}),", *([f"\t\t\tround = Vector3.new({k:.3f}, {k:.3f}, {k:.3f}),"] if g != "mortar" else []), "\t\t},"]
+    else:
+        out.append("\t\ttools = {},")
+    if g == "mortar":  # the bomb they take lies at the pile's near left corner
+        still = [("mortar_platform", (0, 0, 0)), ("mortar_pile", (0.58, 0, 10 + 13 * K))]
+    else:
+        still = [("gun_bucket", (4.3, 0.85, -3.66 - {"nine": 3.83, "twelve": 4.73}.get(g, 3.24)))]
+    out += ["\t\tstill = {", *[f'\t\t\t{{ mesh = "{n}", at = {vec(p)} }},' for n, p in still], "\t\t},"]
+    if g in ("french", "twelve"):
+        x, h, tip = (-53, 23.55, 0.51) if g == "french" else (-62, 21.9, 0.47)
+        out.append(f"\t\tcoffer = {{ at = {at(x, h)}, tip = {tip} }},")
+    return out
+
+
 def config():
     ids = json.loads(IDS.read_text()) if IDS.exists() else {"meshes": {}, "paints": {}}
-    out = ["--!strict", NOTE, "-- The horse artillery's guns and limbers, in studs. A piece's 0 is its pivot: on the ground under the axle for",
+    out = ["--!strict", NOTE, "-- The artillery's guns and limbers, in studs. A piece's 0 is its pivot: on the ground under the axle for",
            "-- a carriage or a limber, in the trunnions for a barrel, in the hub for a wheel (its outside at +X; the left one is the",
            "-- same mesh turned half round), at the grip for what the crew hold. The muzzle, and a limber's team, are at -Z.",
-           "-- middle: the middle of the mesh's box from its pivot. An empty id is not uploaded yet.", "",
+           "-- middle: the middle of the mesh's box from its pivot. An empty id is not uploaded yet.",
+           "-- A piece without wheels or a limber (the mortar) has \"\" for them.", "",
            "export type Item = { mesh: string, size: Vector3, middle: Vector3 }",
            "export type Seat = { on: string, clip: string, at: Vector3, yaw: number }",
-           "export type Gun = {", "\tname: string,", "\tpaint: string,", "\tbarrel: string,", "\tcarriage: string,", "\twheel: string,",
+           "export type Still = { mesh: string, at: Vector3 }",
+           "export type Gun = {", "\tname: string,", "\tdrill: string, -- the crew's clips (GunClips)", "\tpaint: string,", "\tbarrel: string,", "\tcarriage: string,", "\twheel: string,",
            "\ttrunnion: Vector3, -- the barrel's pivot", "\trest: number, -- degrees the barrel points up", "\thub: Vector3, -- the right wheel's pivot",
            "\tmuzzle: Vector3, -- in the barrel's space, as is vent", "\tvent: Vector3,", "\teye: Vector3, -- what drops on the limber's pintle",
            "\ttowTurn: number, -- radians the carriage tips about its axle, muzzle down, when towed", "\ttowBehind: number, -- studs from the limber's axle back to the gun's",
            "\treach: { muzzle: number, vent: number, trail: number }, -- how much further out than the British gun's, for the crew's places",
            "\tlimber: string,", "\tlimberWheel: string,", "\tlimberHub: Vector3,", "\tpintle: Vector3,", "\tpole: Vector3, -- its tip",
-           "\tseats: { [number]: Seat }, -- by place in the drill", "}", "", "local GunKit = {}", "", "GunKit.items = {"]
+           "\tseats: { [number]: Seat }, -- by place in the drill",
+           "\tbed: Vector3, -- the carriage's own pivot from the ground, and what it tips about", "\ttips: Vector3,",
+           "\ttools: { [string]: Vector3 }, -- how much bigger than its mesh a tool is for this gun",
+           "\tstill: { Still }, -- what lies about it in action", "\tcoffer: { at: Vector3, tip: number }?, -- the ready rounds' chest, on the trail when towed", "}", "", "local GunKit = {}", "", "GunKit.items = {"]
     for path in sorted(GAME.glob("*.fbx")):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.fbx(filepath=str(path))
@@ -74,34 +104,45 @@ def config():
         out += [f"\t{path.stem} = {{", f'\t\tmesh = "{ids["meshes"].get(path.stem, "")}",', f"\t\tsize = {vec(hi - lo)},", f"\t\tmiddle = {vec((lo + hi) / 2)},", "\t},"]
     out += ["} :: { [string]: Item }", "", "GunKit.paints = {"]
     out += [f'\t{p} = "{ids["paints"].get(p, "")}",' for p in sorted(guns.PAINTS)]
-    out += ["} :: { [string]: string }", "", 'GunKit.ORDER = { "british", "french", "austrian" }', "", "GunKit.guns = {"]
-    names = {"british": "British light 6-pounder", "french": "French Year XI 6-pounder", "austrian": "Austrian cavalry 6-pounder"}
+    out += ["} :: { [string]: string }", "", 'GunKit.ORDER = { "british", "french", "austrian", "nine", "twelve", "mortar" }', "", "GunKit.guns = {"]
+    names = {"british": "British light 6-pounder", "french": "French Year XI 6-pounder", "austrian": "Austrian cavalry 6-pounder", "nine": "British 9-pounder", "twelve": "French 12-pounder"}
     ends = {}
     for g, spec in assemble.GUNS.items():
         b = guns.BARRELS[g]
         ahead = spec["trunnion"][0]
         muzzle = b["profile"][-1][0] - b["trunnion"]
         vent = (4.6 if g == "british" else 3.2) - b["trunnion"]
+        if g in DRILL:  # made for it
+            ends[g] = ends["british"]
+            continue
         ends[g] = (ahead + muzzle, ahead + vent, spec["eye"][0] if g != "french" else -88)
     for g, spec in assemble.GUNS.items():
         l, b = assemble.LIMBERS[g], guns.BARRELS[g]
         turn, behind = assemble.towed(g)
-        far = [abs(a - c) * K * (1 if abs(a) > abs(c) else -1) for a, c in zip(ends[g], ends["british"])]
+        far = [abs(abs(a) - abs(c)) and abs(a - c) * K * (1 if abs(a) > abs(c) else -1) for a, c in zip(ends[g], ends["british"])]
         if abs(far[2]) < 0.2:
             far[2] = 0
-        pole = (108, 44, 16.5) if g == "british" else (116, 33, 0)
-        out += [f"\t{g} = {{", f'\t\tname = "{names[g]}",', f'\t\tpaint = "{spec["paint"]}",', f'\t\tbarrel = "gun_{g}_barrel",',
+        pole = (108, 44, 16.5) if g in ("british", "nine") else (116, 33, 0)
+        vent = b.get("vent", (4.6 if g == "british" else 3.2, b["profile"][11][1]))
+        drill = DRILL.get(g, "six")
+        out += [f"\t{g} = {{", f'\t\tname = "{names[g]}",', f'\t\tdrill = "{drill}",', f'\t\tpaint = "{spec["paint"]}",', f'\t\tbarrel = "gun_{g}_barrel",',
                 f'\t\tcarriage = "gun_{g}_carriage",', f'\t\twheel = "gun_{g}_wheel",', f"\t\ttrunnion = {at(*spec['trunnion'])},",
                 f"\t\trest = {spec['rest']:g},", f"\t\thub = {at(0, spec['wheel'][1], spec['wheel'][0])},",
                 f"\t\tmuzzle = {at(b['profile'][-1][0] - b['trunnion'], 0)},",
-                f"\t\tvent = {at((4.6 if g == 'british' else 3.2) - b['trunnion'], b['profile'][11][1] + 0.18)},",
+                f"\t\tvent = {at(vent[0] - b['trunnion'], vent[1] + 0.18)},",
                 f"\t\teye = {at(*spec['eye'])},", f"\t\ttowTurn = {turn:.4f},", f"\t\ttowBehind = {behind * K:.4f},",
                 f"\t\treach = {{ muzzle = {far[0]:.3f}, vent = {far[1]:.3f}, trail = {far[2]:.3f} }},",
-                f'\t\tlimber = "limber_{g}_body",', f'\t\tlimberWheel = "{l["mesh"]}",', f"\t\tlimberHub = {at(0, l['wheel'][1], l['wheel'][0])},",
-                f"\t\tpintle = {at(*l['hook'])},", f"\t\tpole = {at(*pole)},", "\t\tseats = {"]
-        for place, (on, clip, (x, h, s), yaw) in SEATS[g].items():
+                f'\t\tlimber = "{l.get("body", f"limber_{g}_body")}",', f'\t\tlimberWheel = "{l["mesh"]}",', f"\t\tlimberHub = {at(0, l['wheel'][1], l['wheel'][0])},",
+                f"\t\tpintle = {at(*l['hook'])},", f"\t\tpole = {at(*pole)},", f"\t\tbed = {at(0, 0)},", f"\t\ttips = {at(0, spec['wheel'][1])},", *extras(g), "\t\tseats = {"]
+        for place, (on, clip, (x, h, s), yaw) in SEATS.get(g, {}).items():
             out.append(f'\t\t\t[{place}] = {{ on = "{on}", clip = "{clip}", at = {at(x, h, s)}, yaw = {yaw} }},')
         out += ["\t\t},", "\t},"]
+    m = assemble.MORTAR
+    out += ["\tmortar = {", '\t\tname = "French 12-inch mortar",', '\t\tdrill = "mortar",', f'\t\tpaint = "{m["paint"]}",', '\t\tbarrel = "mortar_barrel",', '\t\tcarriage = "mortar_bed",',
+            '\t\twheel = "",', f"\t\ttrunnion = {at(m['trunnion'][0], m['trunnion'][1] - m['floor'])},", f"\t\trest = {m['rest']:g},", "\t\thub = Vector3.zero,",
+            f"\t\tmuzzle = {at(24.4, 0)},", f"\t\tvent = {at(1.3, 9.2)},", "\t\teye = Vector3.zero,", "\t\ttowTurn = 0,", "\t\ttowBehind = 0,", "\t\treach = { muzzle = 0, vent = 0, trail = 0 },",
+            '\t\tlimber = "",', '\t\tlimberWheel = "",', "\t\tlimberHub = Vector3.zero,", "\t\tpintle = Vector3.zero,", "\t\tpole = Vector3.zero,",
+            f"\t\tbed = {at(0, m['floor'])},", f"\t\ttips = {vec(DRILLS['mortar'].pivot)},", *extras("mortar"), "\t\tseats = {},", "\t},"]
     out += ["} :: { [string]: Gun }", "", "return GunKit", ""]
     (ROOT / "src/shared/Config/GunKit.luau").write_text("\n".join(out), encoding="utf8")
 
@@ -117,47 +158,107 @@ def two(x, most):
     return ALPHABET[n // 90] + ALPHABET[n % 90]
 
 
-def quat(q):
-    q = q if q[3] >= 0 else -q
-    return "".join(two(v, 1.0) for v in q[:3])
-
-
-def row(export, W, place, held):
+def frame(export, W, place, held):
+    """A frame's numbers and how far each may be off."""
     tr = export.transforms(W | {"Musket": W["RightHand"]})
-    s = "".join(two(v, RANGES["root"]) for v in tr["Root"].p)
-    s += "".join(quat(export.quat(tr[j].R)) for j in export.ORDER[:-1])
-    s += "".join(two(v, RANGES["at"]) for v in place[:2]) + two((place[2] + 180) % 360 - 180, RANGES["yaw"])
-    return s + (" " * 12 if held is None else "".join(two(v, RANGES["held"]) for v in held.p) + quat(export.quat(held.R)))
+    v = [*tr["Root"].p]
+    for j in export.ORDER[:-1]:
+        q = export.quat(tr[j].R)
+        v += list((q if q[3] >= 0 else -q)[:3])
+    v += [place[0], place[1], (place[2] + 180) % 360 - 180]
+    if held is not None:
+        q = export.quat(held.R)
+        v += [*held.p, *(q if q[3] >= 0 else -q)[:3]]
+    return np.array(v, float)
+
+
+NEAR = np.array([0.012] * 3 + [0.008] * 45 + [0.015, 0.015, 0.6] + [0.015] * 3 + [0.008] * 3)
+MOST = [RANGES["root"]] * 3 + [1.0] * 45 + [RANGES["at"]] * 2 + [RANGES["yaw"]] + [RANGES["held"]] * 3 + [1.0] * 3
+
+
+def thinned(rows, kinds):
+    """The frames worth keeping: those between two kept ones lie on the line between them, near enough."""
+    keep, i, last = [0], 0, len(rows) - 1
+
+    def fits(a, b):
+        if b - a < 2:
+            return True
+        if len({len(rows[k]) for k in range(a, b + 1)}) > 1 or len(set(kinds[a : b + 1])) > 1:
+            return False
+        A, B = rows[a], rows[b]
+        if abs(A[50] - B[50]) > 180:  # his turn goes over the half circle
+            return False
+        u = (np.arange(a + 1, b) - a)[:, None] / (b - a)
+        return bool((np.abs(np.array(rows[a + 1 : b]) - (A * (1 - u) + B * u)) <= NEAR[: len(A)]).all())
+
+    while i < last:
+        j = i + 1
+        while j < last and fits(i, j + 1):
+            j += 1
+        keep.append(j)
+        i = j
+    return keep
+
+
+def packed(v):
+    s = "".join(two(x, m) for x, m in zip(v, MOST))
+    return s + " " * (2 * len(MOST) - len(s))
+
+
+def holds(D, clip, man, frames):
+    """[(what, from, till)...]: runs of frames with one thing in his hands."""
+    a, b = D.shown.get((clip, man), (0, 99))
+    out = []
+    for i, f in enumerate(frames):
+        if f[2] is None:
+            continue
+        t = i / crew.FPS
+        if out and out[-1][0] == f[3] and out[-1][3] == i - 1:
+            out[-1][2:] = [t, i]
+        else:
+            out.append([f[3], t, t, i])
+    end = (len(frames) - 1) / crew.FPS
+    return [(k, max(a, t0), min(b, t1 if t1 < end - 0.01 else 99)) for k, t0, t1, _ in out if min(b, t1) > max(a, t0)]
 
 
 def keys():
     import export
 
-    out = ["--!strict", NOTE, "-- What each man at a gun does (tools/guns/crew.py), packed: two characters a number, read by GunClips. A frame is the",
-           "-- Root's place (3), a turn for each joint of JOINTS (x, y, z of a quaternion with w above 0), the man's place and turn from",
-           "-- the gun (x, z, degrees), then what he holds (place and turn from his middle), or blanks.",
-           "local GunKeys = {}", "", f'GunKeys.ALPHABET = "{ALPHABET}"'.replace('"#', '"#', 1), f"GunKeys.FPS = {crew.FPS}",
-           "GunKeys.RANGES = { " + ", ".join(f"{k} = {v:g}" for k, v in RANGES.items()) + " }",
-           "GunKeys.JOINTS = {", *[f'\t"{j}",' for j in export.ORDER[:-1]], "}",
-           "-- seconds: how long; shot: when the gun goes off; holds: what is in his hands, and from when to when.",
-           "GunKeys.clips = {"]
-    for clip, (seconds, men) in crew.CLIPS.items():
-        out += [f"\t{clip} = {{", f"\t\tseconds = {seconds:g},", *([f"\t\tshot = {crew.SHOT:g},"] if clip == "fire" else []), "\t\tmen = {"]
-        for man in men:
-            frames = crew.solved(clip, man)
-            a, b = crew.SHOWN.get((clip, man), (0, 99))
-            kinds = {f[3] for f in frames if f[3]}
-            out += [f"\t\t\t{man} = {{"]
-            if kinds:
-                out.append(f'\t\t\t\tholds = {{ what = "{kinds.pop()}", from = {a:g}, till = {b:g} }},')
-            out += ['\t\t\t\tframes = "' + "".join(row(export, W, place, held) for place, W, held, _, _ in frames) + '",', "\t\t\t},"]
-        out += ["\t\t},", "\t},"]
-    for name in crew.SEATS:
-        out += [f"\t{name} = {{", "\t\tseconds = 1,", "\t\tmen = {", "\t\t\tany = {", '\t\t\t\tframes = "' + row(export, crew.seated(name), (0, 0, 0), None) + '",', "\t\t\t},", "\t\t},", "\t},"]
-    out += ["} :: { [string]: any }", "", "return GunKeys", ""]
-    text = "\n".join(out)
-    (ROOT / "src/client/Render/Anim/GunKeys.luau").write_text(text, encoding="utf8")
-    print("GunKeys", len(text), "characters")
+    note = [NOTE, "-- What each man at a gun does (tools/guns/crew.py), packed: two characters a number, read by GunClips. Frames 1/FPS s",
+            "-- apart, those on the line between two others left out. A frame is its number, the Root's place (3), a turn for each",
+            "-- joint of JOINTS (x, y, z of a quaternion with w above 0), the man's place and turn from the gun (x, z, degrees), then",
+            "-- what he holds (place and turn from his middle), or blanks. track: the gun every 1/FPS s: how far back, its turn, its tip",
+            "-- and its tube's height (degrees)."]
+    for name, D in DRILLS.items():
+        out = ["--!strict", *note, "local GunKeys = {}", ""]
+        if name == "six":
+            out += [f'GunKeys.ALPHABET = "{ALPHABET}"', f"GunKeys.FPS = {crew.FPS}",
+                    "GunKeys.RANGES = { " + ", ".join(f"{k} = {v:g}" for k, v in RANGES.items()) + " }",
+                    "GunKeys.JOINTS = {", *[f'\t"{j}",' for j in export.ORDER[:-1]], "}"]
+        seconds = D.clips["load"][0]
+        turns = [D.track("load", min(seconds, i / crew.FPS)) for i in range(round(seconds * crew.FPS) + 1)]
+        out.append('GunKeys.track = "' + "".join(two(b, RANGES["root"]) + "".join(two(v, RANGES["yaw"]) for v in rest) for b, *rest in turns) + '"')
+        out += ["-- seconds: how long; shot: when the gun goes off; holds: what is in his hands, and from when to when.", "GunKeys.clips = {"]
+        for clip, (seconds, men) in D.clips.items():
+            out += [f"\t{clip} = {{", f"\t\tseconds = {seconds:g},", *([f"\t\tshot = {crew.SHOT:g},"] if clip == "fire" else []), "\t\tmen = {"]
+            for man in men:
+                frames = crew.solved(D, clip, man)
+                rows = [frame(export, W, place, held) for place, W, held, _, _ in frames]
+                keep = thinned(rows, [f[3] if f[2] is not None else None for f in frames])
+                out += [f"\t\t\t{man} = {{"]
+                has = holds(D, clip, man, frames)
+                if has:
+                    out += ["\t\t\t\tholds = {", *[f'\t\t\t\t\t{{ what = "{k}", from = {a:.3g}, till = {b:.4g} }},' for k, a, b in has], "\t\t\t\t},"]
+                out += ['\t\t\t\tframes = "' + "".join(two(i - 8099 / 2, 8099 / 2) + packed(rows[i]) for i in keep) + '",', "\t\t\t},"]
+            out += ["\t\t},", "\t},"]
+        if name == "six":
+            for seat in crew.SEATS:
+                out += [f"\t{seat} = {{", "\t\tseconds = 1,", "\t\tmen = {", "\t\t\tany = {", '\t\t\t\tframes = "' + two(-8099 / 2, 8099 / 2) + packed(frame(export, crew.seated(seat), (0, 0, 0), None)) + '",', "\t\t\t},", "\t\t},", "\t},"]
+        out += ["} :: { [string]: any }", "", "return GunKeys", ""]
+        text = "\n".join(out)
+        file = "GunKeys" + ("" if name == "six" else name.capitalize())
+        (ROOT / f"src/client/Render/Anim/{file}.luau").write_text(text, encoding="utf8")
+        print(file, len(text), "characters")
 
 
 if __name__ == "__main__":

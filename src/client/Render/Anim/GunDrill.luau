@@ -11,6 +11,8 @@
 	- Unlimbered: after each shot the crew loads (the "load" clip, stretched to the real reload), then stands
 	  ready. The match comes down first, so the shot is drawn GunClips.SHOT after the event.
 	- Limbering: the same way back; the team drives round to the front again.
+	- The 12-pounder takes two of the guards (places 8 and 9) to its ropes. The mortar has no limber and no team: it
+	  stands where it was built, its own six men about it, whatever the phase.
 	Guards (places 8 to 10) and anyone the plan leaves out stand where the rules put them.
 ]]
 local GunClips = require("./GunClips")
@@ -27,6 +29,8 @@ export type State = {
 }
 export type Seat = { on: string, clip: string }
 export type Gun = {
+	drill: string?, -- which crew's clips (GunClips), nil: the 6-pounders'
+	limber: string?, -- "" has none
 	towTurn: number,
 	towBehind: number,
 	reach: { muzzle: number, vent: number, trail: number },
@@ -39,14 +43,18 @@ export type Man = {
 	horse: number?, -- in the saddle of this horse
 }
 export type Plan = {
-	gun: { back: number, yaw: number, tip: number, up: number }, -- studs rolled back, degrees turned, and tipped muzzle down (radians); up: the barrel's kick, degrees
-	limber: Spot,
+	-- tube: how high a mortar points, degrees
+	gun: { back: number, yaw: number, tip: number, up: number, tube: number? }, -- studs rolled back, degrees turned, and tipped muzzle down (radians); up: the barrel's kick, degrees
+	limber: Spot?,
 	team: { Spot }, -- near wheeler, off wheeler, near leader, off leader: their roots
 	teamSpeed: number, -- studs/s, for their legs
-	men: { [number]: Man }, -- by place, 1 to 7
+	men: { [number]: Man }, -- by place, 1 to 9
 }
 
 GunDrill.JOBS = table.freeze({ "trail", "sponge", "load", "vent", "fire", "carry" }) -- places 1 to 6
+local HEAVY: { [number]: string } = { "trail", "sponge", "load", "vent", "fire", "carry", [8] = "right", [9] = "left" }
+local MORTAR: { [number]: string } = { "chief", "spike", "sponge", "right", "left", "match" }
+GunDrill.CREWS = { twelve = HEAVY, mortar = MORTAR } :: { [string]: { [number]: string } }
 GunDrill.CHANGE = 6 -- seconds either way (Balance artillery)
 GunDrill.TEAM_X = 1.45 -- each horse of a pair from the pole
 GunDrill.WHEELERS, GunDrill.LEADERS = 7.4, 18.9 -- their roots ahead of the limber's axle
@@ -54,11 +62,10 @@ GunDrill.PARKED = 20 -- the limber's axle behind the gun's, in action
 local UNHOOKED = 0.9 -- seconds into unlimbering when the trail is off the pintle
 local TEAM_SECONDS = 7.5 -- the team is a little longer about it than the gun
 -- How far out the team drives past the gun: the trail swings round on the right, so wider there.
-local OUT = { [-1] = -8.5, [1] = 12.5 }
+local OUT = { [-1] = -9.5, [1] = 12.5 }
 local PAST = 6 -- coming back, the team drives this far past the trail and backs the limber onto it
 local BACKED = 0.8 -- in seconds
-local RECOIL, RECOIL_TIME = 1.6, 0.4
-local ROLL_FROM, ROLL_TIME = 1.15, 1.35 -- the crew runs it up again
+local RECOIL_TIME = 0.4
 
 local function smooth(u: number): number
 	u = math.clamp(u, 0, 1)
@@ -66,20 +73,18 @@ local function smooth(u: number): number
 end
 
 -- The gun itself, as the clips were made for it (crew.py gun_track).
-local function gunTrack(clip: string, t: number, towTurn: number): (number, number, number)
+local function gunTrack(drill: string, clip: string, t: number, towTurn: number): (number, number, number, number)
 	if clip == "load" then
-		local back = if t < RECOIL_TIME
-			then RECOIL * (1 - (1 - t / RECOIL_TIME) ^ 2.4)
-			else RECOIL * (1 - smooth((t - ROLL_FROM) / ROLL_TIME))
-		local lift = 2.2 * math.sqrt(math.sin(math.pi * math.clamp((t - 1) / 1.6, 0, 1)))
-		return back, 0, math.rad(lift)
+		local back, turn, lift, tube = GunClips.track(drill, t)
+		return back, turn, math.rad(lift), tube
 	elseif clip == "unlimber" then
 		local down = smooth(t / UNHOOKED)
 		return 0,
 			180 * (1 - smooth((t - 1) / 3.7)),
-			towTurn * (1 - down) + math.rad(6) * (down - smooth((t - 4.7) / 0.8))
+			towTurn * (1 - down) + math.rad(6) * (down - smooth((t - 4.7) / 0.8)),
+			0
 	end
-	return 0, 0, 0
+	return 0, 0, 0, 45
 end
 
 -- ---- the team's road round the gun: points with the way driven so far
@@ -211,9 +216,9 @@ function GunDrill.reach(
 end
 
 -- Seconds into the "load" clip, `since` the event: the recoil at its own speed, the rest to fill the reload.
-function GunDrill.loadTime(since: number, reload: number): number
+function GunDrill.loadTime(since: number, reload: number, drill: string?): number
 	local t = since - GunClips.SHOT
-	local whole = GunClips.seconds("load")
+	local whole = GunClips.seconds("load", drill)
 	local real = math.max(reload - 2 * GunClips.SHOT, 6)
 	if t <= RECOIL_TIME then
 		return math.max(t, 0)
@@ -224,17 +229,20 @@ end
 function GunDrill.plan(state: State, gun: Gun): Plan
 	local fired = state.since ~= nil
 	local since: number = state.since or 0
-	local clip: string, t: number = "load", GunClips.seconds("load") -- standing ready, loaded
+	local drill = gun.drill or "six"
+	local drives = gun.limber ~= ""
+	local phase: Phase = if drives then state.phase else "Unlimbered"
+	local clip: string, t: number = "load", GunClips.seconds("load", drill) -- standing ready, loaded
 	local r, last = way(true, gun.towBehind, state.side)
 	local far: number, speed: number = last, 0
 	local backed = 0
 	local teamHome = true -- the drivers' horses stand, the carrier is on foot
-	if state.phase == "Limbered" then
+	if phase == "Limbered" then
 		clip, t, far, teamHome = "unlimber", 0, 0, false
-	elseif state.phase == "Unlimbering" then
+	elseif phase == "Unlimbering" then
 		clip = "unlimber"
 		t = math.min(state.t, GunDrill.CHANGE)
-	elseif state.phase == "Limbering" then
+	elseif phase == "Limbering" then
 		clip, teamHome = "unlimber", false
 		t = math.max(GunDrill.CHANGE - state.t, 0)
 		r, last = way(false, gun.towBehind, state.side)
@@ -246,43 +254,55 @@ function GunDrill.plan(state: State, gun: Gun): Plan
 			clip = "fire"
 			t = since
 		else
-			t = GunDrill.loadTime(since, state.reload)
+			t = GunDrill.loadTime(since, state.reload, drill)
 		end
 	end
-	if state.phase == "Unlimbering" or (state.phase == "Unlimbered" and state.t < TEAM_SECONDS - GunDrill.CHANGE) then
-		local t0 = if state.phase == "Unlimbering" then state.t else state.t + GunDrill.CHANGE
+	if phase == "Unlimbering" or (phase == "Unlimbered" and state.t < TEAM_SECONDS - GunDrill.CHANGE) then
+		local t0 = if phase == "Unlimbering" then state.t else state.t + GunDrill.CHANGE
 		local seconds = TEAM_SECONDS - UNHOOKED
 		local u, v = drive((t0 - UNHOOKED) / seconds, seconds)
 		far, speed, teamHome = last * u, last * v, false
 	end
-	local limber, team = teamAt(r, far)
-	limber.z += backed
-	for _, horse in team do
-		horse.z += backed
+	local limber: Spot?, team: { Spot } = nil, {}
+	if drives then
+		local at, horses = teamAt(r, far)
+		at.z += backed
+		for _, horse in horses do
+			horse.z += backed
+		end
+		limber, team = at, horses
 	end
-	local back, yaw, tip = gunTrack(clip, t, gun.towTurn)
+	local back, yaw, tip, tube = gunTrack(drill, clip, t, gun.towTurn)
 	local plan: Plan = {
-		gun = { back = back, yaw = yaw, tip = tip, up = if clip == "load" then 1.5 * math.max(0, 1 - t / 0.5) else 0 },
+		gun = {
+			back = back,
+			yaw = yaw,
+			tip = tip,
+			up = if clip == "load" then 1.5 * math.max(0, 1 - t / 0.5) else 0,
+			tube = if drives then nil else tube,
+		},
 		limber = limber,
 		team = team,
 		teamSpeed = speed,
 		men = {},
 	}
-	for place, job in GunDrill.JOBS do
-		if state.phase == "Limbered" then
+	for place, job in GunDrill.CREWS[drill] or GunDrill.JOBS :: { [number]: string } do
+		if phase == "Limbered" then
 			if gun.seats[place] then
 				plan.men[place] = { seat = place }
 			end
-		elseif GunClips.has(clip, job) and (job ~= "carry" or teamHome) then
-			local frame = GunClips.sample(clip, job, t)
+		elseif GunClips.has(clip, job, drill) and (job ~= "carry" or teamHome) then
+			local frame = GunClips.sample(clip, job, t, drill)
 			GunDrill.reach(frame, job, gun.reach, clip)
 			plan.men[place] = { frame = frame }
 		end
 	end
-	if not teamHome then
-		plan.men[6] = { horse = 1 }
+	if drives then
+		if not teamHome then
+			plan.men[6] = { horse = 1 }
+		end
+		plan.men[7] = { horse = 3 }
 	end
-	plan.men[7] = { horse = 3 }
 	return plan
 end
 

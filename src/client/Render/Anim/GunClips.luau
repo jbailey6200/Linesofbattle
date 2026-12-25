@@ -1,11 +1,15 @@
 --!strict
 --[[
-	GunClips: reads the gun crew's drill (GunKeys, made by tools/guns/crew.py). Pure numbers, so Lune tests it.
+	GunClips: reads the gun crews' drills (GunKeys and its sisters, made by tools/guns/crew.py): "six" for the
+	6-pounders, "nine", "twelve" and "mortar". Pure numbers, so Lune tests it.
 	A man's clip gives, at a time: each joint's Motor6D.Transform (seven numbers: place and quaternion, in
 	KeyClips.JOINTS order without the last, the musket's), where he stands from his gun, and where what he
 	holds is from his own middle (HumanoidRootPart).
 ]]
 local GunKeys = require("./GunKeys")
+local GunKeysMortar = require("./GunKeysMortar")
+local GunKeysNine = require("./GunKeysNine")
+local GunKeysTwelve = require("./GunKeysTwelve")
 
 local GunClips = {}
 
@@ -16,14 +20,19 @@ export type Frame = {
 	z: number,
 	yaw: number, -- degrees; 0 looks the way the gun points, 90 to its left
 	held: Pose?, -- what he holds, its working end at -Z
-	what: string?, -- staff, round (or canister), handspike, portfire
+	what: string?, -- staff, round (or canister), handspike, portfire, rope; bar, shell, powder, plumb
 }
 type Holds = { what: string, from: number, till: number }
+type List = { frames: { Frame }, at: { number } } -- at: each one's number, GunKeys.FPS of them a second
+type Keys = { clips: { [string]: any }, track: string }
+
+local DRILLS: { [string]: Keys } =
+	{ six = GunKeys :: any, nine = GunKeysNine :: any, twelve = GunKeysTwelve :: any, mortar = GunKeysMortar :: any }
 
 GunClips.JOINTS = GunKeys.JOINTS :: { string }
 GunClips.STAND = 3 -- a man's middle above the ground in these clips
 
-local WIDTH = 2 * (3 + 3 * #GunKeys.JOINTS + 3 + 6) -- characters a frame
+local WIDTH = 2 * (1 + 3 + 3 * #GunKeys.JOINTS + 3 + 6) -- characters a frame
 local digits: { [number]: number } = {}
 for i = 1, #GunKeys.ALPHABET do
 	digits[string.byte(GunKeys.ALPHABET, i)] = i - 1
@@ -63,15 +72,17 @@ local function read(s: string, at: number): Frame
 	}
 end
 
-local cache: { [string]: { Frame } } = {}
-local function frames(clip: string, man: string): { Frame }
-	local key = clip .. "/" .. man
+local cache: { [string]: List } = {}
+local function frames(drill: string, clip: string, man: string): List
+	local key = `{drill}/{clip}/{man}`
 	local list = cache[key]
 	if list == nil then
-		local s = GunKeys.clips[clip].men[man].frames
-		list = {}
+		local s = DRILLS[drill].clips[clip].men[man].frames
+		list = { frames = {}, at = {} }
 		for i = 1, #s // WIDTH do
-			list[i] = read(s, (i - 1) * WIDTH + 1)
+			local from = (i - 1) * WIDTH + 1
+			list.at[i] = digits[string.byte(s, from)] * 90 + digits[string.byte(s, from + 1)]
+			list.frames[i] = read(s, from + 2)
 		end
 		cache[key] = list
 	end
@@ -96,32 +107,66 @@ local function mix(a: Pose, b: Pose, k: number): Pose
 	return out
 end
 
-function GunClips.seconds(clip: string): number
-	return GunKeys.clips[clip].seconds
+function GunClips.seconds(clip: string, drill: string?): number
+	return DRILLS[drill or "six"].clips[clip].seconds
+end
+
+local tracks: { [string]: { { number } } } = {}
+-- The piece itself t seconds into its "load" clip: studs back, then degrees: its turn, its tip and its tube's height.
+function GunClips.track(drill: string, t: number): (number, number, number, number)
+	local list = tracks[drill]
+	if list == nil then
+		list = {}
+		local s, R = DRILLS[drill].track, GunKeys.RANGES
+		for i = 1, #s // 8 do
+			local p = (i - 1) * 8 + 1
+			list[i] =
+				{ number(s, p, R.root), number(s, p + 2, R.yaw), number(s, p + 4, R.yaw), number(s, p + 6, R.yaw) }
+		end
+		tracks[drill] = list
+	end
+	local at = math.clamp(t * GunKeys.FPS, 0, #list - 1)
+	local i = math.min(math.floor(at) + 1, #list)
+	local a, b, k = list[i], list[math.min(i + 1, #list)], at - (i - 1)
+	return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k
 end
 
 -- Seconds into the "fire" clip when the gun goes off.
 GunClips.SHOT = GunKeys.clips.fire.shot :: number
 
-function GunClips.has(clip: string, man: string): boolean
-	local c = GunKeys.clips[clip]
+function GunClips.has(clip: string, man: string, drill: string?): boolean
+	local c = DRILLS[drill or "six"].clips[clip]
 	return c ~= nil and c.men[man] ~= nil
 end
 
 -- One man of a clip at t seconds (held at its ends).
-function GunClips.sample(clip: string, man: string, t: number): Frame
-	local list = frames(clip, man)
-	local at = math.clamp(t * GunKeys.FPS, 0, #list - 1)
-	local i = math.min(math.floor(at) + 1, #list)
-	local a, b, k = list[i], list[math.min(i + 1, #list)], at - (i - 1)
+function GunClips.sample(clip: string, man: string, t: number, drill: string?): Frame
+	local list = frames(drill or "six", clip, man)
+	local n = #list.at
+	local at = math.clamp(t * GunKeys.FPS, 0, list.at[n])
+	local i, j = 1, n -- the frames either side
+	while j - i > 1 do
+		local mid = (i + j) // 2
+		if list.at[mid] <= at then
+			i = mid
+		else
+			j = mid
+		end
+	end
+	local a, b = list.frames[i], list.frames[j]
+	local k = if j > i then (at - list.at[i]) / (list.at[j] - list.at[i]) else 0
 	local joints: { Pose } = {}
-	for j, pose in a.joints do
-		joints[j] = mix(pose, b.joints[j], k)
+	for joint, pose in a.joints do
+		joints[joint] = mix(pose, b.joints[joint], k)
 	end
 	local held, what = nil, nil
-	local holds: Holds? = GunKeys.clips[clip].men[man].holds
-	if holds and t >= holds.from and t <= holds.till and a.held then
-		held, what = mix(a.held, b.held or a.held, k), holds.what
+	local holds: { Holds }? = DRILLS[drill or "six"].clips[clip].men[man].holds
+	if holds and a.held then
+		for _, h in holds do
+			if t >= h.from and t <= h.till then
+				held, what = mix(a.held, b.held or a.held, k), h.what
+			end
+		end
 	end
 	return {
 		joints = joints,
