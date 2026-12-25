@@ -1,5 +1,6 @@
 --!strict
 -- The sound bank and its rules (docs/sound.md): what plays, how many at once, and how often.
+local Loudness = require("../src/client/Sound/Loudness")
 local MusicBank = require("../src/client/Sound/MusicBank")
 local MusicRules = require("../src/client/Sound/MusicRules")
 local SoundBank = require("../src/client/Sound/SoundBank")
@@ -34,7 +35,7 @@ return function(t: TestKit.Kit)
 						or string.match(id, "^rbxasset://sounds/[%w_]+%.%a+%d?$")
 					t.expect(if ok then "" else `{name}: {id}`).toBe("")
 				end
-				t.expect(d.volume > 0 and d.volume <= 1 and d.max >= 1).toBe(true)
+				t.expect(d.loud > 0 and d.loud <= 500 and d.max >= 1).toBe(true)
 				t.expect(d.pitch[1] > 0 and d.pitch[1] <= d.pitch[2]).toBe(true)
 				t.expect(d.rank >= 1 and d.rank <= 3 and d.seconds > 0).toBe(true)
 				t.expect(d.group == "Battle" or d.group == "Buttons").toBe(true)
@@ -66,6 +67,17 @@ return function(t: TestKit.Kit)
 				t.expect(if SoundBank.has(name) then "" else name).toBe("")
 			end
 			t.expect(SoundBank.has("no such sound")).toBe(false)
+		end)
+
+		t.it("the clips of a slot play equally loud, however loud they were recorded", function()
+			for name, d in SoundBank.SOUNDS do
+				for _, id in d.ids do
+					t.expect(if Loudness[id] then "" else `{name}: {id} not measured`).toBe("")
+					local volume = SoundBank.volume(id, d.loud)
+					local even = math.abs(volume * Loudness[id] - d.loud) < 1e-6 or volume == SoundBank.MOST
+					t.expect(even and volume > 0 and volume <= SoundBank.MOST).toBe(true)
+				end
+			end
 		end)
 
 		t.it("a clip that is cut short is no loop", function()
@@ -219,7 +231,7 @@ return function(t: TestKit.Kit)
 		t.it("every mood has tunes by a store id, and sane numbers", function()
 			for _, name in { "camp", "muster", "battle", "closing", "victory", "defeat" } do
 				local m = MusicBank.MOODS[name]
-				t.expect(#m.tracks > 0 and m.volume > 0 and m.volume <= 1 and m.rest[1] <= m.rest[2]).toBe(true)
+				t.expect(#m.tracks > 0 and m.loud > 0 and m.loud < 200 and m.rest[1] <= m.rest[2]).toBe(true)
 				for _, track in m.tracks do
 					t.expect(string.match(track.id, "^rbxassetid://%d+$") ~= nil).toBe(true)
 				end

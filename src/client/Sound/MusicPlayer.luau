@@ -81,7 +81,7 @@ local function start(name: string, now: number)
 	s.SoundGroup = SoundPlayer.group("Music")
 	s.Parent = SoundPlayer.group("Music")
 	s:Play()
-	tune = { sound = s, volume = m.volume, share = 0, from = now, going = false }
+	tune = { sound = s, volume = MusicBank.volume(track.id, m.loud), share = 0, from = now, going = false }
 end
 
 -- Every frame.

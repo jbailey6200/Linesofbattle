@@ -12,9 +12,11 @@
 	(tools/soundcheck.luau measures them). BUILT-IN: shipped inside the Roblox client.
 ]]
 
+local Loudness = require("./Loudness")
+
 export type Def = {
 	ids: { string },
-	volume: number,
+	loud: number, -- how loud it plays, in Studio's PlaybackLoudness (0 to 1000): a volley near by is 250
 	pitch: { number }, -- playback speed, from / to: a random one each time, so repeats don't sound copied
 	reach: { number }?, -- studs: full volume within the first, silent past the second; nil = not in the world
 	max: number, -- at most this many of it at once (loops: 1)
@@ -31,7 +33,7 @@ local BUILT_IN = "rbxasset://sounds/"
 local function sound(d: { [string]: any }): Def
 	return table.freeze({
 		ids = table.freeze(d.ids),
-		volume = d.volume,
+		loud = d.loud,
 		pitch = table.freeze(d.pitch or { 1, 1 }),
 		reach = d.reach and table.freeze(d.reach),
 		max = d.max or 1,
@@ -49,7 +51,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Musket Single Shot Close" (ruqyv)
 	musketNear = sound({
 		ids = { "rbxassetid://130729359112925" },
-		volume = 0.5,
+		loud = 250,
 		pitch = { 0.93, 1.07 },
 		reach = { 10, 1500 },
 		max = 14,
@@ -58,7 +60,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Musket Single Shot Distant" (ruqyv), also far off and slower
 	musketMid = sound({
 		ids = { "rbxassetid://129944384098631" },
-		volume = 0.5,
+		loud = 100,
 		pitch = { 0.94, 1.05 },
 		reach = { 10, 1500 },
 		max = 12,
@@ -66,7 +68,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	musketFar = sound({
 		ids = { "rbxassetid://129944384098631" },
-		volume = 0.5,
+		loud = 90,
 		pitch = { 0.8, 0.9 },
 		reach = { 10, 1500 },
 		max = 8,
@@ -75,7 +77,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A rider's pistol: the same shot, lighter
 	pistolNear = sound({
 		ids = { "rbxassetid://130729359112925" },
-		volume = 0.35,
+		loud = 150,
 		pitch = { 1.25, 1.42 },
 		reach = { 10, 600 },
 		max = 8,
@@ -85,7 +87,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Big booms with a soft crack and a tail
 	cannonNear = sound({
 		ids = { "rbxassetid://9114362943", "rbxassetid://9114363084", "rbxassetid://9114363087" },
-		volume = 0.9,
+		loud = 450,
 		pitch = { 0.92, 1.05 },
 		reach = { 25, 1800 },
 		max = 4,
@@ -94,7 +96,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	cannonMid = sound({
 		ids = { "rbxassetid://9114363528", "rbxassetid://9114363540", "rbxassetid://9114363548" },
-		volume = 0.8,
+		loud = 300,
 		pitch = { 0.82, 0.92 },
 		reach = { 25, 1800 },
 		max = 4,
@@ -104,7 +106,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Dull explosions a long way off
 	cannonFar = sound({
 		ids = { "rbxassetid://9114362114", "rbxassetid://9114361853", "rbxassetid://9114361856" },
-		volume = 0.7,
+		loud = 130,
 		pitch = { 0.9, 1.05 },
 		reach = { 25, 1800 },
 		max = 4,
@@ -114,7 +116,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A gun firing canister: a harder, ragged blast
 	canister = sound({
 		ids = { "rbxassetid://9114361763", "rbxassetid://9114361755" },
-		volume = 0.9,
+		loud = 400,
 		pitch = { 1, 1.12 },
 		reach = { 25, 1500 },
 		max = 3,
@@ -124,7 +126,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A mortar throwing its bomb: the same blast, deep
 	mortar = sound({
 		ids = { "rbxassetid://9114361763", "rbxassetid://9114361755" },
-		volume = 0.85,
+		loud = 380,
 		pitch = { 0.68, 0.76 },
 		reach = { 25, 1500 },
 		max = 3,
@@ -139,7 +141,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9116973593",
 			"rbxassetid://9116973852",
 		},
-		volume = 1,
+		loud = 420,
 		pitch = { 0.8, 0.95 },
 		reach = { 30, 1500 },
 		max = 3,
@@ -149,7 +151,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Earth coming down after a burst or a round shot close by
 	debris = sound({
 		ids = { "rbxassetid://9114034537" },
-		volume = 0.4,
+		loud = 50,
 		pitch = { 0.9, 1.1 },
 		reach = { 10, 160 },
 		max = 2,
@@ -165,7 +167,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9118616114",
 			"rbxassetid://9118616398",
 		},
-		volume = 0.6,
+		loud = 140,
 		pitch = { 0.65, 0.85 },
 		reach = { 14, 260 },
 		max = 3,
@@ -176,7 +178,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A musket ball passing the camera
 	ballWhiz = sound({
 		ids = { "rbxassetid://9113634361", "rbxassetid://9113634444", "rbxassetid://9113634517" },
-		volume = 0.5,
+		loud = 150,
 		pitch = { 0.9, 1.15 },
 		max = 3,
 		gap = 0.15,
@@ -186,7 +188,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A musket ball striking earth close by
 	ballDirt = sound({
 		ids = { "rbxassetid://9118598279", "rbxassetid://9118598469", "rbxassetid://9118598729" },
-		volume = 0.2,
+		loud = 40,
 		pitch = { 1, 1.2 },
 		reach = { 6, 70 },
 		max = 2,
@@ -197,7 +199,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Loading: one small metal click at a time, only close to the men
 	reload = sound({
 		ids = { BUILT_IN .. "snap.mp3" },
-		volume = 0.07,
+		loud = 23,
 		pitch = { 1.2, 1.6 },
 		reach = { 8, 60 },
 		max = 2,
@@ -210,7 +212,7 @@ local SOUNDS: { [string]: Def } = {
 	-- The rammer in the barrel
 	gunRam = sound({
 		ids = { "rbxassetid://9120891443", "rbxassetid://9120892084", "rbxassetid://9120891730" },
-		volume = 0.3,
+		loud = 80,
 		pitch = { 0.75, 0.9 },
 		reach = { 10, 130 },
 		max = 2,
@@ -221,7 +223,7 @@ local SOUNDS: { [string]: Def } = {
 	-- The round going in
 	gunLoad = sound({
 		ids = { "rbxassetid://9116973855", "rbxassetid://9116973840", "rbxassetid://9116974047" },
-		volume = 0.35,
+		loud = 60,
 		pitch = { 0.9, 1 },
 		reach = { 10, 120 },
 		max = 2,
@@ -232,7 +234,7 @@ local SOUNDS: { [string]: Def } = {
 	-- The trail lifted onto the limber, or dropped off it
 	limber = sound({
 		ids = { "rbxassetid://9113967209", "rbxassetid://9120796401" },
-		volume = 0.4,
+		loud = 90,
 		pitch = { 0.7, 0.85 },
 		reach = { 12, 160 },
 		max = 2,
@@ -243,7 +245,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Loop: the gun carriages rolling
 	gunWheels = sound({
 		ids = { "rbxassetid://9112778661" },
-		volume = 0.5,
+		loud = 80,
 		reach = { 14, 220 },
 		loop = true,
 	}),
@@ -252,43 +254,43 @@ local SOUNDS: { [string]: Def } = {
 	-- "Tenor Drum Sounds (b)" (APM)
 	marchDrum = sound({
 		ids = { "rbxassetid://1842279455" },
-		volume = 0.45,
+		loud = 90,
 		reach = { 10, 220 },
 		loop = true,
 	}),
 	-- "Footsteps on the grass" (tempgz)
 	marchFeet = sound({
 		ids = { "rbxassetid://86035037107172" },
-		volume = 0.6,
+		loud = 45,
 		reach = { 10, 220 },
 		loop = true,
 	}),
-	-- Three loops, one clip at three speeds: a hoofed animal trotting
+	-- Three loops: hooves on hard dirt, hooves prancing, and a coach team at full gallop with its harness
 	hoofWalk = sound({
-		ids = { "rbxassetid://9114127078" },
-		volume = 0.4,
-		pitch = { 0.72, 0.72 },
+		ids = { "rbxassetid://9114128012" },
+		loud = 45,
+		pitch = { 0.9, 0.9 },
 		reach = { 12, 220 },
 		loop = true,
 	}),
 	hoofTrot = sound({
 		ids = { "rbxassetid://9114127078" },
-		volume = 0.55,
+		loud = 70,
 		pitch = { 1.05, 1.05 },
 		reach = { 14, 260 },
 		loop = true,
 	}),
 	hoofGallop = sound({
-		ids = { "rbxassetid://9114127078" },
-		volume = 0.7,
-		pitch = { 1.5, 1.5 },
+		ids = { "rbxassetid://9119568427" },
+		loud = 100,
+		pitch = { 1, 1 },
 		reach = { 18, 320 },
 		loop = true,
 	}),
 	-- Over the loops, a few more horses here and there, so a troop is not one animal
 	hoofBeat = sound({
 		ids = { "rbxassetid://9114128071", "rbxassetid://9114128509", "rbxassetid://9114128595" },
-		volume = 0.4,
+		loud = 70,
 		pitch = { 1, 1.4 },
 		reach = { 12, 220 },
 		max = 3,
@@ -298,7 +300,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A horse going down
 	horseFall = sound({
 		ids = { "rbxassetid://9114126591" },
-		volume = 0.6,
+		loud = 200,
 		pitch = { 0.8, 0.95 },
 		reach = { 12, 180 },
 		max = 2,
@@ -313,7 +315,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9113636346",
 			"rbxassetid://9113635297",
 		},
-		volume = 0.45,
+		loud = 110,
 		pitch = { 1.3, 1.5 },
 		reach = { 12, 180 },
 		max = 2,
@@ -324,7 +326,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A horse standing about
 	horseSnort = sound({
 		ids = { "rbxassetid://9113636057", "rbxassetid://9113636194", "rbxassetid://9113636328" },
-		volume = 0.3,
+		loud = 40,
 		pitch = { 1.2, 1.4 },
 		reach = { 8, 80 },
 		gap = 4,
@@ -341,7 +343,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9119747120",
 			"rbxassetid://9119747163",
 		},
-		volume = 0.4,
+		loud = 160,
 		pitch = { 0.88, 1.15 },
 		reach = { 16, 170 },
 		max = 3,
@@ -350,7 +352,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	thrust = sound({
 		ids = { "rbxassetid://9113484620", "rbxassetid://9113514100", "rbxassetid://9113487470" },
-		volume = 0.4,
+		loud = 100,
 		pitch = { 0.9, 1.1 },
 		reach = { 16, 150 },
 		max = 2,
@@ -359,7 +361,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	butt = sound({
 		ids = { "rbxassetid://9120888980", "rbxassetid://9120888847", "rbxassetid://9113485712" },
-		volume = 0.35,
+		loud = 110,
 		pitch = { 0.9, 1.1 },
 		reach = { 16, 150 },
 		max = 2,
@@ -376,7 +378,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9120417141",
 			"rbxassetid://9120417872",
 		},
-		volume = 0.35,
+		loud = 80,
 		pitch = { 0.9, 1.1 },
 		reach = { 16, 160 },
 		max = 2,
@@ -391,7 +393,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9125651609",
 			"rbxassetid://9125652956",
 		},
-		volume = 0.3,
+		loud = 80,
 		pitch = { 0.9, 1.08 },
 		reach = { 12, 140 },
 		max = 1,
@@ -406,7 +408,7 @@ local SOUNDS: { [string]: Def } = {
 			"rbxassetid://9113469779",
 			"rbxassetid://9113469796",
 		},
-		volume = 0.35,
+		loud = 70,
 		pitch = { 0.9, 1.1 },
 		reach = { 8, 100 },
 		max = 2,
@@ -419,7 +421,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Bugle Charge" (APM)
 	chargeHorse = sound({
 		ids = { "rbxassetid://1838998408" },
-		volume = 0.7,
+		loud = 150,
 		reach = { 40, 500 },
 		gap = 6,
 		rank = 3,
@@ -428,7 +430,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Men yelling as they go in
 	chargeFoot = sound({
 		ids = { "rbxassetid://9114013719", "rbxassetid://9114013718", "rbxassetid://9114013892" },
-		volume = 0.65,
+		loud = 170,
 		pitch = { 0.95, 1.05 },
 		reach = { 30, 300 },
 		max = 2,
@@ -439,7 +441,7 @@ local SOUNDS: { [string]: Def } = {
 	-- The officer's sword
 	unsheath = sound({
 		ids = { "rbxassetid://9119747260", "rbxassetid://9119747269" },
-		volume = 0.5,
+		loud = 130,
 		pitch = { 0.95, 1.05 },
 		reach = { 20, 200 },
 		max = 2,
@@ -450,7 +452,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Bodies and gear colliding: one deep thud
 	impact = sound({
 		ids = { "rbxassetid://9114036511" },
-		volume = 0.7,
+		loud = 320,
 		pitch = { 0.95, 1.1 },
 		reach = { 25, 350 },
 		max = 2,
@@ -463,7 +465,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Foot and guns: a few beats of the drum
 	callDrum = sound({
 		ids = { "rbxassetid://1840271646" },
-		volume = 0.4,
+		loud = 110,
 		reach = { 30, 260 },
 		gap = 5,
 		rank = 2,
@@ -473,7 +475,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Cavalry and light infantry: a short bugle call
 	callBugle = sound({
 		ids = { "rbxassetid://1840120155", "rbxassetid://1842335210" },
-		volume = 0.4,
+		loud = 80,
 		reach = { 30, 260 },
 		gap = 5,
 		rank = 2,
@@ -483,7 +485,7 @@ local SOUNDS: { [string]: Def } = {
 	-- ── The match ──
 	killTick = sound({
 		ids = { BUILT_IN .. "clickfast.wav" },
-		volume = 0.22,
+		loud = 34,
 		pitch = { 1.3, 1.5 },
 		max = 2,
 		gap = 0.07,
@@ -493,7 +495,7 @@ local SOUNDS: { [string]: Def } = {
 	-- One drum beat a second
 	countdown = sound({
 		ids = { "rbxassetid://9125514393" },
-		volume = 0.45,
+		loud = 130,
 		pitch = { 1, 1 },
 		max = 2,
 		rank = 3,
@@ -502,7 +504,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A drum roll (APM), its first 5 s
 	battleStart = sound({
 		ids = { "rbxassetid://1842251033" },
-		volume = 0.6,
+		loud = 200,
 		gap = 2,
 		rank = 3,
 		seconds = 5,
@@ -511,7 +513,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Heraldic Fanfare" (APM)
 	victory = sound({
 		ids = { "rbxassetid://1845391871" },
-		volume = 0.6,
+		loud = 170,
 		gap = 3,
 		rank = 3,
 		seconds = 7,
@@ -519,7 +521,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Seconds Til Defeat (sting)" (APM)
 	defeat = sound({
 		ids = { "rbxassetid://9045918379" },
-		volume = 0.5,
+		loud = 110,
 		gap = 3,
 		rank = 3,
 		seconds = 6,
@@ -527,7 +529,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Men cheering, with the victory
 	cheer = sound({
 		ids = { "rbxassetid://9114360476", "rbxassetid://9114360647" },
-		volume = 0.5,
+		loud = 120,
 		gap = 3,
 		rank = 3,
 		seconds = 8,
@@ -535,7 +537,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Bugle Call (a)" (APM): your regiment is back
 	respawn = sound({
 		ids = { "rbxassetid://1842335206" },
-		volume = 0.45,
+		loud = 100,
 		gap = 2,
 		rank = 3,
 		seconds = 4,
@@ -543,7 +545,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A mallet on a post
 	stake = sound({
 		ids = { "rbxassetid://9125573400", "rbxassetid://9125573849", "rbxassetid://9120889557" },
-		volume = 0.4,
+		loud = 90,
 		pitch = { 0.85, 1 },
 		reach = { 10, 140 },
 		max = 2,
@@ -555,7 +557,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Cloth in the wind
 	flagUp = sound({
 		ids = { "rbxassetid://9114461101", "rbxassetid://9114461164" },
-		volume = 0.4,
+		loud = 35,
 		pitch = { 0.95, 1.1 },
 		reach = { 20, 180 },
 		max = 2,
@@ -565,7 +567,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	flagDown = sound({
 		ids = { "rbxassetid://9114461305", "rbxassetid://9114461561" },
-		volume = 0.4,
+		loud = 30,
 		pitch = { 0.8, 0.9 },
 		reach = { 20, 180 },
 		max = 2,
@@ -576,14 +578,14 @@ local SOUNDS: { [string]: Def } = {
 	-- A short bugle call; lost: another, slower and lower
 	pointTaken = sound({
 		ids = { "rbxassetid://1842368482" },
-		volume = 0.5,
+		loud = 120,
 		gap = 0.5,
 		rank = 3,
 		seconds = 3,
 	}),
 	pointLost = sound({
 		ids = { "rbxassetid://1840120074" },
-		volume = 0.45,
+		loud = 100,
 		pitch = { 0.78, 0.78 },
 		gap = 0.5,
 		rank = 3,
@@ -594,26 +596,26 @@ local SOUNDS: { [string]: Def } = {
 	-- Loop, on the field: open country, a few birds far off
 	wind = sound({
 		ids = { "rbxassetid://9112832288" },
-		volume = 0.2,
+		loud = 12,
 		loop = true,
 	}),
 	-- Loop, in camp: birds nearer by
 	campAir = sound({
 		ids = { "rbxassetid://9112750833" },
-		volume = 0.2,
+		loud = 14,
 		loop = true,
 	}),
 	-- Loop: the camp fire
 	campFire = sound({
 		ids = { "rbxassetid://9112780212" },
-		volume = 0.5,
+		loud = 30,
 		reach = { 8, 70 },
 		loop = true,
 	}),
 	-- Now and then in camp: an anvil, a hammer, an axe
 	campWork = sound({
 		ids = { "rbxassetid://9113133597", "rbxassetid://9114754246", "rbxassetid://9113225734" },
-		volume = 0.25,
+		loud = 45,
 		pitch = { 0.92, 1.05 },
 		reach = { 20, 200 },
 		gap = 6,
@@ -625,7 +627,7 @@ local SOUNDS: { [string]: Def } = {
 	-- ── Buttons and panels (UiSound) ──
 	uiClick = sound({
 		ids = { BUILT_IN .. "clickfast.wav" },
-		volume = 0.4,
+		loud = 80,
 		max = 2,
 		gap = 0.04,
 		seconds = 0.4,
@@ -634,7 +636,7 @@ local SOUNDS: { [string]: Def } = {
 	-- One knock on wood
 	uiConfirm = sound({
 		ids = { "rbxassetid://9125573576" },
-		volume = 0.4,
+		loud = 75,
 		pitch = { 1.2, 1.2 },
 		gap = 0.05,
 		seconds = 1,
@@ -642,7 +644,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	uiDeny = sound({
 		ids = { BUILT_IN .. "button.wav" },
-		volume = 0.4,
+		loud = 100,
 		pitch = { 0.6, 0.6 },
 		gap = 0.15,
 		seconds = 1,
@@ -651,7 +653,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Coins
 	uiCoin = sound({
 		ids = { "rbxassetid://9113849492", "rbxassetid://9113849651" },
-		volume = 0.5,
+		loud = 80,
 		pitch = { 1, 1.1 },
 		max = 2,
 		gap = 0.06,
@@ -662,7 +664,7 @@ local SOUNDS: { [string]: Def } = {
 	-- The opening of a fanfare (APM)
 	uiReward = sound({
 		ids = { "rbxassetid://1842415022" },
-		volume = 0.4,
+		loud = 100,
 		gap = 0.5,
 		rank = 3,
 		seconds = 4.5,
@@ -672,7 +674,7 @@ local SOUNDS: { [string]: Def } = {
 	-- One clear bell
 	uiStar = sound({
 		ids = { "rbxassetid://9126073001" },
-		volume = 0.4,
+		loud = 70,
 		gap = 0.1,
 		rank = 3,
 		seconds = 1.5,
@@ -681,7 +683,7 @@ local SOUNDS: { [string]: Def } = {
 	-- "Heraldic Bugle" (APM): a promotion
 	uiRank = sound({
 		ids = { "rbxassetid://1845415163" },
-		volume = 0.55,
+		loud = 110,
 		gap = 2,
 		rank = 3,
 		seconds = 5,
@@ -690,7 +692,7 @@ local SOUNDS: { [string]: Def } = {
 	-- A pack: its crate opened
 	uiCrate = sound({
 		ids = { "rbxassetid://9113967209" },
-		volume = 0.5,
+		loud = 90,
 		gap = 0.3,
 		seconds = 2,
 		group = "Buttons",
@@ -698,7 +700,7 @@ local SOUNDS: { [string]: Def } = {
 	-- Paper, for panels and notes
 	uiOpen = sound({
 		ids = { "rbxassetid://9117231544" },
-		volume = 0.35,
+		loud = 50,
 		pitch = { 1.05, 1.05 },
 		gap = 0.1,
 		seconds = 1,
@@ -706,16 +708,16 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	uiClose = sound({
 		ids = { "rbxassetid://9117231359" },
-		volume = 0.3,
+		loud = 45,
 		pitch = { 1.15, 1.15 },
 		gap = 0.1,
 		seconds = 1,
 		group = "Buttons",
 	}),
-	-- A small order given in battle
+	-- A small order given in battle: a tap
 	uiOrder = sound({
 		ids = { "rbxassetid://9125573849" },
-		volume = 0.25,
+		loud = 35,
 		pitch = { 1.4, 1.5 },
 		gap = 0.12,
 		seconds = 1,
@@ -723,7 +725,7 @@ local SOUNDS: { [string]: Def } = {
 	}),
 	uiNote = sound({
 		ids = { "rbxassetid://9117231479" },
-		volume = 0.35,
+		loud = 55,
 		pitch = { 1.2, 1.2 },
 		gap = 0.3,
 		seconds = 1,
@@ -743,6 +745,12 @@ end
 function SoundBank.has(name: string): boolean
 	local d = SOUNDS[name]
 	return d ~= nil and #d.ids > 0
+end
+
+-- The volume a clip plays at to be this loud. Quiet clips are turned up at most MOST times.
+SoundBank.MOST = 4
+function SoundBank.volume(id: string, loud: number): number
+	return math.min(loud / (Loudness[id] or Loudness.UNKNOWN), SoundBank.MOST)
 end
 
 return SoundBank
