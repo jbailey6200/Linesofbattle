@@ -16,6 +16,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Map = require(ReplicatedStorage.Shared.Maps.Current)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
+local Charge = require(ReplicatedStorage.Shared.Sim.Charge)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
@@ -121,6 +122,29 @@ local function count(player: Player, name: string)
 	player:SetAttribute(name, ((player:GetAttribute(name) :: number?) or 0) + 1)
 end
 
+-- Why his charge won't go, for the hint (it used to do nothing, without a word): the Player attribute
+-- ChargeRefused = "reason,seconds left,count" (the count makes the same answer twice a change).
+local refusals = 0
+local function tellRefusal(player: Player, regimentId: number, targetId: number)
+	local state = services.BattleService.current()
+	local mine: any, target: any = nil, nil
+	for _, r in if state then state.regiments else {} do
+		if r.id == regimentId then
+			mine = r
+		elseif r.id == targetId then
+			target = r
+		end
+	end
+	if mine and target then
+		local ok, why = Charge.check(state, mine, target)
+		if not ok then
+			local left = state.balance.charge.cooldown - (state.time - (mine.chargeStartedAt or -math.huge))
+			refusals += 1
+			player:SetAttribute("ChargeRefused", `{why},{math.ceil(math.max(left, 0))},{refusals}`)
+		end
+	end
+end
+
 local function onOrder(player: Player, payload: any)
 	-- The rate limit comes first, so badly formed payloads count against it too.
 	local allowed, kick = RateLimiter.check(limiter, player, os.clock())
@@ -156,6 +180,9 @@ local function onOrder(player: Player, payload: any)
 		order, reason = nil, "noBattle" -- the battle is over
 	end
 	if order then
+		if order.kind == "Charge" and order.targetId then
+			tellRefusal(player, regimentId, order.targetId)
+		end
 		services.BattleService.applyOrder(regimentId, order)
 		count(player, "OrdersAccepted")
 	else

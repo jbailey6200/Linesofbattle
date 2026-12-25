@@ -135,6 +135,14 @@ local Strings = {
 		ChooseTargetMouse = "Click a target, or press again for the nearest",
 		TargetButton = "Target",
 		ChargeButton = "Charge!",
+		-- Why a charge ordered at a target won't go (OrderService's ChargeRefused).
+		ChargeRefused = {
+			resting = "They can charge again in {n} s",
+			tired = "Too tired to charge",
+			hidden = "They can't see that enemy",
+			tooFar = "Too far to charge",
+			tooClose = "Too close: horses need a run-up",
+		},
 		TooFarChargePick = "Too far to charge your target",
 		Locked = "Locked in: orders wait until the fight is decided",
 		FallBack = "Drag back to fall back",
