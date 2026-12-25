@@ -120,7 +120,7 @@ local function step(dt: number)
 		local h = horse
 		if h then
 			local ahead = turned.LookVector
-			h.root.CFrame = Horses.stand(h, SPOT.X, SPOT.Z, math.atan2(ahead.X, ahead.Z))
+			h.root.CFrame = Horses.stand(h, SPOT.X, SPOT.Z, math.atan2(ahead.X, ahead.Z), true)
 			Horses.animate(h, 0, dt, 1)
 			r.root.CFrame = Horses.seat(h, h.root.CFrame) * RIDER_UP
 			local name, u = Horses.riderClip(h, now, 1)

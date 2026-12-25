@@ -1159,6 +1159,9 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		paintAction()
 	end
 
+	-- Where the "battle starts" strip goes: over his name, clear of the buttons along the top (LobbyPanels).
+	local soonAt = { X = 0, Y = 0, Width = 0 }
+
 	-- Extra width goes to the pieces and dyes first, then to him and the stars.
 	local function resize(w: number, h: number, clear: number)
 		local camera = Workspace.CurrentCamera
@@ -1185,6 +1188,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(weapon, w - rw, head, rw, body)
 		place(weaponIn, 0, 0, rw, body)
 		place(stage, lw, head, sw, body)
+		soonAt.X, soonAt.Y, soonAt.Width = lw + 6, head + 6, sw - 12
 		place(veil, -far, -far, far * 2 + w, far * 2 + h)
 		place(ask, (w - 440) / 2, (h - 190) / 2, 440, 190)
 		-- (Roblox's menu buttons lie over the title's place on a phone.)
@@ -1455,7 +1459,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			if ok then
 				saved = copy(working)
 				table.clear(history)
-				note = "Saved. Your regiment wears it next battle."
+				note = "Saved for your next battle."
 				if leaving then
 					goOn()
 					return
@@ -1534,6 +1538,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			return free
 		end,
 		resize = resize,
+		soonAt = soonAt,
 	}
 end
 
