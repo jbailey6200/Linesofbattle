@@ -55,7 +55,6 @@ type Joint = Motor6D | AnimationConstraint
 type Joints = { shoulder: Joint, elbow: Joint?, wrist: Joint?, other: Joint?, grip: Weld?, r6: boolean }
 
 local startedAt: { [Model]: number } = {}
-local rests: { [Weld]: CFrame } = setmetatable({}, { __mode = "k" }) :: any -- each grip as Roblox made it
 
 local function joint(character: Model, part: string, name: string): Joint?
 	local p = character:FindFirstChild(part)
@@ -142,8 +141,13 @@ local function sword(character: Model, j: Joints)
 	end
 	local g = j.grip
 	if g then
-		local rest = rests[g] or g.C0
-		rests[g] = rest
+		-- The grip as Roblox made it, kept on the weld itself: a weak table forgot it now and then, and each
+		-- time the hand's turn was added again (the Dec 25 check: the sabre hung point down).
+		local kept = g:GetAttribute("Rest")
+		local rest = if typeof(kept) == "CFrame" then kept else g.C0
+		if kept == nil then
+			g:SetAttribute("Rest", rest)
+		end
 		g.C0 = rest * CFrame.Angles(math.rad(hand), 0, 0)
 	end
 end

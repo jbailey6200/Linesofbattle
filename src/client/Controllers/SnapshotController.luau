@@ -264,6 +264,9 @@ local function onEvents(b: buffer)
 			end
 		elseif rec.kind == "Charge" then
 			controllers.LabelController.charge(rec)
+			if rec.what == "start" then
+				controllers.InputController.chargeStarted(rec.regiment)
+			end
 			local c, foe = lastPoses[rec.regiment], lastPoses[rec.target]
 			if c then
 				local mounted = false

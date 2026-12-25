@@ -8,6 +8,7 @@
 ]]
 local Catalog = require("../Config/Catalog")
 local Experience = require("./Experience")
+local Ranks = require("./Ranks")
 local Lobby = require("../Config/Economy")
 local Pay = require("./Pay")
 local Profile = require("./Profile")
@@ -47,6 +48,7 @@ export type Shown = {
 	pointsTaken: number?,
 	starsEarned: number,
 	xp: number,
+	promoted: string?, -- the officer rank reached with this battle
 	xpNext: number?,
 	unit: string,
 	lines: { { name: string, gold: number, xp: number } },
@@ -92,7 +94,9 @@ function BattleEnd.settle(data: any, input: Input): Result?
 	Profile.trim(data.battles, Lobby.SAVE.keepBattles)
 	Profile.addKills(data, input.kills, input.weekId)
 	local before = Experience.earned(data.regiments[unit].xp, unit)
+	local rank = Ranks.of(Ranks.total(data.regiments))
 	data.regiments[unit].xp += xp
+	local risen = Ranks.of(Ranks.total(data.regiments))
 	local after, into, cost = Experience.earned(data.regiments[unit].xp, unit)
 	local named = {}
 	for _, l in lines do
@@ -115,6 +119,7 @@ function BattleEnd.settle(data: any, input: Input): Result?
 			bestVolley = input.bestVolley,
 			pointsTaken = input.pointsTaken,
 			starsEarned = after - before,
+			promoted = if risen > rank then Ranks.get(risen).name else nil,
 			xp = xp,
 			xpNext = if cost then cost - into else nil,
 			unit = unit,

@@ -106,6 +106,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	-- Charge reach and lock distances for the HUD and the lines on the grass (item 19).
 	local charge = (Balance :: any).charge
 	workspace:SetAttribute("ChargeReachFoot", charge.infantryRange)
+	workspace:SetAttribute("ChargeRest", charge.cooldown)
 	workspace:SetAttribute("ChargeLockFoot", charge.infantryLock)
 	workspace:SetAttribute("ChargeReachHorse", charge.cavalryRange)
 	workspace:SetAttribute("ChargeLockHorse", charge.cavalryLock)

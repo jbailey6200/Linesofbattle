@@ -822,6 +822,24 @@ local function chooseHint(): string
 		else belt.ChooseTargetMouse
 end
 
+-- When my regiment last began a charge, and the seconds it still rests before the next (Balance charge.cooldown).
+local charged = { id = 0, at = -math.huge }
+function InputController.chargeStarted(regimentId: number)
+	if regimentId == ownId() then
+		charged.id, charged.at = regimentId, os.clock()
+	end
+end
+local function chargeRest(): number
+	local rest = Workspace:GetAttribute("ChargeRest")
+	local own = ownPose()
+	if type(rest) ~= "number" or own == nil or charged.id ~= ownId() then
+		return 0
+	elseif bit32.band(own.flags, SnapshotCodec.FLAGS.inMelee) ~= 0 then
+		return 0 -- (it may always go at an enemy it touches)
+	end
+	return math.max(0, rest - (os.clock() - charged.at))
+end
+
 -- A tap on a Target button: pick that enemy and do what the button pressed before it asked.
 local function pickTarget(id: number)
 	local action = TargetChoice.pick(choice, id, os.clock())
@@ -877,6 +895,11 @@ local function press(id: string, arg: any?)
 		return
 	end
 	if id == "Eagle" then
+		local rest = chargeRest()
+		if rest >= 1 then
+			hint((string.gsub((Strings.Belt :: any).ChargeRefused.resting, "{n}", tostring(math.ceil(rest)))), 2)
+			return
+		end
 		if controllers.SpyglassController.isUp() then
 			controllers.SpyglassController.lower()
 		end
@@ -1169,8 +1192,22 @@ end
 
 local function onBegan(input: InputObject, processed: boolean)
 	local m = machine
-	if TargetButtons.at(Vector2.new(input.Position.X, input.Position.Y)) then
-		return -- a press on a Target button is never also an order to the ground behind it
+	if TargetChoice.open(choice, os.clock()) and isPointer(input) and m ~= nil then
+		-- While the buttons are up a press on one, or on the regiment under it, picks it, and is never also an
+		-- order to the ground behind.
+		local point = Vector2.new(input.Position.X, input.Position.Y)
+		local id = TargetButtons.at(point)
+		if id == nil and not processed then
+			local ground = groundAt(point)
+			local hit = if ground then hitAtScreen(point, ground) else nil
+			if hit and hit.kind == "enemy" and table.find(choice.ids, hit.regimentId or 0) then
+				id = hit.regimentId
+			end
+		end
+		if id then
+			pickTarget(id)
+			return
+		end
 	end
 	if processed or m == nil or not isPointer(input) or controllers.SpyglassController.isUp() then
 		return -- a touch on the thumbstick, jump or a button is not ours and is never counted

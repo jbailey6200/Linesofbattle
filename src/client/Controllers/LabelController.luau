@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local Ranks = require(ReplicatedStorage.Shared.Lobby.Ranks)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local SideColors = require(script.Parent.Parent.UI.SideColors)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -35,6 +36,17 @@ type Plate = { attachment: Attachment, gui: BillboardGui, fill: Frame, full: num
 local plates: { [number]: Plate } = {}
 local PLATE_W, PLATE_H = 220, 34
 local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th" }
+
+-- "Capt. Jeremy's Regiment", or "3rd Line" for a bot's.
+local function title(player: Player?, id: number): string
+	local s = Strings.Labels :: any
+	return if player
+		then Strings.format(
+			s.Owned,
+			{ name = player.DisplayName, rank = Ranks.get(player:GetAttribute("OfficerRank")).short }
+		)
+		else Strings.format(s.Ai, { n = ORDINALS[id] or tostring(id) })
+end
 
 local throttle: Words.Throttle = {}
 local morale: { [number]: string } = {}
@@ -76,23 +88,20 @@ local function plate(r: any, owners: { any }?): Plate
 	outline.Thickness = 1.6
 	outline.Color = Color3.fromHex("15171A")
 	outline.Parent = name
-	local who: string? = nil
+	local who: Player? = nil
 	for _, o in owners or {} do
 		if o.regiment == r.id then
 			local player = Players:GetPlayerByUserId(o.userId)
-			who = if player then player.DisplayName else nil
+			who = player
 		end
 	end
 	-- The field camp hands regiments over mid-battle: Owner<id> (a userId) says who has it now.
 	local now = Workspace:GetAttribute(`Owner{r.id}`)
 	if type(now) == "number" then
 		local player = Players:GetPlayerByUserId(now)
-		who = if player then player.DisplayName else who
+		who = player or who
 	end
-	local labelsStrings = Strings.Labels :: any
-	name.Text = if who
-		then Strings.format(labelsStrings.Owned, { name = who })
-		else Strings.format(labelsStrings.Ai, { n = ORDINALS[r.id] or tostring(r.id) })
+	name.Text = title(who, r.id)
 	name.Parent = gui
 	local back = Instance.new("Frame")
 	back.BorderSizePixel = 0
@@ -338,10 +347,7 @@ function LabelController.start()
 		end
 		local userId = Workspace:GetAttribute(key)
 		local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
-		local labelsStrings = Strings.Labels :: any
-		p.name.Text = if player
-			then Strings.format(labelsStrings.Owned, { name = player.DisplayName })
-			else Strings.format(labelsStrings.Ai, { n = ORDINALS[id] or tostring(id) })
+		p.name.Text = title(player, id)
 	end)
 end
 

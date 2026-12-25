@@ -24,6 +24,7 @@ local BOOT_ORDER: { string } = {
 	"CampPeople",
 	"ShopController",
 	"TutorialController",
+	"PlayerListController",
 }
 
 local controllersFolder = script:FindFirstChild("Controllers")

@@ -32,6 +32,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local BattleEnd = require(ReplicatedStorage.Shared.Lobby.BattleEnd)
@@ -40,6 +41,8 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local KillTally = require(ReplicatedStorage.Shared.Lobby.KillTally)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
+local Ranks = require(ReplicatedStorage.Shared.Lobby.Ranks)
+local Roll = require(ReplicatedStorage.Shared.Lobby.Roll)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local LobbyRequests = require(ServerScriptService.Server.Util.LobbyRequests)
@@ -58,12 +61,48 @@ function ProgressionService.tally(): KillTally.Tally
 	return tally
 end
 
+-- The player list's numbers (Lobby/Roll), once a second and at the end: each regiment's commander, unit, kills
+-- and casualties while he had it.
+local ROLL_EVERY = 10 -- ticks
+local rollIds: { [number]: boolean } = {}
+local function publishRoll(state: any)
+	local now: { [number]: boolean } = {}
+	for _, r in state.regiments do
+		local userId = 0
+		for _, player in Players:GetPlayers() do
+			if player:GetAttribute("RegimentId") == r.id then
+				userId = player.UserId
+			end
+		end
+		local key = if userId ~= 0 then userId else Roll.botKey(r.id)
+		now[r.id] = true
+		Workspace:SetAttribute(
+			`Roll{r.id}`,
+			Roll.write({ unit = r.role, kills = tally.kills[key] or 0, lost = tally.lost[key] or 0, userId = userId })
+		)
+	end
+	for id in rollIds do
+		if not now[id] then
+			Workspace:SetAttribute(`Roll{id}`, nil)
+		end
+	end
+	rollIds = now
+end
+
+-- His rank (Lobby/Ranks) and the experience it comes from, on the Player for everyone's list and name plates.
+local function publishRank(player: Player, data: any)
+	local xp = Ranks.total(data.regiments)
+	player:SetAttribute("OfficerXp", xp)
+	player:SetAttribute("OfficerRank", Ranks.of(xp))
+end
+
 local function onTick(state: any)
 	if state ~= tallyState then
 		tallyState = state
 		tally = KillTally.new()
 		unitOf = {}
 		battleCount += 1
+		publishRoll(state)
 	end
 	if state.deploying then
 		return -- Deploy only marches; it isn't part of the battle's length
@@ -79,9 +118,14 @@ local function onTick(state: any)
 		local owner = ownerOf[r.id]
 		if owner then
 			unitOf[owner] = r.role
+		else
+			ownerOf[r.id] = Roll.botKey(r.id) -- (the player list counts the bots' too)
 		end
 	end
 	KillTally.step(tally, state.regiments, ownerOf, state)
+	if state.tick % ROLL_EVERY == 0 then
+		publishRoll(state)
+	end
 end
 
 -- He did nothing for this long and lost his regiment to a bot (MatchService): it isn't commanding.
@@ -102,6 +146,9 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 		return out -- already paid
 	end
 	paidKey = key
+	if tallyState then
+		publishRoll(tallyState)
+	end
 	local winner = if type(r.winner) == "number" then r.winner else 0
 	local now = os.time()
 	local weekId = Calendar.weekId(now)
@@ -157,6 +204,9 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 				task.spawn(services.DataService.saveNow, session)
 			end
 			local fresh = services.DataService.get(player)
+			if fresh then
+				publishRank(player, fresh)
+			end
 			-- Never from a session that isn't saved (his data didn't load): its count starts at 0 and would
 			-- replace his real place on the board.
 			if fresh and kills > 0 and session and not session.readOnly and not private() then
@@ -264,6 +314,7 @@ end
 
 function ProgressionService.start()
 	services.BattleService.onTick(onTick)
+	services.DataService.onLoaded(publishRank)
 	Remotes.event("ClaimReward").OnServerEvent:Connect(claim)
 	Remotes.event("PlaceStar").OnServerEvent:Connect(placeStar)
 	Remotes.event("LobbyTest").OnServerEvent:Connect(test)

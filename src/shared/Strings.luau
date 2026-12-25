@@ -91,8 +91,20 @@ local Strings = {
 		Engaged = "Engaged",
 	},
 
+	PlayerList = { -- Tab, or the button beside the chat
+		Unit = "Unit",
+		Kills = "Kills",
+		Lost = "Casualties",
+		Total = "Total",
+		Camp = "In camp",
+		Bot = "Bot",
+		Units = { Line = "Line", Light = "Light", Cavalry = "Cavalry", Artillery = "Artillery" },
+		Next = "{rank}. {n} more experience to {next}.",
+		Top = "{rank}, the highest rank.",
+	},
+
 	Labels = { -- name plates over regiments (bible 1.1)
-		Owned = "{name}'s Regiment",
+		Owned = "{rank} {name}'s Regiment",
 		Ai = "{n} Line",
 	},
 
@@ -532,6 +544,8 @@ local Strings = {
 		XpNext = "{n} more to the next star",
 		XpFull = "Every star earned",
 		Star = "Star earned",
+		Promoted = "Promoted to {rank}!",
+		PromotedStar = "Promoted to {rank}! {star}",
 		Packs = "Enough gold for a weapon pack",
 		Stars = "{n} stars earned",
 		PlaceStar = "Place your star",
@@ -699,6 +713,7 @@ return table.freeze({
 	Morale = Strings.Morale,
 	Belt = Strings.Belt,
 	Labels = Strings.Labels,
+	PlayerList = Strings.PlayerList,
 	Orders = Strings.Orders,
 	Match = Strings.Match,
 	Lobby = Strings.Lobby,

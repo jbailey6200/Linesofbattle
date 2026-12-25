@@ -162,3 +162,9 @@ twice, wearing something not owned, bad ids from the client, receipt replay.
 - `Lobby/SettingsPanel` opens in camp and, from the cog beside the map, in a battle.
 - `UI/Toast` says why a request was refused when no open panel does (`Strings.Reply`).
 - The shop also has a Sets tab, and a Gold tab once the gold packs have product ids. `Lobby/ShopModel` holds its layout, words and button states.
+
+## Player list and ranks
+
+- Tab (hold it, or tap to keep it open), or the button beside Roblox's chat on a phone: everyone in the battle, both sides, with their regiment, kills and casualties (`UI/PlayerList`, `Lobby/PlayerListModel`). In camp it lists the players and their ranks. Roblox's own player list is off.
+- The server writes workspace `Roll<regiment id>` = "unit,kills,casualties,user id" (`Lobby/Roll`, user id 0 = bot) once a second, and Player attributes `OfficerXp` and `OfficerRank`.
+- Ranks (`Lobby/Ranks`): ten, lieutenant to field marshal, from the experience of all the player's regiments together. Nothing new is saved, a rank never falls, and it gives no power. The results card says when a battle earned one.

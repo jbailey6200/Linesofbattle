@@ -28,6 +28,7 @@ export type View = {
 	xp: { gain: string, share: number, note: string }?,
 	stars: number, -- earned in this battle
 	starWords: string,
+	promoted: boolean, -- starWords says so
 	packs: boolean, -- gold enough for a weapon pack
 }
 export type Last = { -- the workspace's word on the battle, for what the payload leaves out
@@ -148,6 +149,11 @@ function ResultsModel.view(
 	end
 	local stars = math.max(0, math.floor(num(r.starsEarned) or 0))
 	local unit = r.unit or p.unit
+	local starWords = if stars == 0 then "" elseif stars == 1 then s.Star else strings.format(s.Stars, { n = stars })
+	local rank = if type(r.promoted) == "string" then r.promoted else nil
+	if rank then
+		starWords = strings.format(if stars > 0 then s.PromotedStar else s.Promoted, { rank = rank, star = starWords })
+	end
 	return {
 		title = title,
 		won = won,
@@ -163,7 +169,8 @@ function ResultsModel.view(
 		xp = xp,
 		stars = stars,
 		packs = packs == true,
-		starWords = if stars == 0 then "" elseif stars == 1 then s.Star else strings.format(s.Stars, { n = stars }),
+		promoted = rank ~= nil,
+		starWords = starWords,
 	}
 end
 
@@ -216,8 +223,8 @@ function ResultsModel.layout(v: View): Layout
 		xpName = { x = left, y = xy, w = col, h = 22 },
 		xpBar = { x = left, y = xy + 24, w = col, h = 12 },
 		xpNote = { x = left, y = xy + 38, w = col, h = 20 },
-		star = if star then { x = right, y = xy + 26, w = col, h = 32 } else nil,
-		packs = if v.packs and not star then { x = right, y = xy + 34, w = col, h = 24 } else nil,
+		star = if star or v.promoted then { x = right, y = xy + 26, w = col, h = 32 } else nil,
+		packs = if v.packs and not star and not v.promoted then { x = right, y = xy + 34, w = col, h = 24 } else nil,
 		place = if star then { x = right + 4, y = buttonY, w = 220, h = 54 } else nil,
 		close = if star
 			then { x = left + col - 224, y = buttonY, w = 220, h = 54 }
