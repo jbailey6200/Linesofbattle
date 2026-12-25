@@ -52,7 +52,16 @@ export type Plan = {
 }
 
 GunDrill.JOBS = table.freeze({ "trail", "sponge", "load", "vent", "fire", "carry" }) -- places 1 to 6
-local HEAVY: { [number]: string } = { "trail", "sponge", "load", "vent", "fire", "carry", [8] = "right", [9] = "left" }
+local HEAVY: { [number]: string } = {
+	[1] = "trail",
+	[2] = "sponge",
+	[3] = "load",
+	[4] = "vent",
+	[5] = "fire",
+	[6] = "carry",
+	[8] = "right",
+	[9] = "left",
+}
 local MORTAR: { [number]: string } = { "chief", "spike", "sponge", "right", "left", "match" }
 GunDrill.CREWS = { twelve = HEAVY, mortar = MORTAR } :: { [string]: { [number]: string } }
 GunDrill.CHANGE = 6 -- seconds either way (Balance artillery)
