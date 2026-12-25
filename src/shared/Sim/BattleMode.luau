@@ -6,16 +6,21 @@
 	  (Jeremy Dec 23: nobody shoots with a building in between). Until Dec 24 a voted deathmatch
 	  kept BattleService's empty grid, so both went through the houses.
 	- Only Take and Hold has nodes and points.
+	- Batteries begin limbered; mortars, which never move, set up forward (Ordnance.deploy).
 	- seconds: the mode's own clock (a voted deathmatch had Take and Hold's 25:00).
 ]]
 
 local MatchRules = require("./MatchRules")
 local Objectives = require("./Objectives")
+local Ordnance = require("./Ordnance")
 
 local BattleMode = {}
 
 function BattleMode.apply(config: any, map: any, rules: any, hold: boolean)
 	config.grid = map.grid()
+	for _, spec in config.regiments or {} do
+		Ordnance.deploy(spec, config.balance, config.grid)
+	end
 	if hold then
 		config.hold = Objectives.new(map.NODES, rules)
 	end

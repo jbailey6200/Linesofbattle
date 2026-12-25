@@ -8,8 +8,8 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - `formation` is `Limbered` or `Unlimbered`, and changes at the start of the change; `formingTo` (snapshot
   flag `changingFormation`) is set for the 6 s it takes. Limbered it moves and can't fire; unlimbered it
   fires and turns on the spot (12 degrees a second). A move limbers it up first; it stays limbered on arrival.
-- Order `Shot` (canister 1, round 0), snapshot flag `canister`. Told canister, guns hold fire beyond 120
-  studs. A loaded gun takes 5 s to change over. Bots' guns choose by range.
+- Order `Shot` (canister 1, round 0), snapshot flag `canister`. Told canister, guns hold fire beyond
+  its reach. A loaded gun takes 5 s to change over. Bots' guns choose by range.
 - The guards fire muskets at enemies within musket range.
 - Reached by the enemy (Jeremy Dec 24, "what should the riders do?"; my answer, his to change): touching
   or charged, it is a brawl like any other. The 4 riders fight from the saddle with sabres (`BatteryDrill.RIDERS`),
@@ -26,8 +26,7 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   battle; the guards of both guns stand between them and wait ahead while the trail swings (`GunDrill.guard`).
 - HUD: Round Shot (F) and Canister (C) stand where Fire and Charge are for foot; Limber Up / Unlimber is G.
 - Numbers: `Balance.artillery`, `roundShot`, `canister`; `lune run tools/guntest` measures them. A gun's
-  round shot kills about 1.3 men at any range; canister about 3.5 at 30 studs, 2.6 at 60, 1.7 at 90 and
-  1.1 at 115. A line that walks right up to a battery alone still beats it: guns need friends beside them.
+  round shot kills about 1.3 men at any range; canister more, the closer the better (table below). A line that walks right up to a battery alone still beats it: guns need friends beside them.
 - Drawn by `Render/BatteryView` (guns, limbers, teams through `Render/Guns` and `Anim/GunDrill`; state in
   `Render/GunState`). The men with a place at a gun walk to it and are then moved by the drill, their
   muskets put by; the guards are ordinary foot. The shot is seen and heard 0.4 s after its event.
@@ -39,5 +38,36 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   load, no line of sight needed. They have no team: they turn on the spot but never limber or move, and their bar has
   one button, Bombs. A bomb in the air is in `state.bombs`; the `Shell` event tells clients where and when it lands
   (`VfxController.bomb`).
-- The testing ground's panel picks the gun for both sides (`Config/GunNames`).
-- Not yet: guns in the camp's choice of unit, bots with guns, own rules for the bigger cannons (they fire as 6-pounders).
+- The testing ground's panel also picks the gun for both sides (`Config/GunNames`).
+
+## Eleven guns, each by its real figures (Dec 25)
+
+Jeremy: "give the bigger cannons their own range and damage instead of firing like 6-pounders, and let bots use guns".
+
+- `Config/GunStats.REAL` holds each piece's yards, canister yards, rounds a minute, shot weight and barrel weight
+  (sources in docs/weapon-stats.md). `Sim/Ordnance` turns them into battle numbers by one rule for all, with the scales
+  in `Balance.artillery`; `Balance.roundShot`, `canister` and `mortar` stay the base every gun is measured from.
+- Reach is 0.6 studs a yard (mortars 0.3), not the muskets' 1.5, or guns would cover the whole map. Canister also reaches
+  by its real yards now, thinning out with range. A heavier ball cuts a wider and deeper path; a heavier barrel is slower to
+  move and to limber. Loading follows the real rate, softened (`loadByRate`), so a 12-pounder is worth its slowness.
+- Men of a standing line of 40 killed in two minutes with the better load (`lune run tools/guntest all <gun>`, 8 runs):
+
+| Gun | 60 | 100 | 150 | 220 | 300 | 400 | 700 | Reach | Canister | Loads |
+|---|---|---|---|---|---|---|---|---|---|---|
+| British 6 | 38 | 30 | 19 | 19 | 20 | 0 | 0 | 390 | 223 | 15 s |
+| French 6 | 37 | 34 | 21 | 20 | 20 | 21 | 0 | 475 | 252 | 15 s |
+| British 9 | 38 | 36 | 22 | 23 | 22 | 24 | 0 | 508 | 268 | 15 s |
+| French 12 | 36 | 39 | 29 | 19 | 18 | 20 | 0 | 541 | 360 | 23 s |
+| Unicorn | 37 | 38 | 29 | 21 | 22 | 22 | 0 | 420 | 331 | 18 s |
+| French 12-inch mortar | 7 | 26 | 19 | 18 | 16 | 16 | 0 | 417 | - | 44 s |
+| 10-inch mortar | 7 | 21 | 15 | 14 | 12 | 10 | 5 | 760 | - | 44 s |
+| 5 1/2-inch mortar | 7 | 20 | 12 | 10 | 7 | 0 | 0 | 352 | - | 22 s |
+
+- Camp: Artillery is the fourth unit type (`unit_artillery`, 10,000 gold, three free battles). Its Weapons tab has one slot,
+  the gun: all eleven are free to pick, with five bars and no tiers. `arms.gun` is the item's id (`gun_nine`); `GunNames.of`
+  gives the piece. Its men wear the foot uniform.
+- A battery takes the field limbered. A mortar can't move, so it starts set up forward, on open ground where the middle
+  of the field is within 0.8 of its reach (`Ordnance.site`); so does one that comes back after a loss.
+- Bots: one battery a side when at least three of its line are bots and no player there has guns (`SimpleBots.campRoles`).
+  It marches until an enemy in sight is within 0.8 of its reach, unlimbers, and limbers up again after 12 s with nobody to
+  shoot at. Bots pick a light 6-pounder of either side or a 9-pounder, never a mortar.

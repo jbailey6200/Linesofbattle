@@ -152,7 +152,7 @@ The French mortar’s Range is for a small charge (3 1/2 lb). The same handbook 
 - **Unicorn.** A gun-howitzer: an 18 lb shell, canister like a 12-pounder, a little quicker to load.
 - **Mortars.** Huge shells lobbed over walls and hills, no canister, about one round in two minutes (estimate). The little Royal mortar can be carried by its crew.
 
-On the musket’s own ratio of 1.5 studs a yard, a British 6-pounder would reach about 980 studs with round shot and 560 with canister. Today’s battery reaches 400 and 120, and the maps are roughly 700-1,200 studs across, so guns cannot use the infantry’s ratio without outranging the whole map.
+On the musket’s own ratio of 1.5 studs a yard, a British 6-pounder would reach about 980 studs with round shot and 560 with canister. The maps are roughly 700-1,200 studs across, so guns cannot use the infantry’s ratio without outranging the whole map. In the game since Dec 25 at 0.6 studs a yard, mortars 0.3 (docs/guns.md).
 
 Estimates here: the Russian 12-pounder’s shot and its range for the short gun, the Austrian 6-pounder’s barrel weight, and every reload rate for mortars, the unicorn and the 12-pounders except the French one. The 12-pounder now uses the same range table as the other guns. Ranges come from [napoleonguide.com’s range table](https://napoleonguide.com/artillery_ranges.htm), [Wikipedia on the Gribeauval 12-pounder](https://en.wikipedia.org/wiki/Canon_de_12_Gribeauval) and [Adye’s Bombardier and Pocket Gunner](https://www.gutenberg.org/cache/epub/73283/pg73283-images.html); rate of fire from [History of War](https://www.historyofwar.org/articles/weapons_artillery_napoleonic.html).
 
@@ -421,6 +421,7 @@ As today: Pieces and Colours chips become Pieces and Stats, so the stat strip ta
 - Jeremy: “build corrected”. Weapons, blades, tiers, misfires, no-bayonet guns, the plug bayonet, star curves, pay, the shared equipment list, packs, combining, selling and the screens are in the game.
 - A weapon’s numbers lie over the experience panel on the right while a weapon list is open, instead of under the soldier: there the bars fit on a phone and he stays in view.
 - Cavalry earns 0.6 a kill, because in eight bot battles a horse regiment brought down about 290 men against a line’s 134.
+- Cannon earn 1.5 a kill and mortars 3: in bot battles on three maps a battery of cannon brought down about 100 men a battle (42 battles) and one of mortars about 56 (33 battles).
 - Rifles on line infantry (30 fights each): standing at 200 studs a line of rifles beats a line of muskets every time without losing a man; at 100 studs it loses 9 in 10; a musket line that marches in to 90 studs wins nearly every time.
 - Not built: a briquet sabre for foot (needs a new model), and the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
 

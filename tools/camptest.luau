@@ -5,7 +5,7 @@
 	  lune run tools/camptest [hold | standard] [seeds = 3] [first seed = 1]
 	  CAMP_MAP=Ridge (or another) for another map than Millfield.
 	  CAMP_HORSE=1 for a horse regiment a side (bots ride it as they do one its player left).
-	  CAMP_GUNS=british (or another of Config/GunNames) for a battery a side.
+	  CAMP_GUNS=twelve (or another of Config/GunNames): that gun for the batteries, which come back with it.
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
@@ -21,7 +21,6 @@ local Balance = require("../src/server-storage/Balance")
 local Battle = require("../src/shared/Sim/Battle")
 local BattleMode = require("../src/shared/Sim/BattleMode")
 local Catalog = require("../src/shared/Config/Catalog")
-local GunNames = require("../src/shared/Config/GunNames")
 local Lobby = require("../src/shared/Config/Lobby")
 local LobbyRules = require("../src/shared/Sim/LobbyRules")
 local MatchRules = require("../src/shared/Sim/MatchRules")
@@ -89,20 +88,15 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		roles = roles or {}
 		roles[1], roles[2] = "Cavalry", "Cavalry"
 	end
-	if GUNS then -- a battery a side, the same way
-		roles = roles or {}
-		roles[3], roles[4] = "Artillery", "Artillery"
-	end
 	local specs = LobbyRules.roster(Map.STARTS, 40, { 1, 1 }, Lobby :: any, roles, 20)
 	for _, spec in specs :: { any } do -- (HoldMode.roster)
 		spec.arms = SimpleBots.arms(spec.id, spec.role)
-		if spec.role == "Artillery" then
-			spec.arms = { gun = GUNS }
-			spec.gunType = if GunNames.isMortar(GUNS) then "mortar" else nil
+		if GUNS and spec.role == "Artillery" then
+			spec.arms = { gun = "gun_" .. GUNS }
 		end
 	end
 	for _, spec in specs do
-		spec.strength = if spec.role == "Artillery" then 20 else Catalog.UNITS[spec.role].men
+		spec.strength = Catalog.UNITS[spec.role].men
 	end
 	local match: any = MatchRules
 	local config: any = {
@@ -117,7 +111,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		camps = Map.CAMPS,
 		respawnAs = if bots.respawnRole
 			then function(state: any, r: any): any
-				if r.role == "Cavalry" or r.role == "Artillery" then
+				if HORSE and r.role == "Cavalry" or GUNS and r.role == "Artillery" then
 					return nil
 				end
 				local as = bots.respawnRole(state, r, nobody)

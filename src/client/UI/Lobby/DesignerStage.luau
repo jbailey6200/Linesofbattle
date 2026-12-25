@@ -178,6 +178,9 @@ function DesignerStage.dress(look: any, unit: string, flag: boolean, holding: st
 		if horse == nil then
 			horse = Horses.acquire(1, 1, nil, nil)
 		end
+		if horse then
+			Horses.dress(horse, custom.coat, custom.facings)
+		end
 	else
 		dropHorse()
 	end

@@ -255,6 +255,16 @@ local function build(): Horse?
 	}
 end
 
+-- Its saddle cloth in `colour`, piped in `facing` (nil: as it is).
+function Horses.dress(h: Horse, colour: Color3?, facing: Color3?)
+	for _, p in h.cloth do
+		p.Color = colour or p.Color
+	end
+	for _, p in h.piping do
+		p.Color = facing or p.Color
+	end
+end
+
 -- A horse for a regiment's slot (pooled), in its coat and size; its cloth in `colour` piped in `facing`.
 function Horses.acquire(regimentId: number, slot: number, colour: Color3?, facing: Color3?): Horse?
 	local h = table.remove(pool) or build()
@@ -266,12 +276,7 @@ function Horses.acquire(regimentId: number, slot: number, colour: Color3?, facin
 	for _, sa in h.coats do
 		sa.Color = tint
 	end
-	for _, p in h.cloth do
-		p.Color = colour or p.Color
-	end
-	for _, p in h.piping do
-		p.Color = facing or p.Color
-	end
+	Horses.dress(h, colour, facing)
 	-- About 4% bigger or smaller, so a line doesn't look cloned.
 	local size = 1 + ((k * 37) % 9 - 4) / 4 * Horses.SIZE_SPREAD
 	if math.abs(size - h.size) > 1e-3 then

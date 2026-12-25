@@ -16,6 +16,7 @@
 ]]
 
 local BatteryDrill = require("./BatteryDrill")
+local Ordnance = require("./Ordnance")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
@@ -213,7 +214,7 @@ function Battery.change(state: BattleState, r: Regiment, to: SimTypes.SimFormati
 	if r.formation == to then
 		return false
 	end
-	local seconds = state.balance.artillery.limberSeconds * r.stats.discipline
+	local seconds = Ordnance.of(r, state.balance).limberSeconds * r.stats.discipline
 	if r.formingTo ~= nil then
 		seconds = math.clamp(seconds - ((r.formingUntil or state.time) - state.time), 0, seconds)
 	end

@@ -176,7 +176,7 @@ return function(t: TestKit.Kit)
 			t.expect(data.calendar.day).toBe(3)
 			t.expect(data.calendar.lastClaim).toBe(Calendar.utcDay(1797811200)) -- 2026-12-21 00:00 UTC
 			t.expect(data.kills.total).toBe(77)
-			t.expect(data.looks.Cavalry.hat).toBe("hat_cav_shako")
+			t.expect(data.looks.Cavalry.hat).toBe("hat_shako")
 		end)
 		t.it("a bare early save (no lock wrapper) loads", function()
 			local store = MemoryDataStore.new()
@@ -350,7 +350,26 @@ return function(t: TestKit.Kit)
 			t.expect(kills("Light", 20)).toBe(120)
 			t.expect(kills("Cavalry", 200)).toBe(120)
 			t.expect(kills(nil, 80)).toBe(120)
+			t.expect(kills("Artillery", 100)).toBe(150)
+			t.expect(kills("Mortar", 50)).toBe(150)
 			t.expect(kills("Line", 5000)).toBe(Lobby.PAY.killCap)
+		end)
+		t.it("each kill is priced by what made it, not by what he led last", function()
+			local tally = KillTally.new()
+			KillTally.step(tally, { { id = 1, side = 1, killed = 100, role = "Cavalry" } }, { [1] = 77 })
+			KillTally.step(tally, { { id = 1, side = 1, killed = 10, role = "Light" } }, { [1] = 77 })
+			local guns = { id = 1, side = 1, killed = 5, role = "Artillery", gunType = "mortar" }
+			KillTally.step(tally, { guns }, { [1] = 77 })
+			t.expect(tally.by[77]).toEqual({ Cavalry = 100, Light = 10, Mortar = 5 })
+			local lines = Pay.lines({
+				share = 0,
+				seconds = 900,
+				kills = 115,
+				killsBy = tally.by[77],
+				unit = "Light",
+				won = false,
+			})
+			t.expect(lines[1].amount).toBe(60 + 60 + 15)
 		end)
 		t.it("finishing and winning go by the share commanded; kills and points are his own, whole", function()
 			local by: { [string]: number } = {}
@@ -492,7 +511,7 @@ return function(t: TestKit.Kit)
 		end)
 		t.it("refuses a hat of another unit, bad ids and colours out of range", function()
 			local look: any = LookRules.default("Line")
-			look.hat = "hat_cav_bearskin"
+			look.hat = "fin_plain"
 			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("hat")
 			look = LookRules.default("Line")
 			look.dyes.coat = 25
@@ -504,9 +523,9 @@ return function(t: TestKit.Kit)
 			look.flag.pattern = "pat_swastika"
 			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("pattern")
 			t.expect(select(2, LookRules.validate("hello", "Line", {}, true))).toBe("shape")
-			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Artillery", {}, true))).toBe("unit")
+			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Navy", {}, true))).toBe("unit")
 		end)
-		t.it("drops slots the uniform doesn't have (no plume on a field cap, no dyes for cavalry)", function()
+		t.it("drops slots the uniform doesn't have (no plume on a field cap)", function()
 			-- (Dec 24: the new set's bicorne has a plume; the field cap has none, and no belts are worn.)
 			local look: any = LookRules.default("Line")
 			look.hat = "hat_field_cap"
@@ -516,10 +535,6 @@ return function(t: TestKit.Kit)
 			local clean = LookRules.validate(look, "Line", {}, true) :: any
 			t.expect(clean.dyes.plume).toBe(nil)
 			t.expect(clean.dyes.belts).toBe(nil)
-			local cav: any = LookRules.default("Cavalry")
-			cav.dyes = { coat = 14 }
-			local c = LookRules.validate(cav, "Cavalry", {}, true) :: any
-			t.expect(next(c.dyes)).toBe(nil)
 		end)
 		t.it("a locked unit can't be dressed while units aren't open", function()
 			t.expect(select(2, LookRules.validate(LookRules.default("Cavalry"), "Cavalry", {}, false)))

@@ -12,6 +12,7 @@
 local Arsenal = require("./Arsenal")
 local Battery = require("./Battery")
 local Formations = require("./Formations")
+local GunNames = require("../Config/GunNames")
 local Stats = require("./Stats")
 local SimTypes = require("./SimTypes")
 
@@ -42,6 +43,7 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 	-- Light infantry skirmishes in Loose with rifles unless told otherwise (Jeremy Dec 23).
 	local formation = spec.formation or Formations.openFor(spec.role)
 	local gunReload: { number } = {}
+	local gun = if spec.role == "Artillery" and spec.arms then GunNames.of(spec.arms.gun) else nil
 	local guns = if spec.role == "Artillery" then spec.guns or Battery.guns(spec.strength) else 0
 	for i = 1, guns do
 		gunReload[i] = 0
@@ -53,7 +55,8 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		weapon = spec.weapon or Arsenal.firearm(spec.role, spec.arms),
 		arms = spec.arms,
 		armTiers = spec.armTiers,
-		gunType = spec.gunType or "gun",
+		gunType = spec.gunType or (if GunNames.isMortar(gun) then "mortar" else "gun"),
+		gun = gun,
 		formation = formation,
 		files = if guns > 0 then guns else Formations.defaultFiles(formation, spec.strength),
 		ranks = nil,

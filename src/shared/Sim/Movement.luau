@@ -24,6 +24,7 @@
 
 local Formations = require("./Formations")
 local Grid = require("./Grid")
+local Ordnance = require("./Ordnance")
 local Path = require("./Path")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -50,6 +51,9 @@ end
 function Movement.speed(regiment: Regiment, balance: Balance): number
 	local mv = balance.movement
 	local speed = mv.speeds[regiment.role]
+	if regiment.gun then
+		speed *= Ordnance.of(regiment, balance).pace
+	end
 	if regiment.formation == "Column" then
 		speed *= mv.columnSpeedMult
 	elseif regiment.formation == "Square" then
