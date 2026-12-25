@@ -76,8 +76,14 @@ function SoundRules.crackAt(k: number, n: number, roll: number): number
 	return (k - 1) * (0.85 / (n - 1)) + roll * 0.1
 end
 
--- Near, mid or far, by the distance from the camera (musketNear, cannonFar, ...).
+-- Near, mid or far, by the distance from the camera (musketNear, cannonFar, ...). A pistol past 150
+-- studs is a musket. A canister shot and a mortar are their own sound till far off.
 function SoundRules.band(kind: string, distance: number): string
+	if kind == "pistol" and distance >= 150 then
+		kind = "musket"
+	elseif kind == "canister" or kind == "mortar" or kind == "bombBurst" then
+		return if distance < 400 then kind else "cannonFar"
+	end
 	return kind .. (if distance < 150 then "Near" elseif distance < 400 then "Mid" else "Far")
 end
 
@@ -127,6 +133,36 @@ end
 function SoundRules.beatGap(gait: string, roll: number): number
 	local every = if gait == "hoofWalk" then 0.34 elseif gait == "hoofTrot" then 0.2 else 0.12
 	return every * (0.7 + 0.6 * roll)
+end
+
+-- ── The guns' crews ──
+
+-- Seconds after its shot when a gun's crew is heard loading: the round going in, then the rammer.
+local WORK = { { 4, "gunLoad" }, { 6.5, "gunRam" }, { 7.3, "gunRam" }, { 8.4, "gunRam" } }
+
+-- What is heard of the loading when the time since the shot goes from `before` to `since`, or nil.
+function SoundRules.gunWork(before: number, since: number): string?
+	for _, w in WORK do
+		if before < (w[1] :: number) and since >= (w[1] :: number) then
+			return w[2] :: string
+		end
+	end
+	return nil
+end
+
+-- ── Orders ──
+
+local CALLED = { Halt = true, Formation = true, Follow = true, Stakes = true }
+local SELF_EVIDENT = { Charge = true, FireNow = true, Target = true } -- these are heard for themselves
+
+-- My order's sound: the drum or the bugle at my regiment, a tap ("uiOrder") for a small one, or nil.
+function SoundRules.call(kind: string, role: string?): string?
+	if SELF_EVIDENT[kind] then
+		return nil
+	elseif CALLED[kind] then
+		return if role == "Cavalry" or role == "Light" then "callBugle" else "callDrum"
+	end
+	return "uiOrder"
 end
 
 -- ── The match ──

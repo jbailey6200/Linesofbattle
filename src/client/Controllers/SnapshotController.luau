@@ -252,7 +252,7 @@ local function onEvents(b: buffer)
 			local bx, bz = rec.bx + meta.originX, rec.bz + meta.originZ
 			table.insert(bursts, { x = bx, z = bz, at = os.clock() + rec.flight })
 			gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
-				controllers.VfxController.cannon(gx, gz, bx, bz, muzzle, true)
+				controllers.VfxController.cannon(gx, gz, bx, bz, muzzle, true, "mortar")
 				controllers.VfxController.bomb(gx, gz, bx, bz, math.max(rec.flight - GunClips.SHOT, 0.1), muzzle)
 			end)
 		elseif rec.kind == "Canister" then
@@ -262,7 +262,7 @@ local function onEvents(b: buffer)
 				local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
 				local tx, tz = t.x + meta.originX, t.z + meta.originZ
 				gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
-					controllers.VfxController.cannon(gx, gz, tx, tz, muzzle)
+					controllers.VfxController.cannon(gx, gz, tx, tz, muzzle, false, "canister")
 				end)
 				local flight = math.sqrt((tx - gx) ^ 2 + (tz - gz) ^ 2) / controllers.VfxController.BALL_SPEED
 				controllers.SoldierRenderer.holdShots(rec.to, canisterDeaths[rec.to] or {}, GunClips.SHOT + flight)

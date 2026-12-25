@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local Kit = require(script.Parent.Lobby.Kit)
 local Motion = require(script.Parent.Motion)
 local Theme = require(script.Parent.Theme)
+local UiSound = require(script.Parent.Parent.Sound.UiSound)
 
 local Toast = {}
 
@@ -26,6 +27,7 @@ function Toast.draw(parent: Instance, words: string): Frame
 end
 
 function Toast.show(words: string, seconds: number?)
+	UiSound.otherwise("note")
 	turn += 1
 	local mine = turn
 	if gui then

@@ -23,17 +23,9 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 | 8094124941 | Napoleonic Flag | CT5461 | https://create.roblox.com/store/asset/8094124941 | 2026-12-21 | 4 scripts (deleted) | not used yet | in Jeremy's inventory | |
 | 14867170695 | e | vividinsecta | https://create.roblox.com/store/asset/14867170695 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 1 figure |
 | 17358496374 | Model | vividinsecta | https://create.roblox.com/store/asset/17358496374 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 2 figures |
-| 77736455292000 | Ballista Bullet Whizz (1) AvA | D4RKCR3W | https://create.roblox.com/store/asset/77736455292000 | 2026-12-22 | audio (no scripts) | near-miss hiss of a musket ball passing the camera (`ballWhiz` in Sound/SoundBank) | Creator Store, free | played by id, not inserted; off since Dec 22 (`ballWhiz` empty) until "lines" may use it |
-| 76818267001119 | Ballista Bullet Whizz (2) AvA | D4RKCR3W | https://create.roblox.com/store/asset/76818267001119 | 2026-12-22 | audio (no scripts) | second near-miss variant | Creator Store, free | played by id, not inserted; off since Dec 22 (`ballWhiz` empty) until "lines" may use it |
 | 130729359112925 | Musket Single Shot Close | ruqyv | https://create.roblox.com/store/asset/130729359112925 | not checked | audio | near musket shot (`musketNear` in Sound/SoundBank) | **to check** | the only close gunshot |
 | 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | not checked | audio | far musket shot (`musketMid`, `musketFar`) | **to check** | |
-| 1842279455 | Tenor Drum Sounds (b) | APM Music | https://create.roblox.com/store/asset/1842279455 | not checked | audio | march drum (`marchDrum`) | "licensed for Roblox" (code comment); **to check** | |
 | 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | not checked | audio | marching feet (`marchFeet`) | **to check** | |
-| 9119072660 | Shield Clang As Hit Metal Sword Hubcap (0.7 s) | APMOfficial or ProSoundEffects | https://create.roblox.com/store/asset/9119072660 | 2026-12-24 | audio | steel in a fight | Creator Store, free; loaded in Studio, no terms shown | played by id |
-| 9119072674 | Shield Clang As Hit Metal Sword Hubcap (1.3 s) | APMOfficial or ProSoundEffects | https://create.roblox.com/store/asset/9119072674 | 2026-12-24 | audio | steel in a fight | Creator Store, free; loaded in Studio, no terms shown | played by id |
-| 1838998408 | Bugle Charge | APMOfficial | https://create.roblox.com/store/asset/1838998408 | 2026-12-24 | audio | cavalry charge | Creator Store, free; loaded in Studio, no terms shown | played by id |
-| 1842251033 | Drum roll (9.2 s) | APMOfficial | https://create.roblox.com/store/asset/1842251033 | 2026-12-24 | audio | the battle begins | Creator Store, free; loaded in Studio, no terms shown | played by id |
-| 9045918379 | Seconds Til Defeat (sting) | APMOfficial | https://create.roblox.com/store/asset/9045918379 | 2026-12-24 | audio | defeat | Creator Store, free; loaded in Studio, no terms shown | played by id |
 | 15372617280 | Large Mustache | TheCactusOverlord | https://create.roblox.com/store/asset/15372617280 | not checked | none (code comment) | moustache mesh 15372482767 | **to check** | |
 | 15059784032 | Mustache | The_ChickenMan08 | https://create.roblox.com/store/asset/15059784032 | not checked | none (code comment) | moustache mesh 15059729581 | **to check** | |
 
@@ -43,23 +35,156 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 - **ForgeGUI art** (`docs/ui/forge`: HUD, camp icons, flag emblems) came from the free tier. A paid pack is needed first, and this repo goes private (Jeremy, Dec 22).
 - **Rows marked "to check":** open the asset page, note the terms and the date.
 
+## Sounds and music from Roblox's two partner libraries
+
+APM Music (user APMOfficial, 7462718749) and Pro Sound Effects (user ProSoundEffects, 7462895450), the verified accounts through which Roblox licenses audio for use in any game on Roblox. All 134 were listed as free by the store on 2026-12-25; each has its page at `https://create.roblox.com/store/asset/<id>`. Played by id; nothing is uploaded or copied. They may not be used outside Roblox (a trailer on another site, for example) without a licence of our own.
+
+| Asset id | Library | Used for |
+|---|---|---|
+| 1836342097 | APM Music | music, battle: Marching Drums |
+| 1838998408 | APM Music | chargeHorse |
+| 1840120074 | APM Music | pointLost |
+| 1840120155 | APM Music | callBugle |
+| 1840172722 | APM Music | music, victory: Rule Britannia |
+| 1840246134 | APM Music | music, muster: Infantry Fife and Drum A |
+| 1840246207 | APM Music | music, muster: Infantry Fife and Drum B |
+| 1840271646 | APM Music | callDrum |
+| 1840461308 | APM Music | music, camp: Over the Hills and Far Away |
+| 1840464918 | APM Music | music, camp: The Girl I Left Behind Me |
+| 1842251033 | APM Music | battleStart |
+| 1842279455 | APM Music | marchDrum |
+| 1842335206 | APM Music | respawn |
+| 1842335210 | APM Music | callBugle |
+| 1842335432 | APM Music | music, muster: British Grenadiers, fife and drums |
+| 1842367914 | APM Music | music, victory: British Grenadiers, piccolos and drums |
+| 1842368482 | APM Music | pointTaken |
+| 1842415022 | APM Music | uiReward |
+| 1845391871 | APM Music | victory |
+| 1845415163 | APM Music | uiRank |
+| 1845882634 | APM Music | music, camp: Tin Whistle |
+| 1845957519 | APM Music | music, camp: Soldier's Joy |
+| 1845957801 | APM Music | music, camp: Portsmouth Hornpipe |
+| 9040111018 | APM Music | music, battle: Large Scale Maneuvers |
+| 9045918379 | APM Music | defeat |
+| 9046457389 | APM Music | music, defeat: Military Pantheon |
+| 9046457633 | APM Music | music, battle: Armies on the March |
+| 9046458014 | APM Music | music, closing: A Desperate Venture |
+| 9046458489 | APM Music | music, closing: The Revolutionary Army |
+| 9046459302 | APM Music | music, battle: The Italian Campaign |
+| 9046460810 | APM Music | music, battle: The Egyptian Campaign |
+| 9048268739 | APM Music | music, camp: There Must be a Volunteer |
+| 9048268745 | APM Music | music, camp: There Must be a Volunteer (shorter) |
+| 9112750833 | Pro Sound Effects | campAir |
+| 9112778661 | Pro Sound Effects | gunWheels |
+| 9112780212 | Pro Sound Effects | campFire |
+| 9112832288 | Pro Sound Effects | wind |
+| 9113133597 | Pro Sound Effects | campWork |
+| 9113225734 | Pro Sound Effects | campWork |
+| 9113469691 | Pro Sound Effects | fall |
+| 9113469775 | Pro Sound Effects | fall |
+| 9113469779 | Pro Sound Effects | fall |
+| 9113469796 | Pro Sound Effects | fall |
+| 9113484620 | Pro Sound Effects | thrust |
+| 9113485712 | Pro Sound Effects | butt |
+| 9113487470 | Pro Sound Effects | thrust |
+| 9113514100 | Pro Sound Effects | thrust |
+| 9113634361 | Pro Sound Effects | ballWhiz |
+| 9113634444 | Pro Sound Effects | ballWhiz |
+| 9113634517 | Pro Sound Effects | ballWhiz |
+| 9113635297 | Pro Sound Effects | horseCry |
+| 9113636057 | Pro Sound Effects | horseSnort |
+| 9113636149 | Pro Sound Effects | horseCry |
+| 9113636194 | Pro Sound Effects | horseSnort |
+| 9113636283 | Pro Sound Effects | horseCry |
+| 9113636328 | Pro Sound Effects | horseSnort |
+| 9113636346 | Pro Sound Effects | horseCry |
+| 9113849492 | Pro Sound Effects | uiCoin |
+| 9113849651 | Pro Sound Effects | uiCoin |
+| 9113967209 | Pro Sound Effects | limber, uiCrate |
+| 9114013718 | Pro Sound Effects | chargeFoot |
+| 9114013719 | Pro Sound Effects | chargeFoot |
+| 9114013892 | Pro Sound Effects | chargeFoot |
+| 9114034537 | Pro Sound Effects | debris |
+| 9114036511 | Pro Sound Effects | impact |
+| 9114126591 | Pro Sound Effects | horseFall |
+| 9114127078 | Pro Sound Effects | hoofWalk, hoofTrot, hoofGallop |
+| 9114128071 | Pro Sound Effects | hoofBeat |
+| 9114128509 | Pro Sound Effects | hoofBeat |
+| 9114128595 | Pro Sound Effects | hoofBeat |
+| 9114360476 | Pro Sound Effects | cheer |
+| 9114360647 | Pro Sound Effects | cheer |
+| 9114361755 | Pro Sound Effects | canister, mortar |
+| 9114361763 | Pro Sound Effects | canister, mortar |
+| 9114361853 | Pro Sound Effects | cannonFar |
+| 9114361856 | Pro Sound Effects | cannonFar |
+| 9114362114 | Pro Sound Effects | cannonFar |
+| 9114362943 | Pro Sound Effects | cannonNear |
+| 9114363084 | Pro Sound Effects | cannonNear |
+| 9114363087 | Pro Sound Effects | cannonNear |
+| 9114363528 | Pro Sound Effects | cannonMid |
+| 9114363540 | Pro Sound Effects | cannonMid |
+| 9114363548 | Pro Sound Effects | cannonMid |
+| 9114461101 | Pro Sound Effects | flagUp |
+| 9114461164 | Pro Sound Effects | flagUp |
+| 9114461305 | Pro Sound Effects | flagDown |
+| 9114461561 | Pro Sound Effects | flagDown |
+| 9114754246 | Pro Sound Effects | campWork |
+| 9116973350 | Pro Sound Effects | bombBurst |
+| 9116973593 | Pro Sound Effects | bombBurst |
+| 9116973611 | Pro Sound Effects | bombBurst |
+| 9116973840 | Pro Sound Effects | gunLoad |
+| 9116973852 | Pro Sound Effects | bombBurst |
+| 9116973855 | Pro Sound Effects | gunLoad |
+| 9116974047 | Pro Sound Effects | gunLoad |
+| 9117231359 | Pro Sound Effects | uiClose |
+| 9117231479 | Pro Sound Effects | uiNote |
+| 9117231544 | Pro Sound Effects | uiOpen |
+| 9118598279 | Pro Sound Effects | ballDirt |
+| 9118598469 | Pro Sound Effects | ballDirt |
+| 9118598729 | Pro Sound Effects | ballDirt |
+| 9118616114 | Pro Sound Effects | shotDirt |
+| 9118616398 | Pro Sound Effects | shotDirt |
+| 9118688006 | Pro Sound Effects | shotDirt |
+| 9118688017 | Pro Sound Effects | shotDirt |
+| 9119072660 | Pro Sound Effects | steel |
+| 9119072674 | Pro Sound Effects | steel |
+| 9119747120 | Pro Sound Effects | steel |
+| 9119747138 | Pro Sound Effects | steel |
+| 9119747163 | Pro Sound Effects | steel |
+| 9119747260 | Pro Sound Effects | unsheath |
+| 9119747269 | Pro Sound Effects | unsheath |
+| 9120415730 | Pro Sound Effects | shout |
+| 9120415788 | Pro Sound Effects | shout |
+| 9120415873 | Pro Sound Effects | shout |
+| 9120416707 | Pro Sound Effects | shout |
+| 9120417141 | Pro Sound Effects | shout |
+| 9120417872 | Pro Sound Effects | shout |
+| 9120796401 | Pro Sound Effects | limber |
+| 9120888847 | Pro Sound Effects | butt |
+| 9120888980 | Pro Sound Effects | butt |
+| 9120889557 | Pro Sound Effects | stake |
+| 9120891443 | Pro Sound Effects | gunRam |
+| 9120891730 | Pro Sound Effects | gunRam |
+| 9120892084 | Pro Sound Effects | gunRam |
+| 9125514393 | Pro Sound Effects | countdown |
+| 9125573400 | Pro Sound Effects | stake |
+| 9125573576 | Pro Sound Effects | uiConfirm |
+| 9125573849 | Pro Sound Effects | stake, uiOrder |
+| 9125651609 | Pro Sound Effects | cry |
+| 9125652443 | Pro Sound Effects | cry |
+| 9125652949 | Pro Sound Effects | cry |
+| 9125652956 | Pro Sound Effects | cry |
+| 9126073001 | Pro Sound Effects | uiStar |
+
 ## Built into the Roblox client (no licence needed)
 
-Files that ship with every Roblox client, played by `rbxasset://` path. Nothing is uploaded or copied. They can change or go with a client update; a missing one is silent. All are stand-ins, to be checked in Studio (docs/sound.md).
+Files that ship with every Roblox client, played by `rbxasset://` path. Nothing is uploaded or copied. They can change or go with a client update; a missing one is silent. To be checked in Studio (docs/sound.md).
 
 | File (`rbxasset://sounds/`) | Used for (`src/client/Sound/SoundBank.luau`) |
 |---|---|
-| swordslash.wav | steel |
-| swordlunge.wav | thrust, flagUp, flagDown |
-| unsheath.wav | unsheath, respawn |
-| impact_explosion_03.mp3 | impact, cannonNear, cannonMid |
-| bass.wav | defeat, cannonFar |
-| collide.wav | butt, fall, horseFall, hoofBeat, stake |
 | snap.mp3 | reload |
-| clickfast.wav | killTick, uiClick, uiOpen, uiClose |
-| button.wav | countdown, uiConfirm, uiDeny |
-| electronicpingshort.wav | pointTaken, pointLost, uiCoin, uiStar |
-| victory.wav | victory, uiReward |
+| clickfast.wav | killTick, uiClick |
+| button.wav | uiDeny |
 
 Particle textures `rbxasset://textures/particles/smoke_main.dds` and `fire_main.dds` (VfxController) are built in too.
 

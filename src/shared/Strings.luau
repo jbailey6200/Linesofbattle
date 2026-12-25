@@ -446,6 +446,7 @@ local Strings = {
 		Title = "Settings",
 		Names = {
 			Sound = "Battle and camp sound",
+			Music = "Music",
 			Buttons = "Button sounds",
 			Smoke = "Full smoke",
 			Shake = "Camera shake",
