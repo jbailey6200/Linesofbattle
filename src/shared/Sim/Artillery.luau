@@ -167,11 +167,9 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 					and reason == "terrain"
 					and crest >= balance.defilade.reverseSlopeBehind
 				local killMult: number? = nil
-				if mortar then
-					killMult = 1 -- over anything
-				elseif howitzer then
+				if howitzer then
 					killMult = if result == "blocked" and not reverseSlope then balance.defilade.deadGroundShell else 1
-				elseif result ~= "blocked" then
+				elseif mortar or result ~= "blocked" then -- (a mortar throws over anything)
 					killMult = 1
 				elseif reverseSlope then
 					killMult = balance.defilade.reverseSlopeBall

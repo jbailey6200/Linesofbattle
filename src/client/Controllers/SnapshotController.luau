@@ -298,9 +298,9 @@ local function onEvents(b: buffer)
 	local now = os.clock()
 	for id, slots in shellDeaths do
 		local best, off = nil, 1.5
-		for _, b in bursts do
-			if math.abs(b.at - now) < off then
-				best, off = b, math.abs(b.at - now)
+		for _, came in bursts do
+			if math.abs(came.at - now) < off then
+				best, off = came, math.abs(came.at - now)
 			end
 		end
 		if best then
