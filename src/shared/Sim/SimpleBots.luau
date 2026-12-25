@@ -136,19 +136,27 @@ end
 
 -- The nearest enemy (horseOnly: horse only) and how far off by man. One within `engage`
 -- studs counts only in sight.
-local function nearestEnemy(state: BattleState, r: Regiment, engage: number, horseOnly: boolean?): (Regiment?, number)
+local function nearestEnemy(
+	state: BattleState,
+	r: Regiment,
+	engage: number,
+	only: ((Regiment, number) -> boolean)?
+): (Regiment?, number)
 	local best: Regiment? = nil
 	local bestD = math.huge
 	for _, e in state.regiments do
 		if
 			e.side ~= r.side
-			and (not horseOnly or e.role == "Cavalry")
 			and able(e)
 			and Targeting.canBeTargeted(e)
 			and not Targeting.inFriendlyMelee(state, r.side, e)
 		then
 			local d = Targeting.reach(r, e)
-			if d < bestD and (d > engage or Targeting.sight(state, r, e) ~= "blocked") then
+			if
+				d < bestD
+				and (only == nil or only(e, d))
+				and (d > engage or Targeting.sight(state, r, e) ~= "blocked")
+			then
 				best, bestD = e, d
 			end
 		end
@@ -363,8 +371,10 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	-- From its own gun's range, if that is shorter (a player may have left it with a musket).
 	local close = math.min(l.close, reachOf(state, r))
 	local tooNear = math.min(l.tooNear, close * 0.65)
-	local horse, hd = nearestEnemy(state, r, l.horse, true)
-	if horse and hd <= l.horse and not safeFrom(state, r, horse, hd) then
+	local horse, hd = nearestEnemy(state, r, l.horse, function(e, d)
+		return e.role == "Cavalry" and not safeFrom(state, r, e, d)
+	end)
+	if horse and hd <= l.horse then
 		fallBack(bots, state, r, horse, l.horseBack)
 		return true
 	end
@@ -372,8 +382,13 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	if enemy == nil or d > l.engage then
 		return false
 	end
-	if d < tooNear and not (enemy.role == "Cavalry" and safeFrom(state, r, enemy, d)) then
-		fallBack(bots, state, r, enemy, l.back)
+	-- Foot that comes near, also when horse its stakes hold off is nearer still (Dec 25: it stood at them, shot at
+	-- from 20 studs, until it was wiped out).
+	local foot, fd = nearestEnemy(state, r, tooNear, function(e)
+		return e.role ~= "Cavalry"
+	end)
+	if foot and fd < tooNear then
+		fallBack(bots, state, r, foot, l.back)
 		return true
 	end
 	local goal = bots.goals[r.id]

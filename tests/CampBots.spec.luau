@@ -244,6 +244,20 @@ return function(t: TestKit.Kit)
 			end)
 			t.expect(stopped).toBe(true)
 		end)
+		t.it("leaves its stakes for foot that comes near, with horse held off nearer still", function()
+			local s = battle({
+				line(1, 1, 0, 0, 0, "Light"),
+				line(2, 2, 170, 150, math.pi),
+				line(4, 2, 0, 300, math.pi, "Cavalry"),
+			})
+			run(s, 30)
+			local r, foot, horse = s.regiments[1], s.regiments[2], s.regiments[3]
+			t.expect(r.stakes ~= nil).toBe(true)
+			horse.x, horse.z = r.x, r.z + 40
+			foot.x, foot.z = r.x, r.z + 60
+			run(s, 20)
+			t.expect(RegimentSim.distance(r.x, r.z, foot.x, foot.z) > 80).toBe(true)
+		end)
 		t.it("plants none when the enemy has no horse", function()
 			local s = battle({ line(1, 1, 0, 0, 0, "Light"), line(2, 2, 0, 200, math.pi) })
 			run(s, 40)
