@@ -191,7 +191,8 @@ function Formations.layout(
 	aliveMask: { boolean },
 	ranks: number?,
 	spacing: number?,
-	rankScale: number? -- horse: Formations.CAVALRY_RANKS
+	rankScale: number?, -- horse: Formations.CAVALRY_RANKS
+	gun: string? -- a battery's (Config/GunNames)
 ): { [number]: Vec2 }
 	assert(SUPPORTED[formation], `Formations: unsupported formation {formation}`)
 	local slots = #aliveMask
@@ -204,7 +205,7 @@ function Formations.layout(
 		return Formations.wedgeLayout(aliveMask, rankScale)
 	end
 	if Battery.is(formation) then
-		return Battery.layout(formation, aliveMask, Formations.BEARERS, files) :: any
+		return Battery.layout(formation, aliveMask, Formations.BEARERS, files, gun) :: any
 	end
 	assert(files >= 1 and math.floor(files) == files, "Formations: files must be a whole number >= 1")
 

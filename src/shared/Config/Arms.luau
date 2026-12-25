@@ -366,7 +366,7 @@ for _, g in
 		{ "russian12", "Light 12-pounder", "A twelve's ball on a lighter gun." },
 		{ "mortar", "12-inch mortar", "The biggest burst. Never moves." },
 		{ "teninch", "10-inch mortar", "Reaches almost anywhere. Never moves." },
-		{ "royal", "Royal mortar", "Small bombs, thrown often. Never moves." },
+		{ "royal", "Royal mortar", "Small bombs, thrown often. Its crew can carry it." },
 	}
 do
 	table.insert(Arms.GUNS, {

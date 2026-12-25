@@ -165,12 +165,61 @@ function GunClips.track(drill: string, t: number): (number, number, number, numb
 	return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k
 end
 
+-- A piece its crew carries, t seconds into a clip that has it off the ground: how high, its turn (degrees), and where
+-- its box of shells is (x, y, z from the piece's spot).
+local carries: { [string]: { { number } } } = {}
+function GunClips.carried(drill: string, clip: string, t: number): { number }
+	local key = `{drill}/{clip}`
+	local list = carries[key]
+	if list == nil then
+		list = {}
+		local s, R = DRILLS[drill].clips[clip].carried, GunKeys.RANGES
+		for i = 1, #s // 10 do
+			local row = table.create(5, 0)
+			for k = 1, 5 do
+				row[k] = number(s, (i - 1) * 10 + k * 2 - 1, if k == 2 then R.yaw else R.held)
+			end
+			list[i] = row
+		end
+		carries[key] = list
+	end
+	local at = math.clamp(t * GunKeys.FPS, 0, #list - 1)
+	local i = math.min(math.floor(at) + 1, #list)
+	local a, b, k = list[i], list[math.min(i + 1, #list)], at - (i - 1)
+	local out = table.create(5, 0)
+	for n = 1, 5 do
+		out[n] = a[n] + (b[n] - a[n]) * k
+	end
+	return out
+end
+
+-- The studs one round of a marching clip covers.
+function GunClips.paces(clip: string, drill: string): number
+	return DRILLS[drill].clips[clip].paces
+end
+
 -- Seconds into the "fire" clip when the gun goes off.
 GunClips.SHOT = GunKeys.clips.fire.shot :: number
 
 function GunClips.has(clip: string, man: string, drill: string?): boolean
 	local c = DRILLS[drill or "six"].clips[clip]
 	return c ~= nil and c.men[man] ~= nil
+end
+
+-- Between two frames of one man, k of the way to b; what he holds is a's.
+function GunClips.blend(a: Frame, b: Frame, k: number): Frame
+	local joints: { Pose } = {}
+	for joint, pose in a.joints do
+		joints[joint] = mix(pose, b.joints[joint], k)
+	end
+	return {
+		joints = joints,
+		x = a.x + (b.x - a.x) * k,
+		z = a.z + (b.z - a.z) * k,
+		yaw = a.yaw + ((b.yaw - a.yaw + 180) % 360 - 180) * k,
+		held = if a.held and b.held then mix(a.held, b.held, k) else a.held,
+		what = a.what,
+	}
 end
 
 -- One man of a clip at t seconds (held at its ends).

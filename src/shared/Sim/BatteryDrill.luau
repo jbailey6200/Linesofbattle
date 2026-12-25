@@ -51,11 +51,27 @@ BatteryDrill.Limbered = {
 	{ x = 5.2, z = -10 },
 } :: { Place }
 
+-- A small mortar on the move: four men at its rings, one behind with its box of shells, the spare men after him and the
+-- guards beside it (tools/guns/drill_royal.py has the first five).
+BatteryDrill.Carried = {
+	{ x = -2.45, z = 1.75 },
+	{ x = 2.45, z = -1.45 },
+	{ x = -2.45, z = -1.45 },
+	{ x = 2.45, z = 1.75 },
+	{ x = 0, z = 7 },
+	{ x = -1.6, z = 10.5 },
+	{ x = 1.6, z = 10.5 },
+	{ x = 6.2, z = -3 },
+	{ x = 6.2, z = 1 },
+	{ x = 6.2, z = 5 },
+} :: { Place }
+
 -- Place i of a gun that stands gx along the battery's front, or nil. The rules' x runs the other way than a
 -- man's right hand (RegimentSim.right: +X facing +Z), so it is turned over here, and the gun at gx < 0 is the
 -- right-hand one (Dec 25: the guards stood in the way of the man who brings the rounds).
-function BatteryDrill.place(limbered: boolean, i: number, gx: number): Place?
-	local p = (if limbered then BatteryDrill.Limbered else BatteryDrill.Unlimbered)[i]
+function BatteryDrill.place(limbered: boolean, i: number, gx: number, carried: boolean?): Place?
+	local moving = if carried then BatteryDrill.Carried else BatteryDrill.Limbered
+	local p = (if limbered then moving else BatteryDrill.Unlimbered)[i]
 	if p == nil then
 		return nil
 	elseif i < BatteryDrill.FIRST_GUARD or gx >= 0 then

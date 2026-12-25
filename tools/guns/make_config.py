@@ -249,7 +249,8 @@ def keys(only=()):
             "-- apart, those on the line between two others left out. A frame is its number, the Root's place (3), a turn for each",
             "-- joint of JOINTS (x, y, z of a quaternion with w above 0), the man's place and turn from the gun (x, z, degrees), then",
             "-- what he holds (place and turn from his middle), or blanks. track: the gun every 1/FPS s: how far back, its turn, its tip",
-            "-- and its tube's height (degrees)."]
+            "-- and its tube's height (degrees). A clip of a piece that is carried has the same a frame in `carried`: how high it is, its",
+            "-- turn, and where its box of shells is (x, y, z); paces: the studs one round of a marching clip covers."]
     for name, D in DRILLS.items():
         if only and name not in only:
             continue
@@ -264,6 +265,11 @@ def keys(only=()):
         out += ["-- seconds: how long; shot: when the gun goes off; holds: what is in his hands, and from when to when.", "GunKeys.clips = {"]
         for clip, (seconds, men) in D.clips.items():
             out += [f"\t{clip} = {{", f"\t\tseconds = {seconds:g},", *([f"\t\tshot = {crew.SHOT:g},"] if clip == "fire" else []), "\t\tmen = {"]
+            if clip in D.carried:
+                rows = [D.carried[clip](min(seconds, i / crew.FPS)) for i in range(round(seconds * crew.FPS) + 1)]
+                out.insert(-1, '\t\tcarried = "' + "".join(two(v, RANGES["yaw" if k == 1 else "held"]) for row in rows for k, v in enumerate(row)) + '",')
+            if clip in D.paces:
+                out.insert(-1, f"\t\tpaces = {D.paces[clip]:g},")
             for man in men:
                 frames = crew.solved(D, clip, man)
                 rows = [frame(export, W, place, held) for place, W, held, _, _ in frames]

@@ -234,6 +234,9 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 	if guns then
 		target = if v.formation == "Limbered" then "Unlimbered" else "Limbered"
 	end
+	-- (The small mortar is picked up and set down.)
+	local word = if target and v.carried then (if target == "Limbered" then "Carry" else "SetDown") else target
+	local aloft = v.carried == true and (v.formation == "Limbered" or changing) -- in its crew's hands
 	local rest: { Item } = {
 		{
 			id = "Follow",
@@ -296,9 +299,11 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			arg = target,
 			-- On a phone eight plates are narrow: "Form Square" came to 8 px, so the short name.
 			label = if guns and changing
-				then (if target == "Unlimbered" then s.LimberingUp else s.Unlimbering)
-				elseif touch then s["Short" .. (target or "Line")]
-				else (if target then s["Form" .. target] else s.FormLine),
+				then (if v.carried
+					then (if target == "Unlimbered" then s.PickingUp else s.SettingDown)
+					else (if target == "Unlimbered" then s.LimberingUp else s.Unlimbering))
+				elseif touch then s["Short" .. (word or "Line")]
+				else (if word then s["Form" .. word] else s.FormLine),
 			on = v.staking == true or (guns and changing),
 			icon = if guns
 				then (if target == "Limbered" then "limber" else "unlimber")
@@ -307,7 +312,7 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 			key = "G",
 			pad = "ButtonX",
 			dim = not can or target == nil,
-			tip = if target then s["Form" .. target .. "Tip"] else nil,
+			tip = if word then s["Form" .. word .. "Tip"] else nil,
 		},
 	}
 	if guns then
@@ -323,16 +328,24 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 					icon = if round then "round" else "canister",
 					key = it.key,
 					pad = it.pad,
-					on = v.mortar == true or (v.canister == true) ~= round,
-					dim = not can,
-					tip = if v.mortar then s.BombsTip elseif round then s.RoundTip else s.CanisterTip,
+					on = if v.mortar then not aloft else (v.canister == true) ~= round,
+					dim = not can or aloft,
+					tip = if aloft
+						then s.BombsCarriedTip
+						elseif v.mortar then s.BombsTip
+						elseif round then s.RoundTip
+						else s.CanisterTip,
 				}
 			end
 		end
 	end
 	for _, it in rest do
-		local gone = v.mortar -- it has one load and stays where it is
-			and (it.id == "Canister" or it.id == "Formation" or it.id == "Follow" or it.id == "Run")
+		local gone = v.mortar -- it has one load, nobody runs with it, and all but the small one stay where they are
+			and (
+				it.id == "Canister"
+				or it.id == "Run"
+				or (not v.carried and (it.id == "Formation" or it.id == "Follow"))
+			)
 		if not gone and not (cavalry and (it.id == "FireNow" or it.id == "HoldFire")) then
 			table.insert(out, it)
 		end

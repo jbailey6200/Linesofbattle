@@ -452,6 +452,7 @@ local Balance = {
 		canisterCurve = 2, -- thins out fast, then slowly: about as before inside 115 studs, and a few balls beyond
 		canisterFar = 0.08, -- of its full strength at the end of its reach
 		paceByBarrel = 0.15, -- a barrel twice as heavy moves 10% slower
+		carryPace = 0.65, -- the small mortar on its crew's arms: 4.1 studs/s, where foot walk 5.4 and a team 6.3
 		limberByBarrel = 0.25, -- ... and takes 19% longer to limber
 		turnOnly = 12, -- studs: guns in action given a move this short only turn to its facing
 	},

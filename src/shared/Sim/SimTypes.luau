@@ -392,6 +392,7 @@ export type Balance = {
 		canisterCurve: number,
 		canisterFar: number,
 		paceByBarrel: number,
+		carryPace: number,
 		limberByBarrel: number,
 	},
 	roundShot: {

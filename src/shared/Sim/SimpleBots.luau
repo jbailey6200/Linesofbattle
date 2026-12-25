@@ -18,6 +18,8 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Artillery = require("./Artillery")
+local Battery = require("./Battery")
 local Battle = require("./Battle")
 local Charge = require("./Charge")
 local Fire = require("./Fire")
@@ -116,7 +118,7 @@ end
 -- alternate between the sides (LobbyRules.roster), so the k-th regiment of each side carries the same.
 local BOT_LINE = { "wpn_musket_line", "wpn_musket_long", "wpn_line_springfield", "wpn_line_potsdam" }
 local BOT_LIGHT = { "wpn_rifle", "wpn_rifle_harpers" }
-local BOT_GUNS = { "gun_british", "gun_french", "gun_nine" }
+local BOT_GUNS = { "gun_british", "gun_french", "gun_nine", "gun_royal" }
 function SimpleBots.arms(id: number, role: string): { [string]: string }?
 	if role == "Line" then
 		return { musket = BOT_LINE[(id - 1) // 2 % #BOT_LINE + 1], blade = "side_bayonet" }
@@ -416,13 +418,18 @@ end
 -- the guns and picks the load) until nobody has been for GUNS_WAIT seconds; then limbers up and goes on. Returns
 -- whether it is staying where it is.
 local function battery(bots: Bots, state: BattleState, r: Regiment): boolean
-	if r.gunType == "mortar" then
+	if Battery.fixed(r) then
 		return true -- (one a player left: it never moves, and fires by itself)
 	end
 	local reach = Ordnance.of(r, state.balance).range
 	local limbered = r.formation == "Limbered"
 	local engage = reach * (if limbered then SimpleBots.GUNS_REACH else 1)
 	local enemy, d = nearestEnemy(state, r, engage)
+	if r.gunType == "mortar" and (limbered or enemy == nil or d > engage) then
+		-- It throws at whoever its side sees, so it is set down for any of those (but not for one too near to hit).
+		local mark = Artillery.marks(state, r)[1]
+		enemy, d = if mark then mark.target else nil, if mark then mark.d else math.huge
+	end
 	if enemy and d <= engage then
 		bots.seen[r.id] = state.time
 		if limbered then

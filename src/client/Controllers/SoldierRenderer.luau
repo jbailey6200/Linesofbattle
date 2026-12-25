@@ -792,10 +792,11 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 		if pose then
 			local x, z = pose.x + info.originX, pose.z + info.originZ
 			-- The drum and the marching feet are the foot's; horse and the guns' teams have their hooves.
-			if pose.speed > 0 and pose.strength > 0 and (v.role == "Cavalry" or v.role == "Artillery") then
+			local hooves = v.role == "Cavalry" or (v.role == "Artillery" and not BatteryView.mortar(v.gun))
+			if pose.speed > 0 and pose.strength > 0 and hooves then
 				controllers.VfxController.hooves(v.id, Vector3.new(x, Current.height(x, z) + 2, z), pose.speed)
 			end
-			if pose.speed > 0 and pose.strength > 0 and v.role ~= "Cavalry" and v.role ~= "Artillery" then
+			if pose.speed > 0 and pose.strength > 0 and not hooves then
 				local d = (Vector3.new(x, camPos.Y, z) - camPos).Magnitude
 				if d < marchDist then
 					marchDist = d

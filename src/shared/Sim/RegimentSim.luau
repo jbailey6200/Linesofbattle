@@ -162,7 +162,8 @@ function RegimentSim.layout(regiment: Regiment): { [number]: Vec2 }
 		alive,
 		depth,
 		regiment.spacing,
-		if regiment.role == "Cavalry" then Formations.CAVALRY_RANKS else nil
+		if regiment.role == "Cavalry" then Formations.CAVALRY_RANKS else nil,
+		regiment.gun
 	)
 	regiment.layoutCache = {
 		count = count,

@@ -69,6 +69,9 @@ export type Gun = {
 	last: { [string]: Vector3 }, -- where their axles were
 	base: CFrame?, -- where the gun was last drawn
 	left: CFrame?, -- where it was dropped
+	rise: number, -- a carried mortar: how high it is drawn
+	dropped: number, -- and how far set down where they stand, 0 to 1 (its crew fighting, or gone)
+	crate: CFrame?, -- where its box of shells was last drawn
 	train: GunTrain.Train?, -- on the road: where each part of the team, limber and gun is
 	at: { [string | number]: Rover }, -- each horse of the team and "limber": where it is
 }
@@ -76,7 +79,13 @@ export type Gun = {
 export type Rover = { x: number, z: number, yaw: number, speed: number, away: boolean }
 export type Ridden = { x: number, z: number, yaw: number }
 -- gone: places whose man is dead, fighting or still on his way: nobody holds his tool.
-export type Loose = { ridden: { [number]: Ridden }, left: boolean, gone: { [number]: boolean }? }
+-- down: a carried mortar is let down where it is, its crew hand to hand.
+export type Loose = {
+	ridden: { [number]: Ridden },
+	left: boolean,
+	gone: { [number]: boolean }?,
+	down: boolean?,
+}
 export type Man = {
 	root: CFrame, -- his HumanoidRootPart
 	joints: { CFrame }?, -- Motor6D.Transform in KeyClips.JOINTS order but the musket's, or nil: on a horse
@@ -93,6 +102,7 @@ export type Drawn = {
 }
 
 Guns.HOME_SPEED = 24 -- studs/s: how fast a horse or the limber gets back to its place
+local DROP = 2 -- how fast a carried mortar is let down, times a second
 local NONE: Loose = { ridden = {}, left = false }
 
 -- Where rover `key` is now, its place being (x, z, yaw): there, or on its way there if it was away.
@@ -317,6 +327,8 @@ function Guns.new(name: string, regimentId: number, k: number, cloth: Color3?, f
 		roll = { gun = 0, limber = 0 },
 		last = {},
 		at = {},
+		rise = 0,
+		dropped = 0,
 	}
 	local team = if kit.limber ~= "" then 4 else 0
 	for i = 1, team do
@@ -427,7 +439,7 @@ function Guns.draw(
 
 	-- Dropped the moment the unit breaks; the team and limber make their way to where the men run.
 	if loose.left and gun.left == nil then
-		gun.left = gun.base
+		gun.left = if gun.base then CFrame.new(0, -gun.rise, 0) * gun.base else nil
 		for _, r in gun.at do
 			r.away = true
 		end
@@ -466,6 +478,11 @@ function Guns.draw(
 		local gx, gz, yaw = GunTrain.mix(train, base.Position.X, base.Position.Z, facing + math.rad(g.yaw), behind)
 		base = CFrame.new(gx, Current.height(gx, gz), gz) * CFrame.Angles(0, yaw + math.pi, 0)
 	end
+	-- In its crew's hands, or let down where they are while they fight.
+	local down = if (loose.down or left ~= nil) and plan.rise then 1 else 0
+	gun.dropped += math.clamp(down - gun.dropped, -dt * DROP, dt * DROP)
+	gun.rise = if left then 0 else (plan.rise or 0) * (1 - gun.dropped)
+	base = CFrame.new(0, gun.rise, 0) * base
 	gun.base = base
 	local tip = if left then 0 else g.tip
 	if left == nil and g.yaw > 179.9 and tip > kit.towTurn * 0.99 then
@@ -486,7 +503,15 @@ function Guns.draw(
 		wheels(limber, kit.limberHub, roll("limber", limber, kit.limberHub.Y), "limberWheelR", "limberWheelL")
 	end
 	local inAction = plan.limber == nil or (g.yaw < 1 and left == nil)
+	local crate = plan.crate
 	for i, s in kit.still do
+		if crate and i == 1 then
+			if left == nil or gun.crate == nil then
+				gun.crate = on(crate.x, crate.z, 0) * CFrame.new(0, crate.y * (1 - gun.dropped), 0)
+			end
+			put(`still{i}`, gun.crate :: CFrame)
+			continue
+		end
 		put(
 			`still{i}`,
 			if inAction then on(s.at.X, s.at.Z, 0) * CFrame.new(0, s.at.Y, 0) else HIDDEN,
@@ -561,7 +586,7 @@ function Guns.draw(
 	-- The men, and what they hold.
 	local men: { [number]: Man } = {}
 	for place = 1, 9 do
-		local m = plan.men[place]
+		local m = if crate and left then nil else plan.men[place] -- (they ran from it)
 		local tool, held = nil :: string?, HIDDEN
 		if m and m.frame then
 			local f = m.frame

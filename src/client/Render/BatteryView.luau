@@ -23,6 +23,7 @@ local BatteryView = {}
 BatteryView.KIND = "british" -- unless the roster says which (arms.gun, the testing ground)
 BatteryView.HORSES = { [6] = 1, [7] = 3 } -- the horse of the team each rider takes
 BatteryView.REACH = 4 -- studs: a man this near his place has his tool in hand
+BatteryView.WALK = 2.5 -- studs/s: men carrying a mortar this fast are drawn at the full step
 BatteryView.HOME = 4 -- studs: a rider this near his place gets off, or is back in the team
 
 export type Drawn = {
@@ -36,6 +37,9 @@ export type Drawn = {
 	living: number, -- men, then
 	riding: { [number]: { [number]: number } }, -- per gun, by slot, the horse he has out of the team
 	homes: { [number]: Vector3 }, -- by slot, where his place at the gun is
+	walked: { [number]: number }, -- per gun, studs it has been carried
+	spots: { [number]: Vector3 }, -- per gun, where it was at the last step
+	march: number, -- 0 standing to 1 at a walk
 }
 
 function BatteryView.kindOf(gun: string?): string
@@ -56,6 +60,9 @@ function BatteryView.new(id: number, cloth: Color3?, facings: Color3?, gun: stri
 		living = 0,
 		riding = {},
 		homes = {},
+		walked = {},
+		spots = {},
+		march = 0,
 	}
 end
 
@@ -113,6 +120,20 @@ function BatteryView.step(
 				g = Guns.new(b.kind, b.id, k, b.cloth, b.facings)
 				b.guns[k] = g
 			end
+			if GunNames.isCarried(b.kind) then
+				local spot = Vector3.new(x + rx * along, 0, z + rz * along)
+				local gone = (spot - (b.spots[k] or spot)).Magnitude
+				b.spots[k] = spot
+				if gone > 8 then
+					gone = 0 -- (put somewhere else)
+				end
+				b.walked[k] = (b.walked[k] or k * 1.3) + gone -- (the two crews not in step)
+				if k == 1 and dt > 0 then
+					local want = math.clamp(gone / dt / BatteryView.WALK, 0, 1)
+					b.march += (want - b.march) * math.min(1, dt * 6)
+				end
+				state.walked, state.march = b.walked[k], b.march
+			end
 			local plan = GunDrill.plan(state, GunKit.guns[b.kind] :: any)
 			local riding = b.riding[k] or {}
 			b.riding[k] = riding
@@ -139,7 +160,7 @@ function BatteryView.step(
 					or (brawl ~= nil and brawl[slot] ~= nil)
 					or (st ~= nil and home ~= nil and (st.x - home.X) ^ 2 + (st.z - home.Z) ^ 2 > BatteryView.REACH ^ 2)
 			end
-			local loose: Guns.Loose = { ridden = {}, left = broken, gone = gone }
+			local loose: Guns.Loose = { ridden = {}, left = broken, gone = gone, down = brawl ~= nil }
 			for slot, horse in riding do
 				local st, home = loco[slot], b.homes[slot]
 				local back = not (brawl and brawl[slot])

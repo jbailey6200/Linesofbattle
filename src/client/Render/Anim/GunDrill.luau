@@ -16,6 +16,8 @@
 	- The French and Austrian 12-pounders take two of the guards (places 8 and 9) to their ropes. The mortars have no
 	  limber and no team: they stand where they were built, their own six men (four at the little one) about them,
 	  whatever the phase.
+	- The little mortar can be carried: Limbering, its four men lay hold of its rings and lift it and a fifth takes up
+	  the box of shells; Limbered, they march with it (standing, they hold it); Unlimbering, they set it down and lay it.
 	Guards (places 8 to 10) and anyone the plan leaves out stand where the rules put them.
 ]]
 local GunClips = require("./GunClips")
@@ -29,6 +31,8 @@ export type State = {
 	since: number?, -- seconds since its last shot, nil: none yet, it stands loaded
 	reload: number, -- how long loading takes now, seconds
 	side: number, -- the outer side its team drives round: -1 left, 1 right
+	walked: number?, -- a carried mortar: studs it has come, for its men's feet
+	march: number?, -- and how much they are marching: 0 standing, 1 at a walk
 }
 export type Seat = { on: string, clip: string }
 export type Gun = {
@@ -53,6 +57,8 @@ export type Plan = {
 	teamSpeed: number, -- studs/s, for their legs
 	towed: boolean, -- on the road: the team pulls the rest along (GunTrain)
 	men: { [number]: Man }, -- by place, 1 to 9
+	rise: number?, -- a mortar in its crew's hands: studs off the ground
+	crate: { x: number, y: number, z: number }?, -- and where its box of shells is
 }
 
 GunDrill.JOBS = table.freeze({ "trail", "sponge", "load", "vent", "fire", "carry" }) -- places 1 to 6
@@ -68,6 +74,7 @@ local HEAVY: { [number]: string } = {
 }
 local MORTAR: { [number]: string } = { "chief", "spike", "sponge", "right", "left", "match" }
 local LITTLE: { [number]: string } = { "chief", "sponge", "load", "match" }
+local CARRIERS: { [number]: string } = { "chief", "sponge", "load", "match", "crate" }
 GunDrill.CREWS =
 	{ twelve = HEAVY, austrian12 = HEAVY, mortar = MORTAR, teninch = MORTAR, royal = LITTLE } :: { [string]: { [number]: string } }
 GunDrill.CHANGE = 6 -- seconds either way (Balance artillery)
@@ -257,11 +264,45 @@ function GunDrill.guard(state: State, place: number): (number?, number?)
 	return nil, nil
 end
 
+-- A mortar being lifted, carried or set down.
+local function carriedPlan(state: State, drill: string): Plan
+	local clip, t = "lift", math.clamp(state.t, 0, GunDrill.CHANGE)
+	local march = if state.march then math.clamp(state.march, 0, 1) else 0
+	if state.phase == "Limbered" then
+		clip = "carry"
+		t = ((state.walked or 0) / GunClips.paces("carry", drill)) % 1 * GunClips.seconds("carry", drill)
+	elseif state.phase == "Unlimbering" then
+		clip = "lower"
+	end
+	local held = GunClips.carried(drill, clip, t)
+	local plan: Plan = {
+		gun = { back = 0, yaw = held[2], tip = 0, up = 0, tube = nil },
+		limber = nil,
+		team = {},
+		teamSpeed = 0,
+		towed = false,
+		men = {},
+		rise = held[1],
+		crate = { x = held[3], y = held[4], z = held[5] },
+	}
+	for place, job in CARRIERS do
+		local frame = GunClips.sample(clip, job, t, drill)
+		if clip == "carry" and march < 1 then -- standing, he has it as he had it when it was up
+			frame = GunClips.blend(GunClips.sample("lift", job, GunDrill.CHANGE, drill), frame, march)
+		end
+		plan.men[place] = { frame = frame }
+	end
+	return plan
+end
+
 function GunDrill.plan(state: State, gun: Gun): Plan
 	local fired = state.since ~= nil
 	local since: number = state.since or 0
 	local drill = gun.drill or "six"
 	local drives = gun.limber ~= ""
+	if state.phase ~= "Unlimbered" and GunClips.has("carry", "chief", drill) then
+		return carriedPlan(state, drill)
+	end
 	local phase: Phase = if drives then state.phase else "Unlimbered"
 	local clip: string, t: number = "load", GunClips.seconds("load", drill) -- standing ready, loaded
 	local r, last = way(true, gun.towBehind, state.side)

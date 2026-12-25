@@ -59,7 +59,8 @@ edges are meant: the wood's outer face and the tyre's inner one lie against each
 - The Austrian 12-pounder has eight men like the French one, the unicorn six; the Russian 12-pounder uses the unicorn's
   drill, its men moved by `reach`. The 10-inch mortar has the 12-inch one's drill fitted to it (`drill_mortar.MORTARS`);
   the little one has four men and its own (`drill_royal.py`, 13 s): one shell by hand, the tube fixed at 45 degrees.
-- The rules know no big guns or mortars yet: `BatteryView.KIND` picks the look, and a mortar would need its own fire.
+  It is also carried: `lift` and `lower` (6 s each) and `carry`, a march on the spot played by the ground covered. Pictures
+  and films of a mortar's crew without Studio: `tools/guns/crew_render.py`.
 - Four horses a gun, not the real six or eight: the drivers ride the near ones. The Austrian bench takes four of the crew.
 - In action the team stands behind with its heads to the rear, so the chest is near the gun, and the second mounted
   man runs up the rounds. A real battery kept its limbers further back.

@@ -19,6 +19,9 @@ GunNames.ORDER = {
 -- They throw bombs (Sim/Artillery) and have no team or limber.
 GunNames.MORTARS = { mortar = true, teninch = true, royal = true } :: { [string]: boolean }
 
+-- The small one's crew pick it up by its rings and carry it (Jeremy Dec 25: "make em move"); the big two stay put.
+GunNames.CARRIED = { royal = true } :: { [string]: boolean }
+
 -- A gun's item id in a regiment's arms (Config/Arms) is its name with this before it.
 GunNames.PREFIX = "gun_"
 
@@ -34,6 +37,12 @@ end
 function GunNames.isMortar(gun: string?): boolean
 	local name = GunNames.of(gun)
 	return name ~= nil and GunNames.MORTARS[name] == true
+end
+
+-- A mortar light enough for its crew to carry.
+function GunNames.isCarried(gun: string?): boolean
+	local name = GunNames.of(gun)
+	return name ~= nil and GunNames.CARRIED[name] == true
 end
 
 return GunNames

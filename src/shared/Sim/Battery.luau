@@ -10,12 +10,16 @@
 	Guns in action refuse to move until they are told to limber up (Orders.mustLimber); a move given while
 	they are limbering waits for it, and they stay limbered on arrival.
 
+	A small mortar (GunNames.CARRIED) has the same two states: Limbered, its crew carry it. The big ones are always
+	Unlimbered (Battery.fixed).
+
 	The places come from BatteryDrill. Men belong to their gun by slot (gun k has slots
 	(k-1)*n+1 .. k*n) and keep their own place; the men with the least needed places fill the gaps at
 	the gun, and a gun with too few men gets some from the fuller one. Pure Luau.
 ]]
 
 local BatteryDrill = require("./BatteryDrill")
+local GunNames = require("../Config/GunNames")
 local Ordnance = require("./Ordnance")
 local SimTypes = require("./SimTypes")
 
@@ -31,6 +35,11 @@ Battery.FEW = 3 -- a gun with fewer men than this is lent some, while another ha
 
 function Battery.is(formation: string): boolean
 	return formation == Battery.LIMBERED or formation == Battery.UNLIMBERED
+end
+
+-- A mortar too heavy to move: it stays where it was set up.
+function Battery.fixed(r: Regiment): boolean
+	return r.gunType == "mortar" and not GunNames.isCarried(r.gun)
 end
 
 -- The guns a battery of that strength has.
@@ -186,8 +195,15 @@ end
 
 export type Vec = { x: number, z: number }
 
--- Slot positions (Formations.layout calls it). The bearers stand between the guns, behind the crews.
-function Battery.layout(formation: string, alive: { boolean }, bearers: number, guns: number): { [number]: Vec }
+-- Slot positions (Formations.layout calls it). The bearers stand between the guns, behind the crews. gun: its name.
+function Battery.layout(
+	formation: string,
+	alive: { boolean },
+	bearers: number,
+	guns: number,
+	gun: string?
+): { [number]: Vec }
+	local carried = GunNames.isCarried(gun)
 	local soldiers = #alive - bearers
 	local places: { Vec } = if formation == Battery.LIMBERED then BatteryDrill.Limbered else BatteryDrill.Unlimbered
 	local out: { [number]: Vec } = {}
@@ -195,7 +211,7 @@ function Battery.layout(formation: string, alive: { boolean }, bearers: number, 
 		local gx = Battery.gunX(k, guns)
 		for i, slot in posts do
 			-- (More men a gun than places: they stand in twos behind.)
-			local p = BatteryDrill.place(formation == Battery.LIMBERED, i, gx)
+			local p = BatteryDrill.place(formation == Battery.LIMBERED, i, gx, carried)
 				or { x = if i % 2 == 0 then 2.6 else -2.6, z = places[#places].z + 5 * ((i - #places + 1) // 2) }
 			out[slot] = { x = gx + p.x, z = p.z }
 		end

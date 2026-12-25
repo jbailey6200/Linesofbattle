@@ -37,6 +37,7 @@ export type View = {
 	fallBack: boolean?, -- locked and 3 s into the fight: falling back works
 	running: boolean?, -- ordered to run (Pace, Dec 22); else they walk
 	mortar: boolean?, -- guns: a mortar battery
+	carried: boolean?, -- ... small enough for its crew to carry (GunNames.CARRIED)
 	canister: boolean?, -- guns: canister is ordered, else round shot
 	changing: boolean?, -- changing formation (guns: limbering up or unlimbering)
 	stamina: number?, -- 0..100; under STAMINA_MIN they can't run or charge
@@ -126,11 +127,14 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 			end
 		end
 	end
-	if v.mortar then -- one load, and it stays where it is
+	if v.mortar then -- one load, and all but the small one stay where they are
 		for i = #list, 1, -1 do
 			local id = list[i].id
-			if id == "Canister" or id == "Formation" or id == "Follow" or id == "Run" then
+			local moves = id == "Formation" or id == "Follow"
+			if id == "Canister" or id == "Run" or (moves and not v.carried) then
 				table.remove(list, i)
+			elseif id == "Formation" then
+				list[i].label = if nextFormation == "Limbered" then strings.Hud.FormCarry else strings.Hud.FormSetDown
 			end
 		end
 	end

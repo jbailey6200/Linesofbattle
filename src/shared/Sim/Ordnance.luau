@@ -73,7 +73,7 @@ local function build(name: string?, balance: SimTypes.Balance): Gun
 			interval = interval,
 			range = real.yards * a.mortarStudsPerYard,
 			limberSeconds = limber,
-			pace = pace,
+			pace = if GunNames.isCarried(name) then a.carryPace else pace,
 		}
 	end
 	local rs, c = balance.roundShot, balance.canister
@@ -128,8 +128,8 @@ function Ordnance.of(r: SimTypes.Regiment, balance: SimTypes.Balance): Gun
 end
 
 --[[
-	Where a mortar battery sets up when its side's start or camp is at (x, z): mortars have no team and never move, so
-	they begin toward the middle, near enough for the field's middle to be well in range, on open ground.
+	Where a mortar battery sets up when its side's start or camp is at (x, z): mortars have no team (the big ones never
+	move, and the small one is slow on its crew's arms), so they begin toward the middle, near enough for the field's middle to be well in range, on open ground.
 ]]
 function Ordnance.site(
 	name: string?,

@@ -446,7 +446,8 @@ function RegimentView.relayout(
 		mask,
 		nil,
 		if Formations.fixedShape(name) then 1 else view.spacing,
-		if view.horses then Formations.CAVALRY_RANKS else nil
+		if view.horses then Formations.CAVALRY_RANKS else nil,
+		view.gun
 	)
 	local alpha = math.clamp((now - view.easeStart) / EASE, 0, 1)
 	for i = 1, view.slots do

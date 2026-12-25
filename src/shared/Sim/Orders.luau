@@ -323,7 +323,7 @@ local function apply(state: BattleState, r: Regiment, order: Order, applyHits: M
 		-- new formation counts only once it is formed. Not while charging.
 		local to = order.formation
 		if Battery.is(to) or r.role == "Artillery" then
-			if Battery.is(to) and r.role == "Artillery" and r.gunType ~= "mortar" then -- (mortars stay)
+			if Battery.is(to) and r.role == "Artillery" and not Battery.fixed(r) then
 				Movement.halt(r)
 				table.clear(r.waypoints)
 				r.following = false

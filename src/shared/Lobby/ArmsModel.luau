@@ -145,7 +145,10 @@ local function gunCard(s: State, id: string, name: string): Card
 		id = id,
 		name = name,
 		load = string.format("Loads in %.0f s", GunStats.seconds(id) * (s.reload or 1)),
-		note = if GunNames.isMortar(id) then "Set up forward. It never moves" else nil,
+		note = if GunNames.isCarried(id)
+			then "Set up forward. Its crew can pick it up and carry it, slowly"
+			elseif GunNames.isMortar(id) then "Set up forward. It never moves"
+			else nil,
 		tiers = {},
 		bars = bars,
 	}

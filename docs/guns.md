@@ -37,9 +37,14 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   edge, at most 10 a bomb), of any regiment; a regiment that moves off in time is missed. 90 to 380 studs, 22 s to
   load, over anything, but only at an enemy that they or a friendly regiment can see
   (`Visibility.spotted`): the player's pick, else the closest (Jeremy Dec 25). Choosing a target, one only friends see reads
-  "Spotted by friendly units" (`MortarMarks` on the player). They have no team: they turn on the spot but never limber or move, and their bar has
+  "Spotted by friendly units" (`MortarMarks` on the player). They have no team: the 10 and 12-inch turn on the spot but never move, and their bar has
   one button, Bombs. A bomb in the air is in `state.bombs`; the `Shell` event tells clients where and when it lands
   (`VfxController.bomb`).
+- The small mortar (`royal`) is carried by its crew (Jeremy Dec 25: "make em move"; `GunNames.CARRIED`). It uses the same two
+  states: `Limbered` means in their hands. Pick Up and Set Down (G) take 6 s each; on the move it goes 4.1 studs/s
+  (`Balance.artillery.carryPace`; foot walk 5.4), can't run and can't fire. It still starts set up forward. The four of its
+  crew take it by the rings on its bed, a fifth brings the box of shells (`BatteryDrill.Carried`, `tools/guns/drill_royal.py`
+  clips `lift`, `carry`, `lower`); if they are attacked on the way they let it down where they are.
 - The testing ground's panel also picks the gun for both sides (`Config/GunNames`).
 
 ## Guns against mounted men (Dec 25)
@@ -84,8 +89,9 @@ Jeremy: "give the bigger cannons their own range and damage instead of firing li
 - Camp: Artillery is the fourth unit type (`unit_artillery`, 10,000 gold, three free battles). Its Weapons tab has one slot,
   the gun: all eleven are free to pick, with five bars and no tiers. `arms.gun` is the item's id (`gun_nine`); `GunNames.of`
   gives the piece. Its men wear the foot uniform.
-- A battery takes the field limbered. A mortar can't move, so it starts set up forward, on open ground where the middle
-  of the field is within 0.8 of its reach (`Ordnance.site`); so does one that comes back after a loss.
+- A battery takes the field limbered. Mortars have no team, so they start set up forward, on open ground where the middle
+  of the field is within 0.8 of its reach (`Ordnance.site`); so do those that come back after a loss.
 - Bots: one battery a side when at least three of its line are bots and no player there has guns (`SimpleBots.campRoles`).
   It marches until an enemy in sight is within 0.8 of its reach, unlimbers, and limbers up again after 12 s with nobody to
-  shoot at. On the road it keeps 80 studs behind the foremost foot of its side, so it takes no points by itself. Bots pick a light 6-pounder of either side or a 9-pounder, never a mortar.
+  shoot at. On the road it keeps 80 studs behind the foremost foot of its side, so it takes no points by itself. Bots pick a light 6-pounder of either side, a 9-pounder or
+  the small mortar; it is set down for any enemy in reach that its side can see.

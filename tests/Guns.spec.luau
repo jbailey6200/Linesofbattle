@@ -170,6 +170,39 @@ return function(t: TestKit.Kit)
 				t.expect(kit.limber).toBe("")
 			end)
 		end
+		t.it("the small mortar is carried off the ground, and let down when its crew fight or run", function()
+			local gun = Guns.new("royal", 1, 1)
+			local state: any = { phase = "Limbered", t = 9, reload = 22, side = 1, walked = 5, march = 1 }
+			local function step(loose: any): (any, { [string]: any })
+				local parts, cframes = {}, {}
+				local plan = GunDrill.plan(state, Kit.guns.royal)
+				local out = Guns.draw(gun, plan, 30, -20, 0, false, 0.1, parts, cframes, loose)
+				local by: { [string]: any } = {}
+				for i, p in parts do
+					by[p.Name] = cframes[i].Position - Kit.items[p.Name].middle
+				end
+				return out, by
+			end
+			step(nil)
+			local out, by = step(nil)
+			t.expect(by.mortar_royal_bed.Y).toBeNear(1.45, 0.1)
+			t.expect(by.mortar_royal_box.Y).toBeNear(1.5, 0.1)
+			t.expect(#out.men[5].joints).toBe(15)
+			t.expect(by.gun_sponge ~= nil and by.gun_portfire ~= nil).toBe(true) -- still in their hands
+			for _ = 1, 10 do
+				_, by = step({ ridden = {}, left = false, down = true })
+			end
+			t.expect(by.mortar_royal_bed.Y).toBeNear(0, 0.01)
+			t.expect(by.mortar_royal_box.Y).toBeNear(0, 0.01)
+			for _ = 1, 10 do
+				out, by = step(nil) -- and up again
+			end
+			t.expect(by.mortar_royal_bed.Y).toBeNear(1.45, 0.1)
+			out, by = step({ ridden = {}, left = true })
+			t.expect(by.mortar_royal_bed.Y).toBeNear(0, 0.01)
+			t.expect(out.men[1]).toBe(nil)
+		end)
+
 		t.it("a bigger gun's tools are bigger, and its rope pulls at the axle's end", function()
 			local gun = Guns.new("twelve", 1, 1)
 			local parts, cframes

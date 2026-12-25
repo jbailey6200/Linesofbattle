@@ -9,7 +9,7 @@ This file solves; drill_guns.py has the keys of the wheeled guns, drill_mortar.p
 
 A man is a list of keys. at: where he stands and his turn (degrees, 0 looks ahead, 90 to the gun's left). R, L: what
 his hands are on: ("f", x, y, z) a place in the field, ("g", x, y, z) one on the gun (it recoils), ("t", x, y, z) one on
-the mortar's tube (0 in its trunnions, level), ("b", x, y, z) from his own middle, ("p", u) on what he holds, u studs along
+the mortar's tube (0 in its trunnions, level), ("c", x, y, z) one on the crate that is carried along, ("b", x, y, z) from his own middle, ("p", u) on what he holds, u studs along
 it. prop: where that is: (kind, place, the way it points). His feet step by themselves.
 """
 
@@ -37,12 +37,18 @@ class Drill:
 
     def __init__(self, track, pivot=(0, 2.7, 0), trunnion=(0, 0, 0), staff=6.83):
         self.track, self.pivot, self.trunnion, self.STAFF = track, np.array(pivot, float), np.array(trunnion, float), staff
-        self.clips, self.shown = {}, {}
+        self.clips, self.shown, self.carried, self.paces = {}, {}, {}, {}
 
     def on_gun(self, clip, t, p):
         back, turn, lift, _ = self.track(clip, t)
         q = rot(X, -lift) @ (np.array(p, float) - self.pivot) + self.pivot
+        if clip in self.carried:
+            up, turn, *_ = self.carried[clip](t)
+            return rot(Y, turn) @ q + (0, up, 0)
         return rot(Y, turn) @ q + (0, 0, back)
+
+    def on_crate(self, clip, t, p):
+        return np.array(self.carried[clip](t)[2:], float) + p
 
     def on_tube(self, clip, t, p):
         return self.on_gun(clip, t, rot(X, self.track(clip, t)[3]) @ np.array(p, float) + self.trunnion)
@@ -84,6 +90,8 @@ def spot(D, clip, t, h, B, prop=None):
         return D.on_gun(clip, t, h[1:])
     if h[0] == "t":
         return D.on_tube(clip, t, h[1:])
+    if h[0] == "c":
+        return D.on_crate(clip, t, h[1:])
     if h[0] == "b":
         return B.pt(h[1:])
     tip, d = prop
@@ -191,6 +199,24 @@ def feet(track, dt):
     return out
 
 
+GROUNDED = 0.6  # of a marching step: how long a foot is down
+
+
+def marching(s, t, seconds, studs):
+    """His feet when he marches on the spot, the ground going by under him; the right one first."""
+    out, reach = {}, studs * GROUNDED
+    for k, start in ((1, 0.0), (-1, 0.5)):
+        u = (t / seconds + start) % 1
+        if u < GROUNDED:
+            z, up, toe = reach * (u / GROUNDED - 0.5), 0, 0
+        else:
+            v = (u - GROUNDED) / (1 - GROUNDED)
+            z, up, toe = reach * (0.5 - float(smooth(v))), 0.35 * np.sin(np.pi * v), -20 * np.sin(np.pi * v)
+        home, yaw = foot_home(s, k)
+        out[k] = (home + rot(Y, yaw) @ np.array((0, up, z)), yaw, toe)
+    return out
+
+
 def pose(s, planted, push):
     """One frame solved in the man's own space."""
     B, inv = s["B"], s["B"].inv()
@@ -214,7 +240,10 @@ def solved(D, clip, man, fps=FPS):
     n = round(seconds * fps)
     sub = 5
     fine = [sample(D, clip, keys, min(seconds, i / (fps * sub))) for i in range(n * sub + 1)]
-    steps = feet(fine, 1 / (fps * sub))
+    if clip in D.paces:
+        steps = [marching(s, i / (fps * sub), seconds, D.paces[clip]) for i, s in enumerate(fine)]
+    else:
+        steps = feet(fine, 1 / (fps * sub))
     track, planted = fine[::sub], steps[::sub]
     # He leans his whole body to what he can't reach, smoothly.
     pushes = []

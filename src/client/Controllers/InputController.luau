@@ -534,6 +534,20 @@ local function ownMortar(): boolean
 	return arms ~= nil and GunNames.isMortar(arms.gun)
 end
 
+-- Whether a battery's guns are set up to fire: not limbered (or carried), nor changing.
+local function inAction(pose: any): boolean
+	return pose ~= nil
+		and SnapshotCodec.FORMATIONS[pose.formation] == "Unlimbered"
+		and not bit32.btest(pose.flags, SnapshotCodec.FLAGS.changingFormation)
+end
+
+-- Is mine the mortar its crew can carry?
+local function ownCarried(): boolean
+	local entry = rosterEntry(ownId())
+	local arms = if entry and entry.role == "Artillery" then (entry :: any).arms else nil
+	return arms ~= nil and GunNames.isCarried(arms.gun)
+end
+
 local function send(order: { [string]: any })
 	local info = battleInfo()
 	local remote = orderRemote
@@ -550,7 +564,13 @@ local function send(order: { [string]: any })
 			and math.sqrt((order.x - info.originX - mine.x) ^ 2 + (order.z - info.originZ - mine.z) ^ 2)
 				<= ((Workspace:GetAttribute("GunTurnOnly") :: number?) or 12)
 		if not short then
-			hint((Strings.Belt :: any)[if ownMortar() then "MortarStays" else "LimberFirst"], 2.5)
+			hint(
+				(Strings.Belt :: any)[if ownCarried()
+					then "PickUpFirst"
+					elseif ownMortar() then "MortarStays"
+					else "LimberFirst"],
+				2.5
+			)
 			return
 		end
 	end
@@ -1101,6 +1121,10 @@ local function press(id: string, arg: any?)
 				hint((Strings.Belt :: any).NoEnemy, 1.5)
 			end
 		end
+	elseif id == "Round" and ownCarried() and not inAction(ownPose()) then
+		hint((Strings.Belt :: any).SetDownFirst, 2)
+		TargetChoice.close(choice)
+		return
 	elseif id == "Round" or id == "Canister" then
 		-- The load goes at once (below); then, with more than one enemy in reach, the buttons to aim.
 		local result = TargetChoice.press(choice, id :: any, enemiesInReach(choiceReach(id :: any)), os.clock())
@@ -1262,6 +1286,7 @@ function InputController.view(): ContextBar.View?
 		canister = bit32.band(pose.flags, SnapshotCodec.FLAGS.canister) ~= 0,
 		changing = bit32.band(pose.flags, SnapshotCodec.FLAGS.changingFormation) ~= 0,
 		mortar = ownMortar(),
+		carried = ownCarried(),
 	}
 end
 
@@ -1656,7 +1681,7 @@ function InputController.update(_dt: number)
 		return
 	end
 	local key =
-		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{view.canister}{view.changing}{view.mortar}{ContextBar.tired(
+		`{view.role}{view.formation}{view.holdFire}{view.following}{view.holdFacing}{view.chargeArmed}{view.waypointArmed}{view.canOrder}{view.chargeReady}{view.locked}{view.marching}{view.inRange}{view.fallBack}{view.positionArmed}{view.stakes}{view.staking}{view.running}{view.canister}{view.changing}{view.mortar}{view.carried}{ContextBar.tired(
 			view
 		)}`
 	if key ~= barKey then
