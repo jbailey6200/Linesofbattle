@@ -504,7 +504,7 @@ return function(t: TestKit.Kit)
 			look.flag.pattern = "pat_swastika"
 			t.expect(select(2, LookRules.validate(look, "Line", {}, true))).toBe("pattern")
 			t.expect(select(2, LookRules.validate("hello", "Line", {}, true))).toBe("shape")
-			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Artillery", {}, true))).toBe("unit")
+			t.expect(select(2, LookRules.validate(LookRules.default("Line"), "Navy", {}, true))).toBe("unit")
 		end)
 		t.it("drops slots the uniform doesn't have (no plume on a field cap)", function()
 			-- (Dec 24: the new set's bicorne has a plume; the field cap has none, and no belts are worn.)

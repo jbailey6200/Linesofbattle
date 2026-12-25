@@ -439,7 +439,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 
 	local function dressStage()
 		if open then
-			DesignerStage.dress(working, unit, group == "flag", if group == "arms" then armsOpen else nil)
+			DesignerStage.dress(
+				working,
+				unit,
+				group == "flag",
+				if group == "arms" and armsOpen ~= "gun" then armsOpen else nil
+			)
 		end
 	end
 
@@ -961,7 +966,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		for u, b in unitButtons do
 			local d = Catalog.UNITS[u]
 			local mine = isOpen(u)
-			b.Text = if u == "Cavalry" then u else `{u} infantry`
+			b.Text = u
 			Kit.skin(b, if u == unit then "red" else "navy")
 			setLock(b, not mine and d.item ~= nil, 16)
 			local pad = b:FindFirstChildOfClass("UIPadding") :: UIPadding
@@ -1186,7 +1191,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		title.Visible = clear < 20
 		place(title, 18, 8, 178, 36)
 		local ux = if clear < 20 then 204 else math.ceil(clear) + 10
-		local uw = math.min(170, math.floor((w - ux - 190) / 3) - 6)
+		local uw = math.min(170, math.floor((w - ux - 190) / #Catalog.UNIT_TYPES) - 6)
 		for i, u in Catalog.UNIT_TYPES do
 			place(unitButtons[u], ux + (i - 1) * (uw + 6), if big then 3 else 6, uw, if big then 50 else 40)
 		end

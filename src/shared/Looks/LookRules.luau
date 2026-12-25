@@ -75,6 +75,13 @@ local DEFAULTS: { [string]: any } = {
 		dyes = { coat = 10, facings = 1, trousers = 21, hat = 23, plume = 10, cord = 23, belts = 23, blanket = 21 },
 		flag = { pattern = "pat_hoist", colours = { 10, 1, 19 }, emblem = "emb_muskets", emblemColour = 7 },
 	},
+	Artillery = { -- blue with red, as gunners wore in most armies
+		coat = "coat_lapelled",
+		hat = "hat_shako",
+		extras = { "kit_belts", "kit_knapsack" },
+		dyes = { coat = 15, facings = 1, trousers = 21, hat = 23, plume = 1, cord = 19, belts = 19, blanket = 21 },
+		flag = { pattern = "pat_hoist", colours = { 15, 1, 19 }, emblem = "emb_muskets", emblemColour = 7 },
+	},
 	Cavalry = {
 		coat = "coat_lapelled",
 		hat = "hat_shako",

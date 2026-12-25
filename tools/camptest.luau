@@ -66,7 +66,7 @@ local HOLD = (process.args[1] or "hold") ~= "standard"
 local SEEDS = tonumber(process.args[2]) or 3
 local FIRST = tonumber(process.args[3]) or 1
 local HORSE = process.env.CAMP_HORSE == "1"
-local ROLES = { "Line", "Light", "Cavalry" }
+local ROLES = { "Line", "Light", "Cavalry", "Artillery" }
 
 local function nobody(_: number): boolean
 	return false

@@ -30,6 +30,7 @@ local Card = require(script.Parent.Parent.Render.Card)
 local ChargeLines = require(script.Parent.Parent.Render.ChargeLines)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
 local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
+local GunStats = require(ReplicatedStorage.Shared.Config.GunStats)
 local HitTest = require(ReplicatedStorage.Shared.Net.HitTest)
 local InputMachine = require(script.Parent.Parent.Input.InputMachine)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
@@ -787,9 +788,10 @@ local function choiceReach(action: TargetChoice.Action): number
 	if action == "Charge" then
 		return (chargeDistances())
 	elseif action == "Round" or action == "Canister" then
-		local name = if action == "Round" then "GunRange" else "CanisterRange"
-		local r = Workspace:GetAttribute(name)
-		return if type(r) == "number" then r else (if action == "Round" then 400 else 120)
+		local entry = rosterEntry(ownId())
+		local arms = if entry then (entry :: any).arms else nil
+		local gun = if arms then arms.gun else nil
+		return if action == "Round" then GunStats.reach(gun) else GunStats.canisterReach(gun)
 	end
 	return fireRange() * 4 / 3
 end

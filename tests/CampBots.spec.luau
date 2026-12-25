@@ -146,7 +146,8 @@ return function(t: TestKit.Kit)
 
 	t.describe("One light infantry bot a side", function()
 		t.it("the last regiment no player has; players keep their own picks", function()
-			t.expect(SimpleBots.campRoles(nil, 5)).toEqual({ [9] = "Light", [10] = "Light" })
+			t.expect(SimpleBots.campRoles(nil, 5))
+				.toEqual({ [9] = "Light", [10] = "Light", [7] = "Artillery", [8] = "Artillery" })
 			local picks = { [1] = "Cavalry", [2] = "Light", [4] = "Line", [6] = "Line", [8] = "Line", [10] = "Cavalry" }
 			local out = SimpleBots.campRoles(picks, 5)
 			t.expect(out).toEqual({
@@ -157,6 +158,7 @@ return function(t: TestKit.Kit)
 				[8] = "Line",
 				[10] = "Cavalry",
 				[9] = "Light",
+				[7] = "Artillery", -- (three of its side's line are still bots; the other side has none left)
 			})
 			t.expect(picks[9]).toBe(nil) -- its own table
 		end)

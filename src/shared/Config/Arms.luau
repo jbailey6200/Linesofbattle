@@ -24,12 +24,15 @@ export type Item = {
 	price: number?,
 }
 
+local GunNames = require("./GunNames")
+
 local Arms = {}
 
 local GOLD = { finish = 3500, gilt = 7000 }
 
 Arms.SLOTS = table.freeze({ "musket", "blade", "finish" })
 Arms.HORSE_SLOTS = table.freeze({ "blade", "pistol", "carbine", "finish" })
+Arms.GUN_SLOTS = table.freeze({ "gun" }) -- artillery: one gun type a battery
 Arms.MAY_BE_EMPTY = table.freeze({ carbine = true }) :: { [string]: boolean }
 Arms.SLOT_NAMES = table.freeze({
 	musket = "Long arm",
@@ -37,6 +40,7 @@ Arms.SLOT_NAMES = table.freeze({
 	pistol = "Pistol",
 	carbine = "Carbine",
 	finish = "Finish",
+	gun = "Gun",
 }) :: { [string]: string }
 
 local FOOT, HORSE = { "Line", "Light" }, { "Cavalry" }
@@ -347,19 +351,50 @@ Arms.ITEMS = {
 -- carbine slot.
 local SECOND_SLOT: { [string]: { [string]: string } } = { wpn_musket_light = { Cavalry = "carbine" } }
 
+-- Artillery's guns (Config/GunNames, GunStats; Jeremy, Dec 25: "add it to the camp's unit choice"): every one is the
+-- battery's to pick, free; none is in a pack, and they have no tiers.
+Arms.GUNS = {} :: { Item }
+for _, g in
+	{
+		{ "british", "Light 6-pounder", "Quick to load, and the fastest on the road." },
+		{ "french", "Year XI 6-pounder", "Reaches further than the light six." },
+		{ "austrian", "Cavalry 6-pounder", "Short reach, wide canister." },
+		{ "nine", "9-pounder", "A six's pace of fire with a heavier ball." },
+		{ "twelve", "12-pounder", "The longest reach. Slow to load and to move." },
+		{ "austrian12", "Austrian 12-pounder", "A heavy ball from a shorter gun." },
+		{ "unicorn", "Half-pood unicorn", "The heaviest shot of the field guns." },
+		{ "russian12", "Light 12-pounder", "A twelve's ball on a lighter gun." },
+		{ "mortar", "12-inch mortar", "The biggest burst. Never moves." },
+		{ "teninch", "10-inch mortar", "Reaches almost anywhere. Never moves." },
+		{ "royal", "Royal mortar", "Small bombs, thrown often. Never moves." },
+	}
+do
+	table.insert(Arms.GUNS, {
+		id = GunNames.PREFIX .. g[1],
+		slot = "gun",
+		units = { "Artillery" },
+		name = g[2],
+		does = g[3],
+		issue = { "Artillery" },
+	})
+end
+
 local byId: { [string]: Item } = {}
-for _, item in Arms.ITEMS do
-	byId[item.id] = item
+for _, list in { Arms.ITEMS, Arms.GUNS } do
+	for _, item in list do
+		byId[item.id] = item
+	end
 end
 
 -- The slots a unit type has.
 function Arms.slots(unit: string): { string }
-	return if unit == "Cavalry" then Arms.HORSE_SLOTS else Arms.SLOTS
+	return if unit == "Cavalry" then Arms.HORSE_SLOTS elseif unit == "Artillery" then Arms.GUN_SLOTS else Arms.SLOTS
 end
 
+-- A weapon kept by the copy and tier in the armoury (not a finish, nor a battery's gun).
 function Arms.isWeapon(id: any): boolean
 	local item = Arms.get(id)
-	return item ~= nil and item.slot ~= "finish"
+	return item ~= nil and item.slot ~= "finish" and item.slot ~= "gun"
 end
 
 -- May this unit type carry this item in this slot?
@@ -377,7 +412,7 @@ end
 
 function Arms.list(unit: string, slot: string): { Item }
 	local out = {}
-	for _, item in Arms.ITEMS do
+	for _, item in if slot == "gun" then Arms.GUNS else Arms.ITEMS do
 		if Arms.fits(item.id, slot, unit) then
 			table.insert(out, item)
 		end

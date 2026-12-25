@@ -9,8 +9,7 @@ local GunDrill = require("./Anim/GunDrill")
 
 local GunState = {}
 
-GunState.MORTAR_INTERVAL = 22 -- the same for a mortar (Balance.mortar.interval)
-GunState.INTERVAL = 15 -- seconds a full crew takes to load (display copy of Balance.roundShot.interval)
+GunState.INTERVAL = 15 -- seconds a full crew takes to load, for a gun not said (Config/GunStats.seconds has each)
 
 export type Track = {
 	phase: GunDrill.Phase,
@@ -67,8 +66,8 @@ function GunState.fired(id: number, gun: number, now: number)
 end
 
 -- GunDrill's state for gun k, which stands `x` along the front (Battery.gunX) and loads at `rate`
--- (Battery.loadRate of the men it has left).
-function GunState.of(id: number, k: number, x: number, rate: number, now: number, mortar: boolean?): GunDrill.State?
+-- (Battery.loadRate of the men it has left). seconds: what a full crew takes.
+function GunState.of(id: number, k: number, x: number, rate: number, now: number, seconds: number?): GunDrill.State?
 	local track = GunState.byRegiment[id]
 	if track == nil then
 		return nil
@@ -78,7 +77,7 @@ function GunState.of(id: number, k: number, x: number, rate: number, now: number
 		phase = track.phase,
 		t = now - track.since,
 		since = if shot then now - shot else nil,
-		reload = (if mortar then GunState.MORTAR_INTERVAL else GunState.INTERVAL) / math.max(rate, 0.1),
+		reload = (seconds or GunState.INTERVAL) / math.max(rate, 0.1),
 		side = if x < 0 then 1 else -1, -- (the rules' x runs to the left: BatteryDrill.place)
 	}
 end

@@ -528,6 +528,10 @@ local function battery(v: RegimentView.View): BatteryView.Drawn?
 		return nil
 	end
 	local b = batteries[v.id]
+	if b and b.kind ~= BatteryView.kindOf(v.gun) then
+		BatteryView.destroy(b) -- a player took the place over with guns of his own
+		b = nil
+	end
 	if b == nil then
 		local look = SoldierFactory.sideLook(v.side)
 		b = BatteryView.new(v.id, look.coat, look.facings, v.gun)

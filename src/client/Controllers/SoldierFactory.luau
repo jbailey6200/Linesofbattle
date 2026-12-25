@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ArmsKit = require(script.Parent.Parent.Render.ArmsKit)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Arms = require(ReplicatedStorage.Shared.Config.Arms)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local FlagEmblems = require(ReplicatedStorage.Shared.Config.FlagEmblems)
@@ -941,7 +942,7 @@ function SoldierFactory.custom(raw: any, unit: string): Custom
 			emblem = f.emblem,
 			emblemColour = dyeColour(f.emblemColour, base),
 		},
-		arms = look.arms :: any,
+		arms = (if unit == "Artillery" then Arms.default("Line") else look.arms) :: any, -- (the guns' guards: muskets)
 	}
 end
 

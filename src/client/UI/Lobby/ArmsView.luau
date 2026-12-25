@@ -14,6 +14,8 @@ local Arms = require(ReplicatedStorage.Shared.Config.Arms)
 local ArmsModel = require(ReplicatedStorage.Shared.Lobby.ArmsModel)
 local ArmsKit = require(script.Parent.Parent.Parent.Render.ArmsKit)
 local Experience = require(ReplicatedStorage.Shared.Config.Experience)
+local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
+local Guns = require(script.Parent.Parent.Parent.Render.Guns)
 local Kit = require(script.Parent.Kit)
 local Meshes = require(ReplicatedStorage.Shared.Config.ArmsKit)
 
@@ -70,9 +72,54 @@ function ArmsView.badge(parent: GuiObject, px: number)
 	b.Parent = parent
 end
 
+-- A battery's gun, whole, from the side and a little ahead.
+local function gunPicture(parent: GuiObject, name: string)
+	local view = Instance.new("ViewportFrame")
+	view.Name = name
+	view.Size = UDim2.fromScale(1, 1)
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(176, 172, 166)
+	view.LightColor = Color3.fromRGB(255, 246, 232)
+	view.LightDirection = Vector3.new(-1, -1, 0.5)
+	view.Parent = parent
+	local frame = parent.Size
+	local function show(): boolean
+		local model = Guns.still(name)
+		if model == nil then
+			return false
+		end
+		model.Parent = view
+		local cf, size = model:GetBoundingBox()
+		local tall = math.max(size.Y * 1.25, (size.Z + size.X * 0.5) * frame.Y.Offset / math.max(1, frame.X.Offset))
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = LENS
+		local eye = Vector3.new(1, 0.32, -0.45).Unit * (tall / 2 / math.tan(math.rad(LENS / 2)) + size.X)
+		camera.CFrame = CFrame.lookAt(cf.Position + eye, cf.Position)
+		camera.Parent = view
+		view.CurrentCamera = camera
+		return true
+	end
+	if show() then
+		return
+	end
+	task.spawn(function() -- its meshes are still on the way
+		for _ = 1, 40 do
+			task.wait(0.25)
+			if view.Parent == nil or show() then
+				return
+			end
+		end
+	end)
+end
+
 -- The item itself, side on, the very mesh the men carry (Render/ArmsKit). beside: the list it stands in, drawn
 -- so that a long musket looks longer than a short one; without it the item fills its frame.
 local function picture(parent: GuiObject, id: string, finish: string?, beside: { string }?)
+	local gun = GunNames.of(id)
+	if gun then
+		gunPicture(parent, gun)
+		return
+	end
 	local view = Instance.new("ViewportFrame")
 	view.Name = id
 	view.Size = UDim2.fromScale(1, 1)
@@ -183,7 +230,7 @@ end
 local function paintSlots(into: GuiObject, s: State, w: number, h: number)
 	local slots = Arms.slots(s.unit)
 	local gap = 10
-	local each = math.min(150, math.floor((h - gap * (#slots - 1)) / #slots))
+	local each = math.min(if #slots == 1 then 210 else 150, math.floor((h - gap * (#slots - 1)) / #slots))
 	for i, slot in slots do
 		local item = Arms.get(s.arms.worn[slot])
 		local fresh = slotIsNew(s, slot)
@@ -370,7 +417,7 @@ function ArmsView.paintCard(into: GuiObject, s: State, w: number, h: number)
 			s.pickTier(t.tier)
 		end)
 	end
-	y += 2 * (th + 6) + 4
+	y += math.ceil(#card.tiers / 2) * (th + 6) + 4
 	-- The bars, 1 to 100, and the change from what the regiment carries now.
 	local buttons = if card.combine or card.sell then 56 else 6
 	local step = math.clamp((h - y - buttons) / math.max(1, #card.bars), 17, 25)

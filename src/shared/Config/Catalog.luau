@@ -2,7 +2,7 @@
 --[[
 	Catalog (bible 5.3, docs/lobby-panels.md): every item the camp's designer and shop know, by id.
 	Ids are strings with a type prefix and are saved in profiles, so they are never renamed or reused:
-	- unit_  a unit type unlock (Light, Cavalry; Line is free)
+	- unit_  a unit type unlock (Light, Cavalry, Artillery; Line is free)
 	- dye_   a palette dye, dye_1 .. dye_24 (Config/Palette; 12 free)
 	- hat_   a hat (the new uniform set's 12, for every unit type)
 	- coat_  a coat cut of the new uniform set (foot)
@@ -21,10 +21,11 @@
 local Arms = require("./Arms")
 local WeaponStats = require("./WeaponStats")
 local FlagEmblems = require("./FlagEmblems")
+local GunStats = require("./GunStats")
 local Lobby = require("./Economy")
 local Palette = require("./Palette")
 
-export type UnitType = "Line" | "Light" | "Cavalry"
+export type UnitType = "Line" | "Light" | "Cavalry" | "Artillery"
 
 export type Item = {
 	id: string,
@@ -48,7 +49,7 @@ export type Item = {
 
 local Catalog = {}
 
-Catalog.UNIT_TYPES = table.freeze({ "Line", "Light", "Cavalry" }) :: { UnitType }
+Catalog.UNIT_TYPES = table.freeze({ "Line", "Light", "Cavalry", "Artillery" }) :: { UnitType }
 
 -- Each unit type: its name, the item that unlocks it (nil: free), its uniform and hats.
 export type UnitDef = {
@@ -105,6 +106,15 @@ Catalog.UNITS = table.freeze({
 		coats = FOOT_COATS,
 		extras = FOOT_EXTRAS,
 		men = 20,
+	}),
+	Artillery = table.freeze({
+		name = "Artillery",
+		item = "unit_artillery",
+		uniform = "flat_line",
+		hats = FOOT_HATS,
+		coats = FOOT_COATS,
+		extras = FOOT_EXTRAS,
+		men = 20, -- two guns
 	}),
 }) :: { [string]: UnitDef }
 
@@ -183,6 +193,15 @@ add({
 	shop = true,
 	unit = "Cavalry",
 })
+add({
+	id = "unit_artillery",
+	kind = "unit",
+	name = "Artillery",
+	price = Lobby.PRICES.unit_artillery,
+	free = false,
+	shop = true,
+	unit = "Artillery",
+})
 
 for n, d in Palette.DYES do
 	add({
@@ -196,7 +215,7 @@ for n, d in Palette.DYES do
 	})
 end
 
-local WEARERS = table.freeze({ "Line", "Light", "Cavalry" }) :: { UnitType } -- the one uniform set
+local WEARERS = table.freeze({ "Line", "Light", "Cavalry", "Artillery" }) :: { UnitType } -- the one uniform set
 -- Hats: id, name, Config/UniformKit item, dyed pieces, free?, old Assets/Hats model.
 local HATS: { { any } } = {
 	{ "hat_shako", "Flared shako", "shako-flared", { "cord", "facing", "felt", "plume" }, true },
@@ -379,6 +398,19 @@ for _, a in Arms.ITEMS do
 	})
 end
 
+for _, g in Arms.GUNS do
+	add({
+		id = g.id,
+		kind = "arms",
+		name = g.name,
+		price = 0,
+		free = true,
+		shop = false,
+		units = g.units :: any,
+		slot = g.slot,
+	})
+end
+
 Catalog.ITEMS = table.freeze(items)
 Catalog.ORDER = table.freeze(order) -- every id, in shop order
 
@@ -429,7 +461,7 @@ end
 -- display copy of Balance.weapons). arms: what it carries; nil: what its unit type is issued.
 function Catalog.reloadSeconds(role: string?, arms: { [string]: string }?): number
 	if role == "Artillery" then
-		return 15
+		return GunStats.seconds(if arms then arms.gun else nil)
 	end
 	local a = arms or Arms.default(role or "Line")
 	local gun = WeaponStats.get(if role == "Cavalry" then a.carbine or a.pistol else a.musket)

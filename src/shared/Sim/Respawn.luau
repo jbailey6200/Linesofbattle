@@ -8,7 +8,9 @@
 	Off unless the battle is given camps (tests, the tutorial and the tools fight to the end).
 ]]
 
+local GunNames = require("../Config/GunNames")
 local Objectives = require("./Objectives")
+local Ordnance = require("./Ordnance")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 
@@ -84,21 +86,24 @@ end
 local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp, as: As?)
 	local changed = as ~= nil and as.role ~= r.role
 	local given = as ~= nil and as.arms ~= nil
+	local arms: any = if given then (as :: As).arms elseif changed then nil else r.arms
+	local x, z = Ordnance.site(if arms then arms.gun else nil, camp.x, camp.z, state.balance, state.grid)
 	local fresh = RegimentSim.new({
 		id = r.id,
 		side = r.side,
 		role = (if as then as.role else r.role) :: any,
 		weapon = if changed or given then nil else r.weapon, -- (a new type takes its own weapon)
-		arms = if given then (as :: As).arms elseif changed then nil else r.arms,
+		arms = arms,
 		armTiers = if given then (as :: As).armTiers elseif changed then nil else r.armTiers,
-		gunType = r.gunType,
+		gunType = if changed or given then nil else r.gunType, -- (its arms name its gun)
 		guns = if not changed and #r.gunReload > 0 then #r.gunReload else nil,
-		formation = if (if as then as.role else r.role) == "Artillery" and r.gunType ~= "mortar"
+		formation = if (if as then as.role else r.role) == "Artillery"
+				and not (if given then GunNames.isMortar((as :: any).arms.gun) else r.gunType == "mortar")
 			then "Limbered"
 			else nil, -- (on the road)
 		strength = if as then as.strength else r.startingStrength,
-		x = camp.x,
-		z = camp.z,
+		x = x,
+		z = z,
 		facing = camp.facing,
 	}, state.balance.morale.start)
 	if as and as.stats then
