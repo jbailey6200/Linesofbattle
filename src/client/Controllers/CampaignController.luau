@@ -402,7 +402,7 @@ local function update()
 		p.plateName.Text = tostring(attr("CampaignName") or "")
 		local now = tostring(attr("CampaignGoal") or "")
 		p.plateGoal.Text = now
-		if goal ~= nil and now ~= goal then -- the next stage: what to do changed
+		if goal ~= nil and goal ~= "" and now ~= goal then -- the next stage: what to do changed
 			UiSound.play("confirm")
 			Toast.show(now, 6)
 		end

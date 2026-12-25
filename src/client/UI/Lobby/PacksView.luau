@@ -117,8 +117,15 @@ function PacksView.card(
 			ArmsView.picture(box(p, "Face", 8, 6 + (i - 1) * 33, w - 16, 30), id, nil)
 		end
 	else
-		for i = 1, 4 do -- four of its pieces
-			local at = pack.items[1 + (i * 5) % #pack.items].id
+		-- Four of its pieces. (Not a weapon finish: that is drawn on a musket, and the crate has no muskets.)
+		local plain: { string } = {}
+		for _, item in pack.items do
+			if Arms.get(item.id) == nil then
+				table.insert(plain, item.id)
+			end
+		end
+		for i = 1, 4 do
+			local at = plain[1 + (i * 5) % #plain]
 			draw(box(p, "Face", 10 + ((i - 1) % 2) * (w / 2 - 4), 8 + ((i - 1) // 2) * 47, w / 2 - 16, 42), at)
 		end
 	end
@@ -138,6 +145,9 @@ function PacksView.card(
 	local at = 8 + L.odds.w + 4
 	priceButton(at, L.card.w - 8 - at)
 end
+
+-- Where the words at the top begin: on a phone Roblox's menu and chat buttons lie over the corner.
+local LEFT = 112
 
 -- Everything over the shop, until it is closed.
 local function sheet(frame: Frame): (Frame, () -> ())
@@ -161,7 +171,7 @@ end
 -- Each thing in a pack and its chance. Weapons: a row each, a column a condition.
 function PacksView.odds(frame: Frame, pack: Packs.Pack, onClose: () -> ()): () -> ()
 	local f, close = sheet(frame)
-	local title = words(f, `{pack.name}: odds`, 24, Kit.TEXT, 18, 8, 480, 34)
+	local title = words(f, `{pack.name}: odds`, 24, Kit.TEXT, LEFT, 8, 470, 34)
 	title.FontFace = Kit.FONT_BOLD
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	local back = Kit.button(f, S.Back, "navy", UDim2.fromOffset(110, 52), UDim2.fromOffset(588, 8))
@@ -176,9 +186,9 @@ function PacksView.odds(frame: Frame, pack: Packs.Pack, onClose: () -> ()): () -
 			else Strings.format(S.OddsLooks, { n = pack.repeatGold or 0 }),
 		16,
 		Kit.DIM,
-		18,
+		LEFT,
 		40,
-		560,
+		470,
 		22
 	)
 	intro.TextXAlignment = Enum.TextXAlignment.Left

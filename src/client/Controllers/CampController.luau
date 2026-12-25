@@ -368,17 +368,21 @@ local function build(root: Frame, w: number, h: number)
 		stroke.Thickness = 2
 		stroke.Enabled = false
 		stroke.Parent = b
+		local textW = r.w - 44 * k -- the votes have the rest
 		local title = label(b, 15 * k)
-		box(title, 11 * k, r.h / 2 - 20 * k, r.w - 46 * k, 20 * k)
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextTruncate = Enum.TextTruncate.AtEnd
+		box(title, 11 * k, r.h / 2 - 20 * k, textW, 20 * k)
 		local sub = label(b, math.max(12 * k, 12), Color3.fromHex("CFC7B5"))
-		box(sub, 11 * k, r.h / 2, r.w - 46 * k, r.h / 2 - 5 * k)
-		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.TextYAlignment = Enum.TextYAlignment.Top
-		sub.TextWrapped = true
+		box(sub, 11 * k, r.h / 2, textW, 18 * k)
+		for _, l in { title, sub } do
+			l.TextXAlignment = Enum.TextXAlignment.Left
+			local most = Instance.new("UITextSizeConstraint") -- a narrow card's words get smaller, never cut
+			most.MaxTextSize = math.round(l.TextSize)
+			most.Parent = l
+			l.TextScaled = true
+			l.TextWrapped = false
+		end
 		local count = label(b, 22 * k)
-		box(count, r.w - 38 * k, 0, 30 * k, r.h)
+		box(count, r.w - 34 * k, 0, 26 * k, r.h)
 		b.Activated:Connect(function()
 			local c = offered(i)
 			if c then

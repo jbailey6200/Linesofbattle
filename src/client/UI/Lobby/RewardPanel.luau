@@ -150,6 +150,7 @@ function RewardPanel.build(root: Frame, panels: any): any
 		tools.Visible = view.testTools == true
 	end
 
+	local opened = 0 -- times: closing itself after a claim must not shut the panel opened again since
 	collect.Activated:Connect(function()
 		collect.Visible = false
 		status.Text = "..."
@@ -167,8 +168,9 @@ function RewardPanel.build(root: Frame, panels: any): any
 				else Strings.format(S.GotGold, { n = Kit.comma(extra.gold or 0) })
 			got = true
 			UiSound.play("reward")
+			local mine = opened
 			task.delay(CLOSE_AFTER, function()
-				if panels.isOpen("Reward") then
+				if mine == opened and panels.isOpen("Reward") then
 					panels.close()
 				end
 			end)
@@ -182,6 +184,7 @@ function RewardPanel.build(root: Frame, panels: any): any
 	return {
 		show = function()
 			got = false
+			opened += 1
 			refresh()
 		end,
 	}

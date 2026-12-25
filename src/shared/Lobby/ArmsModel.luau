@@ -203,14 +203,14 @@ function ArmsModel.card(s: State, slot: string): Card?
 		local next_ = WeaponStats.tierName(tier + 1)
 		combine = {
 			text = `Combine 2 to {next_}`,
-			sure = `Two {WeaponStats.tierName(tier)} make one {next_}. Tap again to do it.`,
+			sure = `Two of these make one {next_}. Tap again.`,
 		}
 	end
 	if Armoury.sellRefusal(s.stock, id, tier) == nil then
 		local gold = Packs.SELL[tier]
 		sell = {
 			text = `Sell for {gold}`,
-			sure = `Sell one {WeaponStats.tierName(tier)} {string.lower(item.name)} for {gold} gold? Tap again to do it.`,
+			sure = `Sell one {WeaponStats.tierName(tier)} for {gold} gold? Tap again.`,
 		}
 	end
 	local user = nil

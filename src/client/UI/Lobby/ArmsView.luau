@@ -29,7 +29,7 @@ export type State = {
 	owned: { [string]: boolean },
 	seen: { [string]: boolean },
 	fresh: { [string]: boolean }, -- weapons out of a pack
-	big: boolean, -- a phone: the Back button is a finger's size
+	tap: number?, -- on a phone: how tall a button must be for a finger
 	pickSlot: (string?) -> (),
 	pickItem: (string) -> (), -- an item id, or ArmsModel.NONE
 	pickTier: (number) -> (),
@@ -288,8 +288,8 @@ end
 local keptKey, keptAt = "", 0 -- the list on show and how far it is scrolled
 
 local function paintList(into: GuiObject, s: State, slot: string, w: number, h: number)
-	local top = if s.big then 54 else 42
-	local bw = if s.big then 90 else 74
+	local top = if s.tap then s.tap + 6 else 42
+	local bw = if s.tap then 90 else 74
 	local back = Kit.button(into, "Back", "navy", UDim2.fromOffset(bw, top - 6), UDim2.fromOffset(2, 0))
 	back.Name = "Back_arms"
 	back.Activated:Connect(function()
@@ -403,7 +403,7 @@ function ArmsView.paintCard(into: GuiObject, s: State, w: number, h: number)
 	end
 	y += 5
 	-- The four conditions, each a button, with how many he has.
-	local th = if s.big then 47 else 40
+	local th = if s.tap then s.tap - 2 else 40
 	local tw = (cw - 6) / 2
 	for i, t in card.tiers do
 		local b = button(into, "Tier_" .. t.name)
@@ -419,7 +419,7 @@ function ArmsView.paintCard(into: GuiObject, s: State, w: number, h: number)
 	end
 	y += math.ceil(#card.tiers / 2) * (th + 6) + 4
 	-- The bars, 1 to 100, and the change from what the regiment carries now.
-	local buttons = if card.combine or card.sell then 56 else 6
+	local buttons = if card.combine or card.sell then (s.tap or 44) + 12 else 6
 	local step = math.clamp((h - y - buttons) / math.max(1, #card.bars), 17, 25)
 	local name, number, change = 76, 27, 34
 	for i, bar in card.bars do
@@ -449,7 +449,7 @@ function ArmsView.paintCard(into: GuiObject, s: State, w: number, h: number)
 		end
 	end
 	local both = card.combine ~= nil and card.sell ~= nil
-	local bh = if s.big then 50 else 44
+	local bh = s.tap or 44
 	local bw = if both then (cw - 6) / 2 else cw
 	if card.combine then
 		local b =

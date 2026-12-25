@@ -56,9 +56,12 @@ function PlayerList.draw(parent: Instance, v: Model.View): Frame
 	for c, column in v.columns do
 		local x, w = Model.column(c)
 		local colour = if column.side > 0 then SideColors.get("strong", column.side) else Kit.NAVY
-		local head = band(frame, x, 14, w, 24, colour, 0)
-		local title = if v.battle then SideColors.name(column.side, Strings) elseif c == 1 then S.Camp else ""
-		words(head, title, { x = 8, y = 2, w = w - 16, h = 20 }, 16, Kit.TEXT, true)
+		if v.battle or c == 1 then
+			local headW = if v.battle then w else Model.W - 2 * x -- (in camp one heading over both columns)
+			local head = band(frame, x, 14, headW, 24, colour, 0)
+			local title = if v.battle then SideColors.name(column.side, Strings) else S.Camp
+			words(head, title, { x = 8, y = 2, w = headW - 16, h = 20 }, 16, Kit.TEXT, true)
+		end
 		if v.battle then
 			local y = 40
 			words(frame, S.Unit, { x = x + P.unit.x, y = y, w = P.unit.w, h = 18 }, 13, FAINT, true)

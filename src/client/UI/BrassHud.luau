@@ -575,7 +575,8 @@ local function rebuild(h: Handles)
 	local touch = isTouch()
 	local list = BrassLayout.items(h.view or { role = "Line", formation = "Line" }, touch, h.loaded, Strings)
 	local pad = isPad()
-	local shape = `{size.X}x{size.Y}:{touch}:{#list}:{SideColors.orange()}`
+	local placing = h.view ~= nil and h.view.positionArmed == true
+	local shape = `{size.X}x{size.Y}:{touch}:{#list}:{placing}:{SideColors.orange()}`
 	if shape ~= h.shape then
 		h.shape = shape
 		hideTip(h)
@@ -606,7 +607,7 @@ local function rebuild(h: Handles)
 		for k = 1, #list do
 			h.plates[k] = buildPlate(h, k, l)
 		end
-		if l.glass and #list ~= 4 then
+		if l.glass and not placing then -- (a finger is dragging the line out then)
 			local r = l.glass :: Rect
 			local b = Instance.new("ImageButton")
 			b.Name = "Spyglass"

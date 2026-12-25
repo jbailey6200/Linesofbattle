@@ -152,7 +152,11 @@ function PlayerListController.start()
 	g:GetPropertyChangedSignal("AbsoluteSize"):Connect(changed)
 	button(playerGui)
 
-	UserInputService.InputBegan:Connect(function(input: InputObject)
+	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch and not taken then
+			show(false) -- a tap anywhere but on a button puts the list away
+			return
+		end
 		if input.KeyCode ~= Enum.KeyCode.Tab or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
 			return
 		end
