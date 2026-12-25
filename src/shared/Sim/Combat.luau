@@ -13,6 +13,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Arsenal = require("./Arsenal")
 local Ballistics = require("./Ballistics")
 local Grid = require("./Grid")
 local LineOfSight = require("./LineOfSight")
@@ -45,6 +46,7 @@ export type VolleyResult = {
 	hits: number,
 	victims: { number },
 	shooters: number,
+	misfires: number, -- men whose lock snapped and gave no shot (not among the shooters)
 	walled: number, -- men who held because a building stood between them and every mark they had
 	p: number,
 	band: SimTypes.Band,
@@ -110,13 +112,14 @@ end
 ]]
 function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: Balance, mods: Modifiers?): VolleyResult
 	local m: Modifiers = mods or {}
-	local weapon = balance.weapons[shooter.weapon]
+	local weapon = Arsenal.gun(shooter, balance)
 	local ball = balance.volley.ball
 	local cx, cz = RegimentSim.center(target)
 	local range = RegimentSim.distance(shooter.x, shooter.z, cx, cz)
 	local band = Arcs.band(target, shooter.x, shooter.z, balance)
 	local base = Combat.baseHit(range, weapon.maxRange, balance)
-	local result: VolleyResult = { hits = 0, victims = {}, shooters = 0, walled = 0, p = 0, band = band, range = range }
+	local result: VolleyResult =
+		{ hits = 0, victims = {}, shooters = 0, misfires = 0, walled = 0, p = 0, band = band, range = range }
 	local grid = if LineOfSight.hasBuildings(m.grid) then m.grid else nil
 	-- Range by man (Dec 22): each man fires only at a mark within range of him, and his ball's
 	-- chance goes by his own distance; the rest hold their shot.
@@ -125,8 +128,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	-- Accuracy (aim, experience, Shaken) is in the ball's spread (Ballistics), not here.
 	-- The Aim stat also keeps balls from going high or low (Dec 22: against a wide line a ball off to
 	-- the side mostly finds the next man, so the spread alone left Aim nearly worthless).
-	-- A rifle's aimed ball finds its man more often (weapon.hit).
-	local offense = (m.offense or 1) * (shooter.stats.aim or 1) * (weapon.hit or 1)
+	-- So does a better made gun (its tier's accuracy, Arsenal).
+	local offense = (m.offense or 1) * (shooter.stats.aim or 1) * (weapon.accuracy or 1) * (weapon.hit or 1)
 	-- Only what the geometry doesn't already say: a skirmish screen and horses.
 	local takenKey = if target.role == "Cavalry" then "Cavalry" else target.formation
 	local taken = balance.volley.formationTaken[takenKey] or 1
@@ -187,6 +190,8 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	end
 	local radius2 = ball.bodyRadius * ball.bodyRadius
 	type Hit = { man: Man, t: number }
+	local misfire = weapon.misfire or 0
+	local power = weapon.power or 1
 	for _, slot in slots do
 		local from = shooters[slot]
 		if from then
@@ -247,6 +252,11 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 					continue
 				end
 			end
+			-- The lock snaps and nothing goes off (every flintlock did it).
+			if misfire > 0 and rng:next() < misfire then
+				result.misfires += 1
+				continue
+			end
 			-- Item 22: a rear-rank man fires through the gap in front of him. If his line to the
 			-- centre would pass within LANE studs of a friend ahead, he leans a few degrees either
 			-- way for a clear line (nearest first); with none he fires on the centre anyway (his
@@ -294,7 +304,7 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 					end
 					local share =
 						math.clamp((h.t - ball.carryNearRange) / (ball.carryFarRange - ball.carryNearRange), 0, 1)
-					local carry = ball.carryNear + (ball.carryFar - ball.carryNear) * share
+					local carry = (ball.carryNear + (ball.carryFar - ball.carryNear) * share) * power -- (a heavy ball)
 					if rng:next() >= carry then
 						break
 					end

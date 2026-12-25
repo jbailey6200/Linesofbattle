@@ -9,6 +9,7 @@
 	front rank; slot positions come from Formations.layout (x along the front, z toward the rear).
 ]]
 
+local Arsenal = require("./Arsenal")
 local Battery = require("./Battery")
 local Formations = require("./Formations")
 local Stats = require("./Stats")
@@ -25,6 +26,7 @@ export type Spec = {
 	role: SimTypes.Role?,
 	weapon: SimTypes.Weapon?,
 	arms: { [string]: string }?, -- Config/Arms: slot -> item id
+	armTiers: { [string]: number }?, -- slot -> tier 1..4
 	formation: SimTypes.SimFormation?,
 	strength: number,
 	x: number,
@@ -35,16 +37,6 @@ export type Spec = {
 	tier: number?, -- every stat's tier 1..5 (Config/StatTiers); default 1
 	tiers: { [string]: number }?, -- per stat, beats `tier`
 }
-
--- The weapon a regiment fires with unless its spec names one: horse fires only with pistols (Fire).
-local function firearm(spec: Spec): SimTypes.Weapon
-	if spec.role == "Light" then
-		return "rifle"
-	elseif spec.role == "Cavalry" and spec.arms and spec.arms.pistol then
-		return "pistol"
-	end
-	return "musket"
-end
 
 function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 	-- Light infantry skirmishes in Loose with rifles unless told otherwise (Jeremy Dec 23).
@@ -58,8 +50,9 @@ function RegimentSim.new(spec: Spec, morale: number, statTiers: any?): Regiment
 		id = spec.id,
 		side = spec.side,
 		role = spec.role or "Line",
-		weapon = spec.weapon or firearm(spec),
+		weapon = spec.weapon or Arsenal.firearm(spec.role, spec.arms),
 		arms = spec.arms,
+		armTiers = spec.armTiers,
 		gunType = spec.gunType or "gun",
 		formation = formation,
 		files = if guns > 0 then guns else Formations.defaultFiles(formation, spec.strength),

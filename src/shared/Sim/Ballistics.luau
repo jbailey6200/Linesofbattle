@@ -9,6 +9,7 @@
 	Shaken (/ volley.shakenAim). Radians, the half-width of the error bell.
 ]]
 
+local Arsenal = require("./Arsenal")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
@@ -18,8 +19,7 @@ local Ballistics = {}
 
 function Ballistics.spread(r: Regiment, balance: Balance, offense: number?): number
 	local ball = balance.volley.ball
-	local weapon = (balance.weapons :: any)[r.weapon]
-	local weaponSpread = if weapon and weapon.spread then weapon.spread else 1
+	local weaponSpread = Arsenal.gun(r, balance).spread or 1
 	local skill = r.aim * ((r :: any).stats and (r :: any).stats.aim or 1) * (offense or 1)
 	if r.moraleState == "Shaken" then
 		skill *= balance.volley.shakenAim

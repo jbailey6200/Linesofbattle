@@ -15,6 +15,15 @@ local SimTypes = require("./SimTypes")
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
 
+-- What a regiment comes back as. arms, armTiers: what it carries now (nil with the same role: as before).
+export type As = {
+	role: string,
+	strength: number,
+	stats: any?,
+	arms: { [string]: string }?,
+	armTiers: { [string]: number }?,
+}
+
 local Respawn = {}
 
 Respawn.SECONDS = 20
@@ -72,19 +81,16 @@ local function forget(state: BattleState, id: number)
 	end
 end
 
-local function comeBack(
-	state: BattleState,
-	r: Regiment,
-	camp: SimTypes.Camp,
-	as: { role: string, strength: number, stats: any? }?
-)
+local function comeBack(state: BattleState, r: Regiment, camp: SimTypes.Camp, as: As?)
 	local changed = as ~= nil and as.role ~= r.role
+	local given = as ~= nil and as.arms ~= nil
 	local fresh = RegimentSim.new({
 		id = r.id,
 		side = r.side,
 		role = (if as then as.role else r.role) :: any,
-		weapon = if changed then nil else r.weapon, -- (a new type takes its own weapon)
-		arms = if changed then nil else r.arms,
+		weapon = if changed or given then nil else r.weapon, -- (a new type takes its own weapon)
+		arms = if given then (as :: As).arms elseif changed then nil else r.arms,
+		armTiers = if given then (as :: As).armTiers elseif changed then nil else r.armTiers,
 		gunType = r.gunType,
 		guns = if not changed and #r.gunReload > 0 then #r.gunReload else nil,
 		formation = if (if as then as.role else r.role) == "Artillery" and r.gunType ~= "mortar"
@@ -117,7 +123,7 @@ end
 -- A fresh regiment now, whole, at its side's camp (the field camp's Play: a player takes over a bot
 -- with a new regiment, so joining never inherits a beaten one). False with no camp.
 -- as: the unit type and men of a late joiner's own pick (Jeremy Dec 23); nil keeps the regiment's.
-function Respawn.fresh(state: BattleState, r: Regiment, as: { role: string, strength: number, stats: any? }?): boolean
+function Respawn.fresh(state: BattleState, r: Regiment, as: As?): boolean
 	local camp = Respawn.camp(state, r)
 	if camp == nil then
 		return false

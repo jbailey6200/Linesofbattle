@@ -18,6 +18,272 @@ local function deepFreeze<T>(t: T): T
 	return table.freeze(t :: any)
 end
 
+--[[
+	The weapons (Jeremy, Dec 24: "based only in reality"). Every number comes from the real piece: docs/weapon-stats.md
+	and tools/arms/weapon_stats.py say where from, and which are estimates. On the ground 1 real yard is 1.5 studs, a real
+	50 yard hit chance gives the spread, and the load type gives the seconds (cartridge x1, loose powder x1.25,
+	military rifle x1.67, patched rifle x2.5 of a musket's 20 s). Keys are Config/Arms ids.
+	- misfire: the share of trigger pulls with no shot. power: the ball's energy, the line musket's = 1: how often it
+	  carries on through a man. length: inches without the bayonet, for the reach hand to hand. handling: the score, a
+	  light gun tires a running man less. bayonet: takes one (without it the men fight with the butt).
+	- draw: seconds halted before a rider's pistol or carbine is up.
+]]
+local PISTOL_DRAW = 1.5
+local WEAPONS: { [string]: any } = {
+	wpn_musket_line = {
+		effectiveRange = 150,
+		maxRange = 200,
+		reload = 20,
+		spread = 1,
+		misfire = 0.15,
+		power = 1,
+		length = 55.36,
+		handling = 56,
+		bayonet = true,
+	},
+	wpn_line_potsdam = {
+		effectiveRange = 150,
+		maxRange = 200,
+		reload = 20,
+		spread = 1,
+		misfire = 0.15,
+		power = 0.67,
+		length = 56.44,
+		handling = 59,
+		bayonet = true,
+	},
+	wpn_line_springfield = {
+		effectiveRange = 150,
+		maxRange = 200,
+		reload = 20,
+		spread = 1,
+		misfire = 0.15,
+		power = 0.84,
+		length = 57.36,
+		handling = 51,
+		bayonet = true,
+	},
+	wpn_musket_long = {
+		effectiveRange = 150,
+		maxRange = 200,
+		reload = 20,
+		spread = 1,
+		misfire = 0.15,
+		power = 0.8,
+		length = 59.6,
+		handling = 50,
+		bayonet = true,
+	},
+	wpn_musket_light = {
+		effectiveRange = 150,
+		maxRange = 200,
+		reload = 20,
+		spread = 1.03,
+		misfire = 0.15,
+		power = 0.76,
+		length = 55.28,
+		handling = 54,
+		bayonet = true,
+	},
+	wpn_musket_short = {
+		effectiveRange = 112,
+		maxRange = 149,
+		reload = 20,
+		spread = 1.2,
+		misfire = 0.15,
+		power = 0.82,
+		length = 41.16,
+		handling = 68,
+		bayonet = true,
+	},
+	wpn_short_pioneer = {
+		effectiveRange = 112,
+		maxRange = 149,
+		reload = 20,
+		spread = 1.15,
+		misfire = 0.15,
+		power = 0.69,
+		length = 44.04,
+		handling = 64,
+		bayonet = true,
+	},
+	wpn_short_paget = {
+		effectiveRange = 75,
+		maxRange = 100,
+		reload = 20,
+		spread = 1.5,
+		misfire = 0.15,
+		power = 0.43,
+		length = 31.32,
+		handling = 100,
+		bayonet = false,
+	},
+	wpn_short_blunderbuss = {
+		effectiveRange = 38,
+		maxRange = 51,
+		reload = 25,
+		spread = 1.71,
+		misfire = 0.15,
+		power = 0.48,
+		length = 36.72,
+		handling = 73,
+		bayonet = false,
+	},
+	wpn_light_fowler = {
+		effectiveRange = 120,
+		maxRange = 160,
+		reload = 25,
+		spread = 0.97,
+		misfire = 0.15,
+		power = 0.63,
+		length = 52.92,
+		handling = 78,
+		bayonet = false,
+	},
+	wpn_long_jezail = {
+		effectiveRange = 150,
+		maxRange = 200,
+		reload = 33.4,
+		spread = 0.97,
+		misfire = 0.15,
+		power = 0.47,
+		length = 77.76,
+		handling = 57,
+		bayonet = false,
+	},
+	wpn_rifle = {
+		effectiveRange = 300,
+		maxRange = 400,
+		reload = 33.4,
+		spread = 0.63,
+		misfire = 0.18,
+		power = 0.55,
+		length = 45.62,
+		handling = 57,
+		bayonet = true,
+	},
+	wpn_rifle_harpers = {
+		effectiveRange = 300,
+		maxRange = 400,
+		reload = 33.4,
+		spread = 0.63,
+		misfire = 0.18,
+		power = 0.34,
+		length = 49.68,
+		handling = 57,
+		bayonet = false,
+	},
+	wpn_rifle_jaeger = {
+		effectiveRange = 225,
+		maxRange = 300,
+		reload = 50,
+		spread = 0.65,
+		misfire = 0.18,
+		power = 0.51,
+		length = 36.72,
+		handling = 57,
+		bayonet = false,
+	},
+	wpn_rifle_long = {
+		effectiveRange = 300,
+		maxRange = 400,
+		reload = 50,
+		spread = 0.61,
+		misfire = 0.18,
+		power = 0.28,
+		length = 63.72,
+		handling = 60,
+		bayonet = false,
+	},
+	wpn_rifle_long_double = {
+		effectiveRange = 225,
+		maxRange = 300,
+		reload = 50,
+		spread = 0.65,
+		misfire = 0.18,
+		power = 0.22,
+		length = 54,
+		handling = 51,
+		bayonet = false,
+	},
+	pist_american = {
+		effectiveRange = 30,
+		maxRange = 40,
+		reload = 25,
+		spread = 5,
+		misfire = 0.15,
+		power = 0.17,
+		draw = PISTOL_DRAW,
+	},
+	pist_sea = {
+		effectiveRange = 30,
+		maxRange = 40,
+		reload = 25,
+		spread = 5,
+		misfire = 0.15,
+		power = 0.19,
+		draw = PISTOL_DRAW,
+	},
+	pist_french = {
+		effectiveRange = 15,
+		maxRange = 20,
+		reload = 25,
+		spread = 6,
+		misfire = 0.15,
+		power = 0.12,
+		draw = PISTOL_DRAW,
+	},
+	pist_spanish = {
+		effectiveRange = 30,
+		maxRange = 40,
+		reload = 25,
+		spread = 5,
+		misfire = 0.15,
+		power = 0.26,
+		draw = PISTOL_DRAW,
+	},
+	pist_duelling = {
+		effectiveRange = 38,
+		maxRange = 51,
+		reload = 25,
+		spread = 2,
+		misfire = 0.08,
+		power = 0.15,
+		draw = PISTOL_DRAW,
+	},
+	pist_brass = {
+		effectiveRange = 18,
+		maxRange = 24,
+		reload = 25,
+		spread = 7.5,
+		misfire = 0.15,
+		power = 0.19,
+		draw = PISTOL_DRAW,
+	},
+}
+-- What a regiment fires when nothing says what it carries (bots of old, tests, a battery's guards): the issue pieces.
+WEAPONS.musket = WEAPONS.wpn_musket_line
+WEAPONS.rifle = WEAPONS.wpn_rifle
+WEAPONS.pistol = WEAPONS.pist_american
+
+-- Hand to hand. length: inches (a bayonet's: past the muzzle). kill: % of landed blows that put a man out.
+-- speed: how quick it is, the officer's sabre 100. plug: it goes in the muzzle, so the gun can't fire while it is fixed.
+local BLADES: { [string]: any } = {
+	side_bayonet = { length = 17.1, kill = 70, speed = 18 },
+	side_sword_bayonet = { length = 23.6, kill = 70, speed = 16 },
+	side_pioneer_bayonet = { length = 23.6, kill = 70, speed = 16 },
+	side_plug_bayonet = { length = 13.9, kill = 70, speed = 18, plug = true },
+	side_sabre = { length = 38.9, kill = 60, speed = 85 },
+	side_sabre_french = { length = 40, kill = 63, speed = 75 },
+	side_heavy_sword = { length = 40, kill = 60, speed = 69 },
+	side_cuirassier = { length = 44.3, kill = 85, speed = 60 },
+	side_sabre_officer = { length = 36.7, kill = 50, speed = 100 },
+	lance_french = { length = 98.3, kill = 90, speed = 27 },
+	lance_british = { length = 108, kill = 90, speed = 25 },
+	-- No bayonet: the butt of the gun (est: a clubbed musket stuns more than it kills).
+	butt = { length = 0, kill = 35, speed = 18 },
+}
+
 local Balance = {
 	tickets = 500,
 	tickSeconds = 0.1,
@@ -94,18 +360,23 @@ local Balance = {
 		friendlyHard = true, -- friends are separated fully each tick, so they never pass through
 	},
 
-	weapons = {
-		musket = { maxRange = 200, effectiveRange = 150, reload = 20 },
-		-- Light infantry (Jeremy Dec 23: "a further range"): outranges the musket, slower to load, and
-		-- aimed: its balls spread 0.6 as wide (Ballistics).
-		-- hit (Dec 24): an aimed ball strikes this many times as often as a musket's. Their 40 men became
-		-- 20 and with them went half their fire; 1.7 with formationTaken.Loose 0.5 gives 20 of them about
-		-- 4 wins in 10 standing at 100 studs against a line, all of them beyond its range, none charged.
-		-- reload 40 (was 25; tools/duel Dec 23): at 25 the screen out-shot a line even at 100 studs.
-		rifle = { maxRange = 260, effectiveRange = 220, reload = 40, spread = 0.6, hit = 1.7 }, -- 40 (Dec 24: 60 tried; kept 40, the ±28° Loose cone does the work)
-		-- Riders with pistols (Dec 24, first rule, a guess to be changed freely; Fire.luau): halted for
-		-- draw seconds with an enemy this near in front, the front rank fires once, then loads halted.
-		pistol = { maxRange = 60, effectiveRange = 40, reload = 30, spread = 1.3, draw = 1.5 },
+	weapons = WEAPONS,
+	blades = BLADES,
+	-- What a weapon's tier does (Config/Arms TIERS: 1 Cracked, 2 Standard, 3 Fine, 4 Masterwork): never its range or
+	-- load type. accuracy: tighter, and fewer balls high or low; misfire: x the share; power: x; blade: x Kill and x Speed.
+	tiers = {
+		{ accuracy = 0.8, misfire = 2, power = 0.9, blade = 0.8 },
+		{ accuracy = 1, misfire = 1, power = 1, blade = 1 },
+		{ accuracy = 1.1, misfire = 0.7, power = 1.05, blade = 1.1 },
+		{ accuracy = 1.25, misfire = 0.4, power = 1.1, blade = 1.25 },
+	},
+	-- The rules for them (Sim/Arsenal).
+	arsenal = {
+		reachEdge = 0.6, -- the longer weapon strikes first: blows in the first reachSeconds x (1 + this x the difference / 100)
+		reachSeconds = 3,
+		plugRange = 40, -- plug bayonets go in with an enemy this near ...
+		plugSeconds = 6, -- ... and take this long to pull out again before anyone can fire
+		handling = 0.4, -- running costs x (1 + this x how much heavier than the line musket, as a share)
 	},
 
 	volley = {
@@ -114,7 +385,7 @@ local Balance = {
 		farHit = 0.04,
 		-- Loose: on top of its 10-stud spacing, which already lets about half the balls through
 		-- (tools/duel, Light.spec).
-		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.5, Cavalry = 0.7 }, -- Loose 1.0, then 0.88 until Dec 24 (tuned at 40 men; see weapons.rifle.hit)
+		formationTaken = { Line = 1.0, Column = 1.2, Square = 1.3, Loose = 0.5, Cavalry = 0.7 }, -- Loose 1.0, then 0.88 until Dec 24 (tuned at 40 men; the rifle had a hit bonus then)
 		shakenAim = 0.8,
 		shakenReload = 1.25,
 		rainReload = 1.15,
@@ -349,10 +620,10 @@ local Balance = {
 		-- Impact (Jeremy Dec 22: "many should die if they get charged into first"): each charger who
 		-- reaches a man at a run in the first impactWindow seconds kills him with this chance, by
 		-- the charger's Bayonet tier (aimed at 15/19/23/27/32% of an equal 40-man regiment).
-		impactKill = { 0.165, 0.205, 0.25, 0.29, 0.345 },
+		impactKill = { 0.165, 0.2325, 0.282, 0.318, 0.345 },
 		-- Horsemen ride a man down and go on through at one more (Brawl), so their chance per man is
 		-- higher; a steady line in its ranks facing them takes less.
-		impactKillHorse = { 0.42, 0.48, 0.54, 0.6, 0.66 },
+		impactKillHorse = { 0.42, 0.51, 0.576, 0.624, 0.66 },
 		impactBraced = 0.7,
 		impactBracedWedge = 0.95, -- ... by horse in a wedge
 		impactMinRun = 15, -- studs run before contact to get it

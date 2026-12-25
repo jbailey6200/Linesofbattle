@@ -16,6 +16,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Arsenal = require("./Arsenal")
 local Battery = require("./Battery")
 local Brawl = require("./Brawl")
 local Melee = require("./Melee")
@@ -108,6 +109,7 @@ function BrawlSim.impactChance(state: BattleState, r: Regiment, enemy: Regiment,
 			base *= c.impactLoose or 1
 		end
 	end
+	base *= Arsenal.impact(r, state.balance) * Arsenal.reachEdge(r, enemy, state.balance)
 	if r.formation == "Loose" then
 		base *= state.balance.melee.loose or 1 -- scattered men strike weakly, charging or meeting one
 	end
@@ -348,6 +350,15 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 			join[r.id] = own <= 0.25 * r.startingStrength
 				or state.time - (r.brawlSince or state.time) >= Brawl.JOIN_LATE
 		end
+		local worth: { [Regiment]: number } = {} -- each regiment's weapon, worked out once a step
+		local function blowOf(r: Regiment): number
+			local known = worth[r]
+			if known == nil then
+				known = Arsenal.blow(r, balance)
+				worth[r] = known
+			end
+			return known
+		end
 		local blows = Brawl.step(fighters, dt, state.time, join)
 		for _, b in blows do
 			local ar, dr = byGroup[b.attacker.group], byGroup[b.defender.group]
@@ -363,6 +374,14 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 				else
 					-- A move a second: Bayonet mostly decides; a man struck from behind does worse.
 					p = balance.melee.brawlKill * ar.stats.bayonet / math.max(dr.stats.bayonet, 0.1)
+					if b.attacker.mounted == (ar.role == "Cavalry") then
+						p *= blowOf(ar) -- (his weapon's Kill and Speed)
+						if
+							state.time - math.max(ar.brawlSince or 0, dr.brawlSince or 0) < balance.arsenal.reachSeconds
+						then
+							p *= Arsenal.reachEdge(ar, dr, balance)
+						end
+					end
 					if b.attacker.mounted then
 						p *= balance.melee.brawlHorse
 					elseif b.defender.mounted then

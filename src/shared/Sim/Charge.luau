@@ -29,6 +29,7 @@
 ]]
 
 local Arcs = require("./Arcs")
+local Arsenal = require("./Arsenal")
 local BrawlSim = require("./BrawlSim")
 local Combat = require("./Combat")
 local Disorder = require("./Disorder")
@@ -238,6 +239,7 @@ local function lock(state: BattleState, r: Regiment, target: Regiment, applyHits
 		and not target.holdFire
 		and target.moraleState ~= "Broken"
 		and not state.inMelee[target.id]
+		and not Arsenal.hasPlug(target, balance) -- (they plug the muzzle to meet it)
 	if canReact then
 		local cx, cz = RegimentSim.center(target)
 		local d = math.max(RegimentSim.distance(r.x, r.z, cx, cz), 1e-6)
@@ -376,7 +378,7 @@ local function impact(state: BattleState, r: Regiment, target: Regiment, applyHi
 		-- Bounce: the square's volley, one exchange, disorder, and back off out of musket range
 		-- (Dec 22: they re-formed under the square's guns and were shot down standing there).
 		-- A square told to hold fire holds it (Jeremy Dec 23): no volley, only the bayonets.
-		if not target.holdFire then
+		if not target.holdFire and not Arsenal.hasPlug(target, balance) then
 			local result = Combat.volley(target, r, state.rng, balance)
 			local cx, cz = RegimentSim.center(target)
 			local kills = applyHits(

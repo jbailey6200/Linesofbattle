@@ -4,6 +4,7 @@
 	SimpleBots on Millfield or another map (BattleService, HoldMode, MatchService), without a server.
 	  lune run tools/camptest [hold | standard] [seeds = 3] [first seed = 1]
 	  CAMP_MAP=Ridge (or another) for another map than Millfield.
+	  CAMP_HORSE=1 for a horse regiment a side (bots ride it as they do one its player left).
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
@@ -64,6 +65,7 @@ local Map = Maps[process.env.CAMP_MAP or "Millfield"]
 local HOLD = (process.args[1] or "hold") ~= "standard"
 local SEEDS = tonumber(process.args[2]) or 3
 local FIRST = tonumber(process.args[3]) or 1
+local HORSE = process.env.CAMP_HORSE == "1"
 local ROLES = { "Line", "Light", "Cavalry" }
 
 local function nobody(_: number): boolean
@@ -79,6 +81,10 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	local clock = os.clock()
 	local bots: any = SimpleBots
 	local roles = if bots.campRoles then bots.campRoles(nil, Lobby.regimentsPerSide) else nil
+	if HORSE then -- a horse regiment a side, as a player's that a bot has taken over
+		roles = roles or {}
+		roles[1], roles[2] = "Cavalry", "Cavalry"
+	end
 	local specs = LobbyRules.roster(Map.STARTS, 40, { 1, 1 }, Lobby :: any, roles, 20)
 	for _, spec in specs do
 		spec.strength = Catalog.UNITS[spec.role].men
@@ -96,6 +102,9 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		camps = Map.CAMPS,
 		respawnAs = if bots.respawnRole
 			then function(state: any, r: any): any
+				if HORSE and r.role == "Cavalry" then
+					return nil
+				end
 				local as = bots.respawnRole(state, r, nobody)
 				return if as then { role = as, strength = Catalog.UNITS[as].men } else nil
 			end

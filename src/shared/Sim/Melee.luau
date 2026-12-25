@@ -12,6 +12,7 @@
 	Deaths, morale and tickets go through Battle's hook, like fire.
 ]]
 
+local Arsenal = require("./Arsenal")
 local Collisions = require("./Collisions")
 local Disorder = require("./Disorder")
 local Formations = require("./Formations")
@@ -143,7 +144,13 @@ function Melee.expected(a: Regiment, b: Regiment, now: number, balance: Balance,
 	end
 	def *= Disorder.taken(b, now, balance)
 	local value = meleeValue(a, now, balance) * (if a.moraleState == "Shaken" then m.shaken else 1)
-	local base = value * m.rate * Melee.chargeMult(a, now, balance) * def * (extraMult or 1) * a.stats.bayonet
+	local base = value
+		* m.rate
+		* Melee.chargeMult(a, now, balance)
+		* def
+		* (extraMult or 1)
+		* a.stats.bayonet
+		* Arsenal.blow(a, balance)
 	return (direct * flank + wrap * m.flank) * base
 end
 

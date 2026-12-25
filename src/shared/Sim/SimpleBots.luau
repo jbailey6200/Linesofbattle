@@ -38,6 +38,7 @@ SimpleBots.ENGAGE = 170 -- studs by man: an enemy this near, the bot goes for it
 SimpleBots.CLOSE = 100 -- studs by man: it closes to about this
 SimpleBots.STEP = 35 -- studs: the least it steps in when it can't yet reach (so it turns and moves)
 SimpleBots.SPREAD = 400 -- studs a point already sent a bot costs the next one
+SimpleBots.KEEP = 15 -- studs: it keeps the enemy it shoots at unless another is this much nearer
 SimpleBots.AGAIN = 25 -- studs: a goal this near the last one is the same, no new order
 SimpleBots.RETRY = 10 -- seconds: a bot standing short of its goal is sent again after this
 SimpleBots.ARRIVED = 30 -- studs from its goal: there
@@ -106,6 +107,29 @@ local function nearestEnemy(state: BattleState, r: Regiment, engage: number, hor
 		end
 	end
 	return best, bestD
+end
+
+-- The one it is told to shoot at already, unless another is KEEP studs nearer: between two enemies about as
+-- near, a remnant swung from one to the other at every look and never fired (Dec 25).
+local function keepTarget(state: BattleState, r: Regiment, enemy: Regiment?, d: number): (Regiment?, number)
+	local id = r.assignedTargetId
+	if enemy == nil or id == nil or id == enemy.id then
+		return enemy, d
+	end
+	local old = Battle.regiment(state, id)
+	if
+		old == nil
+		or not able(old)
+		or not Targeting.canBeTargeted(old)
+		or Targeting.inFriendlyMelee(state, r.side, old)
+	then
+		return enemy, d
+	end
+	local od = Targeting.reach(r, old)
+	if od > d + SimpleBots.KEEP or od > SimpleBots.ENGAGE or Targeting.sight(state, r, old) == "blocked" then
+		return enemy, d
+	end
+	return old, od
 end
 
 local function send(bots: Bots, state: BattleState, r: Regiment, x: number, z: number)
@@ -304,6 +328,7 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 			continue
 		end
 		local enemy, d = nearestEnemy(state, r, SimpleBots.ENGAGE)
+		enemy, d = keepTarget(state, r, enemy, d)
 		if enemy and d <= SimpleBots.ENGAGE then
 			if SimpleBots.opening(bots, state, r, enemy, d) then
 				bots.goals[r.id] = nil

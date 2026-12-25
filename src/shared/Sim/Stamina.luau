@@ -9,6 +9,7 @@
 	Pure: no engine calls.
 ]]
 
+local Arsenal = require("./Arsenal")
 local SimTypes = require("./SimTypes")
 
 type Regiment = SimTypes.Regiment
@@ -54,7 +55,7 @@ function Stamina.step(state: BattleState, r: Regiment, dt: number)
 		spend = s.run
 	end
 	if spend > 0 then
-		r.stamina = math.max(0, r.stamina - spend * r.stats.stamina * dt)
+		r.stamina = math.max(0, r.stamina - spend * r.stats.stamina * Arsenal.load(r, state.balance) * dt)
 		if r.stamina <= 0 then
 			r.running = false -- blown: back to the walk
 		end

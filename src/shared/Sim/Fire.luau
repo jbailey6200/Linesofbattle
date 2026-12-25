@@ -17,12 +17,14 @@
 	  men at a time (Balance volley.skirmishGroup) going round the regiment, each man still once a
 	  reload. Each group is a Volley event with its few shooters and a small puff of smoke.
 	  Fire by command still gives a full volley.
-	- Horse with pistols (Dec 24, a first rule: Balance weapons.pistol): once halted for `draw` seconds
-	  with an enemy in front within 40 studs, the front rank fires one volley, then loads for 30 s,
-	  halted like foot. Never on the move, in a charge or hand to hand. Horse without pistols never fires.
+	- Every shot may misfire (Combat). Plug bayonets go in when an enemy is close and stop the regiment firing.
+	- Horse with pistols or a carbine (Dec 24; the gun's own range and load): once halted for `draw` seconds
+	  with an enemy in front in range, the front rank fires one volley, then loads,
+	  halted like foot. Never on the move, in a charge or hand to hand. Horse without either never fires.
 ]]
 
 local Arcs = require("./Arcs")
+local Arsenal = require("./Arsenal")
 local Battery = require("./Battery")
 
 local Ballistics = require("./Ballistics")
@@ -80,7 +82,7 @@ end
 
 function Fire.reachShareNow(state: BattleState, r: Regiment, target: Regiment): number
 	local balance = state.balance
-	local range = balance.weapons[r.weapon].effectiveRange
+	local range = Arsenal.gun(r, balance).effectiveRange
 	local slots = Arcs.firingSlots(r, balance)
 	if #slots == 0 then
 		return 0
@@ -110,11 +112,27 @@ function Fire.reachShareNow(state: BattleState, r: Regiment, target: Regiment): 
 	return n / #slots
 end
 
-local function canFire(r: Regiment): boolean
-	return (r.role ~= "Cavalry" or r.weapon == "pistol")
+-- Horse fires only with pistols or a carbine (weapons with a `draw`).
+local function canFire(r: Regiment, balance: SimTypes.Balance): boolean
+	return (r.role ~= "Cavalry" or Arsenal.gun(r, balance).draw ~= nil)
 		and r.moraleState ~= "Broken"
 		and r.moraleState ~= "Spent"
 		and r.strength > 0
+end
+
+-- Do men with plug bayonets have them in the muzzles now: fighting, charging, or an enemy right upon them?
+local function closeEnough(state: BattleState, r: Regiment): boolean
+	if state.inMelee[r.id] or r.brawl ~= nil or r.charge ~= nil then
+		return true
+	end
+	for _, e in state.regiments do
+		if e.side ~= r.side and RegimentSim.isAlive(e) then
+			if (e.charge and e.charge.targetId == r.id) or Targeting.reach(r, e) <= state.balance.arsenal.plugRange then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- Marching, or still turning or wheeling on a move order: nobody loads.
@@ -209,7 +227,7 @@ local function volley(
 	if result.shooters == 0 and group and not commanded then
 		-- Not one of these skirmishers bears on it: no shot, so no smoke and no bang (Dec 24, the
 		-- audit's blanks). Their turn passes as if they had fired, so the pace of fire is the same.
-		r.reload = balance.weapons[r.weapon].reload * r.stats.reload * (share or 1)
+		r.reload = Arsenal.gun(r, balance).reload * r.stats.reload * (share or 1)
 		return nil
 	end
 	local dirX, dirZ = (cx - r.x) / d, (cz - r.z) / d
@@ -220,7 +238,7 @@ local function volley(
 	-- Discipline (Dec 22): drilled men fumble less, so their reloads keep closer to the regiment's
 	-- best pace: the spread above the fastest shrinks with the Discipline stat (to 0.8 of it maxed).
 	local spreadUp = 2 * jitter * (1 - (1 - r.stats.discipline) * 0.5)
-	local reload = balance.weapons[r.weapon].reload * r.stats.reload * (1 - jitter + state.rng:range(0, spreadUp))
+	local reload = Arsenal.gun(r, balance).reload * r.stats.reload * (1 - jitter + state.rng:range(0, spreadUp))
 	if r.moraleState == "Shaken" then
 		reload *= balance.volley.shakenReload
 	end
@@ -321,10 +339,20 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	local balance = state.balance
 	local landing: { () -> () } = {}
 	for _, r in state.regiments do
-		if r.weapon == "pistol" and (Fire.onTheMove(r) or state.inMelee[r.id] or r.charge ~= nil) then
-			r.drawnAt = state.time + (balance.weapons.pistol.draw or 0)
+		local draw = if r.role == "Cavalry" then Arsenal.gun(r, balance).draw else nil
+		if draw and (Fire.onTheMove(r) or state.inMelee[r.id] or r.charge ~= nil) then
+			r.drawnAt = state.time + draw
 		end
-		if r.role ~= "Artillery" and canFire(r) and not state.inMelee[r.id] and r.charge == nil then
+		if Arsenal.hasPlug(r, balance) and closeEnough(state, r) then
+			r.pluggedUntil = state.time + balance.arsenal.plugSeconds
+		end
+		if
+			r.role ~= "Artillery"
+			and canFire(r, balance)
+			and not state.inMelee[r.id]
+			and r.charge == nil
+			and not Arsenal.plugged(r, state.time)
+		then
 			-- They only load standing still (Jeremy Dec 22: "run and shoot, run and shoot" was the best
 			-- way to fight). On the move the reload waits where it was and goes on at the halt.
 			if not Fire.onTheMove(r) then
@@ -337,7 +365,7 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 				r.loadedSince = nil
 			end
 
-			local weapon = balance.weapons[r.weapon]
+			local weapon = Arsenal.gun(r, balance)
 			local found, inArc = Targeting.update(state, r, weapon.maxRange)
 			if not inArc or (found and Targeting.beyondCone(r, found, balance)) then
 				Targeting.autoFace(state, r, weapon.maxRange, dt, found)
@@ -393,14 +421,14 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 	for _, r in state.regiments do
 		if
 			r.role == "Artillery"
-			and canFire(r)
+			and canFire(r, balance)
 			and Battery.inAction(r)
 			and not state.inMelee[r.id]
 			and not Fire.onTheMove(r)
 		then
 			r.reload = math.max(0, r.reload - dt)
 			if r.reload <= 0 and not r.holdFire then
-				local weapon = balance.weapons[r.weapon]
+				local weapon = Arsenal.gun(r, balance)
 				local found, inArc = Targeting.update(state, r, weapon.maxRange)
 				local guards = Battery.guards(r)
 				if found and inArc and #guards > 0 and Targeting.reach(r, found) <= weapon.effectiveRange then

@@ -35,7 +35,7 @@ local function volleys(g: Grid.Grid): (number, number, number)
 		local shooter = Fixtures.regiment(1, 1, 0, 0, 0)
 		local target = Fixtures.regiment(2, 2, 0, 120, math.pi)
 		local r = Combat.volley(shooter, target, Rng.new(seed), B, { grid = g })
-		s += r.shooters
+		s += r.shooters + r.misfires -- (every man who pulled his trigger)
 		w += r.walled
 		h += r.hits
 	end

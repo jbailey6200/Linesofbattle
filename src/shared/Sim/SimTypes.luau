@@ -11,7 +11,21 @@ export type Shot = "round" | "canister"
 export type SimFormation = "Line" | "Column" | "Square" | "Wedge" | "Loose" | "Limbered" | "Unlimbered"
 export type MoraleState = "Steady" | "Shaken" | "Broken" | "Spent"
 export type Band = "Front" | "Flank" | "Rear"
-export type Weapon = "musket" | "rifle" | "pistol"
+export type Weapon = string -- a Balance.weapons key: a Config/Arms id, or "musket" | "rifle" | "pistol" (the issue pieces)
+export type WeaponStats = {
+	maxRange: number,
+	effectiveRange: number,
+	reload: number,
+	spread: number?,
+	misfire: number?,
+	power: number?,
+	accuracy: number?, -- the tier's (Arsenal)
+	hit: number?, -- (test tools)
+	draw: number?,
+	length: number?,
+	handling: number?,
+	bayonet: boolean?,
+}
 
 -- slide: keep facing (Follow); marchForward: a long move, walked facing the way of travel
 export type MoveOrder = {
@@ -44,6 +58,8 @@ export type Regiment = {
 	role: Role,
 	weapon: Weapon,
 	arms: { [string]: string }?, -- what it carries (Config/Arms: slot -> item id); nil: its unit's first of each
+	armTiers: { [string]: number }?, -- slot -> tier 1..4 (Config/Arms TIERS); nil: Standard
+	pluggedUntil: number?, -- plug bayonets are in the muzzles until then (Arsenal)
 	drawnAt: number?, -- riders with pistols: may fire from this time (Fire)
 	gunType: "gun" | "howitzer" | "mortar",
 	formation: SimFormation,
@@ -295,15 +311,15 @@ export type Balance = {
 		autoColumnStand: number,
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
-	weapons: {
-		[Weapon]: {
-			maxRange: number,
-			effectiveRange: number,
-			reload: number,
-			spread: number?,
-			hit: number?,
-			draw: number?,
-		},
+	weapons: { [Weapon]: WeaponStats },
+	blades: { [string]: { length: number, kill: number, speed: number, plug: boolean? } },
+	tiers: { { accuracy: number, misfire: number, power: number, blade: number } },
+	arsenal: {
+		reachEdge: number,
+		reachSeconds: number,
+		plugRange: number,
+		plugSeconds: number,
+		handling: number,
 	},
 	volley: {
 		nearRange: number,
