@@ -15,7 +15,7 @@ R={ # stance, right hand, blade dir, edge-up, left hand
  'windR': (s(waist=(4,-30,-6),head=(0,14)),(1.25,1.70,.35),(.20,.62,.75),(0,1,-.5),REIN),
  'cutR':  (s(waist=(-16,-6,-24),head=(-14,-16)),(1.90,-.10,-.78),(.62,-.62,-.48),(0,.5,-1),REIN),
  'endR':  (s(waist=(-12,-26,-20),head=(-10,-10)),(1.72,-.62,.30),(.40,-.55,.73),(0,1,.5),REIN),
- 'windL': (s(waist=(2,34,4),head=(0,-10)),(-.10,1.45,-.95),(-.62,.55,.55),(0,1,0),REIN),
+ 'windL': (s(waist=(2,34,4),head=(0,-10)),(.05,.95,-1.65),(-.70,.68,.22),(0,1,0),REIN),
  'cutL':  (s(waist=(-14,44,18),head=(-14,14)),(-.72,.10,-1.42),(-.72,-.58,-.38),(0,1,0),(-.62,-.45,-.95)),
  # Hacking down at men on foot (Jeremy Dec 22: bending over slightly and hacking at infantry)
  'upR':   (s(waist=(-10,-20,-6),head=(-8,6)),(1.45,1.75,.05),(.12,.62,.78),(0,1,-.6),REIN),
@@ -53,16 +53,42 @@ def lead(names):
 lead(['windR','cutR','endR']); lead(['windL','cutL'])
 import lance, pistol, hand   # the same riders with a lance, pistols on foot and mounted, the infantry sabre
 for m in (lance,pistol,hand): R.update(m.poses(s,st,REIN)); CL.update(m.CL)
+import along as AL
+SWORD=lambda n: n.startswith(('hand_','ride_')) and 'pistol' not in n
+LOOSE=('hgrasp',)   # his fist on a hilt still in its scabbard: the one key not in line
+_done={}
+def _arms(clip):
+    """per key of a sword clip: shoulder turn from the torso, elbow, the blade's roll in the fist"""
+    if clip in _done: return _done[clip]
+    out=[]; seen={}; near=None
+    for _,n in CL[clip]:
+        if n not in seen:
+            A=R[n]; p=dict(A[0]); p['rh']=A[1]; p['lh']=A[4]; p['M']=T(); W=solve(p); UT=W['UpperTorso']; S=(UT*MOT['RightShoulder'][2]).p
+            if n in LOOSE: Rel=UT.R.T@W['RightUpperArm'].R; q=W['RightUpperArm'].R.T@W['RightLowerArm'].R; th=float(np.degrees(np.arctan2(q[2,1],q[1,1]))); roll=None
+            else:
+                Rel,th,hand,miss=AL.solve_key(S,UT,A[1],A[2],p['poleR'],near); roll=AL.roll_for(UT.R@Rel@rot(X,th),A[3]); near=Rel
+            seen[n]=(Rel,th,roll)
+        out.append(list(seen[n]))
+    rolls=[o[2] for o in out if o[2] is not None]
+    for o in out: o[2]=rolls[0] if o[2] is None else o[2]
+    for a,b in zip(out,out[1:]): b[2]=a[2]+(b[2]-a[2]+180)%360-180
+    _done[clip]=out; return out
 cur=['ride_sit']
 def frame(t):
-    K=CL[cur[0]]; i=max(j for j in range(len(K)) if K[j][0]<=t+1e-9); a=K[i]; b=K[min(i+1,len(K)-1)]
-    u=0 if a[0]==b[0] else (t-a[0])/(b[0]-a[0]); e=smooth(u) if not b[1].startswith(('cut','hack','jab')) else u*u
+    n=cur[0]; K=CL[n]; i=max(j for j in range(len(K)) if K[j][0]<=t+1e-9); k=min(i+1,len(K)-1); a=K[i]; b=K[k]
+    u=0 if a[0]==b[0] else (t-a[0])/(b[0]-a[0]); e=smooth(u) if not b[1].startswith(('cut','hack','jab','hcut','hstab')) else u*u
     A,B=R[a[1]],R[b[1]]; p=lerpS(A[0],B[0],e); SA,SB=sab(A[1],A[2],A[3]),sab(B[1],B[2],B[3])
     h=np.array(A[1])*(1-e)+np.array(B[1])*e; S=T(slerp(SA.R,SB.R,e),h)
     p['rh']=h; p['lh']=np.array(A[4])*(1-e)+np.array(B[4])*e; p['M']=S; W=solve(p)
-    hand=W['RightHand']; W['Musket']=T(S.R,hand.pt((0,-.17,0)) if cur[0].startswith('lance') else hand.p)   # a shaft runs across the front of the fist, not hidden inside it
+    if SWORD(n):
+        ka,kb=_arms(n)[i],_arms(n)[k]; UT=W['UpperTorso']
+        def joint(name,Rj): m0,m1,c0,c1=MOT[name]; W[m1]=W[m0]*c0*T(Rj)*c1.inv()
+        joint('RightShoulder',slerp(ka[0],kb[0],e)); joint('RightElbow',rot(X,ka[1]*(1-e)+kb[1]*e)); joint('RightWrist',np.eye(3))
+        H=W['RightHand']; W['Musket']=T(H.R@AL.grip(ka[2]*(1-e)+kb[2]*e),H.p); p['missR']=0; return W,p,None,None
+    hand=W['RightHand']; W['Musket']=T(S.R,hand.pt((0,-.17,0)) if n.startswith('lance') else hand.p)   # a shaft runs across the front of the fist, not hidden inside it
     return W,p,None,None
 if __name__=='__main__':
     for n in CL:
-        cur[0]=n; m=[frame(t)[1] for t in np.linspace(0,CL[n][-1][0],30)]
-        print(n,'R %.2f L %.2f'%(max(q['missR'] for q in m),max(q['missL'] for q in m)))
+        cur[0]=n; m=[frame(t) for t in np.linspace(0,CL[n][-1][0],30)]
+        off=max(np.degrees(np.arccos(np.clip(W['RightHand'].R[:,1]@W['Musket'].R[:,2],-1,1))) for W,_,_,_ in m) if SWORD(n) else -1
+        print(n,'R %.2f L %.2f'%(max(q[1]['missR'] for q in m),max(q[1]['missL'] for q in m)),'blade off the forearm %.1f deg'%off if off>=0 else '')

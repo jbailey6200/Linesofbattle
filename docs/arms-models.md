@@ -71,3 +71,10 @@ Made in `tools/anim` (`export.py`, `export_fight.py`, `export_ride.py`), played 
   puts the pistol in his hand; `PistolClips` says when a rider draws, fires and puts it back.
 - `HandKeys` (`tools/anim/hand.py`): the infantry sabre on foot. It hangs at his left hip and nothing goes on the
   muzzle; for a charge or hand to hand he slings his musket, draws, and plays each musket clip's twin (`HandClips`).
+
+## Swords drawn bolder, held straight (Dec 25)
+
+Jeremy: "too needly, and holding it wrong. should be straight wit the wrist". All six swords and the scabbard keep their
+traced length and curve, but the blade is twice as wide and 3.6 times as thick about its own middle, and the hilt
+1.6 times as large out from the guard (`WIDE`, `THICK`, `HILT` in `build_arms.py`). In every sword clip, mounted and on
+foot, the blade goes on from the forearm (`tools/anim/along.py`); lances, pistols and bayonets are as they were.

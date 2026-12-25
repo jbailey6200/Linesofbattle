@@ -7,7 +7,7 @@ SH=(-1.30,-.48,-.50)       # his left hand on the scabbard
 def poses(s,st,rein):
     B=dict(yaw=22,waist=(-7,4,0),head=(-2,0),footR=(.46,-3,-.66),footL=(-.42,-3,.58),footYawR=4,footYawL=42,poleR=(1,-.6,.3),poleL=(-1,-.3,.5),root=(0,-.14,0))
     f=lambda **k: st(**{**B,**k})
-    run=lambda i,up: ({k:v for k,v in fight.ST['r%d'%i].items() if k not in('poleR','poleL','yaw','waist')}|dict(yaw=0,waist=(-14,-12,0),poleR=(1,-.2,.3),poleL=(-1,-.3,.5)),(1.86,.80+up,-.80),(-.04,.93,-.36),(0,.34,.94),SH)
+    run=lambda i,up: ({k:v for k,v in fight.ST['r%d'%i].items() if k not in('poleR','poleL','yaw','waist')}|dict(yaw=0,waist=(-14,-12,0),poleR=(1,-.2,.3),poleL=(-1,-.3,.5)),(1.70,1.75+up,-1.05),(.06,.84,-.54),(0,.54,.84),SH)
     out={
      'hguard': (f(),(.92,.10,-1.42),(-.20,.60,-.78),(0,.78,.6),SH),
      'hbreath':(f(root=(0,-.17,0),waist=(-8,4,0)),(.92,.04,-1.42),(-.20,.62,-.76),(0,.78,.6),SH),
@@ -24,7 +24,8 @@ def poses(s,st,rein):
      'hhit2':  (f(root=(.03,-.26,.24),waist=(-12,-8,-4),head=(-16,6)),(1.15,-.10,-1.05),(.10,.70,-.60),(0,.6,.8),SH),
      # out of the scabbard, across his body and up
      'hgrasp': (f(yaw=4,waist=(-10,44,2),head=(-14,14),poleR=(.2,-.3,-1)),HIP,HANG,HANG_UP,(-1.38,-.62,-.18)),
-     'hpull':  (f(yaw=6,waist=(-6,26,0),head=(-6,8),poleR=(.8,-.2,-1)),(-.10,.42,-1.55),(-.62,-.62,.42),(0,.6,.8),SH),
+     'hpull':  (f(yaw=6,waist=(-6,26,0),head=(-6,8),poleR=(.8,-.2,-1)),(.10,.35,-1.85),(-.80,-.45,-.05),(0,.6,.8),SH),
+     'hsweep': (f(yaw=3,waist=(-10,6,0),head=(0,2)),(.95,.85,-1.95),(-.42,.45,-.78),(0,.8,.6),SH),
     }
     for i in range(6): out['hr%d'%i]=run(i,0 if i%3 else .08)
     return out
@@ -36,5 +37,5 @@ CL={
  'hand_stab':[(0,'hguard'),(.28,'hback'),(.36,'hback'),(.49,'hstab'),(.68,'hstab'),(1.0,'hback'),(1.3,'hguard')],
  'hand_parry':[(0,'hguard'),(.2,'hparry'),(.36,'hparry'),(.72,'hguard')],
  'hand_hit':[(0,'hguard'),(.12,'hhit'),(.4,'hhit2'),(.85,'hguard')],
- 'hand_draw':[(0,'hgrasp'),(.12,'hgrasp'),(.34,'hpull'),(.60,'hr0')],
+ 'hand_draw':[(0,'hgrasp'),(.12,'hgrasp'),(.32,'hpull'),(.46,'hsweep'),(.60,'hr0')],
 }
