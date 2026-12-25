@@ -12,16 +12,16 @@ Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and th
 
 ## The Crossings (Rivercross)
 
-Hold the stone bridge and the broad ford for 10:00. Your side: your line at the bridge, a bot line at the ford, bot light infantry beside the bridge. Reserve 200 men (your side's tickets); wiped-out regiments come back at the hamlet behind the crossings, or at a crossing you hold. Lost if the reserve is spent or the enemy holds both crossings at once.
+Hold the stone bridge and the broad ford for 10:00. Your side: your line at the bridge, a bot line at the ford, bot light infantry beside the bridge, and a bot battery (gun_british, in action from the start) on the rise west of the bridge. Reserve 200 men (your side's tickets); wiped-out regiments come back at the hamlet behind the crossings, or at a crossing you hold. Lost if the reserve is spent or the enemy holds both crossings at once.
 Enemy (none come back): 2 line at 0:15, 2 line at the bridge at 2:45, line and horse at the ford at 5:30, a line at each at 7:30. Enemy line regiments are 30 men (a tired pursuit). They wait out of sight at the north edge until their time.
 Stars: the win; lost at most 100 men; neither crossing ever fell.
 
-Bots as the player, 12 seeds (Dec 25): won 9, nearly all on the clock, average 9:45; the crossings usually first fall at about 7:20, during the last push. Stars average 0.8. A person should do better than the bot.
+Bots as the player, 12 seeds (Dec 25, on main 1b1daf7 with artillery): won 11, all on the clock; the crossings usually first fall at about 7:20, during the last push. Stars average 1.0 (2 stars once). A person should do better than the bot.
+Tried and left out: an enemy battery with the second wave lost 11 of 12 with our battery, 12 of 12 without it.
 
-Bot allies stand on their own bank and fire across; they fight as the camp's bots only once an enemy is over on their bank near their post, and walk back to be filled up under 25% of their men.
+Your side's battery never moves (the camp's bots took it over the bridge). Bot allies stand on their own bank and fire across; they fight as the camp's bots only once an enemy is over on their bank near their post, and walk back to be filled up under 25% of their men.
 
 ## Not done
 
 - Server and camp: a Campaign board, starting the battle on its own reserved server, the profile's campaigns record, the pass check, Results with stars. Needs a small hook in BattleService or MatchService (main Lines thread's files).
-- Artillery in the battle, once the camp's guns are on main.
 - Not seen in Studio.

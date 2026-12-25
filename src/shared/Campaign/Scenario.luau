@@ -14,6 +14,8 @@
 	    an ally, unless an enemy has come over to its own bank near its post: it stands where it
 	    started and fires across (the bots would walk it over the bridge into the enemy's fire, or
 	    after his waiting waves);
+	    your side's battery always: it stands where it was sited and fires (the bots took it over the
+	    bridge);
 	    an ally worn under PULL_BACK of its men: it walks back to the nearest camp and is filled up
 	    there (a player does this himself; Respawn.fresh, as the camp's Play).
 	- outcome: won when the clock runs out, or when every wave is out and none of them can fight;
@@ -23,6 +25,7 @@
 local Battle = require("../Sim/Battle")
 local Catalog = require("../Config/Catalog")
 local Objectives = require("../Sim/Objectives")
+local Ordnance = require("../Sim/Ordnance")
 local RegimentSim = require("../Sim/RegimentSim")
 local Respawn = require("../Sim/Respawn")
 local SimTypes = require("../Sim/SimTypes")
@@ -98,8 +101,13 @@ function Scenario.build(
 			x = r.x,
 			z = r.z,
 			facing = r.facing,
-			arms = SimpleBots.arms(r.id, r.role),
+			arms = r.arms or SimpleBots.arms(r.id, r.role),
+			formation = r.formation,
 		})
+	end
+	local grid = map.grid()
+	for _, spec in specs do
+		Ordnance.deploy(spec, opts.balance, grid) -- batteries limbered, mortars set up (as BattleMode)
 	end
 	local isHuman = opts.isHuman or nobody
 	local nodes: { any } = {}
@@ -142,7 +150,7 @@ function Scenario.build(
 		balance = opts.balance,
 		regiments = specs,
 		statTiers = opts.statTiers,
-		grid = map.grid(),
+		grid = grid,
 		obstacles = map.obstacles(),
 		tickets = def.reserve,
 		camps = { def.camps or (map.CAMPS :: any)[1], {} }, -- (a battle may bring its side's own, nearer)
@@ -229,7 +237,7 @@ local function look(ctx: Ctx, state: BattleState)
 					continue
 				end
 			end
-			if not ctx.marched[r.id] then
+			if not ctx.marched[r.id] and r.role ~= "Artillery" then -- (the bots site a battery themselves)
 				local goal = nodeOf(state, line.goal)
 				if
 					goal == nil
@@ -244,6 +252,8 @@ local function look(ctx: Ctx, state: BattleState)
 					march(ctx, state, r, goal.x, goal.z + 140 * away, if away > 0 then math.pi else 0)
 				end
 			end
+		elseif r.role == "Artillery" then
+			ctx.held[r.id] = true -- your side's guns stay where they were sited, and fire from there
 		else
 			if ctx.worn[r.id] or r.strength < Scenario.PULL_BACK * r.startingStrength then
 				-- Worn down: back to the nearest camp, and filled up from the reserve there.

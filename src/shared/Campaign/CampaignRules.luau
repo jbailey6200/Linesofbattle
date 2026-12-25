@@ -73,7 +73,7 @@ end
 -- Stars won in a campaign, of the most there are (3 a built battle).
 function CampaignRules.stars(campaign: any, record: Record?): (number, number)
 	local got, most = 0, 0
-	local mine = record and record[campaign.id] or {}
+	local mine: { [string]: Entry } = (record and record[campaign.id]) or {}
 	for _, b in campaign.battles do
 		if not b.planned then
 			most += 3

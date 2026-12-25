@@ -60,6 +60,18 @@ Campaigns.LIST = table.freeze({
 					{ id = 1, side = 1, role = "Line", player = true, x = -190, z = -45, facing = N, post = 1 },
 					{ id = 3, side = 1, role = "Line", x = 190, z = -45, facing = N, post = 2 },
 					{ id = 5, side = 1, role = "Light", x = -105, z = -40, facing = N, post = 1 },
+					-- Your side's battery, on the rise that looks down on the bridge.
+					{
+						id = 7,
+						side = 1,
+						role = "Artillery",
+						strength = 20,
+						arms = { gun = "gun_british" },
+						formation = "Unlimbered", -- in action from the start
+						x = -330,
+						z = -130,
+						facing = N,
+					},
 					-- The vanguard comes straight on.
 					{
 						id = 2,
