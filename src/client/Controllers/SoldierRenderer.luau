@@ -27,6 +27,7 @@ local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local Bouts = require(script.Parent.Parent.Render.Anim.Bouts)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
+local SceneShow = require(script.Parent.Parent.Render.Anim.SceneShow)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
@@ -843,6 +844,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			pendingShots[key] = nil
 		end
 	end
+	SceneShow.step(dt, clock, partsList, cframeList)
 	if #partsList > 0 then
 		workspace:BulkMoveTo(partsList, cframeList, Enum.BulkMoveMode.FireCFrameChanged)
 	end

@@ -246,6 +246,36 @@ return function(t: TestKit.Kit)
 			t.expect(crowded / spots < 0.1).toBe(true)
 		end)
 
+		t.it("bouts that begin on the same spot part before either plays a scene", function()
+			local men = {}
+			for k = 1, 3 do
+				table.insert(men, man(1, k, 1, 0, 0, 0))
+				table.insert(men, man(2, k, 2, 0, 8, math.pi))
+			end
+			local w: World = { state = Bouts.new(), men = men, now = 0 }
+			for k = 1, 3 do
+				men[k * 2 - 1].target, men[k * 2].target = men[k * 2].key, men[k * 2 - 1].key
+			end
+			local played = 0
+			for _ = 1, 8 * 60 do
+				w.now += DT
+				Bouts.step(w.state, men, DT, w.now)
+				for i, f in men do
+					local b = w.state.of[f.key]
+					if b.scene then
+						played += 1
+						for j = i + 1, #men do
+							if w.state.of[men[j].key] ~= b and w.state.of[men[j].key].scene then
+								t.expect(apart(f, men[j]) > Bouts.CLEAR - 0.1).toBe(true)
+							end
+						end
+					end
+				end
+			end
+			t.expect(#w.state.bouts).toBe(3)
+			t.expect(played > 6 * 3 * 60).toBe(true)
+		end)
+
 		t.it("without the clients' reach the brawl is the Sim's own, untouched", function()
 			local a, d = man(1, 1, 1, 0, 0, 0), man(2, 1, 2, 0, 12, math.pi)
 			local blows, now = 0, 0
