@@ -73,6 +73,8 @@ export type Fighter = {
 	through: { x: number, z: number }?, -- riding on through to here
 	throughUntil: number,
 	lastCut: number?, -- the key of the man he last cut at in passing
+	alone: boolean?, -- (clients) never paired in a scene: a bearer, a battery's man
+	held: boolean?, -- (clients) in a paired scene: Bouts moves him, not the brawl
 }
 
 -- A small deterministic hash in [0, 1).
@@ -128,7 +130,15 @@ end
 -- One step of a brawl: picking, moving, spacing, blows. `fighters` are every man of every regiment
 -- in it (both sides), in a stable order. Returns the blows that landed this step. `joinColours`
 -- says, per regiment id, whether its colour party may go in now.
-function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours: { [number]: boolean }): { Blow }
+-- `footReach` (the clients' drawn brawls only; the Sim never passes it): two men on foot stop this far
+-- apart and strike no blows of their own: the paired scenes (Render/Anim/Bouts) take them from there.
+function Brawl.step(
+	fighters: { Fighter },
+	dt: number,
+	now: number,
+	joinColours: { [number]: boolean },
+	footReach: number?
+): { Blow }
 	local byKey: { [number]: Fighter } = {}
 	for _, f in fighters do
 		byKey[f.key] = f
@@ -245,6 +255,9 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 		return best
 	end
 	for _, f in fighters do
+		if f.held then
+			continue
+		end
 		local p = f.pos
 		local through = f.through
 		if through then
@@ -333,7 +346,8 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 			local e = byKey[f.waitOn] :: Fighter
 			local dx, dz = p.x - e.pos.x, p.z - e.pos.z
 			local d = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
-			gx, gz = e.pos.x + dx / d * Brawl.EDGE, e.pos.z + dz / d * Brawl.EDGE
+			local edge = if footReach then footReach else Brawl.EDGE
+			gx, gz = e.pos.x + dx / d * edge, e.pos.z + dz / d * edge
 			face = math.atan2(-dx, -dz)
 			f.blowStart = nil
 		elseif cur then
@@ -343,9 +357,11 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 			local reach = if f.mounted and cur.mounted
 				then Brawl.HORSE_ON_HORSE
 				elseif f.mounted or cur.mounted then Brawl.HORSE_REACH
-				else Brawl.REACH
+				else (footReach or Brawl.REACH)
 			if d > reach then
 				gx, gz = cur.pos.x - dx / d * reach * 0.9, cur.pos.z - dz / d * reach * 0.9
+			elseif footReach and not f.mounted and not cur.mounted then
+				f.blowStart = nil -- on guard till his scene begins
 			else
 				-- The charge's impact: the first man he reaches at a run, with his speed behind him.
 				if f.impact > 0 then
@@ -464,6 +480,11 @@ function Brawl.step(fighters: { Fighter }, dt: number, now: number, joinColours:
 										then 0.5
 										elseif a.mounted then Brawl.HORSE_YIELD
 										else 1 - Brawl.HORSE_YIELD
+									if a.held or b.held then
+										-- A man in a scene keeps his mark; the other gives way (two such: Bouts).
+										share = if a.held then 0 else 1
+										push = if a.held and b.held then 0 else push
+									end
 									a.pos.x -= dx / d * push * share
 									a.pos.z -= dz / d * push * share
 									b.pos.x += dx / d * push * (1 - share)

@@ -42,7 +42,7 @@ def solve(p):
     W={}; W['HumanoidRootPart']=T()
     def joint(name,Rj): 
         a,b,c0,c1=MOT[name]; W[b]=W[a]*c0*T(Rj)*c1.inv()
-    W['LowerTorso']=T(rot(Y,p['yaw']),np.array([0,-.8,0])+np.array(p['root']))
+    tl=p.get('tilt',(0,0)); W['LowerTorso']=T(rot(Y,p['yaw'])@rot(X,tl[0])@rot(Z,tl[1]),np.array([0,-.8,0])+np.array(p['root']))
     w=p['waist']; joint('Waist',rot(Y,w[1])@rot(X,w[0])@rot(Z,w[2]))
     h=p['head']; UT=W['UpperTorso']; 
     joint('Neck',UT.R.T@rot(Y,h[1])@rot(X,h[0]))

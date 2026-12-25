@@ -19,8 +19,10 @@ local HIDDEN = CFrame.new(0, -500, 0) -- out of sight (parked rigs, far LOD bloc
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- a rider's root above the saddle's top (cavalry step 3)
 local PISTOL_MUZZLE = CFrame.new(1.15, 1.05, -4.4) -- the muzzle of a rider's levelled pistol, from his root
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
+local Bouts = require(script.Parent.Anim.Bouts)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local SkirmishClips = require(script.Parent.Anim.SkirmishClips)
+local KeyClips = require(script.Parent.Anim.KeyClips)
 local PistolClips = require(script.Parent.Anim.PistolClips)
 local Locomotion = require(ReplicatedStorage.Shared.Sim.Locomotion)
 local WeaponStats = require(ReplicatedStorage.Shared.Config.WeaponStats)
@@ -91,6 +93,8 @@ export type View = {
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
+	bouts: Bouts.State?, -- the paired scenes (SoldierRenderer sets it)
+	dying: { [number]: string }, -- men whose death a scene is showing: "up", then "down" once on the grass
 	serving: { [number]: { root: CFrame, joints: { CFrame }?, ride: CFrame?, wait: boolean? } }?, -- a battery's men at its guns, by slot (BatteryView)
 	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
@@ -106,6 +110,18 @@ export type View = {
 -- true, or false for the plain fall), and a fallen man has come back (a refill or a corrected mask).
 RegimentView.onDeath = nil :: ((View, number, CFrame) -> boolean)?
 RegimentView.onRevive = nil :: ((View, number) -> ())?
+-- ... a man just killed in hand to hand: true if a paired scene shows it (Bouts.slay), and that man is now
+-- down on the grass.
+RegimentView.onSlain = nil :: ((View, number) -> boolean)?
+RegimentView.onDown = nil :: ((View, number, CFrame) -> ())?
+
+-- Men this near the camera die in their scene; further out they aren't playing the clips at all.
+local function sceneNear(view: View, i: number, camPos: Vector3, clipNear: number?): boolean
+	local at = view.drawn[i]
+	return AnimConfig.ENABLED
+		and at ~= nil
+		and (at.Position - camPos).Magnitude <= math.min(clipNear or AnimConfig.NEAR, AnimConfig.NEAR)
+end
 
 -- Per-man variety, the same on every client: how quickly he follows his spot, and a small lean and
 -- offset in how he stands, so the line isn't one rigid block.
@@ -188,6 +204,7 @@ function RegimentView.new(
 		atGun = {},
 		smokeFade = 0,
 		dieAt = {},
+		dying = {},
 		lastNow = 0,
 		loco = {},
 		offSpotShots = 0,
@@ -563,6 +580,12 @@ function RegimentView.update(
 				end
 			end
 			view.pending[i] = false
+			if view.dying[i] then
+				view.dying[i] = nil -- alive after all (a corrected mask, a refill)
+				if view.bouts then
+					Bouts.forget(view.bouts, view.id * 1000 + i)
+				end
+			end
 			if ride then
 				-- A battery's rider on a horse out of its team (BatteryView): he cuts at the men round him.
 				table.insert(parts, rig.root)
@@ -789,6 +812,7 @@ function RegimentView.update(
 					local bearer = i > view.slots - Formations.BEARERS
 					-- Round 3: near men aim, fire and reload with the real clips (AnimConfig).
 					local clipName, clipU = nil, 0
+					local inScene = false
 					if
 						AnimConfig.ENABLED
 						and not bearer
@@ -797,7 +821,13 @@ function RegimentView.update(
 						local marching = g ~= "idle"
 						if fighter then
 							-- The clash (Dec 22): his own fight with the man he is on.
-							clipName, clipU = BrawlClips.clip(fighter, view.struck or {}, now)
+							if view.bouts then
+								clipName, clipU = Bouts.clip(view.bouts, fighter.key, now) -- his part in the scene
+							end
+							if clipName == nil then
+								clipName, clipU = BrawlClips.clip(fighter, view.struck or {}, now)
+							end
+							inScene = KeyClips.isScene(clipName :: string)
 						elseif manPose == "melee" then
 							clipName, clipU = "guard", ((now + u) % 2) / 2 -- hand to hand with horse
 						elseif manPose == "charge" then
@@ -834,7 +864,13 @@ function RegimentView.update(
 							end
 						end
 						if clipName then
-							SoldierFactory.playClip(rig, clipName, math.clamp(clipU, 0, 1), now, marching)
+							SoldierFactory.playClip(
+								rig,
+								clipName :: string,
+								math.clamp(clipU, 0, 1),
+								now,
+								marching and not inScene
+							)
 						end
 					end
 					if clipName == nil then
@@ -868,6 +904,48 @@ function RegimentView.update(
 				SoldierFactory.gait(rig, "", 1) -- not posed this frame (too many near): no animation cost
 				SoldierFactory.clipOff(rig)
 			end
+		elseif view.dying[i] and not view.fallen[i] then
+			-- Killed in a paired scene: his half of it plays to its end, and he lies as it leaves him.
+			local m, share = nil, 1
+			if view.bouts then
+				m, share = Bouts.dying(view.bouts, view.id * 1000 + i, now)
+			end
+			local onDown = RegimentView.onDown
+			if m then
+				local at = Vector3.new(m.pos.x, TORSO_Y + Current.height(m.pos.x, m.pos.z), m.pos.z)
+				cf = CFrame.lookAt(at, at + Vector3.new(math.sin(m.pos.yaw), 0, math.cos(m.pos.yaw)))
+				view.drawn[i] = cf
+				table.insert(parts, rig.root)
+				table.insert(cframes, cf)
+				moved += 1
+				SoldierFactory.gait(rig, "", 1)
+				SoldierFactory.playClip(rig, m.clip, share, now, false)
+			end
+			if view.dying[i] == "up" and (m == nil or now >= m.down) then
+				view.dying[i] = "down"
+				if onDown then
+					onDown(view, i, view.drawn[i] or cf)
+				end
+			end
+			if share >= 1 then
+				view.fallen[i] = true
+				view.dying[i] = nil
+				view.dieAt[i] = nil
+				if view.bouts then
+					Bouts.forget(view.bouts, view.id * 1000 + i)
+				end
+			end
+		elseif
+			fighter
+			and pose ~= nil
+			and not view.fallen[i]
+			and not view.pending[i]
+			and view.dieAt[i] == nil
+			and RegimentView.onSlain
+			and sceneNear(view, i, camPos, clipNear)
+			and RegimentView.onSlain(view, i)
+		then
+			view.dying[i] = "up" -- (his clip starts on the next frame, from the pose he is in)
 		elseif not view.fallen[i] and not view.pending[i] then
 			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
 			local at: number = view.dieAt[i] or now + ((follow - 2.6) / 2.4) * 0.9
