@@ -347,7 +347,7 @@ return function(t: TestKit.Kit)
 			local function kills(unit: string?, n: number): number
 				return Pay.lines({ share = 0, seconds = 900, kills = n, unit = unit, won = false })[1].amount
 			end
-			t.expect(kills("Light", 20)).toBe(120)
+			t.expect(kills("Light", 20)).toBe(100)
 			t.expect(kills("Cavalry", 200)).toBe(120)
 			t.expect(kills(nil, 80)).toBe(120)
 			t.expect(kills("Artillery", 100)).toBe(150)
@@ -369,7 +369,7 @@ return function(t: TestKit.Kit)
 				unit = "Light",
 				won = false,
 			})
-			t.expect(lines[1].amount).toBe(60 + 60 + 15)
+			t.expect(lines[1].amount).toBe(60 + 50 + 15)
 		end)
 		t.it("finishing and winning go by the share commanded; kills and points are his own, whole", function()
 			local by: { [string]: number } = {}

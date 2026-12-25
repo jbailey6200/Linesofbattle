@@ -41,6 +41,7 @@ local CREAM = Color3.fromHex("EFE6D0")
 local INK = Color3.fromHex("3A2412")
 local NAVY = Color3.fromHex("1C2433")
 local GOLD = Color3.fromHex("E2B84E")
+local ALARM = Color3.fromHex("FF8A70")
 local GREY = Color3.fromHex("8C8478")
 local RESULTS_SECONDS = 12 -- CampaignService.RESULTS_SECONDS
 
@@ -49,6 +50,7 @@ local parts: any = nil
 local chosen: { campaign: string, battle: string }? = nil
 local resultAt = 0
 local shownResult: string? = nil
+local warned: string? = nil -- the fallen crossing he has been told of
 
 local function touch(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -344,6 +346,20 @@ local function update()
 		p.plateName.Text = tostring(attr("CampaignName") or "")
 		p.plateGoal.Text = tostring(attr("CampaignGoal") or "")
 		p.plateTime.Text = Strings.format(L.HoldOut, { time = TimeWords.clock(left) })
+		-- A crossing the enemy holds: which, and how long is left to take it back.
+		local place, till = attr("CampaignFallen"), attr("CampaignFallenUntil")
+		local fallen = type(place) == "string" and type(till) == "number"
+		p.plateTime.TextColor3 = if fallen then ALARM else CREAM
+		if fallen then
+			p.plateTime.Text = Strings.format(
+				L.Fallen,
+				{ place = place, time = TimeWords.clock(math.max(0, till - Workspace:GetServerTimeNow())) }
+			)
+			if place ~= warned then
+				UiSound.play("deny")
+			end
+		end
+		warned = if fallen then place else nil
 	end
 	if res then
 		local def = if type(res.campaign) == "string" and type(res.battle) == "string"

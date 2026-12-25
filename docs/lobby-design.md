@@ -60,8 +60,9 @@ Every request (play, leave, vote, claim, buy) is checked and rate limited on the
   (approved with the fun audit; numbers in `Balance.bots`):
   - They run to a goal over 120 studs off once they have 60 stamina, down to 25, and walk the rest.
   - One bot a side is light infantry, the last regiment no player has; the others are line. It shoots from
-    about 185 studs, steps back from foot nearer than 125 and runs from horse within 160, toward its own
-    line. A bot regiment a player left as something else comes back as line after its next wipe-out
+    about 220 studs, steps back from foot nearer than 90 and runs from horse within 160, toward its own
+    line. Against a side with horse it plants its stakes wherever it stands to shoot (Jeremy, Dec 25), and
+    stays behind them when the horse comes at their front. A bot regiment a player left as something else comes back as line after its next wipe-out
     (or light, if its side has no other light bot).
   - A line bot may charge foot within 50 studs that is loading, worn to 40% or caught from the flank, once
     in 120 s for each side. That came to about 7 charges a match, both sides together.

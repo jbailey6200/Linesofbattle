@@ -71,6 +71,8 @@ function CampaignBattle.leftovers(def: any): { [string]: string | boolean }
 			"CampaignEndsAt",
 			"CampaignName",
 			"CampaignGoal",
+			"CampaignFallen",
+			"CampaignFallenUntil",
 			"Tickets1",
 			"Tickets2",
 			"TicketsFull",
