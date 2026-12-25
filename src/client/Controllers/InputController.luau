@@ -12,7 +12,8 @@
 	  B follow, left stick click run, L2 held spyglass, R2 position. While a line is laid out it lies
 	  where the camera looks: L1 and R1 turn it, d-pad left and right close or open it, R2 places it,
 	  B drops it. From the eagle view A moves to the middle of the screen (on foot A only jumps, and
-	  the bumpers turn the view there). No orders while a panel is open or a button is selected.
+	  the bumpers turn the view there), right stick click the next of my regiments (keys: 1 to 4), where
+	  a campaign battle gives me several. No orders while a panel is open or a button is selected.
 	- The context bar (HudController) calls back here; every order goes out once through the Order
 	  remote as 7 bytes (OrderCodec). The server checks everything again.
 	- My regiment is the server-set "RegimentId" attribute on the LocalPlayer.
@@ -62,6 +63,12 @@ local cardAt = 0
 local orderHooks: { (order: { [string]: any }) -> () } = {}
 local focusId: number? = nil -- the enemy regiment I told mine to fire on (Target order), if any
 local choice = TargetChoice.new() -- the Target buttons after Fire / Charge / Round / Canister
+-- With several regiments (BrigadeController): a press on another of mine, not moved yet; the picks of the
+-- ones I don't command now; and the one I commanded last.
+type OtherPress = { id: number, input: InputObject, screen: Vector2, ground: InputMachine.Ground, touch: boolean }
+local otherPress: OtherPress? = nil
+local keptFocus: { [number]: number } = {}
+local commanded: number? = nil
 local padTurn = 0 -- gamepad placing: the line's turn from the way the camera looks (radians)
 local padAt = 0
 
@@ -130,7 +137,16 @@ local function groundAt(screen: Vector2): InputMachine.Ground?
 			local o = root.Position
 			local dx, dz = hit.Position.X - o.X, hit.Position.Z - o.Z
 			local d = math.sqrt(dx * dx + dz * dz)
-			if d > ORDER_REACH then
+			-- (With several regiments the one I command may be far from me: its own surroundings count too.)
+			local info, pose = battleInfo(), ownPose()
+			local near = #controllers.BrigadeController.ids() > 1
+				and info ~= nil
+				and pose ~= nil
+				and math.sqrt(
+						(hit.Position.X - pose.x - info.originX) ^ 2 + (hit.Position.Z - pose.z - info.originZ) ^ 2
+					)
+					<= ORDER_REACH
+			if d > ORDER_REACH and not near then
 				return { x = o.X + dx / d * ORDER_REACH, z = o.Z + dz / d * ORDER_REACH }
 			end
 		end
@@ -201,6 +217,35 @@ local function hitAtScreen(screen: Vector2, ground: InputMachine.Ground): InputM
 		return { kind = "enemy", regimentId = id }
 	end
 	return hit
+end
+
+-- Another regiment of mine under a press, when I command several: by its men on screen (an enemy's man
+-- nearer to the press wins), or the ground it stands on.
+local function otherAtScreen(screen: Vector2, ground: InputMachine.Ground): number?
+	local ids = controllers.BrigadeController.ids()
+	local info = battleInfo()
+	local camera = Workspace.CurrentCamera
+	if #ids < 2 or info == nil or camera == nil then
+		return nil
+	end
+	local own = ownId()
+	local list: { HitTest.ScreenRegiment } = {}
+	for _, r in info.regiments do
+		local men: { HitTest.ScreenMan } = {}
+		for _, p in controllers.SoldierRenderer.menOf(r.id) do
+			local v = camera:WorldToScreenPoint(p)
+			table.insert(men, { x = v.X, y = v.Y, depth = v.Z })
+		end
+		table.insert(list, { id = r.id, men = men })
+	end
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local pad = if touch then HitTest.SCREEN_PAD_PHONE else HitTest.SCREEN_PAD_PC
+	local id = HitTest.pickOnScreen(list, screen.X, screen.Y, pad)
+	if id == nil then
+		local x, z = ground.x - info.originX, ground.z - info.originZ
+		id = HitTest.oneOf(controllers.SnapshotController.poses(), info.regiments, ids, x, z)
+	end
+	return if id ~= own and id and table.find(ids, id) then id else nil
 end
 
 -- Order preview (Jeremy Dec 21): while dragging, a pale gold footprint lies on the grass, one dash
@@ -1231,6 +1276,7 @@ local function onBegan(input: InputObject, processed: boolean)
 	end
 	if count > 1 then
 		-- A second finger: hand everything to the camera's pan and pinch.
+		otherPress = nil
 		if pointer then
 			m.state = if m.selected then "Selected" else "Idle"
 			clearGhost()
@@ -1246,9 +1292,16 @@ local function onBegan(input: InputObject, processed: boolean)
 	if ground == nil then
 		return
 	end
+	local touch = input.UserInputType == Enum.UserInputType.Touch
+	local other = if m.positionArmed then nil else otherAtScreen(screen, ground)
+	if other then
+		-- A tap on another regiment of mine: my orders go to it (on release). If it moves, it is an
+		-- ordinary press after all (onChanged).
+		otherPress = { id = other, input = input, screen = screen, ground = ground, touch = touch }
+		return
+	end
 	pointer = input
 	lastPointerPos = screen
-	local touch = input.UserInputType == Enum.UserInputType.Touch
 	run(
 		InputMachine.pointerDown(
 			m,
@@ -1269,6 +1322,18 @@ local function onChanged(input: InputObject, _processed: boolean)
 	local m = machine
 	if m == nil then
 		return
+	end
+	local other = otherPress
+	if other and (input == other.input or input.UserInputType == Enum.UserInputType.MouseMovement) then
+		local at = Vector2.new(input.Position.X, input.Position.Y)
+		if (at - other.screen).Magnitude <= InputMachine.DRAG_PIXELS then
+			return
+		end
+		otherPress = nil
+		pointer = other.input
+		lastPointerPos = other.screen
+		local from = { x = other.screen.X, y = other.screen.Y }
+		run(InputMachine.pointerDown(m, from, other.ground, { kind = "ground" }, os.clock(), other.touch))
 	end
 	if pointer == nil then
 		if dialHold and input.UserInputType == Enum.UserInputType.MouseWheel and input.Position.Z ~= 0 then
@@ -1305,6 +1370,12 @@ end
 
 local function onEnded(input: InputObject, _processed: boolean)
 	activeTouches[input] = nil
+	local other = otherPress
+	if other and input == other.input then
+		otherPress = nil
+		controllers.BrigadeController.press(other.id)
+		return
+	end
 	local m = machine
 	if m == nil or input ~= pointer then
 		return
@@ -1399,6 +1470,15 @@ local function buildInputs()
 	for id, key in keys do
 		bind(`Order{id}`, key, order(id))
 	end
+	-- With several regiments (a campaign battle): 1 to 4 and the right stick's click switch between them.
+	for i, key in { K.One, K.Two, K.Three, K.Four } do
+		bind(`Regiment{i}`, key, function()
+			controllers.BrigadeController.pick(i)
+		end)
+	end
+	bind("RegimentNext", K.ButtonR3, function()
+		controllers.BrigadeController.next()
+	end)
 	local function spyglassUp()
 		press("Spyglass", true)
 	end
@@ -1461,13 +1541,24 @@ end
 
 local function resetMachine()
 	local id = ownId()
+	-- Each of my regiments keeps the enemy it was told to fire on (with several: BrigadeController).
+	local ids = controllers.BrigadeController.ids()
+	if #ids < 2 then
+		table.clear(keptFocus)
+	elseif commanded then
+		keptFocus[commanded] = focusId :: any
+	end
+	commanded = id
+	focusId = if id then keptFocus[id] else nil
 	machine = if id then InputMachine.new(id) else nil
 	if machine then
-		machine.selected = id -- your regiment is always the one you order (one per player)
+		machine.selected = id -- the regiment you command is always the one you order
+		machine.focus = focusId
 	end
+	otherPress = nil
+	pendingMarks = nil -- (they were the other regiment's; clearGhost below takes them off the grass)
 	following = false
 	holdFacing = false
-	focusId = nil
 	TargetMark.show(nil)
 	TargetChoice.close(choice)
 	TargetButtons.hide()

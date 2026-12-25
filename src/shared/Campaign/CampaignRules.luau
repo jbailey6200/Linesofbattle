@@ -45,6 +45,16 @@ function CampaignRules.canPlay(campaign: any, index: number, record: Record?, ow
 	return true, "ok"
 end
 
+-- As canPlay, but in Studio every built battle is open, to test it: nothing is sold yet, so on a live
+-- server only the free ones are.
+function CampaignRules.open(campaign: any, index: number, studio: boolean): (boolean, Why)
+	local ok, why = CampaignRules.canPlay(campaign, index, nil, false)
+	if studio and (why == "pass" or why == "previous") then
+		return true, "ok"
+	end
+	return ok, why
+end
+
 -- The record after a result (a new table; the old one is left alone), whether this was the first win
 -- of that battle, and the share of an ordinary battle's pay it earns.
 function CampaignRules.record(

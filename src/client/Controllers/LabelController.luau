@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Brigade = require(ReplicatedStorage.Shared.Campaign.Brigade)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -41,6 +42,7 @@ type Plate = {
 	name: TextLabel,
 	side: number,
 	role: string?,
+	owner: Player?, -- whose it is, as last heard
 }
 local plates: { [number]: Plate } = {}
 local PLATE_W, PLATE_H = 220, 34
@@ -55,6 +57,19 @@ local function title(player: Player?, id: number, role: string?): string
 			{ name = player.DisplayName, rank = Ranks.get(player:GetAttribute("OfficerRank")).short }
 		)
 		else Strings.format(s.Ai[role or "Line"] or s.Ai.Line, { n = ORDINALS[id] or tostring(id) })
+end
+
+-- With several regiments of my own (Campaign/Brigade) "Capt. Jeremy's Regiment" stood over each of them:
+-- they are named as on their buttons, and the one my orders go to is gold.
+local COMMANDED = Color3.fromHex("E2B84E")
+local function dress(p: Plate, id: number)
+	local me = Players.LocalPlayer
+	local ids = Brigade.read(me:GetAttribute("Brigade"))
+	local at = table.find(ids, id)
+	p.name.Text = if at then `{at} · {title(nil, id, p.role)}` else title(p.owner, id, p.role)
+	p.name.TextColor3 = if at and me:GetAttribute("RegimentId") == id
+		then COMMANDED
+		else SideColors.get("text", p.side, Theme.Colors.Text)
 end
 
 local throttle: Words.Throttle = {}
@@ -129,6 +144,7 @@ local function plate(r: any, owners: { any }?): Plate
 		name = name,
 		side = r.side,
 		role = r.role,
+		owner = who,
 	}
 end
 
@@ -198,7 +214,11 @@ function LabelController.battleStarted(regiments: { any }, owners: { any }?)
 	table.clear(status)
 	for _, r in regiments do
 		labels[r.id] = make(r.id)
-		plates[r.id] = plate(r, owners)
+		local p = plate(r, owners)
+		plates[r.id] = p
+		if table.find(Brigade.read(Players.LocalPlayer:GetAttribute("Brigade")), r.id) then
+			dress(p, r.id)
+		end
 	end
 end
 
@@ -333,16 +353,15 @@ function LabelController.stats(): (number, number)
 	return n, shown
 end
 
+-- "3rd Line": a regiment's plain name, as on its plate and its button.
+function LabelController.nameOf(id: number): string?
+	local p = plates[id]
+	return if p then title(nil, id, p.role) else nil
+end
+
 function LabelController.init(_controllers: { [string]: any }) end
 
 function LabelController.start()
-	-- The names and strength bars take the side colours setting at once.
-	SideColors.changed(function()
-		for _, p in plates do
-			p.name.TextColor3 = SideColors.get("text", p.side, Theme.Colors.Text)
-			p.fill.BackgroundColor3 = SideColors.get("bar", p.side, Theme.Colors.Text)
-		end
-	end)
 	-- A regiment changed hands (the field camp's Play and Leave): its plate's name follows.
 	local function rename(id: number?)
 		local p = if id then plates[id] else nil
@@ -350,8 +369,22 @@ function LabelController.start()
 			return
 		end
 		local userId = Workspace:GetAttribute(`Owner{id}`)
-		local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
-		p.name.Text = title(player, id, p.role)
+		p.owner = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+		dress(p, id)
+	end
+	-- The names and strength bars take the side colours setting at once.
+	SideColors.changed(function()
+		for id, p in plates do
+			dress(p, id)
+			p.fill.BackgroundColor3 = SideColors.get("bar", p.side, Theme.Colors.Text)
+		end
+	end)
+	for _, name in { "Brigade", "RegimentId" } do
+		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
+			for id, p in plates do
+				dress(p, id)
+			end
+		end)
 	end
 	Workspace.AttributeChanged:Connect(function(key: string)
 		rename(tonumber(string.match(key, "^Owner(%d+)$")))

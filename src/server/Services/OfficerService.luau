@@ -17,6 +17,8 @@
 	  faster (Battle.setOfficer, Balance.officer; clients see the snapshot's officerNear flag), and
 	  mounted he is as fast as his regiment is now, up to its charge (OfficerRules.topSpeed).
 	- "OfficerMode" (Free / Follow) is a server-set Player attribute.
+	- With several regiments (a campaign battle) he stays where he is when his orders go to another one;
+	  goTo takes him to it. Each of his regiments he stands by loads faster, and follows him if told to.
 	AI regiments have no officer model.
 ]]
 
@@ -50,6 +52,7 @@ export type Officer = {
 	mode: "Free" | "Follow",
 	battleId: number, -- the battle he was last placed in (a new round puts him back at his regiment)
 	regimentId: number,
+	watched: { number }, -- every regiment told where he stands
 	regimentDown: boolean, -- his regiment is wiped out and waits to come back
 	fastUntil: number?, -- the position check allows fastSpeed until then (his top speed just dropped)
 	fastSpeed: number?,
@@ -194,6 +197,7 @@ function OfficerService.build(name: string, role: string, at: CFrame, userId: nu
 		mode = "Free",
 		regimentId = 0,
 		battleId = -1,
+		watched = {},
 		regimentDown = false,
 	}
 end
@@ -278,7 +282,9 @@ local function remove(player: Player)
 	if officer then
 		local state = services.BattleService.current()
 		if state then
-			Battle.setOfficer(state, officer.regimentId, nil, nil) -- nobody stands by it now
+			for _, id in officer.watched do
+				Battle.setOfficer(state, id, nil, nil) -- nobody stands by it now
+			end
 		end
 		player:SetAttribute("OfficerNear", nil)
 		officer.model:Destroy()
@@ -299,10 +305,32 @@ local function checkOfficer(state: any, player: Player, officer: Officer, r: any
 		officer.root.CFrame = CFrame.new(last.x, p.Y, last.z) * officer.root.CFrame.Rotation
 	end
 	checked[player] = nextPoint
-	Battle.setOfficer(state, r.id, nextPoint.x, nextPoint.z)
+	officer.watched = services.OrderService.regimentsOf(player)
+	for _, id in officer.watched do
+		Battle.setOfficer(state, id, nextPoint.x, nextPoint.z)
+		local his = Battle.regiment(state, id)
+		if his and his.following then
+			Battle.setFollowPoint(state, id, nextPoint.x, nextPoint.z)
+		end
+	end
 	player:SetAttribute("OfficerNear", r.officerNear == true) -- "Officer near: loading faster" (HudController)
-	if r.following then
-		Battle.setFollowPoint(state, r.id, nextPoint.x, nextPoint.z)
+end
+
+-- To his regiment, behind it: a new battle, it came back somewhere else, or he asked to.
+local function place(player: Player, officer: Officer, r: any)
+	officer.root.AssemblyLinearVelocity = Vector3.zero
+	officer.root.CFrame = commandCFrame(r, officer)
+	checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+end
+
+-- With several regiments: he goes to the one his orders go to (OrderService). Not while it is down.
+function OfficerService.goTo(player: Player)
+	local officer = officers[player]
+	local state = services.BattleService.current()
+	local id = services.OrderService.regimentOf(player)
+	local r = if state and id then Battle.regiment(state, id) else nil
+	if officer and r and r.goneAt == nil and officer.regimentId == id then
+		place(player, officer, r)
 	end
 end
 
@@ -313,6 +341,14 @@ local function step(frameDt: number)
 	for _, player in Players:GetPlayers() do
 		local officer = officers[player]
 		local id = services.OrderService.regimentOf(player)
+		if officer and state and id and id ~= officer.regimentId then
+			-- His orders go to another of his own now: he stays where he is.
+			local r = Battle.regiment(state, id)
+			if r and table.find(services.OrderService.regimentsOf(player), officer.regimentId) then
+				officer.regimentId = id
+				officer.regimentDown = r.goneAt ~= nil
+			end
+		end
 		if officer and (id ~= officer.regimentId or state == nil) then
 			remove(player)
 			officer = nil
@@ -343,16 +379,13 @@ local function step(frameDt: number)
 				if officer.battleId ~= bid or (back and away > REJOIN) then
 					-- A new battle, or his regiment is back somewhere else (at camp or a node): behind it.
 					officer.battleId = bid
-					officer.root.CFrame = commandCFrame(r, officer)
-					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+					place(player, officer, r)
 				end
 				-- Rescue: under the ground (more than a few studs below the grass) puts him back on it
 				-- behind his regiment at once.
 				local p = officer.root.Position
 				if p.Y < Current.height(p.X, p.Z) - 6 then
-					officer.root.AssemblyLinearVelocity = Vector3.zero
-					officer.root.CFrame = commandCFrame(r, officer)
-					checked[player] = { x = officer.root.Position.X, z = officer.root.Position.Z }
+					place(player, officer, r)
 				end
 				-- Up at once, so he goes in with a charge; coming down, the check allows the old speed a
 				-- moment longer (his client hears of it late).

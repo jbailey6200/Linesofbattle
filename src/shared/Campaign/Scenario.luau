@@ -18,8 +18,11 @@
 	    bridge);
 	    an ally worn under PULL_BACK of its men: it walks back to the nearest camp and is filled up
 	    there (a player does this himself; Respawn.fresh, as the camp's Play).
+	- stage: a battle may be fought in stages (def.stages: "hold the front, then fall back to the
+	  lodge"). Only the nodes of the stage it is in can lose it; the ones given up no longer count.
 	- outcome: won when the clock runs out, or when every wave is out and none of them can fight;
-	  lost when the reserve is spent, the enemy holds every crossing at once or keeps one too long. Stars as Campaigns says.
+	  lost when the reserve is spent, the enemy holds every crossing at once or keeps one
+	  too long. Stars as Campaigns says.
 ]]
 
 local Battle = require("../Sim/Battle")
@@ -68,10 +71,25 @@ export type Ctx = {
 	worn: { [number]: boolean }, -- an ally on its way back to be filled up
 	sent: { [number]: { x: number, z: number, at: number } }, -- last march ordered, by regiment
 	bots: SimpleBots.Bots,
-	fell: boolean, -- the enemy has held a crossing at some time
+	fell: boolean, -- the enemy has held a crossing at some time, while it counted
 	since: { [number]: number }, -- node id -> when the enemy took it (battle time), while he holds it
 	state: BattleState?,
 }
+
+-- The stage the battle is in at `time`, and its number. A battle without stages is one: all its nodes
+-- until the end.
+function Scenario.stage(def: any, time: number): ({ nodes: { number }, till: number, goal: string? }, number)
+	local stages = def.stages
+	if stages == nil then
+		return { nodes = def.nodes, till = def.seconds, goal = if def.briefing then def.briefing[1] else nil }, 1
+	end
+	for i, s in stages do
+		if time < s.till then
+			return s, i
+		end
+	end
+	return stages[#stages], #stages
+end
 
 function Scenario.map(def: any): any
 	local map = MAPS[def.map]
@@ -293,8 +311,9 @@ end
 function Scenario.step(ctx: Ctx, state: BattleState)
 	local hold = state.hold
 	if hold then
+		local stage = Scenario.stage(ctx.def, state.time)
 		for _, n in hold.nodes do
-			if Objectives.holder(n) == 2 then
+			if Objectives.holder(n) == 2 and table.find(stage.nodes, n.id) then
 				ctx.fell = true
 				ctx.since[n.id] = ctx.since[n.id] or state.time
 			else
@@ -308,14 +327,15 @@ function Scenario.step(ctx: Ctx, state: BattleState)
 	SimpleBots.step(ctx.bots, state)
 end
 
--- Every crossing in the enemy's hands.
-local function allHeld(state: BattleState): boolean
-	local hold = state.hold
-	if hold == nil or #hold.nodes == 0 then
+-- Every crossing of this stage in the enemy's hands (a stage with only one: he has to keep it).
+local function allHeld(ctx: Ctx, state: BattleState): boolean
+	local stage = Scenario.stage(ctx.def, state.time)
+	if #stage.nodes < 2 then
 		return false
 	end
-	for _, n in hold.nodes do
-		if Objectives.holder(n) ~= 2 then
+	for _, id in stage.nodes do
+		local n = nodeOf(state, id)
+		if n == nil or Objectives.holder(n) ~= 2 then
 			return false
 		end
 	end
@@ -371,7 +391,7 @@ function Scenario.outcome(ctx: Ctx, state: BattleState): Outcome?
 	local node, left = Scenario.fallen(ctx, state)
 	if state.tickets[1] <= 0 then
 		reason = "reserve"
-	elseif def.loseIfAllHeld and allHeld(state) then
+	elseif def.loseIfAllHeld and allHeld(ctx, state) then
 		reason = "crossings"
 	elseif node ~= nil and left <= 0 then
 		reason = "fallen"
