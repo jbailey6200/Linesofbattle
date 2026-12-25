@@ -6,6 +6,8 @@
 ]]
 local Horses = require(script.Parent.Horses)
 
+local LIFT = Vector3.new(0, 0.2, 0) -- its hooves would sink this far into the ground (measured in Studio)
+
 local OfficerHorse = {}
 
 type Mount = { horse: Horses.Horse, shown: BasePart, last: Vector3, speed: number }
@@ -47,7 +49,7 @@ function OfficerHorse.step(officers: { Model }, dt: number)
 		if dt > 0 then
 			m.speed += (math.min(gone.Magnitude / dt, 40) - m.speed) * math.min(1, dt * 8)
 		end
-		m.horse.root.CFrame = at
+		m.horse.root.CFrame = at + LIFT
 		Horses.animate(m.horse, if m.speed < 0.3 then 0 else m.speed, dt, 1)
 	end
 	for character, m in mounts do
