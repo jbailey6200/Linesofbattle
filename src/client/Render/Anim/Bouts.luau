@@ -204,10 +204,11 @@ end
 
 local function pick(b: Bout, kills: boolean, now: number): string
 	local n = foes(b)
-	if n == 1 and not kills and b.men.d.blade and not b.men.a.blade then
+	local front: Man?, lone: Man? = b.men.a, b.men.d
+	if n == 1 and not kills and front and lone and lone.blade and not front.blade then
 		-- A sword against a bayonet: the scenes have the swordsman as `a`.
 		b.x, b.z, b.yaw = Bouts.mark(b, "a")
-		b.men.a, b.men.d = b.men.d, b.men.a
+		b.men = { a = lone, d = front }
 	end
 	local list = suiting(b, if kills then KILLS[n] else SCENES[n], if kills then "k" else "s")
 	local i = math.floor(hash01(b.men.d.key + b.count * 7, now) * #list) + 1
@@ -299,7 +300,8 @@ function Bouts.clip(state: State, key: number, now: number): (string?, number)
 	if b.scene then
 		for role, m in b.men do
 			if m.key == key then
-				return clipOf(b.scene, role, m.blade), math.clamp((now - b.since) / SceneList.SCENES[b.scene].seconds, 0, 1)
+				return clipOf(b.scene, role, m.blade),
+					math.clamp((now - b.since) / SceneList.SCENES[b.scene].seconds, 0, 1)
 			end
 		end
 	end
