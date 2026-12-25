@@ -128,7 +128,7 @@ return function(t: TestKit.Kit)
 						sz = 1250,
 						heading = 64 / 256 * 2 * math.pi,
 					},
-					{ kind = "Shell", from = 2, to = 11, hits = 5 },
+					{ kind = "Shell", from = 2, to = 11, hits = 5, gx = 10, gz = 20, bx = 300, bz = 40, flight = 3 },
 					{ kind = "MoraleState", regiment = 9, state = "Broken" },
 					{ kind = "Formation", regiment = 5, formation = "Column", auto = true },
 					{ kind = "Tickets", side1 = 498, side2 = 471 },

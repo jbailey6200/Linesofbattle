@@ -212,6 +212,21 @@ local Balance = {
 		reload = 20,
 	},
 
+	-- Mortars (Jeremy Dec 24: "mortars should arc", "and do area damage"): a bomb thrown high at 45 degrees at
+	-- where the target stands now; it bursts when it comes down, whoever is there by then.
+	mortar = {
+		range = 380,
+		minRange = 90,
+		interval = 22, -- seconds to load with a full crew
+		errorDeg = 2, -- aim error, sideways and in range: 10 studs at 300
+		gravity = 60, -- studs/s²: 3.2 s in the air and 75 studs up at 300
+		fuse = 0.4, -- seconds from the order to the shot (the match comes down first, GunClips.SHOT)
+		radius = 13, -- studs of the burst
+		killNear = 0.6, -- of dying beside it, falling evenly to killFar at the edge
+		killFar = 0.1,
+		maxKills = 10, -- a bomb, over every enemy regiment in reach of it
+	},
+
 	height = {
 		hill = 6, -- studs of height difference that count as a hill (7B.5)
 		downhill = 1.1,

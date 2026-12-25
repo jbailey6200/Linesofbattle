@@ -14,6 +14,7 @@
 ]]
 
 local Formations = require("../Sim/Formations")
+local GunNames = require("../Config/GunNames")
 
 local UnitTest = {}
 
@@ -45,7 +46,16 @@ local RIDERS_ARMS: { [string]: { [string]: string } } = {
 	Pistols = { blade = "side_sabre", pistol = "pist_american" },
 }
 
-export type Setup = { mine: string, mineCount: number, enemy: string, enemyCount: number, riders: string? }
+-- What the test's batteries serve, both sides: a name of Config/GunNames (all 6- and 12-pounders fire alike for now;
+-- the mortars throw bombs, Sim/Artillery).
+export type Setup = {
+	mine: string,
+	mineCount: number,
+	enemy: string,
+	enemyCount: number,
+	riders: string?,
+	guns: string?,
+}
 
 -- A unit kind from the client, or nil.
 function UnitTest.kind(v: any): string?
@@ -64,7 +74,7 @@ function UnitTest.count(v: any): number?
 end
 
 -- A Start request's arguments, checked; nil if any is wrong.
-function UnitTest.setup(mine: any, mineCount: any, enemy: any, enemyCount: any, riders: any): Setup?
+function UnitTest.setup(mine: any, mineCount: any, enemy: any, enemyCount: any, riders: any, guns: any): Setup?
 	local a, an, b, bn =
 		UnitTest.kind(mine), UnitTest.count(mineCount), UnitTest.kind(enemy), UnitTest.count(enemyCount)
 	if a == nil or an == nil or b == nil or bn == nil then
@@ -73,7 +83,10 @@ function UnitTest.setup(mine: any, mineCount: any, enemy: any, enemyCount: any, 
 	if riders ~= nil and (type(riders) ~= "string" or not table.find(UnitTest.RIDERS, riders)) then
 		return nil
 	end
-	return { mine = a, mineCount = an, enemy = b, enemyCount = bn, riders = riders }
+	if guns ~= nil and (type(guns) ~= "string" or not table.find(GunNames.ORDER, guns)) then
+		return nil
+	end
+	return { mine = a, mineCount = an, enemy = b, enemyCount = bn, riders = riders, guns = guns }
 end
 
 UnitTest.DEFAULT = table.freeze({ mine = "Line", mineCount = 1, enemy = "Line", enemyCount = 1 }) :: Setup
@@ -119,7 +132,11 @@ function UnitTest.roster(s: Setup, footStrength: number, tiers: { number }?): { 
 				x = x, -- face to face: the 1st across from the 2nd, the 3rd from the 4th
 				z = if side == 1 then -half else half,
 				facing = if side == 1 then 0 else math.pi,
-				arms = if kind == "Cavalry" and s.riders then RIDERS_ARMS[s.riders] else nil,
+				arms = if kind == "Cavalry" and s.riders
+					then RIDERS_ARMS[s.riders]
+					elseif kind == "Artillery" and s.guns then { gun = s.guns } -- (for drawing it)
+					else nil,
+				gunType = if kind == "Artillery" and GunNames.isMortar(s.guns) then "mortar" else nil,
 				tier = if tiers then tiers[side] else nil,
 			})
 		end

@@ -132,6 +132,9 @@ function BrawlSim.join(state: BattleState, r: Regiment, id: number, charging: bo
 	local riders: { [number]: boolean }, crew: { [number]: boolean } = {}, {}
 	if r.role == "Artillery" then
 		riders, crew = Battery.riders(r.alive, r.startingStrength, #r.gunReload)
+		if r.gunType == "mortar" then
+			riders = {} -- (no team)
+		end
 	end
 	r.gunners = crew
 	local guard = colourGuard(r, riders)

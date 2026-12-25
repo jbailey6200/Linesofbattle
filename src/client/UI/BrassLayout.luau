@@ -316,19 +316,24 @@ function BrassLayout.items(v: any, touch: boolean, loaded: number, strings: any)
 				local round = it.id == "FireNow"
 				rest[i] = {
 					id = if round then "Round" else "Canister",
-					label = if round then (if touch then s.ShortRound else s.Round) else s.Canister,
+					label = if v.mortar
+						then s.Bombs
+						elseif round then (if touch then s.ShortRound else s.Round)
+						else s.Canister,
 					icon = if round then "round" else "canister",
 					key = it.key,
 					pad = it.pad,
-					on = (v.canister == true) ~= round,
+					on = v.mortar == true or (v.canister == true) ~= round,
 					dim = not can,
-					tip = if round then s.RoundTip else s.CanisterTip,
+					tip = if v.mortar then s.BombsTip elseif round then s.RoundTip else s.CanisterTip,
 				}
 			end
 		end
 	end
 	for _, it in rest do
-		if not (cavalry and (it.id == "FireNow" or it.id == "HoldFire")) then
+		local gone = v.mortar -- it has one load and stays where it is
+			and (it.id == "Canister" or it.id == "Formation" or it.id == "Follow" or it.id == "Run")
+		if not gone and not (cavalry and (it.id == "FireNow" or it.id == "HoldFire")) then
 			table.insert(out, it)
 		end
 	end

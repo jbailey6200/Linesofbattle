@@ -38,6 +38,8 @@ export type Gun = {
 	coffer: { at: Vector3, tip: number }?, -- the ready rounds' chest, on the trail when towed
 }
 
+local GunNames = require("./GunNames")
+
 local GunKit = {}
 
 GunKit.items = {
@@ -300,19 +302,7 @@ GunKit.paints = {
 	gun_paint_russian = "rbxassetid://111887554080107",
 } :: { [string]: string }
 
-GunKit.ORDER = {
-	"british",
-	"french",
-	"austrian",
-	"nine",
-	"twelve",
-	"austrian12",
-	"unicorn",
-	"russian12",
-	"mortar",
-	"teninch",
-	"royal",
-}
+GunKit.ORDER = GunNames.ORDER
 
 GunKit.guns = {
 	british = {

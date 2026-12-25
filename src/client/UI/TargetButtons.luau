@@ -91,6 +91,25 @@ function TargetButtons.place(at: { [number]: Vector3 }, label: string, pick: (nu
 	end
 end
 
+-- Is this point (an input's, below the top bar) on one of the buttons shown?
+function TargetButtons.at(point: Vector2): boolean
+	local camera = workspace.CurrentCamera
+	for _, item in items do
+		if item.gui.Enabled and camera then
+			local p, seen = camera:WorldToScreenPoint(item.att.WorldPosition)
+			local size = item.gui.Size
+			if
+				seen
+				and math.abs(point.X - p.X) <= size.X.Offset / 2
+				and math.abs(point.Y - p.Y) <= size.Y.Offset / 2
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function TargetButtons.hide()
 	onPick = nil
 	for _, item in items do

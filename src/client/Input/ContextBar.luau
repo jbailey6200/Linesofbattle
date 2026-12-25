@@ -34,6 +34,7 @@ export type View = {
 	staking: boolean?, -- ... or being planted or taken up
 	fallBack: boolean?, -- locked and 3 s into the fight: falling back works
 	running: boolean?, -- ordered to run (Pace, Dec 22); else they walk
+	mortar: boolean?, -- guns: a mortar battery
 	canister: boolean?, -- guns: canister is ordered, else round shot
 	changing: boolean?, -- changing formation (guns: limbering up or unlimbering)
 	stamina: number?, -- 0..100; under STAMINA_MIN they can't run or charge
@@ -120,6 +121,14 @@ function ContextBar.buttons(v: View, strings: any): { Button }
 					on = (v.canister == true) ~= round,
 					enabled = v.canOrder,
 				}
+			end
+		end
+	end
+	if v.mortar then -- one load, and it stays where it is
+		for i = #list, 1, -1 do
+			local id = list[i].id
+			if id == "Canister" or id == "Formation" or id == "Follow" or id == "Run" then
+				table.remove(list, i)
 			end
 		end
 	end

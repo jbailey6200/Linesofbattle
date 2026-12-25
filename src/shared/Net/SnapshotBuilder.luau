@@ -88,7 +88,10 @@ function SnapshotBuilder.snapshot(state: BattleState, opts: Options): SnapshotCo
 		local reload, reloadTotal = r.reload, balance.weapons[r.weapon].reload
 		if #r.gunReload > 0 then -- guns: the one nearest to firing
 			reload = math.min(table.unpack(r.gunReload))
-			reloadTotal = if r.gunType == "howitzer" then balance.shell.reload else balance.roundShot.interval
+			reloadTotal = if r.gunType == "howitzer"
+				then balance.shell.reload
+				elseif r.gunType == "mortar" then balance.mortar.interval
+				else balance.roundShot.interval
 		end
 		table.insert(regiments, {
 			id = r.id,
@@ -166,7 +169,20 @@ function SnapshotBuilder.events(state: BattleState, opts: Options): EventCodec.B
 				} :: any
 			)
 		elseif e.kind == "Shell" then
-			table.insert(records, { kind = "Shell", from = e.from, to = e.to, hits = e.hits } :: any)
+			table.insert(
+				records,
+				{
+					kind = "Shell",
+					from = e.from,
+					to = e.to,
+					hits = e.hits,
+					gx = e.gx - opts.originX,
+					gz = e.gz - opts.originZ,
+					bx = e.bx - opts.originX,
+					bz = e.bz - opts.originZ,
+					flight = e.flight,
+				} :: any
+			)
 		elseif e.kind == "MoraleState" then
 			table.insert(records, { kind = "MoraleState", regiment = e.regiment, state = e.state } :: any)
 		elseif e.kind == "Formation" then

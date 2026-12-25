@@ -18,6 +18,7 @@
 local Arcs = require("./Arcs")
 local Battery = require("./Battery")
 local Combat = require("./Combat")
+local Men = require("./Men")
 local Morale = require("./Morale")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -51,6 +52,86 @@ function Artillery.shot(state: BattleState, r: Regiment): SimTypes.Shot?
 	return r.shot
 end
 
+-- Seconds a bomb is in the air over `d` studs, thrown at 45 degrees.
+function Artillery.flight(d: number, balance: SimTypes.Balance): number
+	return math.sqrt(2 * d / balance.mortar.gravity)
+end
+
+-- Throws a bomb at (tx, tz), give or take the aim error; it bursts there later (Artillery.burst).
+local function lob(state: BattleState, r: Regiment, target: Regiment, gx: number, gz: number, errorMult: number)
+	local m = state.balance.mortar
+	local tx, tz = RegimentSim.center(target)
+	local d = math.max(RegimentSim.distance(gx, gz, tx, tz), 1e-6)
+	local fx, fz = (tx - gx) / d, (tz - gz) / d
+	local err = math.tan(math.rad(m.errorDeg * errorMult)) * d
+	local side, long = state.rng:range(-err, err), state.rng:range(-err, err)
+	local bx, bz = tx + fz * side + fx * long, tz - fx * side + fz * long
+	local flight = m.fuse + Artillery.flight(RegimentSim.distance(gx, gz, bx, bz), state.balance)
+	local bombs = state.bombs or {}
+	state.bombs = bombs
+	table.insert(bombs, { from = r.id, x = gx, z = gz, at = state.time + flight, toX = bx, toZ = bz })
+	local event: SimTypes.Event =
+		{ kind = "Shell", from = r.id, to = target.id, hits = 0, gx = gx, gz = gz, bx = bx, bz = bz, flight = flight }
+	table.insert(state.events, event)
+end
+
+type Near = { r: Regiment, slot: number, d: number }
+
+-- A bomb comes down: every enemy regiment with men near it loses some, those nearest it first.
+local function burst(state: BattleState, bomb: SimTypes.Bomb, applyHits: ApplyHits)
+	local m = state.balance.mortar
+	local by: Regiment? = nil
+	for _, r in state.regiments do
+		if r.id == bomb.from then
+			by = r
+		end
+	end
+	if by == nil then
+		return
+	end
+	local near: { Near } = {}
+	for _, e in state.regiments do
+		if e.side ~= by.side and e.strength > 0 then
+			local places = Men.positions(e)
+			for _, slot in RegimentSim.hittableSlots(e) do
+				local p = places[slot]
+				local d = RegimentSim.distance(p.x, p.z, bomb.toX, bomb.toZ)
+				if d <= m.radius then
+					table.insert(near, { r = e, slot = slot, d = d })
+				end
+			end
+		end
+	end
+	table.sort(near, function(a: Near, b: Near): boolean
+		if a.d ~= b.d then
+			return a.d < b.d
+		end
+		return if a.r.id == b.r.id then a.slot < b.slot else a.r.id < b.r.id
+	end)
+	local victims: { [Regiment]: { number } } = {}
+	local killed = 0
+	for _, c in near do
+		if killed < m.maxKills and state.rng:next() < m.killNear + (m.killFar - m.killNear) * c.d / m.radius then
+			victims[c.r] = victims[c.r] or {}
+			table.insert(victims[c.r], c.slot)
+			killed += 1
+		end
+	end
+	for _, e in state.regiments do
+		local list = victims[e]
+		if list then
+			local cx, cz = RegimentSim.center(e)
+			local d = math.max(RegimentSim.distance(bomb.toX, bomb.toZ, cx, cz), 1e-6)
+			applyHits(state, by, e, list, {
+				kills = #list,
+				band = Arcs.band(e, bomb.x, bomb.z, state.balance),
+				artillery = true,
+				cause = "shell",
+			}, (cx - bomb.toX) / d, (cz - bomb.toZ) / d)
+		end
+	end
+end
+
 type Choice = { target: Regiment, killMult: number, range: number, errorMult: number }
 
 -- Picks gun k's target: the assigned one if it can reach it, else the nearest in arc and range that
@@ -59,7 +140,11 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 	local balance = state.balance
 	local half = balance.arcs.gunHalfDeg * math.pi / 180
 	local howitzer = r.gunType == "howitzer"
-	local minRange = if howitzer then balance.shell.minRange else balance.roundShot.minRange
+	local mortar = r.gunType == "mortar"
+	local minRange = if mortar
+		then balance.mortar.minRange
+		elseif howitzer then balance.shell.minRange
+		else balance.roundShot.minRange
 	local best: Choice? = nil
 	local bestDist = math.huge
 	for _, e in state.regiments do
@@ -67,8 +152,9 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 			local cx, cz = RegimentSim.center(e)
 			local d = RegimentSim.distance(gx, gz, cx, cz)
 			local onHill = Targeting.ground(state, gx, gz) - Targeting.ground(state, cx, cz) >= balance.height.hill
-			local range = balance.roundShot.range * (if onHill then balance.height.gunRange else 1)
-			if shot == "canister" and not howitzer then
+			local range = (if mortar then balance.mortar.range else balance.roundShot.range)
+				* (if onHill then balance.height.gunRange else 1)
+			if shot == "canister" and not howitzer and not mortar then
 				range = balance.canister.range
 			end
 			local heading = RegimentSim.headingTo(gx, gz, cx, cz)
@@ -81,14 +167,16 @@ local function choose(state: BattleState, r: Regiment, k: number, gx: number, gz
 					and reason == "terrain"
 					and crest >= balance.defilade.reverseSlopeBehind
 				local killMult: number? = nil
-				if howitzer then
+				if mortar then
+					killMult = 1 -- over anything
+				elseif howitzer then
 					killMult = if result == "blocked" and not reverseSlope then balance.defilade.deadGroundShell else 1
 				elseif result ~= "blocked" then
 					killMult = 1
 				elseif reverseSlope then
 					killMult = balance.defilade.reverseSlopeBall
 				end
-				if shot == "canister" and not howitzer and killMult ~= nil and killMult < 1 then
+				if shot == "canister" and not howitzer and not mortar and killMult ~= nil and killMult < 1 then
 					killMult = nil -- (canister needs a clear line)
 				end
 				if killMult ~= nil then
@@ -108,6 +196,14 @@ end
 
 function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 	local balance = state.balance
+	local bombs = state.bombs
+	if bombs then
+		for i = #bombs, 1, -1 do
+			if state.time >= bombs[i].at then
+				burst(state, table.remove(bombs, i) :: SimTypes.Bomb, applyHits)
+			end
+		end
+	end
 	for _, r in state.regiments do
 		local active = r.role == "Artillery"
 			and r.strength > 0
@@ -161,7 +257,10 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 						local cx, cz = RegimentSim.center(target)
 						local d = math.max(RegimentSim.distance(gx, gz, cx, cz), 1e-6)
 						local dirX, dirZ = (cx - gx) / d, (cz - gz) / d
-						if r.gunType == "howitzer" then
+						if r.gunType == "mortar" then
+							lob(state, r, target, gx, gz, choice.errorMult)
+							r.gunReload[k] = balance.mortar.interval * r.stats.reload
+						elseif r.gunType == "howitzer" then
 							local victims = Combat.shell(gx, gz, target, state.rng, balance, extra) or {}
 							local band = Arcs.band(target, gx, gz, balance)
 							local kills = applyHits(state, r, target, victims, {
@@ -170,7 +269,17 @@ function Artillery.step(state: BattleState, dt: number, applyHits: ApplyHits)
 								artillery = true,
 								cause = "shell",
 							}, dirX, dirZ)
-							local event: SimTypes.Event = { kind = "Shell", from = r.id, to = target.id, hits = kills }
+							local event: SimTypes.Event = {
+								kind = "Shell",
+								from = r.id,
+								to = target.id,
+								hits = kills,
+								gx = gx,
+								gz = gz,
+								bx = cx,
+								bz = cz,
+								flight = 0,
+							}
 							table.insert(state.events, event)
 							r.gunReload[k] = balance.shell.reload * r.stats.reload
 						elseif shotKind ~= "round" and d <= balance.canister.range and choice.killMult >= 1 then

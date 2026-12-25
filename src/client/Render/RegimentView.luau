@@ -84,6 +84,7 @@ export type View = {
 	skirmish: { [number]: SkirmishClips.Man }, -- light infantry in loose order: each man's own shots, and his knee
 	pistols: { [number]: PistolClips.Man }, -- riders with pistols: each man's
 	arms: any?, -- what the regiment carries (roster .arms); nil: its unit's first of each
+	gun: string?, -- a battery's gun (Config/GunKit)
 	turn: number?, -- seconds between two shots of the same skirmisher
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
@@ -115,7 +116,8 @@ local function quirk(slot: number): (number, number, number)
 end
 
 -- saved: the commanding player's own look from the roster (ShopService.lookFor), nil for the side's dress.
-function RegimentView.new(id: number, side: number, slots: number, role: string?, saved: any?, arms: any?): View
+function RegimentView.new(id: number, side: number, slots: number, role: string?, saved: any?, arms_: any?): View
+	local arms = if role == "Artillery" then nil else arms_ -- (a battery's says which gun it serves)
 	local look = SoldierFactory.sideLook(side)
 	local strength = slots - Formations.BEARERS
 	local rigs: { SoldierFactory.Rig } = {}
@@ -161,6 +163,7 @@ function RegimentView.new(id: number, side: number, slots: number, role: string?
 		skirmish = {},
 		pistols = {},
 		arms = arms,
+		gun = if role == "Artillery" and arms_ then arms_.gun else nil,
 		atGun = {},
 		smokeFade = 0,
 		dieAt = {},

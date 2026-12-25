@@ -10,7 +10,7 @@
 	                shooters u8 (men who fired; a Loose regiment's aimed shots are a few at a time)
 	  3 RoundShot   from u8, to u8, hits u8, raking u8, gun x u16, z u16, graze x u16, z u16 (0.05-stud
 	                steps from the map origin), heading u8 (256 steps): enough to draw the ball's path
-	  4 Shell       from u8, to u8, hits u8
+	  4 Shell       from u8, to u8, hits u8, gun x u16, z u16, burst x u16, z u16, flight u8 (0.05 s steps)
 	  5 MoraleState regiment u8, state u8 (index into SnapshotCodec.MORALE_STATES)
 	  6 Formation   regiment u8, formation u8 (index into SnapshotCodec.FORMATIONS), auto u8
 	  7 Tickets     side1 u16, side2 u16 (the exact numbers)
@@ -48,7 +48,17 @@ export type Record =
 		sz: number,
 		heading: number,
 	}
-	| { kind: "Shell", from: number, to: number, hits: number }
+	| {
+		kind: "Shell",
+		from: number,
+		to: number,
+		hits: number,
+		gx: number,
+		gz: number,
+		bx: number,
+		bz: number,
+		flight: number,
+	}
 	| { kind: "MoraleState", regiment: number, state: string }
 	| { kind: "Formation", regiment: number, formation: string, auto: boolean }
 	| { kind: "Tickets", side1: number, side2: number }
@@ -68,7 +78,7 @@ local KIND_IDS: { [string]: number } = {
 	Charge = 8,
 	Canister = 9,
 }
-local PAYLOAD: { number } = { 4, 9, 13, 3, 2, 3, 4, 3, 8 }
+local PAYLOAD: { number } = { 4, 9, 13, 12, 2, 3, 4, 3, 8 }
 local BANDS: { string } = { "Front", "Flank", "Rear" } -- bytes after the kind byte, by kind id
 local CAUSES: { string } = { "volley", "ball", "shell", "canister", "melee", "charge" }
 -- What happened in a charge (Sim Charge events). For a "braced" record the regiment is the one bracing.
@@ -117,6 +127,11 @@ function EventCodec.encode(batch: Batch): buffer
 			buffer.writeu8(b, o, r.from)
 			buffer.writeu8(b, o + 1, r.to)
 			buffer.writeu8(b, o + 2, math.min(r.hits, 255))
+			buffer.writeu16(b, o + 3, pos(r.gx))
+			buffer.writeu16(b, o + 5, pos(r.gz))
+			buffer.writeu16(b, o + 7, pos(r.bx))
+			buffer.writeu16(b, o + 9, pos(r.bz))
+			buffer.writeu8(b, o + 11, math.clamp(math.round(r.flight / 0.05), 0, 255))
 		elseif r.kind == "RoundShot" then
 			buffer.writeu8(b, o, r.from)
 			buffer.writeu8(b, o + 1, r.to)
@@ -221,6 +236,11 @@ function EventCodec.decode(b: buffer): Batch?
 				from = buffer.readu8(b, o),
 				to = buffer.readu8(b, o + 1),
 				hits = buffer.readu8(b, o + 2),
+				gx = buffer.readu16(b, o + 3) * STEP,
+				gz = buffer.readu16(b, o + 5) * STEP,
+				bx = buffer.readu16(b, o + 7) * STEP,
+				bz = buffer.readu16(b, o + 9) * STEP,
+				flight = buffer.readu8(b, o + 11) * 0.05,
 			}
 		elseif kind == 5 then
 			local s = SnapshotCodec.MORALE_STATES[buffer.readu8(b, o + 1)]

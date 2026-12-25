@@ -390,7 +390,7 @@ end
 local MUZZLE, GUN_HEIGHT = 3.4, 3.95 -- studs: a muzzle before its axle, and above the ground (`at`: the drawn one)
 
 -- A gun or howitzer fired from (gx, gz) at (tx, tz).
-function VfxController.cannon(gx: number, gz: number, tx: number, tz: number, at: Vector3?)
+function VfxController.cannon(gx: number, gz: number, tx: number, tz: number, at: Vector3?, noDust: boolean?)
 	if burst == nil then
 		return
 	end
@@ -403,8 +403,10 @@ function VfxController.cannon(gx: number, gz: number, tx: number, tz: number, at
 	burst.part.CFrame = CFrame.new(muzzle)
 	burst.flash:Emit(math.ceil(6 * scale))
 	burst.smoke:Emit(math.ceil(8 * scale))
-	burst.part.CFrame = CFrame.new(tx, Current.height(tx, tz) + 0.5, tz)
-	burst.smoke:Emit(math.ceil(4 * scale)) -- dust kick at the target
+	if not noDust then
+		burst.part.CFrame = CFrame.new(tx, Current.height(tx, tz) + 0.5, tz)
+		burst.smoke:Emit(math.ceil(4 * scale)) -- dust kick at the target
+	end
 	BattleSound.shot("cannon", muzzle)
 end
 
@@ -539,6 +541,86 @@ local function heightAlong(d: number): number
 	return 1.2
 end
 
+--[[
+	A mortar's bomb from its mouth to where it bursts, `seconds` in the air: up at 45 degrees and down again, a thin
+	trail of fuse smoke behind it. It bursts in a flash, a ring of dust and smoke.
+]]
+type Bomb = { part: Part, trail: Trail, from: Vector3, to: Vector3, high: number, t: number, seconds: number }
+local bombs: { Bomb } = {}
+local spare: { Bomb } = {}
+local RING = 6 -- puffs round a burst
+
+function VfxController.bomb(gx: number, gz: number, bx: number, bz: number, seconds: number, at: Vector3?)
+	if folder == nil then
+		return
+	end
+	local b = table.remove(spare)
+	if b == nil then
+		local p = anchoredPart("Bomb")
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * 1.3
+		p.Color = Color3.fromRGB(30, 30, 33)
+		p.Material = Enum.Material.Metal
+		local top, low = Instance.new("Attachment"), Instance.new("Attachment")
+		top.Position, low.Position = Vector3.new(0, 0.3, 0), Vector3.new(0, -0.3, 0)
+		top.Parent, low.Parent = p, p
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = top, low
+		trail.Lifetime = 0.9
+		trail.FaceCamera = true
+		trail.Color = ColorSequence.new(Color3.fromRGB(205, 200, 192))
+		trail.Transparency = NumberSequence.new(0.45, 1)
+		trail.Parent = p
+		b = { part = p, trail = trail, from = Vector3.zero, to = Vector3.zero, high = 0, t = 0, seconds = 1 }
+	end
+	local bomb = b :: Bomb
+	bomb.from = at or Vector3.new(gx, Current.height(gx, gz) + 3, gz)
+	bomb.to = Vector3.new(bx, Current.height(bx, bz) + 0.6, bz)
+	bomb.high = (bomb.to - bomb.from).Magnitude / 4 -- the top of a 45 degree throw
+	bomb.t, bomb.seconds = 0, seconds
+	bomb.part.CFrame = CFrame.new(bomb.from)
+	bomb.part.Transparency = 0
+	bomb.trail:Clear()
+	bomb.trail.Enabled = true
+	table.insert(bombs, bomb)
+end
+
+local function burstAt(at: Vector3)
+	local e = burst
+	if e then
+		local scale = particleScale()
+		e.part.Size = Vector3.new(3, 2, 3)
+		e.part.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+		e.flash:Emit(math.ceil(14 * scale))
+		e.smoke:Emit(math.ceil(14 * scale))
+	end
+	for i = 1, RING do
+		local a = i / RING * 2 * math.pi
+		kick(at.X + math.cos(a) * 5, at.Z + math.sin(a) * 5, 6, if i % 2 == 0 then 5 else 0)
+	end
+	BattleSound.shot("cannon", at)
+	local strength = VfxRules.shake((workspace.CurrentCamera.CFrame.Position - at).Magnitude)
+	if strength > 0 and SoundPlayer.setting("Shake") and not GuiService.ReducedMotionEnabled then
+		shake.strength, shake.from = strength, clock
+	end
+end
+
+local function stepBombs(dt: number)
+	for i = #bombs, 1, -1 do
+		local b = bombs[i]
+		b.t += dt
+		local u = math.min(b.t / b.seconds, 1)
+		b.part.CFrame = CFrame.new(b.from:Lerp(b.to, u) + Vector3.new(0, b.high * 4 * u * (1 - u), 0))
+		if u >= 1 then
+			burstAt(b.to)
+			b.part.Transparency = 1
+			b.trail.Enabled = false
+			table.remove(bombs, i)
+			table.insert(spare, b)
+		end
+	end
+end
+
 local function stepBalls(dt: number)
 	for _, b in balls do
 		if b.active then
@@ -665,6 +747,7 @@ function VfxController.update(dt: number)
 	clock += dt
 	VfxRules.refill(budget, dt)
 	stepBalls(dt)
+	stepBombs(dt)
 	stepStreaks(dt)
 	BattleSound.horse(if horse and horse.d < 320 then horse.at else nil, if horse then horse.speed else 0)
 	horse = nil

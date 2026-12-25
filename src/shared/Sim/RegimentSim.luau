@@ -31,7 +31,7 @@ export type Spec = {
 	z: number,
 	facing: number,
 	guns: number?, -- artillery only
-	gunType: ("gun" | "howitzer")?,
+	gunType: ("gun" | "howitzer" | "mortar")?,
 	tier: number?, -- every stat's tier 1..5 (Config/StatTiers); default 1
 	tiers: { [string]: number }?, -- per stat, beats `tier`
 }

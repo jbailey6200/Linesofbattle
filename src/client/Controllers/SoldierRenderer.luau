@@ -286,6 +286,21 @@ function SoldierRenderer.gapTo(regimentId: number, x: number, z: number): number
 	return math.huge
 end
 
+-- These men were killed by a bomb that burst at (x, z): thrown away from it.
+function SoldierRenderer.blast(regimentId: number, slots: { number }, x: number, z: number)
+	local v = byId[regimentId]
+	if v == nil then
+		return
+	end
+	for _, slot in slots do
+		local pos = RegimentView.slotPosition(v, slot)
+		local d = Vector3.new(pos.X - x, 0, pos.Z - z)
+		local dir = if d.Magnitude > 0.1 then d.Unit else Vector3.zAxis
+		v.pending[slot] = true
+		table.insert(pendingBalls, { view = v, slot = slot, at = clock, dirX = dir.X, dirZ = dir.Z })
+	end
+end
+
 -- Where a regiment's standing men are now, at chest height, as drawn (picking a target on screen
 -- and the target marker, Dec 24). Empty when it isn't drawn.
 function SoldierRenderer.menOf(regimentId: number): { Vector3 }
@@ -391,7 +406,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				local charging = bit32.btest(pose.flags, F.charging)
 				local mounted = v.horses ~= nil
 				local riders: { [number]: boolean } = {}
-				if v.role == "Artillery" then
+				if v.role == "Artillery" and not BatteryView.mortar(v.gun) then
 					riders = Battery.riders(v.mask, v.slots - Formations.BEARERS, math.max(pose.files or 2, 1))
 				end
 				local speed = if mounted
@@ -514,7 +529,7 @@ local function battery(v: RegimentView.View): BatteryView.Drawn?
 	local b = batteries[v.id]
 	if b == nil then
 		local look = SoldierFactory.sideLook(v.side)
-		b = BatteryView.new(v.id, look.coat, look.facings)
+		b = BatteryView.new(v.id, look.coat, look.facings, v.gun)
 		batteries[v.id] = b
 	end
 	return b

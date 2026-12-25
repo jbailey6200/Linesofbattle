@@ -33,4 +33,11 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   muskets put by; the guards are ordinary foot. The shot is seen and heard 0.4 s after its event.
 - The 50 models and 4 paint pictures are on Jeremy's account, private (`tools/guns/meshids.json`, uploaded once: never
   again). They come in 100 times too big; `Render/Guns` sets each to its size.
-- Not yet: a choice of gun, guns in the camp's choice of unit, bots with guns, rules for the bigger guns and the mortar.
+- Mortars (`gunType = "mortar"`, `Balance.mortar`): they throw a bomb at 45 degrees at where the target stands, and it
+  bursts when it lands (about 3.6 s at 300 studs). Every enemy man within 13 studs can die (60% beside it, 10% at the
+  edge, at most 10 a bomb), of any regiment; a regiment that moves off in time is missed. 90 to 380 studs, 22 s to
+  load, no line of sight needed. They have no team: they turn on the spot but never limber or move, and their bar has
+  one button, Bombs. A bomb in the air is in `state.bombs`; the `Shell` event tells clients where and when it lands
+  (`VfxController.bomb`).
+- The testing ground's panel picks the gun for both sides (`Config/GunNames`).
+- Not yet: guns in the camp's choice of unit, bots with guns, own rules for the bigger cannons (they fire as 6-pounders).

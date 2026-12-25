@@ -13,12 +13,13 @@ local BatteryDrill = require(ReplicatedStorage.Shared.Sim.BatteryDrill)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local GunDrill = require(script.Parent.Anim.GunDrill)
 local GunKit = require(ReplicatedStorage.Shared.Config.GunKit)
+local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
 local GunState = require(script.Parent.GunState)
 local Guns = require(script.Parent.Guns)
 
 local BatteryView = {}
 
-BatteryView.KIND = "british" -- until a player can pick his gun
+BatteryView.KIND = "british" -- unless the roster says which (arms.gun, the testing ground)
 BatteryView.HORSES = { [6] = 1, [7] = 3 } -- the horse of the team each rider takes
 BatteryView.REACH = 4 -- studs: a man this near his place has his tool in hand
 BatteryView.HOME = 4 -- studs: a rider this near his place gets off, or is back in the team
@@ -35,11 +36,12 @@ export type Drawn = {
 	homes: { [number]: Vector3 }, -- by slot, where his place at the gun is
 }
 
-function BatteryView.new(id: number, cloth: Color3?, facings: Color3?): Drawn
-	Guns.warm(BatteryView.KIND)
+function BatteryView.new(id: number, cloth: Color3?, facings: Color3?, gun: string?): Drawn
+	local kind = if gun and GunKit.guns[gun] then gun else BatteryView.KIND
+	Guns.warm(kind)
 	return {
 		id = id,
-		kind = BatteryView.KIND,
+		kind = kind,
 		cloth = cloth,
 		facings = facings,
 		guns = {},
@@ -49,6 +51,8 @@ function BatteryView.new(id: number, cloth: Color3?, facings: Color3?): Drawn
 		homes = {},
 	}
 end
+
+BatteryView.mortar = GunNames.isMortar
 
 function BatteryView.destroy(b: Drawn)
 	for _, g in b.guns do
@@ -85,7 +89,7 @@ function BatteryView.step(
 	for k, posts in Battery.posts(mask, soldiers, guns) do
 		local along = Battery.gunX(k, guns)
 		local rate = Battery.loadRate(Battery.crew(posts), BatteryDrill.MEN_PER_GUN)
-		local state = GunState.of(b.id, k, along, rate, now)
+		local state = GunState.of(b.id, k, along, rate, now, BatteryView.mortar(b.kind))
 		if state then
 			local g = b.guns[k]
 			if g == nil then
@@ -141,7 +145,7 @@ function BatteryView.step(
 			for place = BatteryDrill.FIRST_GUARD, BatteryDrill.MEN_PER_GUN do
 				local slot = posts[place]
 				local gx, gz = GunDrill.guard(state, place)
-				if slot and gx and gz and drawn.men[place] == nil then
+				if slot and gx and gz and teamed and drawn.men[place] == nil then
 					local out = along + gx
 					serving[slot] = {
 						root = CFrame.new(

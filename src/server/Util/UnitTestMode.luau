@@ -9,15 +9,15 @@
 	  nodes, no camps). A regiment without orders stands, keeps the facing it was put with (Hold
 	  facing on) and fires at what comes into range and arc.
 	- The panel's requests come on the UnitTest remote, (action, ...), checked here:
-	    "start", mine, mineCount, enemy, enemyCount, riders: kinds Line / Light / Cavalry, counts 1 or 2,
-	      riders Sabre / Lance / Pistols (what every horseman carries);
+	    "start", mine, mineCount, enemy, enemyCount, riders, guns: kinds Line / Light / Cavalry, counts 1 or 2,
+	      riders Sabre / Lance / Pistols (what every horseman carries), guns a name of Config/GunNames;
 	      removes every regiment and puts the new ones down 250 studs apart. Once in 2 s a player.
 	    "order", name: one of UnitTest.ORDERS for every enemy regiment no player commands.
 	    "control", on: the "Command the enemy" toggle (Player attribute UnitTestEnemyControl).
 	    "command", id: take command of that regiment (his own side's always; the enemy's with the
 	      toggle on). The usual order UI then gives it orders.
 	  The buttons other than start: 8 in 2 s a player. Anything malformed is dropped.
-	- Workspace attributes for the panel: UnitTestSetup "Line,1,Cavalry,2,Sabre" and UnitTestRoster
+	- Workspace attributes for the panel: UnitTestSetup "Line,1,Cavalry,2,Sabre,british" and UnitTestRoster
 	  "1,3;2,4" (side 1's ids; side 2's).
 ]]
 
@@ -90,12 +90,13 @@ local function spawn(setup: UnitTest.Setup)
 	Workspace:SetAttribute(
 		"UnitTestSetup",
 		string.format(
-			"%s,%d,%s,%d,%s",
+			"%s,%d,%s,%d,%s,%s",
 			setup.mine,
 			setup.mineCount,
 			setup.enemy,
 			setup.enemyCount,
-			setup.riders or "Sabre"
+			setup.riders or "Sabre",
+			setup.guns or "british"
 		)
 	)
 	Workspace:SetAttribute("UnitTestRoster", table.concat(mine, ",") .. ";" .. table.concat(enemy, ","))
@@ -121,7 +122,7 @@ local function command(player: Player, id: any)
 	charging[id] = nil
 end
 
-local function onRequest(player: Player, action: any, a: any, b: any, c: any, d: any, e: any)
+local function onRequest(player: Player, action: any, a: any, b: any, c: any, d: any, e: any, f: any)
 	if type(action) ~= "string" then
 		return
 	end
@@ -130,7 +131,7 @@ local function onRequest(player: Player, action: any, a: any, b: any, c: any, d:
 		if not (RateLimiter.check(startLimiter, player, now)) then
 			return
 		end
-		local setup = UnitTest.setup(a, b, c, d, e)
+		local setup = UnitTest.setup(a, b, c, d, e, f)
 		if setup then
 			spawn(setup)
 		end

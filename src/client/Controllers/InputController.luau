@@ -29,6 +29,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Card = require(script.Parent.Parent.Render.Card)
 local ChargeLines = require(script.Parent.Parent.Render.ChargeLines)
 local ContextBar = require(script.Parent.Parent.Input.ContextBar)
+local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
 local HitTest = require(ReplicatedStorage.Shared.Net.HitTest)
 local InputMachine = require(script.Parent.Parent.Input.InputMachine)
 local OrderCodec = require(ReplicatedStorage.Shared.Net.OrderCodec)
@@ -482,6 +483,12 @@ local function hint(text: string?, seconds: number?)
 	controllers.HudController.hint(text, seconds)
 end
 
+local function ownMortar(): boolean
+	local entry = rosterEntry(ownId())
+	local arms = if entry and entry.role == "Artillery" then (entry :: any).arms else nil
+	return arms ~= nil and GunNames.isMortar(arms.gun)
+end
+
 local function send(order: { [string]: any })
 	local info = battleInfo()
 	local remote = orderRemote
@@ -498,7 +505,7 @@ local function send(order: { [string]: any })
 			and math.sqrt((order.x - info.originX - mine.x) ^ 2 + (order.z - info.originZ - mine.z) ^ 2)
 				<= ((Workspace:GetAttribute("GunTurnOnly") :: number?) or 12)
 		if not short then
-			hint((Strings.Belt :: any).LimberFirst, 2.5)
+			hint((Strings.Belt :: any)[if ownMortar() then "MortarStays" else "LimberFirst"], 2.5)
 			return
 		end
 	end
@@ -1136,6 +1143,7 @@ function InputController.view(): ContextBar.View?
 		stamina = pose.stamina or 100,
 		canister = bit32.band(pose.flags, SnapshotCodec.FLAGS.canister) ~= 0,
 		changing = bit32.band(pose.flags, SnapshotCodec.FLAGS.changingFormation) ~= 0,
+		mortar = ownMortar(),
 	}
 end
 
@@ -1150,6 +1158,9 @@ end
 
 local function onBegan(input: InputObject, processed: boolean)
 	local m = machine
+	if TargetButtons.at(Vector2.new(input.Position.X, input.Position.Y)) then
+		return -- a press on a Target button is never also an order to the ground behind it
+	end
 	if processed or m == nil or not isPointer(input) or controllers.SpyglassController.isUp() then
 		return -- a touch on the thumbstick, jump or a button is not ours and is never counted
 	end

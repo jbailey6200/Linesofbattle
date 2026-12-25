@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -38,7 +39,7 @@ local TEXT = BELT.Pipeclay
 local DARK = BELT.Lacquer
 
 -- What the player has picked (sent with Start).
-local pick = { mine = "Line", mineCount = 1, enemy = "Line", enemyCount = 1, riders = "Sabre" }
+local pick = { mine = "Line", mineCount = 1, enemy = "Line", enemyCount = 1, riders = "Sabre", guns = "british" }
 local shown = true
 
 type Parts = {
@@ -305,11 +306,22 @@ local function build()
 			refreshPicks()
 		end)
 	end
+	label(panel, S.GunKind, nextOrder())
+	local guns = strip(panel, nextOrder(), 2, #GunNames.ORDER)
+	p.pickButtons.guns = {}
+	for k, name in GunNames.ORDER do
+		local b = button(guns, (S.GunNames :: any)[name], k)
+		p.pickButtons.guns[name] = b
+		b.Activated:Connect(function()
+			pick.guns = name
+			refreshPicks()
+		end)
+	end
 	local start = button(panel, S.Start, nextOrder())
 	start.Font = Theme.Fonts.Title
 	light(start, true)
 	start.Activated:Connect(function()
-		send("start", pick.mine, pick.mineCount, pick.enemy, pick.enemyCount, pick.riders)
+		send("start", pick.mine, pick.mineCount, pick.enemy, pick.enemyCount, pick.riders, pick.guns)
 	end)
 	label(panel, S.EnemyOrders, nextOrder())
 	local orders = strip(panel, nextOrder(), 2, #ORDERS)
@@ -341,20 +353,21 @@ local function build()
 	layout()
 end
 
--- The setup the server last started ("Line,1,Cavalry,2,Sabre"): the picks follow it.
+-- The setup the server last started ("Line,1,Cavalry,2,Sabre,british"): the picks follow it.
 local function readSetup()
 	local raw = Workspace:GetAttribute("UnitTestSetup")
 	if type(raw) ~= "string" then
 		return
 	end
-	local a, an, b, bn, riders = string.match(raw, "^(%a+),(%d),(%a+),(%d),(%a+)$")
-	if a and an and b and bn and riders then
+	local a, an, b, bn, riders, guns = string.match(raw, "^(%a+),(%d),(%a+),(%d),(%a+),(%w+)$")
+	if a and an and b and bn and riders and guns then
 		pick = {
 			mine = a,
 			mineCount = tonumber(an) :: number,
 			enemy = b,
 			enemyCount = tonumber(bn) :: number,
 			riders = riders,
+			guns = guns,
 		}
 		refreshPicks()
 	end

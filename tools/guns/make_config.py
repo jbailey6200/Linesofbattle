@@ -110,7 +110,7 @@ def config():
            "\tseats: { [number]: Seat }, -- by place in the drill",
            "\tbed: Vector3, -- the carriage's own pivot from the ground, and what it tips about", "\ttips: Vector3,",
            "\ttools: { [string]: Vector3 }, -- how much bigger than its mesh a tool is for this gun",
-           "\tstill: { Still }, -- what lies about it in action", "\tcoffer: { at: Vector3, tip: number }?, -- the ready rounds' chest, on the trail when towed", "}", "", "local GunKit = {}", "", "GunKit.items = {"]
+           "\tstill: { Still }, -- what lies about it in action", "\tcoffer: { at: Vector3, tip: number }?, -- the ready rounds' chest, on the trail when towed", "}", "", "local GunNames = require(\"./GunNames\")\n\nlocal GunKit = {}", "", "GunKit.items = {"]
     for path in sorted(GAME.glob("*.fbx")):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.fbx(filepath=str(path))
@@ -121,7 +121,7 @@ def config():
         out += [f"\t{path.stem} = {{", f'\t\tmesh = "{ids["meshes"].get(path.stem, "")}",', f"\t\tsize = {vec(hi - lo)},", f"\t\tmiddle = {vec((lo + hi) / 2)},", "\t},"]
     out += ["} :: { [string]: Item }", "", "GunKit.paints = {"]
     out += [f'\t{p} = "{ids["paints"].get(p, "")}",' for p in sorted(guns.PAINTS)]
-    out += ["} :: { [string]: string }", "", 'GunKit.ORDER = { "british", "french", "austrian", "nine", "twelve", "austrian12", "unicorn", "russian12", "mortar", "teninch", "royal" }', "", "GunKit.guns = {"]
+    out += ["} :: { [string]: string }", "", 'GunKit.ORDER = GunNames.ORDER', "", "GunKit.guns = {"]
     names = {"british": "British light 6-pounder", "french": "French Year XI 6-pounder", "austrian": "Austrian cavalry 6-pounder", "nine": "British 9-pounder", "twelve": "French 12-pounder",
              "austrian12": "Austrian 12-pounder", "unicorn": "Russian half-pood unicorn", "russian12": "Russian 12-pounder"}
     ends = {}

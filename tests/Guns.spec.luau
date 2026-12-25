@@ -58,7 +58,7 @@ local function run(path: string, modules: any): any
 	return luau.load(fs.readFile(path), { debugName = path, environment = env :: any })()
 end
 
-local Kit = run("src/shared/Config/GunKit.luau", {})
+local Kit = run("src/shared/Config/GunKit.luau", { ["./GunNames"] = require("../src/shared/Config/GunNames") })
 for id, item in Kit.items do
 	item.mesh = id
 end

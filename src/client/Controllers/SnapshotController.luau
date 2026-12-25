@@ -139,6 +139,7 @@ local function gunFired(id: number, gx: number, gz: number, show: (muzzle: Vecto
 	end)
 end
 
+local bursts: { { x: number, z: number, at: number } } = {} -- where and when bombs in the air come down
 local function onEvents(b: buffer)
 	local batch = EventCodec.decode(b)
 	local meta = info
@@ -149,6 +150,7 @@ local function onEvents(b: buffer)
 	-- Ball deaths come before their RoundShot record in a batch; collect them per target regiment.
 	local ballDeaths: { [number]: { number } } = {}
 	local canisterDeaths: { [number]: { number } } = {}
+	local shellDeaths: { [number]: { number } } = {}
 	local volleyDeaths: { [number]: { number } } = {} -- item 9: each falls as his ball reaches him
 	for _, rec in batch.records do
 		if rec.kind == "Death" then
@@ -166,6 +168,10 @@ local function onEvents(b: buffer)
 				local list = ballDeaths[rec.regiment] or {}
 				table.insert(list, rec.slot)
 				ballDeaths[rec.regiment] = list
+			elseif rec.cause == "shell" then
+				local list = shellDeaths[rec.regiment] or {}
+				table.insert(list, rec.slot)
+				shellDeaths[rec.regiment] = list
 			elseif rec.cause == "canister" then
 				local list = canisterDeaths[rec.regiment] or {}
 				table.insert(list, rec.slot)
@@ -235,15 +241,14 @@ local function onEvents(b: buffer)
 				)
 			end
 		elseif rec.kind == "Shell" then
-			local g, t = lastPoses[rec.from], lastPoses[rec.to]
-			if g and t then
-				controllers.VfxController.cannon(
-					g.x + meta.originX,
-					g.z + meta.originZ,
-					t.x + meta.originX,
-					t.z + meta.originZ
-				)
-			end
+			-- A mortar's bomb (Jeremy Dec 24): up in a high arc, and it bursts when the server says.
+			local gx, gz = rec.gx + meta.originX, rec.gz + meta.originZ
+			local bx, bz = rec.bx + meta.originX, rec.bz + meta.originZ
+			table.insert(bursts, { x = bx, z = bz, at = os.clock() + rec.flight })
+			gunFired(rec.from, rec.gx, rec.gz, function(muzzle: Vector3?)
+				controllers.VfxController.cannon(gx, gz, bx, bz, muzzle, true)
+				controllers.VfxController.bomb(gx, gz, bx, bz, math.max(rec.flight - GunClips.SHOT, 0.1), muzzle)
+			end)
 		elseif rec.kind == "Canister" then
 			local t = lastPoses[rec.to]
 			if t then
@@ -287,6 +292,24 @@ local function onEvents(b: buffer)
 			end
 		elseif rec.kind == "MoraleState" then
 			controllers.LabelController.morale(rec.regiment, rec.state)
+		end
+	end
+	-- Killed by a bomb: thrown away from the one that is just bursting.
+	local now = os.clock()
+	for id, slots in shellDeaths do
+		local best, off = nil, 1.5
+		for _, b in bursts do
+			if math.abs(b.at - now) < off then
+				best, off = b, math.abs(b.at - now)
+			end
+		end
+		if best then
+			controllers.SoldierRenderer.blast(id, slots, best.x, best.z)
+		end
+	end
+	for i = #bursts, 1, -1 do
+		if now - bursts[i].at > 2 then
+			table.remove(bursts, i)
 		end
 	end
 end

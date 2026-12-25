@@ -45,7 +45,7 @@ export type Regiment = {
 	weapon: Weapon,
 	arms: { [string]: string }?, -- what it carries (Config/Arms: slot -> item id); nil: its unit's first of each
 	drawnAt: number?, -- riders with pistols: may fire from this time (Fire)
-	gunType: "gun" | "howitzer",
+	gunType: "gun" | "howitzer" | "mortar",
 	formation: SimFormation,
 	files: number, -- the width ordered (the most files the block shows)
 	ranks: number?, -- the depth ordered: as men fall the block keeps it and loses width (Dec 21)
@@ -183,7 +183,17 @@ export type Event =
 		sz: number,
 		heading: number, -- the ball's direction (facing convention)
 	}
-	| { kind: "Shell", from: number, to: number, hits: number }
+	| {
+		kind: "Shell",
+		from: number,
+		to: number,
+		hits: number, -- (a mortar's: 0, its bomb is still in the air)
+		gx: number,
+		gz: number,
+		bx: number, -- where it bursts
+		bz: number,
+		flight: number, -- seconds until then
+	}
 	| {
 		kind: "Death",
 		regiment: number,
@@ -195,6 +205,8 @@ export type Event =
 	| { kind: "MoraleState", regiment: number, state: MoraleState }
 	| { kind: "Formation", regiment: number, formation: SimFormation, auto: boolean }
 	| { kind: "Charge", regiment: number, target: number, what: string } -- what: start, locked, impact, braced, bounce, faltered, missed, pursuit, end, refused, held
+
+export type Bomb = { from: number, x: number, z: number, at: number, toX: number, toZ: number }
 
 export type BattleState = {
 	time: number,
@@ -210,6 +222,7 @@ export type BattleState = {
 	hold: Hold?, -- Take and Hold; nil: every other mode
 	orders: { { regimentId: number, kind: string, order: any } },
 	events: { Event },
+	bombs: { Bomb }?, -- mortar bombs in the air (Artillery)
 	balance: Balance,
 	grid: any?, -- Grid.Grid (kept loose here; Grid.luau has the type)
 	steer: any?, -- Steer.World: what men walk round (item 11)
@@ -331,6 +344,18 @@ export type Balance = {
 		enfiladeLoose: number,
 	},
 	clamps: { offenseMax: number, defenseMin: number, pMin: number, pMax: number, volleyMoraleMax: number },
+	mortar: {
+		range: number,
+		minRange: number,
+		interval: number,
+		errorDeg: number,
+		gravity: number,
+		fuse: number,
+		radius: number,
+		killNear: number,
+		killFar: number,
+		maxKills: number,
+	},
 	artillery: { limberSeconds: number, swapSeconds: number, turnOnly: number },
 	roundShot: {
 		range: number,
