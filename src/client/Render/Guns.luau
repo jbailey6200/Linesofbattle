@@ -18,6 +18,7 @@
 	the leaders to the wheelers and from them to the limber's bar.
 ]]
 local AssetService = game:GetService("AssetService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config.GunKit)
@@ -196,11 +197,27 @@ function Guns.warm(name: string)
 	end
 end
 
+-- Has this paint picture come? A picture of an unpainted gun would be all grey.
+local paints: { [string]: boolean } = {}
+local function painted(name: string): boolean
+	local image = Config.paints[name]
+	if paints[name] == nil then
+		paints[name] = false
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync({ image })
+			end)
+			paints[name] = true -- (or it won't come: better grey than nothing)
+		end)
+	end
+	return paints[name]
+end
+
 -- The gun alone, as it stands in action, for a picture of it (the camp's arms list); nil while a mesh is still coming.
 function Guns.still(name: string): Model?
 	local kit = Config.guns[name]
 	local model = Instance.new("Model")
-	local whole = true
+	local whole = painted(kit.paint)
 	local function put(id: string, cf: CFrame)
 		local from = template(id)
 		if from == nil then
