@@ -68,7 +68,7 @@ export type Handles = {
 }
 export type State = {
 	nodes: { [number]: HoldModel.Node }, -- `up` as of now
-	points: { number },
+	points: { number }?, -- nil: no numbers on the ribbons
 	side: number,
 	standing: number?, -- the node my regiment is in
 	backIn: number?, -- seconds until my wiped-out regiment is back
@@ -508,7 +508,7 @@ end
 -- True while the respawn panel covers the order plates.
 function HoldHud.update(h: Handles, s: State): boolean
 	for k, label in h.scores do
-		label.Text = tostring(s.points[k])
+		label.Text = if s.points then tostring(s.points[k]) else ""
 	end
 	for id, b in h.badges do
 		setBadge(b, s.nodes[id])
