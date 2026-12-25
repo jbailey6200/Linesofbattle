@@ -61,6 +61,37 @@ function SnapshotController.alive(regimentId: number): { boolean }?
 	return masks[regimentId]
 end
 
+-- A regiment's officer, if a player is one, gives the order it is seen to carry out (OfficerPose).
+local function gesture(id: number, order: OfficerPose.Order)
+	for _, player in Players:GetPlayers() do
+		if player.Character and player:GetAttribute("RegimentId") == id then
+			OfficerPose.point(player.Character, order)
+		end
+	end
+end
+
+-- What each regiment was last seen doing, for the above.
+local doing: { [number]: { marching: boolean, formation: number, volleyAt: number } } = {}
+local function gestures(snap: SnapshotCodec.Snapshot)
+	for _, r in snap.regiments do
+		local marching = r.speed > 0
+		local was = doing[r.id]
+		if was == nil then
+			doing[r.id] = { marching = marching, formation = r.formation, volleyAt = -math.huge }
+			continue
+		end
+		local free = not bit32.btest(r.flags, SnapshotCodec.FLAGS.charging) and r.strength > 0
+		if free and r.formation ~= was.formation then
+			gesture(r.id, "form")
+		elseif free and marching ~= was.marching then
+			gesture(r.id, if marching then "march" else "halt")
+		end
+		was.marching, was.formation = marching, r.formation
+	end
+end
+
+local FIRE_AGAIN = 8 -- seconds between two of an officer's signs to fire
+
 local function mirror(snap: SnapshotCodec.Snapshot?)
 	local player = Players.LocalPlayer
 	player:SetAttribute("BattleId", if info then info.battleId else -1)
@@ -118,6 +149,7 @@ local function onSnapshot(b: buffer, full: boolean)
 		table.remove(history, 1)
 	end
 	mirror(snap)
+	gestures(snap)
 	for _, r in snap.regiments do
 		GunState.update(
 			r.id,
@@ -184,6 +216,11 @@ local function onEvents(b: buffer)
 		elseif rec.kind == "Volley" then
 			controllers.LabelController.fire(rec.from, rec.to, rec.band, rec.cover, false)
 			controllers.SoldierRenderer.volleyed(rec.from)
+			local was = doing[rec.from]
+			if was and os.clock() - was.volleyAt > FIRE_AGAIN then
+				was.volleyAt = os.clock()
+				gesture(rec.from, "fire") -- (not at each few shots of a skirmish line)
+			end
 			local p = lastPoses[rec.from]
 			local victims = volleyDeaths[rec.to] or {}
 			volleyDeaths[rec.to] = nil
@@ -333,6 +370,7 @@ function SnapshotController.start()
 		end
 		info = payload
 		table.clear(history)
+		table.clear(doing)
 		GunState.reset()
 		clockOffset = nil
 		table.clear(masks)

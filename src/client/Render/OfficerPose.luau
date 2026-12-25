@@ -19,10 +19,36 @@ local function ease(t: number): number
 	return u * u * (3 - 2 * u)
 end
 
+-- His other orders, shorter (Dec 25), each a line of { seconds, degrees the arm is raised }.
+export type Order = "charge" | "fire" | "march" | "halt" | "form"
+OfficerPose.ORDERS = {
+	fire = { { 0, 160 }, { 0.3, 165 }, { 0.5, 72 }, { 0.95, 78 }, { 1.3, 60 } }, -- up, and down hard
+	march = { { 0, 120 }, { 0.35, 140 }, { 0.65, 92 }, { 1.2, 94 }, { 1.6, 70 } }, -- forward
+	halt = { { 0, 130 }, { 0.3, 172 }, { 1.2, 170 }, { 1.6, 130 } }, -- held up
+	form = { { 0, 140 }, { 0.3, 178 }, { 0.6, 140 }, { 0.9, 178 }, { 1.2, 140 }, { 1.5, 178 }, { 1.9, 130 } }, -- waved
+} :: { [string]: { { number } } }
+
+function OfficerPose.seconds(order: Order?): number
+	local keys = if order then OfficerPose.ORDERS[order] else nil
+	return if keys then keys[#keys][1] else OfficerPose.SECONDS
+end
+
 -- Arm and wrist in degrees, and how much of it shows over Roblox's animation (0..1).
-function OfficerPose.angles(t: number): (number, number, number)
-	if t < 0 or t >= OfficerPose.SECONDS then
+function OfficerPose.angles(t: number, order: Order?): (number, number, number)
+	local last = OfficerPose.seconds(order)
+	if t < 0 or t >= last then
 		return 0, 0, 0
+	end
+	local keys = if order then OfficerPose.ORDERS[order] else nil
+	if keys then
+		local arm = keys[1][2]
+		for k = 2, #keys do
+			local a, b = keys[k - 1], keys[k]
+			if t >= a[1] then
+				arm = a[2] + (b[2] - a[2]) * ease((t - a[1]) / (b[1] - a[1]))
+			end
+		end
+		return arm, WRIST, ease(t / 0.2) * (1 - ease((t - last + 0.35) / 0.35))
 	end
 	local swing = ease((t - 0.5) / 0.25) -- up for half a second, then down hard to the point
 	local weight = ease(t / 0.22) * (1 - ease((t - 2.2) / 0.4))
@@ -55,6 +81,7 @@ type Joint = Motor6D | AnimationConstraint
 type Joints = { shoulder: Joint, elbow: Joint?, wrist: Joint?, other: Joint?, grip: Weld?, r6: boolean }
 
 local startedAt: { [Model]: number } = {}
+local orderOf: { [Model]: Order } = {}
 
 local function joint(character: Model, part: string, name: string): Joint?
 	local p = character:FindFirstChild(part)
@@ -86,10 +113,14 @@ local function joints(character: Model): Joints?
 	}
 end
 
-function OfficerPose.point(character: Model)
-	local at = startedAt[character]
-	if at == nil or os.clock() - at >= OfficerPose.SECONDS then
+-- order: which (nil: the charge). A charge cuts any other short; the rest wait for nothing and are dropped.
+function OfficerPose.point(character: Model, order: Order?)
+	local new: Order = order or "charge"
+	local at, old = startedAt[character], orderOf[character]
+	local busy = at ~= nil and os.clock() - at < OfficerPose.seconds(old)
+	if not busy or (new == "charge" and old ~= "charge") then
 		startedAt[character] = os.clock() -- a second start doesn't throw the arm up again
+		orderOf[character] = new
 	end
 end
 
@@ -122,10 +153,10 @@ local function sword(character: Model, j: Joints)
 	local at = startedAt[character]
 	if at then
 		local t = os.clock() - at
-		if t >= OfficerPose.SECONDS then
+		if t >= OfficerPose.seconds(orderOf[character]) then
 			startedAt[character] = nil
 		else
-			local up, along, weight = OfficerPose.angles(t)
+			local up, along, weight = OfficerPose.angles(t, orderOf[character])
 			arm += (up - arm) * weight
 			elbow *= 1 - weight
 			hand += (along - hand) * weight
@@ -209,7 +240,7 @@ function OfficerPose.step(officers: { Model })
 	end
 	for character in startedAt do
 		if character.Parent == nil then
-			startedAt[character] = nil
+			startedAt[character], orderOf[character] = nil, nil
 		end
 	end
 end

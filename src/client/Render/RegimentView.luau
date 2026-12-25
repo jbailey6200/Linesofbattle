@@ -21,6 +21,7 @@ local PISTOL_MUZZLE = CFrame.new(1.15, 1.05, -4.4) -- the muzzle of a rider's le
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local Bouts = require(script.Parent.Anim.Bouts)
 local RideScenes = require(script.Parent.Anim.RideScenes)
+local FieldClips = require(script.Parent.Anim.FieldClips)
 local HorseHit = require(script.Parent.Anim.HorseHit)
 local RiderFall = require(script.Parent.Anim.RiderFall)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
@@ -53,6 +54,7 @@ local AIM_TURN_END = 2.6 -- back to the front by then (the last man fires about 
 local AIM_TURN_OUT = 0.5 -- turning back takes this long
 local AIM_TURN_MAX = math.rad(45)
 local TORSO_Y = 3 * SoldierFactory.SCALE
+local STANDING: { [string]: boolean } = { present = true, makeReady = true, fire = true, reload = true }
 local FALL = CFrame.new(0, -2.5 * SoldierFactory.SCALE, 0) * CFrame.Angles(math.pi / 2, 0, 0)
 
 export type View = {
@@ -113,6 +115,9 @@ export type View = {
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	hits: { [number]: HorseHit.Hit }, -- horsemen killed by a gun, by what and from where (SoldierRenderer)
 	saddled: { [number]: { horse: Horses.Horse, mate: Horses.Horse? } }, -- a battery's men on the horses of its team
+	cheerAt: number?, -- it won: when it began to cheer (SoldierRenderer)
+	staking: ("on" | "off")?, -- light infantry putting its stakes in, or taking them up (SoldierRenderer)
+	braced: { [number]: number }, -- since when each man of a square stands still in it
 	slainAt: { [number]: number }, -- when hand to hand killed the men whose scene goes on
 	byHand: { boolean }, -- ... whether hand to hand killed him
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
@@ -250,6 +255,7 @@ function RegimentView.new(
 		dieAt = {},
 		hits = {},
 		saddled = {},
+		braced = {},
 		slainAt = {},
 		byHand = {},
 		dying = {},
@@ -514,6 +520,7 @@ function RegimentView.update(
 			halfWidth = math.max(halfWidth, math.abs(p.X))
 		end
 	end
+	local square = view.formation == "Square"
 	local since = now - volleyAt
 	-- Its own smoke bank hides its far muskets and bayonets (Dec 22: thin dark lines showed through
 	-- it). Seen from in front of the regiment and far off, they fade while the bank lasts.
@@ -549,9 +556,21 @@ function RegimentView.update(
 		local rig = view.rigs[i]
 		local local2 = view.to[i]
 		local follow, lean, offset = quirk(i)
-		local spot = slotCFrame(x, z, facing, local2.X + offset, local2.Y, TORSO_Y)
-		local manFacing = facing
 		local fighter = if view.brawl then view.brawl[i] else nil
+		local soldier = i <= view.slots - Formations.BEARERS
+		-- The front rank goes up to the stakes to work at them (FieldClips).
+		local atStakes = view.staking ~= nil
+			and not fighter
+			and soldier
+			and local2.Y < Formations.RANK_SPACING / 2
+			and since > 2.5
+			and (pose == "stand" or pose == "reload")
+		local stepUp = if atStakes then FieldClips.STEP_UP else 0
+		local spot = slotCFrame(x, z, facing, local2.X + offset, local2.Y - stepUp, TORSO_Y)
+		local manFacing = facing
+		if square and soldier then
+			manFacing += FieldClips.outward(local2.X, local2.Y, halfWidth)
+		end
 		local cf = spot * CFrame.Angles(0, lean, 0)
 		local speed = 0
 		if view.mask[i] then
@@ -603,7 +622,11 @@ function RegimentView.update(
 				if view.horses == nil and rig.mounted then
 					SoldierFactory.mount(rig, false)
 				end
-				SoldierFactory.disarm(rig, arrived ~= nil)
+				local working = atStakes
+					and Locomotion.offSpot(st) < 1.5
+					and (st.x - camPos.X) ^ 2 + (st.z - camPos.Z) ^ 2 < AnimConfig.NEAR ^ 2
+				SoldierFactory.maul(rig, working and view.staking == "on")
+				SoldierFactory.disarm(rig, arrived ~= nil or working)
 			end
 			local pos = Vector3.new(st.x, TORSO_Y + Current.height(st.x, st.z), st.z)
 			local yaw = st.yaw
@@ -675,7 +698,13 @@ function RegimentView.update(
 				table.insert(cframes, cf)
 				moved += 1
 				SoldierFactory.gait(rig, "", 1)
-				if served.joints then
+				local cheer, cheerU = nil :: string?, 0
+				if view.cheerAt and served.horse == nil then
+					cheer, cheerU = FieldClips.cheer(now - view.cheerAt, i, "gunner")
+				end
+				if cheer then
+					SoldierFactory.playClip(rig, cheer, cheerU, now, false)
+				elseif served.joints then
 					SoldierFactory.playJoints(rig, served.joints, now)
 				else
 					SoldierFactory.playClip(rig, "ride_sit", ((now + i * 0.37) / 2.4) % 1, now, false)
@@ -720,6 +749,15 @@ function RegimentView.update(
 			if horse then
 				-- Riders' pistols (Sim Fire): the front rank fires, not the rear or the bearers.
 				inThisShot = local2.Y < Formations.RANK_SPACING and i <= view.slots - Formations.BEARERS
+			end
+			if square and soldier then
+				-- A face fires at what is before it; the kneeling men keep their bayonets out.
+				inThisShot = aim ~= nil
+					and not FieldClips.kneels(i)
+					and FieldClips.faces(manFacing, math.atan2(aim.X - cf.X, aim.Z - cf.Z))
+				if not inThisShot and pose and STANDING[pose] then
+					manPose = "stand"
+				end
 			end
 			local shotAgo: number? = nil -- seconds since his own shot in this volley (before it: under 0)
 			-- Light infantry in loose order (Dec 24): each man loads after his own shot, not all of them
@@ -844,6 +882,12 @@ function RegimentView.update(
 							name, cu = fname, fu
 						end
 					end
+					if view.cheerAt and not fighter then
+						local cheer, cheerU = FieldClips.cheer(now - view.cheerAt, i, "rider")
+						if cheer then
+							name, cu = cheer, cheerU
+						end
+					end
 					name = SoldierFactory.riderClip(rig, name)
 					local pistol = view.arms and view.arms.pistol
 					if pistol then
@@ -926,7 +970,31 @@ function RegimentView.update(
 								end
 							end
 						end
-						if clipName then
+						-- What he does when he isn't fighting (FieldClips).
+						local field: string?, fieldU = nil, 0
+						local free = not marching and not fighter
+						if not (free and square) then
+							view.braced[i] = nil :: any
+						end
+						if free and view.cheerAt then
+							field, fieldU = FieldClips.cheer(now - view.cheerAt, i)
+						elseif free and view.staking and atStakes and Locomotion.offSpot(st) < 1.5 then
+							field, fieldU = FieldClips.stakes(view.staking, now, i)
+						elseif free and square then
+							view.braced[i] = view.braced[i] or now
+							if FieldClips.kneels(i) then
+								field, fieldU = FieldClips.brace(now - view.braced[i], i)
+							elseif manPose == "stand" then
+								field, fieldU = "guard", ((now + u) % 2) / 2
+							end
+						end
+						if field then
+							clipName, clipU = SoldierFactory.handClip(rig, "shoulder", 0, now) -- (a sabre goes back first)
+							if clipName == "shoulder" then
+								clipName, clipU = field, fieldU
+							end
+							SoldierFactory.playClip(rig, clipName :: string, math.clamp(clipU, 0, 1), now, false)
+						elseif clipName then
 							clipName, clipU = SoldierFactory.handClip(rig, clipName :: string, clipU, now)
 							SoldierFactory.playClip(
 								rig,
@@ -944,7 +1012,14 @@ function RegimentView.update(
 						SoldierFactory.clipOff(rig)
 						if bearer then
 							-- A bearer holds the pole up in his right hand; no musket drill.
-							SoldierFactory.pose(rig, SoldierFactory.BEARER_ARM, 0, 0, false)
+							local mode: any = if fighter
+								then "fight"
+								elseif view.cheerAt then "cheer"
+								elseif pose == "charge" then "charge"
+								elseif g ~= "idle" then "march"
+								else nil
+							local tip = FieldClips.colours(mode, now, i)
+							SoldierFactory.pose(rig, SoldierFactory.BEARER_ARM - tip, 0, 0, false)
 						else
 							SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")
 						end
@@ -1114,6 +1189,7 @@ function RegimentView.update(
 					end
 				end
 				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
+				SoldierFactory.maul(rig, false)
 				view.dieAt[i] = nil
 				SoldierFactory.gait(rig, "", 1)
 				-- Every death ragdolls when SoldierRenderer has room (Dec 21); else the plain fall.

@@ -989,6 +989,35 @@ local function weld(part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame)
 	w.Parent = part1
 end
 
+-- A maul in his hands (light infantry at its stakes), its handle where the clip has the musket's axis (tools/anim/field.py).
+local MAUL_AXIS = CFrame.new(-0.254, 0.082, 3.08 * 0.82) -- the butt's end, in the old musket's space
+function SoldierFactory.maul(rig: Rig, on: boolean)
+	local musket = rig.model:FindFirstChild("Musket") :: BasePart?
+	local handle = if musket then musket:FindFirstChild("Maul") :: BasePart? else nil
+	if musket == nil or (handle == nil and not on) then
+		return
+	end
+	if handle == nil then
+		handle = newPart("Maul", Vector3.new(0.17, 0.17, 3.2))
+		local h = handle :: BasePart
+		h.Color, h.Material = Color3.fromRGB(122, 90, 58), Enum.Material.Wood
+		local head = newPart("MaulHead", Vector3.new(1.05, 0.62, 0.62))
+		head.Shape = Enum.PartType.Cylinder
+		head.Color, head.Material = Color3.fromRGB(94, 68, 44), Enum.Material.Wood
+		weld(musket, h, (rig.rodBase or CFrame.identity) * MAUL_AXIS * CFrame.new(0, 0, -1.6), CFrame.identity)
+		-- (The head lies across the handle, struck with its end.)
+		weld(h, head, CFrame.new(0, 0, -1.6) * CFrame.Angles(0, 0, math.pi / 2), CFrame.identity)
+		h.Parent, head.Parent = musket, musket -- (it goes with the musket when he is armed anew)
+	end
+	local shown = if on then 0 else 1
+	for _, name in { "Maul", "MaulHead" } do
+		local p = musket:FindFirstChild(name) :: BasePart?
+		if p and p.Transparency ~= shown then
+			p.Transparency = shown
+		end
+	end
+end
+
 -- The coat colour of a template: the most common colour among its torso pieces.
 local function mainColour(template: Model): Color3?
 	local torso = template:FindFirstChild("Torso")

@@ -3,12 +3,13 @@
 	KeyClips: plays the soldier clips made in tools/anim (DrillKeys: port, aim, fire, reload;
 	FightKeys: charge, guard, thrust, parry, butt, hit; KneelKeys: light infantry on one knee; RideKeys:
 	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted; HandKeys: the
-	infantry sabre on foot; SceneKeys: the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
+	infantry sabre on foot; FieldKeys: squares, cheers and stakes; SceneKeys: the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
 	KeyClips.JOINTS order, to write to each Motor6D.Transform, plus the ramrod and cartridge.
 
 	Frames are turned into CFrames once per clip, on first use.
 ]]
 local DrillKeys = require("./DrillKeys")
+local FieldKeys = require("./FieldKeys")
 local FightKeys = require("./FightKeys")
 local HandKeys = require("./HandKeys")
 local KneelKeys = require("./KneelKeys")
@@ -32,6 +33,7 @@ local SOURCES = {
 	LanceKeys,
 	PistolKeys,
 	HandKeys,
+	FieldKeys,
 	SceneKeys1,
 	SceneKeys2,
 	SceneKeys3,
@@ -45,7 +47,7 @@ local SOURCES = {
 local KeyClips = {}
 
 local SCENE: { [string]: boolean } = {}
-for i = #SOURCES - 7, #SOURCES do -- (the SceneKeys)
+for i = #SOURCES - 8, #SOURCES do -- (the SceneKeys, and FieldKeys: legs and all, too)
 	for name in SOURCES[i].clips do
 		SCENE[name] = true
 	end

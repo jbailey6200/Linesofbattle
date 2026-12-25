@@ -14,11 +14,14 @@ local StakeRows = {}
 
 StakeRows.GAP = 2.6 -- studs between stakes
 local LENGTH = 5.2
+local DRIVE = 1.4 -- studs a stake is driven down
 local LEAN = math.rad(50) -- from upright, toward the enemy
 local BARK = Color3.fromRGB(94, 68, 44)
 local CUT = Color3.fromRGB(196, 164, 116)
 
 local rows: { [string]: Folder } = {}
+-- Rows still being driven in (StakeRows.begin): where each stands.
+local growing: { [string]: { x: number, z: number, facing: number, half: number } } = {}
 
 -- "x,z,facing,half" as numbers, or nil.
 function StakeRows.parse(text: any): (number?, number, number, number)
@@ -49,8 +52,21 @@ local function pole(parent: Instance, size: Vector3, colour: Color3, at: CFrame)
 	return p
 end
 
-function StakeRows.set(key: string, text: any, height: (number, number) -> number)
-	local old = rows[key]
+-- seconds: how long the men take to drive it in (nil: it comes up at once).
+function StakeRows.set(key: string, text: any, height: (number, number) -> number, seconds: number?)
+	local old, grown = rows[key], growing[key]
+	growing[key] = nil
+	if old and grown and seconds == nil then
+		local gx, gz, gf, gh = StakeRows.parse(text)
+		if
+			gx
+			and math.abs(gx - grown.x) + math.abs(gz - grown.z) < 1.5
+			and math.abs(gf - grown.facing) < 0.05
+			and math.abs(gh - grown.half) < 3
+		then
+			return -- the row its men have just driven in
+		end
+	end
 	if old then
 		old:Destroy()
 		rows[key] = nil
@@ -84,16 +100,41 @@ function StakeRows.set(key: string, text: any, height: (number, number) -> numbe
 				{ Vector3.new(0.34, 0.11, 0.11), CUT, frame * CFrame.new(LENGTH + 0.72, 0, 0) },
 			} :: { { any } }
 		do
-			local p = pole(folder, part[1], part[2], part[3] * CFrame.new(-LENGTH, 0, 0))
-			TweenService:Create(
-				p,
-				TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.6 * i / count),
-				{ CFrame = part[3] }
-			):Play()
+			local info
+			local from: CFrame
+			if seconds then
+				-- Stood in its hole, and down to its depth under the mauls.
+				from = part[3] * CFrame.new(DRIVE, 0, 0)
+				info = TweenInfo.new(
+					seconds * 0.7,
+					Enum.EasingStyle.Linear,
+					Enum.EasingDirection.Out,
+					0,
+					false,
+					seconds * 0.2 * rng:NextNumber()
+				)
+			else
+				from = part[3] * CFrame.new(-LENGTH, 0, 0)
+				info = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.6 * i / count)
+			end
+			local p = pole(folder, part[1], part[2], from)
+			TweenService:Create(p, info, { CFrame = part[3] }):Play()
 		end
 	end
 	folder.Parent = workspace
+	if seconds then
+		growing[key] = { x = x, z = z, facing = facing, half = half }
+	end
 	BattleSound.stakes(Vector3.new(x, height(x, z) + 2, z))
+end
+
+-- The men have stopped before it was done.
+function StakeRows.cancel(key: string)
+	local row = rows[key]
+	if row and growing[key] then
+		row:Destroy()
+		rows[key], growing[key] = nil, nil
+	end
 end
 
 return StakeRows

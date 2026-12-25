@@ -24,6 +24,7 @@ local Ragdoll = require(script.Parent.Parent.Render.Ragdoll)
 local Battery = require(ReplicatedStorage.Shared.Sim.Battery)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
+local Stakes = require(ReplicatedStorage.Shared.Sim.Stakes)
 local ArmsKit = require(script.Parent.Parent.Render.ArmsKit)
 local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local Bouts = require(script.Parent.Parent.Render.Anim.Bouts)
@@ -733,6 +734,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				end
 			end
 			local mask = masks[v.id]
+			v.cheerAt = if workspace:GetAttribute("MatchWinner") == v.side then v.cheerAt or clock else nil
 			local formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line"
 			if mask then
 				local files = pose.files or 0
@@ -941,6 +943,30 @@ function SoldierRenderer.start()
 	local function row(key: string)
 		if string.match(key, "^Stakes%d+$") then
 			StakeRows.set(key, workspace:GetAttribute(key), Current.height)
+		end
+		local id = string.match(key, "^Staking(%d+)$")
+		local v = if id then byId[tonumber(id) :: number] else nil
+		if id and v then
+			-- Its men are at them (FieldClips): the row goes in under their mauls (Sim Stakes puts it there when done).
+			local doing = workspace:GetAttribute(key)
+			v.staking = if doing == "on" or doing == "off" then doing :: any else nil
+			local name = `Stakes{id}`
+			if doing == "on" and workspace:GetAttribute(name) == nil then
+				local wide = 0
+				for _, p in v.to do
+					wide = math.max(wide, math.abs(p.X))
+				end
+				local x = v.lastX + math.sin(v.lastFacing) * Stakes.AHEAD
+				local z = v.lastZ + math.cos(v.lastFacing) * Stakes.AHEAD
+				local half = wide + Formations.FILE_SPACING
+				StakeRows.set(name, `{x},{z},{v.lastFacing},{half}`, Current.height, Stakes.SECONDS)
+			elseif doing == nil then
+				task.delay(0.6, function() -- (the finished row may come a moment later)
+					if workspace:GetAttribute(name) == nil and workspace:GetAttribute(key) == nil then
+						StakeRows.cancel(name)
+					end
+				end)
+			end
 		end
 	end
 	workspace.AttributeChanged:Connect(row)
