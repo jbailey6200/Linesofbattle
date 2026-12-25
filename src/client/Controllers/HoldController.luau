@@ -134,7 +134,10 @@ function HoldController.update(inBattle: boolean, side: number, at: Vector3?, ba
 	end
 	return HoldHud.update(h, {
 		nodes = current,
-		points = { number("Points1"), number("Points2") },
+		-- (a campaign battle has no points: its ribbons go by the plates under them)
+		points = if Workspace:GetAttribute("MatchMode") == "Campaign"
+			then nil
+			else { number("Points1"), number("Points2") },
 		side = side,
 		standing = if at then HoldModel.nodeAt(Current.NODES, at.X, at.Z, TakeAndHold.radius) else nil,
 		backIn = backIn,
