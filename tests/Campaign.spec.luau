@@ -1,0 +1,236 @@
+--!strict
+-- Campaigns (Jeremy Dec 24-25): the free first battle of The Valley Road, its scenario and the unlock rules.
+local Balance = require("../src/server-storage/Balance")
+local Battle = require("../src/shared/Sim/Battle")
+local BattleMode = require("../src/shared/Sim/BattleMode")
+local CampaignBattle = require("../src/shared/Campaign/CampaignBattle")
+local CampaignRules = require("../src/shared/Campaign/CampaignRules")
+local Campaigns = require("../src/shared/Config/Campaigns")
+local Objectives = require("../src/shared/Sim/Objectives")
+local Scenario = require("../src/shared/Campaign/Scenario")
+local StatTiers = require("../src/shared/Config/StatTiers")
+local TakeAndHold = require("../src/shared/Config/TakeAndHold")
+local TestKit = require("./lib/TestKit")
+
+local campaign = Campaigns.get("valley_road") :: any
+local def = Campaigns.battle("valley_road", "bridge") :: any
+
+local function start(seed: number?): (any, Scenario.Ctx)
+	return Scenario.start(def, { seed = seed or 11, balance = Balance, statTiers = StatTiers })
+end
+
+local function run(s: any, seconds: number)
+	while s.time < seconds do
+		Battle.step(s)
+	end
+end
+
+return function(t: TestKit.Kit)
+	t.describe("Campaigns config", function()
+		t.it("battle 1 of every campaign is free and built, the rest need the pass", function()
+			for _, c in Campaigns.LIST do
+				t.expect(c.battles[1].free).toBe(true)
+				t.expect(c.battles[1].planned == nil).toBe(true)
+				for i = 2, #c.battles do
+					t.expect(c.battles[i].free == nil).toBe(true)
+				end
+			end
+		end)
+		t.it("ids: side 1 odd, side 2 even, one player regiment", function()
+			local players = 0
+			for _, r in def.regiments do
+				t.expect(r.id % 2 == r.side % 2).toBe(true)
+				players += if r.player then 1 else 0
+			end
+			t.expect(players).toBe(1)
+		end)
+	end)
+
+	t.describe("Scenario", function()
+		t.it("starts with every regiment on the field and the crossings yours", function()
+			local s = start()
+			t.expect(#s.regiments).toBe(#def.regiments)
+			for _, n in s.hold.nodes do
+				t.expect(Objectives.holder(n)).toBe(1)
+			end
+			t.expect(s.tickets[1]).toBe(def.reserve)
+		end)
+		t.it("waves wait out of sight until their time, the vanguard marches", function()
+			local s, ctx = start()
+			run(s, 90)
+			local vanguard = Battle.regiment(s, 2) :: any
+			local wave2 = Battle.regiment(s, 8) :: any
+			t.expect(ctx.released[2]).toBe(true)
+			t.expect(vanguard.z).toBeLessThan(330) -- set off from 430
+			t.expect(ctx.released[8] == nil).toBe(true)
+			t.expect(wave2.z).toBeNear(560, 1)
+		end)
+		t.it("the same seed plays the same battle", function()
+			local a = start(5)
+			local b = start(5)
+			run(a, 60)
+			run(b, 60)
+			t.expect(Battle.fingerprint(a)).toBe(Battle.fingerprint(b))
+		end)
+		t.it("a person's regiment is left to him", function()
+			local s, ctx = Scenario.start(def, {
+				seed = 3,
+				balance = Balance,
+				statTiers = StatTiers,
+				isHuman = function(id: number): boolean
+					return id == 1
+				end,
+			})
+			local me = Battle.regiment(s, 1) :: any
+			me.x = me.x - 120 -- wandered off: a bot ally would be walked home
+			run(s, 5)
+			t.expect(ctx.sent[1] == nil).toBe(true)
+		end)
+		t.it("is lost when the reserve is spent", function()
+			local s, ctx = start()
+			s.tickets[1] = 0
+			local o = Scenario.outcome(ctx, s) :: any
+			t.expect(o.won).toBe(false)
+			t.expect(o.reason).toBe("reserve")
+		end)
+		t.it("is lost when the enemy holds both crossings at once, not one", function()
+			local s, ctx = start()
+			local n1, n2 = s.hold.nodes[1], s.hold.nodes[2]
+			n1.banner = 2
+			t.expect(Scenario.outcome(ctx, s)).toBe(nil)
+			n2.banner = 2
+			local o = Scenario.outcome(ctx, s) :: any
+			t.expect(o.reason).toBe("crossings")
+		end)
+		t.it("is won at the clock, with stars for losses and the bonus", function()
+			local s, ctx = start()
+			s.time = def.seconds
+			local o = Scenario.outcome(ctx, s) :: any
+			t.expect(o.won).toBe(true)
+			t.expect(o.stars).toBe(3)
+			s.lost[1] = def.reserve
+			ctx.fell = true
+			t.expect((Scenario.outcome(ctx, s) :: any).stars).toBe(1)
+		end)
+		t.it("is won early once every wave is out and none can fight", function()
+			local s, ctx = start()
+			for _, r in s.regiments do
+				if r.side == 2 then
+					ctx.released[r.id] = true
+					r.moraleState = "Spent"
+				end
+			end
+			t.expect((Scenario.outcome(ctx, s) :: any).reason).toBe("broken")
+		end)
+	end)
+
+	t.describe("CampaignRules", function()
+		t.it("battle 1 is free; battle 2 needs the pass and battle 1 won; planned ones are shut", function()
+			t.expect(select(1, CampaignRules.canPlay(campaign, 1, nil, false))).toBe(true)
+			local ok, why = CampaignRules.canPlay(campaign, 2, nil, false)
+			t.expect(ok).toBe(false)
+			t.expect(why).toBe("planned")
+			-- As if battle 2 were built:
+			local c = table.clone(campaign)
+			c.battles = table.clone(campaign.battles)
+			c.battles[2] = { id = "rearguard" }
+			t.expect(select(2, CampaignRules.canPlay(c, 2, nil, false))).toBe("pass")
+			t.expect(select(2, CampaignRules.canPlay(c, 2, nil, true))).toBe("previous")
+			local rec = CampaignRules.record(nil, c.id, "bridge", true, 1)
+			t.expect(select(1, CampaignRules.canPlay(c, 2, rec, true))).toBe(true)
+		end)
+		t.it("keeps the best stars; the first win pays in full, a replay half, a loss in full", function()
+			local rec, first, rate = CampaignRules.record(nil, "valley_road", "bridge", false, 0)
+			t.expect(first).toBe(false)
+			t.expect(rate).toBe(1)
+			rec, first, rate = CampaignRules.record(rec, "valley_road", "bridge", true, 2)
+			t.expect(first).toBe(true)
+			t.expect(rate).toBe(1)
+			local again, first2, rate2 = CampaignRules.record(rec, "valley_road", "bridge", true, 1)
+			t.expect(first2).toBe(false)
+			t.expect(rate2).toBe(CampaignRules.REPLAY_RATE)
+			t.expect(again.valley_road.bridge.stars).toBe(2)
+			t.expect(rec.valley_road.bridge.stars).toBe(2) -- the old record untouched
+			t.expect(select(1, CampaignRules.stars(campaign, again))).toBe(2)
+		end)
+	end)
+
+	-- What BattleService builds for a camp battle on Rivercross, before its last step.
+	local function campConfig(): any
+		local map = Scenario.map(def)
+		local config: any = {
+			seed = 21,
+			balance = Balance,
+			statTiers = StatTiers,
+			regiments = {
+				{ id = 1, side = 1, role = "Line", strength = 40, x = 0, z = -80, facing = 0 },
+				{ id = 2, side = 2, role = "Line", strength = 40, x = 0, z = 80, facing = math.pi },
+			},
+			tickets = 500,
+			camps = map.CAMPS,
+			respawnAs = function()
+				return nil
+			end,
+		}
+		BattleMode.apply(config, map, TakeAndHold, true)
+		return config
+	end
+
+	t.describe("CampaignBattle", function()
+		t.it("no override: the camp's config is untouched, every key and value", function()
+			local config = campConfig()
+			local before = table.clone(config)
+			CampaignBattle.finish(config, nil)
+			for k, v in before do
+				t.expect(config[k] == v).toBe(true)
+			end
+			for k in config do
+				t.expect(before[k] ~= nil).toBe(true)
+			end
+		end)
+		t.it("a campaign replaces the battle and keeps the server's seed, balance and tiers", function()
+			local config = campConfig()
+			local override, slot = CampaignBattle.override(def, function(id)
+				return id == 1
+			end)
+			CampaignBattle.finish(config, override)
+			t.expect(#config.regiments).toBe(#def.regiments)
+			t.expect(#config.hold.nodes).toBe(#def.nodes)
+			t.expect(config.tickets).toBe(def.reserve)
+			t.expect(config.respawnAs == nil).toBe(true)
+			t.expect(config.seed).toBe(21)
+			t.expect(config.balance == Balance).toBe(true)
+			t.expect(config.statTiers == StatTiers).toBe(true)
+			t.expect(config.isHuman(1)).toBe(true)
+			t.expect(config.isHuman(3)).toBe(false)
+			t.expect(slot.ctx ~= nil).toBe(true)
+			local s = Battle.new(config)
+			run(s, 5)
+			t.expect(#s.regiments).toBe(#def.regiments)
+		end)
+		t.it("no bot touches the player's regiment: it stands until he orders it", function()
+			local config = campConfig()
+			local id = CampaignBattle.playerRegiment(def)
+			CampaignBattle.finish(config, (CampaignBattle.override(def, function(i)
+				return i == id
+			end)))
+			local s = Battle.new(config)
+			local r = Battle.regiment(s, id) :: any
+			local x, z = r.x, r.z
+			run(s, 20)
+			t.expect(r.x == x and r.z == z and r.move == nil).toBe(true)
+		end)
+		t.it("clears every attribute it set: nodes bare, the rest gone", function()
+			local left = CampaignBattle.leftovers(def)
+			for _, name in { "Tickets1", "Points2", "PointsToWin", "CampaignGoal", "RegimentBack18", "Stakes1" } do
+				t.expect(left[name]).toBe(false)
+			end
+			for name, row in CampaignBattle.bare(def) do
+				t.expect(left[name]).toBe(row)
+			end
+			t.expect(CampaignBattle.bare(def).Node1 == nil).toBe(true)
+			t.expect(CampaignBattle.bare(def).Node3).toBe(CampaignBattle.BARE)
+			t.expect(left.Node1).toBe(CampaignBattle.BARE)
+		end)
+	end)
+end

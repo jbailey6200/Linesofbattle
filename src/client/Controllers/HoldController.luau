@@ -79,6 +79,12 @@ end
 
 -- The points of both sides, the goal, and the words for the plates under the ribbons.
 function HoldController.score(): ({ number }, number, { string })
+	if Workspace:GetAttribute("MatchMode") == "Campaign" then
+		-- A campaign battle has no points: your ribbon is the reserve, the enemy's is always full.
+		local left, full = number("Tickets1"), math.max(number("TicketsFull"), 1)
+		local C: any = Strings.Campaign
+		return { left, full }, full, { Strings.format(C.Reserve, { n = math.floor(left) }), C.Attack }
+	end
 	local goal = number("PointsToWin")
 	if goal == 0 then
 		goal = TakeAndHold.pointsToWin
