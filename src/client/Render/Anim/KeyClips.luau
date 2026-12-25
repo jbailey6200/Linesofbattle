@@ -53,7 +53,7 @@ end
 
 export type Rod = { centre: Vector3, axis: Vector3 }
 type Frame = { joints: { CFrame }, rod: Rod?, cart: boolean }
-type Clip = { fps: number, seconds: number, frames: { Frame }, falls: number? }
+type Clip = { fps: number, seconds: number, frames: { Frame } }
 
 KeyClips.JOINTS = DrillKeys.JOINTS :: { string }
 KeyClips.MUSKET_SCALE = DrillKeys.MUSKET_SCALE :: number
@@ -110,7 +110,7 @@ local function load(name: string): Clip
 			cart = row.cart,
 		}
 	end
-	local clip: Clip = { fps = raw.fps, seconds = raw.seconds, frames = frames, falls = raw.falls }
+	local clip: Clip = { fps = raw.fps, seconds = raw.seconds, frames = frames }
 	cache[name] = clip
 	return clip
 end
@@ -118,13 +118,6 @@ end
 -- A rider's clip (he sits: SoldierFactory sets his legs).
 function KeyClips.isRide(name: string): boolean
 	return string.sub(name, 1, 5) == "ride_" or string.sub(name, 1, 6) == "lance_"
-end
-
--- How far a rider's legs are his seat's (1) or the clip's own (0: he is falling out of the saddle).
-function KeyClips.seated(name: string, u: number): number
-	local clip = load(name)
-	local falls = clip.falls
-	return if falls then 1 - math.clamp((u * clip.seconds - falls) / 0.25, 0, 1) else 1
 end
 
 -- One half of a paired melee scene (Bouts): the whole body, legs and all.

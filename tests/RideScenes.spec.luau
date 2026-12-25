@@ -225,7 +225,7 @@ return function(t: TestKit.Kit)
 				if dies then
 					t.expect((kill(w, a))).toBe(true)
 					local dying = w.state.dying[a.key]
-					t.expect(dying.falls and dying.rider).toBe(true)
+					t.expect(dying.rider and dying.down - dying.blow < 0.2).toBe(true)
 					run(w, 3, function()
 						return w.now >= dying.blow
 					end)

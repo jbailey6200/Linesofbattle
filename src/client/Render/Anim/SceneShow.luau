@@ -22,6 +22,8 @@ local ArmsKit = require(script.Parent.Parent.ArmsKit)
 local Bouts = require(script.Parent.Bouts)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local Horses = require(script.Parent.Parent.Horses)
+local Ragdoll = require(script.Parent.Parent.Ragdoll)
+local RiderFall = require(script.Parent.RiderFall)
 local RideScenes = require(script.Parent.RideScenes)
 local SceneList = require(script.Parent.SceneList)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
@@ -45,6 +47,7 @@ end
 table.sort(rides)
 
 local men: { [string]: SoldierFactory.Rig } = {}
+local limp: { [string]: boolean } = {} -- a horseman killed: a ragdoll now
 local horses: { [string]: Horses.Horse } = {}
 local swords: { [string]: boolean } = {} -- which of them have the sabre
 local shown: string? = nil -- the attribute the men stand for
@@ -53,10 +56,14 @@ local index, clock = 1, 0
 local place: Bouts.Bout? = nil
 
 local function clear(stay: boolean?)
-	for _, rig in men do
+	for role, rig in men do
+		if limp[role] then
+			Ragdoll.restore(rig)
+		end
 		SoldierFactory.release(rig)
 	end
 	table.clear(men)
+	table.clear(limp)
 	for _, h in horses do
 		Horses.release(h)
 	end
@@ -128,8 +135,21 @@ local function showRide(name: string, dt: number, now: number, parts: { BasePart
 			SoldierFactory.mount(rig, true)
 			table.insert(parts, h.root)
 			table.insert(cframes, hc)
+			if limp[role] then
+				continue
+			end
+			local seat = Horses.seat(h, hc) * RIDER_UP
+			if scene.dead == role and scene.kill and clock >= scene.kill + RideScenes.LIMP then
+				-- As in a battle (RegimentView's unhorse): off to his left, limp.
+				limp[role] = true
+				SoldierFactory.clipOff(rig)
+				local speed = if scene.kind == "rrpass" then SceneList.PASS_SPEED else 0
+				local vx, vy, vz = RiderFall.velocity(math.sin(yaw), math.cos(yaw), 1, speed)
+				Ragdoll.start(rig, 0, 0, k, nil, Vector3.new(vx, vy, vz))
+				continue
+			end
 			table.insert(parts, rig.root)
-			table.insert(cframes, Horses.seat(h, hc) * RIDER_UP)
+			table.insert(cframes, seat)
 			SoldierFactory.playClip(rig, SoldierFactory.riderClip(rig, `ride_{name}_{role}`), u, now, false)
 		elseif role == "d" then
 			local pos = Vector3.new(x, TORSO_Y + Current.height(x, z), z)

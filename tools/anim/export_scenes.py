@@ -16,9 +16,6 @@ def pack(x,span):
     n=int(round((x/span+1)/2*(B*B-1))); assert 0<=n<B*B,x
     return ''.join(chr(c+36 if c+35>=92 else c+35) for c in divmod(n,B))      # '#' to '~' without the backslash
 def unpack(a,span): n=[ord(c)-36 if ord(c)>92 else ord(c)-35 for c in a]; return ((n[0]*B+n[1])/(B*B-1)*2-1)*span
-def falls(n,r):
-    """When a horseman's feet leave the stirrups (None: never)."""
-    s=cav.SC.get(n,{}); return s['kill']+.2 if s.get('dead')==r[:1] and r[0] in 'rq' and s['down']-s['kill']>.5 else None
 def clip(n,r):
     ridden=n in cav.SC; horseman=ridden and r[0] in 'rq'; F=cav if ridden else scenes
     sword=n.startswith('hand_') or r.endswith('_s') or horseman; E=F.SC[n]['seconds'] if r else 2; k=round(E*FPS); out=[]; prev={}; err=0; mo=export_ride.mot if sword else mot
@@ -32,8 +29,7 @@ def clip(n,r):
             prev[j]=q; t=[pack(x,SPAN) for x in tr.p]+[pack(max(-1,min(1,x)),1) for x in q]; out+=t
             u=[unpack(x,SPAN) for x in t[:3]]; v=np.array([unpack(x,1) for x in t[3:]]); V[b]=V[a]*c0*T(qR(v/np.linalg.norm(v)),u)*c1.inv(); err=max(err,np.abs(V[b].p-W[b].p).max())
     assert err<.02,(name,err)
-    off=falls(n,r) if r else None
-    return 'D.clips.%s = { fps = %d, seconds = %.2f, %spacked = "%s" }'%(name,FPS,E,'falls = %.2f, '%off if off else '',''.join(out))
+    return 'D.clips.%s = { fps = %d, seconds = %.2f, packed = "%s" }'%(name,FPS,E,''.join(out))
 if __name__=='__main__':
     from multiprocessing import Pool
     todo=[(n,'') for n in scenes.IDLE]+[(n,r) for n,s in scenes.SC.items() for r in scenes.ROLES if r in s]

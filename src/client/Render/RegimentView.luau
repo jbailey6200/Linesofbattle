@@ -21,6 +21,7 @@ local PISTOL_MUZZLE = CFrame.new(1.15, 1.05, -4.4) -- the muzzle of a rider's le
 local AnimConfig = require(script.Parent.Anim.AnimConfig)
 local Bouts = require(script.Parent.Anim.Bouts)
 local RideScenes = require(script.Parent.Anim.RideScenes)
+local RiderFall = require(script.Parent.Anim.RiderFall)
 local BrawlClips = require(script.Parent.Anim.BrawlClips)
 local SkirmishClips = require(script.Parent.Anim.SkirmishClips)
 local KeyClips = require(script.Parent.Anim.KeyClips)
@@ -98,7 +99,6 @@ export type View = {
 	rides: RideScenes.State?, -- ... and cavalry's
 	dying: { [number]: string }, -- men whose death a scene is showing: "up", then "down" once on the grass
 	serving: { [number]: { root: CFrame, joints: { CFrame }?, ride: CFrame?, wait: boolean? } }?, -- a battery's men at its guns, by slot (BatteryView)
-	saddles: { [number]: CFrame }, -- where a horseman dying in a scene left the saddle
 	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
 	byHand: { boolean }, -- ... whether hand to hand killed him
@@ -112,12 +112,36 @@ export type View = {
 
 -- Set by SoldierRenderer: a man of this view has just fallen at `where` (ragdoll him and return
 -- true, or false for the plain fall), and a fallen man has come back (a refill or a corrected mask).
-RegimentView.onDeath = nil :: ((View, number, CFrame) -> boolean)?
+-- (a horseman: `thrown`, his velocity out of the saddle)
+RegimentView.onDeath = nil :: ((View, number, CFrame, Vector3?) -> boolean)?
 RegimentView.onRevive = nil :: ((View, number) -> ())?
 -- ... a man just killed in hand to hand: true if a paired scene shows it (Bouts.slay), and that man is now
 -- down on the grass.
 RegimentView.onSlain = nil :: ((View, number) -> boolean)?
 RegimentView.onDown = nil :: ((View, number, CFrame) -> ())?
+
+-- A horseman dead in the saddle (seat: his root there) is thrown off it to one side; too far off to be seen
+-- tumbling, he lies beside the horse.
+local function unhorse(
+	view: View,
+	i: number,
+	seat: CFrame,
+	side: number,
+	speed: number,
+	parts: { BasePart },
+	cframes: { CFrame }
+)
+	local look = seat.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z).Unit
+	local hook = RegimentView.onDeath
+	if hook and hook(view, i, seat, Vector3.new(RiderFall.velocity(flat.X, flat.Z, side, speed))) then
+		return
+	end
+	local x, z = seat.X + flat.Z * side * RiderFall.CLEAR, seat.Z - flat.X * side * RiderFall.CLEAR
+	local at = Vector3.new(x, TORSO_Y + Current.height(x, z), z)
+	table.insert(parts, view.rigs[i].root)
+	table.insert(cframes, CFrame.lookAt(at, at + flat) * FALL)
+end
 
 -- Men this near the camera die in their scene; further out they aren't playing the clips at all.
 local function sceneNear(view: View, i: number, camPos: Vector3, clipNear: number?): boolean
@@ -206,7 +230,6 @@ function RegimentView.new(
 		armTiers = tiers,
 		gun = if role == "Artillery" and arms_ then arms_.gun else nil,
 		atGun = {},
-		saddles = {},
 		smokeFade = 0,
 		dieAt = {},
 		byHand = {},
@@ -937,37 +960,27 @@ function RegimentView.update(
 			local horse = if view.horses then view.horses[i] else nil
 			local onDown = RegimentView.onDown
 			if m and off and off.rider and horse then
-				-- A horseman: from the saddle, and once he is out of it his horse runs off.
-				if horse.fall == nil then
-					local hc = Horses.stand(horse, m.pos.x, m.pos.z, m.pos.yaw)
-					local last = view.drawn[i] or cf
-					local gone = math.sqrt((m.pos.x - last.X) ^ 2 + (m.pos.z - last.Z) ^ 2)
-					local pace = if dt > 0 then math.min(gone / dt, 40) else 0
-					Horses.animate(horse, pace, dt, i)
-					table.insert(parts, horse.root)
-					table.insert(cframes, hc)
-					cf = CFrame.new(m.pos.x, hc.Y, m.pos.z) * CFrame.Angles(0, m.pos.yaw + math.pi, 0)
-					view.drawn[i] = cf
-					view.saddles[i] = Horses.seat(horse, hc) * RIDER_UP
-					if now >= m.down then
-						Horses.bolt(horse, cf, if off.falls then pace else 4, i)
-					end
-				end
-				local seat = view.saddles[i] or cf
+				-- A horseman: struck in the saddle he goes limp and off it, and his horse runs on without him.
+				local hc = Horses.stand(horse, m.pos.x, m.pos.z, m.pos.yaw)
+				local last = view.drawn[i] or cf
+				local gone = math.sqrt((m.pos.x - last.X) ^ 2 + (m.pos.z - last.Z) ^ 2)
+				local pace = if dt > 0 then math.min(gone / dt, 40) else 0
+				Horses.animate(horse, pace, dt, i)
+				table.insert(parts, horse.root)
+				table.insert(cframes, hc)
+				cf = CFrame.new(m.pos.x, hc.Y, m.pos.z) * CFrame.Angles(0, m.pos.yaw + math.pi, 0)
+				view.drawn[i] = cf
+				local seat = Horses.seat(horse, hc) * RIDER_UP
 				moved += 2
 				SoldierFactory.gait(rig, "", 1)
-				local hook = RegimentView.onDeath
-				if off.falls and now >= m.down then
-					-- Swept off at the gallop: he falls from there as a shot rider does.
+				if now >= m.down then
 					view.dying[i] = nil
 					view.dieAt[i] = nil
 					view.fallen[i] = true
 					RideScenes.forget(view.rides :: RideScenes.State, key)
 					SoldierFactory.clipOff(rig)
-					if not (hook and hook(view, i, seat)) then
-						table.insert(parts, rig.root)
-						table.insert(cframes, seat * FALL)
-					end
+					Horses.bolt(horse, cf, math.max(pace, 4), i)
+					unhorse(view, i, seat, 1, pace, parts, cframes) -- (in every scene the other is on his right)
 					continue
 				end
 				table.insert(parts, rig.root)
@@ -1014,26 +1027,31 @@ function RegimentView.update(
 			view.dying[i] = "up" -- (his clip starts on the next frame, from the pose he is in)
 		elseif not view.fallen[i] and not view.pending[i] then
 			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
-			local at: number = view.dieAt[i] or now + ((follow - 2.6) / 2.4) * 0.9
-			if view.dieAt[i] == nil then
-				view.byHand[i] = fighter ~= nil
+			local horse = if view.horses then view.horses[i] else nil
+			local where = view.drawn[i] or cf
+			if horse and horse.fall == nil and horse.root.Position.Y > -100 then
+				where = Horses.seat(horse, horse.root.CFrame) * RIDER_UP
 			end
-			view.dieAt[i] = at
-			if now >= at then
+			local at = view.dieAt[i]
+			if at == nil then
+				view.byHand[i] = fighter ~= nil
+				-- (A horseman struck at the gallop falls at once, he can't hang there.)
+				at = now + (if fighter and horse then 0 else ((follow - 2.6) / 2.4) * 0.9)
+				view.dieAt[i] = at
+			end
+			if now >= at :: number then
 				view.fallen[i] = true
-				local horse = if view.horses then view.horses[i] else nil
-				local where = view.drawn[i] or cf
+				local speed, side = 0, RiderFall.side(i)
 				if horse then
-					-- The rider leaves the saddle: he falls (ragdoll) from where he sat, as the horse
-					-- goes down under him (Horses.stepFalls takes the horse from here).
-					if horse.root.Position.Y > -100 then
-						where = Horses.seat(horse, horse.root.CFrame) * RIDER_UP
-					end
-					-- (Killed hand to hand, it was he who was struck, not the horse: it runs off.)
+					-- The rider leaves the saddle from where he sat. Killed hand to hand, it was he who was
+					-- struck: the horse runs off. Shot, it goes down with him (Horses.stepFalls), he on its other side.
+					speed = horse.speed
 					if view.byHand[i] then
-						Horses.bolt(horse, view.drawn[i] or cf, horse.speed, i)
+						Horses.bolt(horse, view.drawn[i] or cf, speed, i)
 					else
 						Horses.fall(horse, view.drawn[i] or cf, i)
+						local fall = horse.fall
+						side = RiderFall.side(i, if fall then fall.side else nil)
 					end
 				end
 				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
@@ -1041,13 +1059,15 @@ function RegimentView.update(
 				SoldierFactory.gait(rig, "", 1)
 				-- Every death ragdolls when SoldierRenderer has room (Dec 21); else the plain fall.
 				local hook = RegimentView.onDeath
-				if not (hook and hook(view, i, where)) then
+				if horse or rig.mounted then
+					unhorse(view, i, where, side, speed, parts, cframes)
+				elseif not (hook and hook(view, i, where)) then
 					table.insert(parts, rig.root)
 					table.insert(cframes, where * FALL)
 				end
 			else
 				table.insert(parts, rig.root)
-				table.insert(cframes, view.drawn[i] or cf)
+				table.insert(cframes, where)
 			end
 			moved += 1
 		end

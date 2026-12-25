@@ -20,7 +20,8 @@ export type Rig = { model: Model, root: BasePart, parts: { BasePart }, joints: {
 -- strength: 1 for a cannonball (thrown), about 0.15 for a musket ball or a bayonet (a push, then
 -- he crumples). The musket comes out of his hand; the body never collides with the living or the
 -- officer (collision group "Bodies", set up by the server's MapService).
-function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, strength: number?)
+-- thrown: a horseman's own velocity out of the saddle (RiderFall), the whole of him; the rest is ignored.
+function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, strength: number?, thrown: Vector3?)
 	local k = strength or 1
 	local model = rig.model
 	-- R15 men walk on Roblox's animations: stop them, or they fight the tumble.
@@ -32,7 +33,7 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, stren
 		end
 	end
 	for _, m in model:GetDescendants() do
-		if m:IsA("Motor6D") and (m.Name == "Musket Grip" or m.Name == "Hand Grip") then
+		if m:IsA("Motor6D") and (m.Name == "Musket Grip" or m.Name == "Hand Grip" or m.Name == "Sabre Grip") then
 			m.Enabled = false -- he drops it (a sabre in its scabbard, or a slung musket, stays on him)
 		elseif m:IsA("Motor6D") and m.Part0 and m.Part1 then
 			local a0 = Instance.new("Attachment")
@@ -68,6 +69,15 @@ function Ragdoll.start(rig: Rig, dirX: number, dirZ: number, seed: number, stren
 	local spin = ((seed * 37) % 11 - 5) / 5
 	local torso = (rig.model:FindFirstChild("Torso") or rig.model:FindFirstChild("UpperTorso")) :: BasePart?
 	local body = torso or rig.root
+	if thrown then
+		for _, d in model:GetChildren() do
+			if d:IsA("BasePart") then
+				d.AssemblyLinearVelocity = thrown
+			end
+		end
+		body.AssemblyAngularVelocity = Vector3.new(thrown.Z, spin * 3, -thrown.X) * 0.35 -- over the way he goes
+		return
+	end
 	body.AssemblyLinearVelocity = Vector3.new(
 		dirX * FLING * k + dirZ * spin * 6 * k,
 		LIFT * math.max(k, 0.2),

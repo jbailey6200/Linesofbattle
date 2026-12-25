@@ -29,6 +29,7 @@ local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local Bouts = require(script.Parent.Parent.Render.Anim.Bouts)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local RideScenes = require(script.Parent.Parent.Render.Anim.RideScenes)
+local RiderFall = require(script.Parent.Parent.Render.Anim.RiderFall)
 local SceneShow = require(script.Parent.Parent.Render.Anim.SceneShow)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
@@ -227,6 +228,10 @@ local function stepRagdolls(camPos: Vector3)
 				end
 				v.fallen[slot] = true
 				v.ragdolled[slot] = true
+				local horse = if v.horses then v.horses[slot] else nil
+				if horse and v.drawn[slot] then
+					Horses.fall(horse, v.drawn[slot] :: CFrame, slot) -- (the ball takes them both)
+				end
 				Ragdoll.start(v.rigs[slot], p.dirX, p.dirZ, slot)
 				table.insert(activeRagdolls, { rig = v.rigs[slot], endsAt = clock + RAGDOLL_SECONDS })
 				ragdollStats.started += 1
@@ -245,11 +250,12 @@ local function stepRagdolls(camPos: Vector3)
 end
 
 -- A man of a view has fallen (RegimentView): ragdoll him near the camera when there's room.
-RegimentView.onDeath = function(view: any, slot: number, where: CFrame): boolean
+RegimentView.onDeath = function(view: any, slot: number, where: CFrame, thrown: Vector3?): boolean
 	local camera = workspace.CurrentCamera
 	addBody(view, slot)
 	BattleSound.fell(where.Position, view.horses ~= nil)
-	if camera == nil or (where.Position - camera.CFrame.Position).Magnitude > RAGDOLL_RANGE then
+	local range = if thrown then RiderFall.RANGE else RAGDOLL_RANGE
+	if camera == nil or (where.Position - camera.CFrame.Position).Magnitude > range then
 		ragdollStats.skipped += 1
 		return false
 	end
@@ -260,7 +266,7 @@ RegimentView.onDeath = function(view: any, slot: number, where: CFrame): boolean
 	-- Hit from the front as a rule: pushed back the way he faced away from.
 	local look = where.LookVector
 	view.ragdolled[slot] = true
-	Ragdoll.start(view.rigs[slot], -look.X, -look.Z, slot, MUSKET_PUSH)
+	Ragdoll.start(view.rigs[slot], -look.X, -look.Z, slot, MUSKET_PUSH, thrown)
 	table.insert(activeRagdolls, { rig = view.rigs[slot], endsAt = clock + RAGDOLL_SECONDS })
 	ragdollStats.started += 1
 	return true

@@ -36,6 +36,7 @@ RideScenes.WITHIN = 1.1 -- seconds from slay() to the blow, at most
 RideScenes.PASSES = 0.55 -- a horseman past his first charge goes by again this often, else he pulls up
 RideScenes.STAY = 0.45 -- after a scene at the halt he stays for another this often
 RideScenes.PATIENCE = 3 -- seconds to be on their marks, or it is given up
+RideScenes.LIMP = 0.1 -- seconds after the blow a horseman is out of the saddle
 RideScenes.AFTER = 1.1 -- seconds after his blow the one who killed is free
 RideScenes.THROUGH, RideScenes.THROUGH_SECONDS = 22, 2.5 -- as Brawl's: he rides on this far, for this long
 RideScenes.CONTACT = 0.47 -- Brawl.CONTACT: seconds from a blow's start to its landing
@@ -85,7 +86,7 @@ export type Pair = {
 	rGone: boolean?, -- already riding (or lying) his own way
 	mGone: boolean?,
 }
--- As Bouts.Dying. rider: he was in the saddle; falls: he comes off at `down` with no fall of his own in the clip.
+-- As Bouts.Dying. rider: he was in the saddle, and at `down` he goes limp and off it (RiderFall): his clip ends there.
 export type Dying = {
 	clip: string,
 	since: number,
@@ -94,7 +95,6 @@ export type Dying = {
 	down: number,
 	pos: Pos,
 	rider: boolean,
-	falls: boolean,
 }
 type Tail = { clip: string, since: number, seconds: number }
 export type State = {
@@ -604,10 +604,9 @@ function RideScenes.slay(state: State, key: number, fighters: { Man }, now: numb
 		since = pair.since,
 		seconds = s.seconds,
 		blow = pair.since + (s.kill :: number),
-		down = pair.since + (s.down :: number),
+		down = pair.since + (if m.mounted then (s.kill :: number) + RideScenes.LIMP else s.down :: number),
 		pos = m.pos,
 		rider = m.mounted == true,
-		falls = pair.kind == "rrpass",
 	}
 	return true, math.max(pair.since + (s.kill :: number) - now, 0)
 end
