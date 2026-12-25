@@ -14,8 +14,9 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
 - Reached by the enemy (Jeremy Dec 24, "what should the riders do?"; my answer, his to change): touching
   or charged, it is a brawl like any other. The 4 riders fight from the saddle with sabres (`BatteryDrill.RIDERS`),
   the 6 guards as foot, the 10 gunners weakly (`brawlCrew`); no gun fires. They never flee by themselves.
-  A charging line loses about 8 men and wipes the battery out. Broken, the team gallops off with the men and
-  the guns are drawn where they stood; a battery that rallies has its guns again.
+  A charging line loses about 8 men and wipes the battery out. With morale off (Jeremy Dec 22, "Troops will stay
+  till they're gone") a battery never breaks: it fights to the last man. If morale ever comes back, a broken
+  one gallops off with the team and leaves its guns standing until it rallies.
 - HUD: Round Shot (F) and Canister (C) stand where Fire and Charge are for foot; Limber Up / Unlimber is G.
 - Numbers: `Balance.artillery`, `roundShot`, `canister`; `lune run tools/guntest` measures them. A gun's
   round shot kills about 1.3 men at any range; canister about 3.5 at 30 studs, 2.6 at 60, 1.7 at 90 and
