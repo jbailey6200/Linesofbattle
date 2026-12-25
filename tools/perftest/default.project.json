@@ -6,6 +6,15 @@
 			"$className": "ReplicatedStorage",
 			"Sim": {
 				"$path": "../../src/shared/Sim"
+			},
+			"Config": {
+				"$className": "Folder",
+				"GunNames": {
+					"$path": "../../src/shared/Config/GunNames.luau"
+				},
+				"GunStats": {
+					"$path": "../../src/shared/Config/GunStats.luau"
+				}
 			}
 		},
 		"ServerScriptService": {
