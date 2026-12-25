@@ -78,12 +78,12 @@ local RIDER_UP = CFrame.new(0, 1.05, 0) -- as RegimentView's
 -- Where the horse (or the man on foot) in `role` is `t` seconds into a cavalry scene, about a middle.
 local function ridePlace(name: string, role: string, t: number, lance: boolean): (number, number, number)
 	local s = SceneList.RIDES[name]
-	local on = SceneList.PASS_SPEED * (t - s.contacts[1]) + RideScenes.SEAT
+	local along = SceneList.PASS_SPEED * (t - s.contacts[1]) + RideScenes.SEAT
 	if s.kind == "pass" then
 		if role == "d" then
 			return 0, 0, math.pi
 		end
-		return SceneList.PASS_LANE, on - (if lance then SceneList.PASS_REACH_LANCE else SceneList.PASS_REACH), 0
+		return SceneList.PASS_LANE, along - (if lance then SceneList.PASS_REACH_LANCE else SceneList.PASS_REACH), 0
 	elseif s.kind == "halt" then
 		if role == "d" then
 			return RideScenes.beside(0, 0, 0)
@@ -97,9 +97,9 @@ local function ridePlace(name: string, role: string, t: number, lance: boolean):
 	end
 	local side = (SceneList.SIDE_BY_SIDE - 0.3) / 2
 	if role == "q" then
-		return -side, 1.6 - on, math.pi
+		return -side, 1.6 - along, math.pi
 	end
-	return side, on - 1.6, 0
+	return side, along - 1.6, 0
 end
 
 local function showRide(name: string, dt: number, now: number, parts: { BasePart }, cframes: { CFrame })

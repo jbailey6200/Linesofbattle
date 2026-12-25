@@ -1041,13 +1041,13 @@ function RegimentView.update(
 			end
 			if now >= at :: number then
 				view.fallen[i] = true
-				local speed, side = 0, RiderFall.side(i)
+				local pace, side = 0, RiderFall.side(i)
 				if horse then
 					-- The rider leaves the saddle from where he sat. Killed hand to hand, it was he who was
 					-- struck: the horse runs off. Shot, it goes down with him (Horses.stepFalls), he on its other side.
-					speed = horse.speed
+					pace = horse.speed
 					if view.byHand[i] then
-						Horses.bolt(horse, view.drawn[i] or cf, speed, i)
+						Horses.bolt(horse, view.drawn[i] or cf, pace, i)
 					else
 						Horses.fall(horse, view.drawn[i] or cf, i)
 						local fall = horse.fall
@@ -1060,7 +1060,7 @@ function RegimentView.update(
 				-- Every death ragdolls when SoldierRenderer has room (Dec 21); else the plain fall.
 				local hook = RegimentView.onDeath
 				if horse or rig.mounted then
-					unhorse(view, i, where, side, speed, parts, cframes)
+					unhorse(view, i, where, side, pace, parts, cframes)
 				elseif not (hook and hook(view, i, where)) then
 					table.insert(parts, rig.root)
 					table.insert(cframes, where * FALL)
