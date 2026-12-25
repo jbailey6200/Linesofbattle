@@ -308,8 +308,8 @@ Each unit type has its own experience and stars, earned by the type the player c
 | Task | Experience | Gold | Today |
 |---|---|---|---|
 | Each enemy killed, commanding line infantry | +1.5 | +1.5 | +1 each, up to 100 |
-| Each enemy killed, commanding light infantry | +6 | +6 | +1 each, up to 100 |
-| Each enemy killed, cavalry or artillery | to be measured | to be measured | +1 each, up to 100 |
+| Each enemy killed, commanding light infantry | +5 | +5 | +1 each, up to 100 |
+| Each enemy killed, cavalry or artillery | +0.6 cavalry, +1.5 cannon, +3 mortars | the same | +1 each, up to 100 |
 | Win | +30 | +30 | +50 experience, +60 gold |
 | Take an objective (Take and Hold) | +10 each | +10 each | +20 gold for each point held at the end |
 | Finish the battle (by share commanded) | +20 | +20 | +100 experience, +100 gold |
@@ -422,6 +422,7 @@ As today: Pieces and Colours chips become Pieces and Stats, so the stat strip ta
 - A weapon’s numbers lie over the experience panel on the right while a weapon list is open, instead of under the soldier: there the bars fit on a phone and he stays in view.
 - Cavalry earns 0.6 a kill, because in eight bot battles a horse regiment brought down about 290 men against a line’s 134.
 - Cannon earn 1.5 a kill and mortars 3: in bot battles on three maps a battery of cannon brought down about 100 men a battle (42 battles) and one of mortars about 56 (33 battles).
+- Light infantry earns 5 a kill (6 until its bots learned to stand, plant stakes and shoot): about 27 kills a battle now.
 - Rifles on line infantry (30 fights each): standing at 200 studs a line of rifles beats a line of muskets every time without losing a man; at 100 studs it loses 9 in 10; a musket line that marches in to 90 studs wins nearly every time.
 - Not built: a briquet sabre for foot (needs a new model), and the real cannon’s numbers (artillery keeps the rules in docs/guns.md).
 

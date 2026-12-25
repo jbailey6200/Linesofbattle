@@ -221,9 +221,35 @@ return function(t: TestKit.Kit)
 				least = math.min(least, Targeting.reach(r, e))
 			end
 			t.expect(least).toBeGreaterThan(60)
-			t.expect(r.z).toBeLessThan(e.z - 100)
+			t.expect(r.z).toBeLessThan(e.z - (B.bots.light.tooNear - 10))
 		end)
 
+		t.it("plants its stakes to shoot from when the enemy has horse, and stands behind them", function()
+			local s = battle({
+				line(1, 1, 0, 0, 0, "Light"),
+				line(2, 2, 170, 150, math.pi),
+				line(4, 2, 0, 300, math.pi, "Cavalry"),
+			})
+			local r = s.regiments[1]
+			run(s, 30)
+			t.expect(r.stakes ~= nil).toBe(true)
+			local x, z = r.x, r.z
+			Battle.order(s, 4, { kind = "Move", x = 0, z = z + 80, facing = math.pi })
+			run(s, 32)
+			t.expect(RegimentSim.distance(r.x, r.z, x, z) < 10).toBe(true) -- it didn't run
+			local stopped = false
+			Battle.order(s, 4, { kind = "Charge", targetId = 1 })
+			run(s, 15, function(e: any)
+				stopped = stopped or (e.kind == "Charge" and e.what == "bounce")
+			end)
+			t.expect(stopped).toBe(true)
+		end)
+		t.it("plants none when the enemy has no horse", function()
+			local s = battle({ line(1, 1, 0, 0, 0, "Light"), line(2, 2, 0, 200, math.pi) })
+			run(s, 40)
+			t.expect(s.regiments[1].stakes).toBe(nil)
+			t.expect(s.regiments[1].staking).toBe(nil)
+		end)
 		t.it("runs from horse, toward its own line", function()
 			local s = battle({
 				line(1, 1, 0, 0, 0, "Light"),

@@ -27,6 +27,7 @@ local Objectives = require("./Objectives")
 local Ordnance = require("./Ordnance")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local Stakes = require("./Stakes")
 local Targeting = require("./Targeting")
 
 type Regiment = SimTypes.Regiment
@@ -322,15 +323,48 @@ local function reachOf(state: BattleState, r: Regiment): number
 	return state.balance.weapons[r.weapon].effectiveRange * 0.9
 end
 
+-- Behind its own planted stakes: it stands where it planted them.
+local function atStakes(r: Regiment): boolean
+	local s = r.stakes
+	if s == nil then
+		return false
+	end
+	local fx, fz = RegimentSim.forward(s.facing)
+	return RegimentSim.distance(r.x, r.z, s.x - fx * Stakes.AHEAD, s.z - fz * Stakes.AHEAD) <= Stakes.LEFT
+end
+
+-- Need it not run from `horse`, d studs off? Its stakes stand between them, or will before the horse is there.
+local function safeFrom(state: BattleState, r: Regiment, horse: Regiment, d: number): boolean
+	local work = r.staking
+	if work and work.on then
+		return (work.doneAt - state.time) * state.balance.movement.speeds.Cavalry * 1.2 < d
+	end
+	return Stakes.between(r, horse.x, horse.z) ~= nil
+end
+
+-- Standing to shoot, against a side that has horse, it plants its stakes (Jeremy, Dec 25: "make them able to deploy
+-- stakes"), taking up the row it left somewhere else first.
+local function plant(state: BattleState, r: Regiment)
+	if r.staking ~= nil or r.move ~= nil or r.marching or atStakes(r) then
+		return
+	end
+	for _, o in state.regiments do
+		if o.side ~= r.side and o.role == "Cavalry" then
+			Battle.order(state, r.id, { kind = "Stakes", on = r.stakes == nil })
+			return
+		end
+	end
+end
+
 -- Light infantry with an enemy about: runs from horse, steps back from foot that comes near, else shoots
--- from its own range. Returns whether that is what it does this look.
+-- from its own range, behind stakes if the enemy has horse (plant). Returns whether that is what it does this look.
 local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	local l = state.balance.bots.light
 	-- From its own gun's range, if that is shorter (a player may have left it with a musket).
 	local close = math.min(l.close, reachOf(state, r))
 	local tooNear = math.min(l.tooNear, close * 0.65)
 	local horse, hd = nearestEnemy(state, r, l.horse, true)
-	if horse and hd <= l.horse then
+	if horse and hd <= l.horse and not safeFrom(state, r, horse, hd) then
 		fallBack(bots, state, r, horse, l.horseBack)
 		return true
 	end
@@ -338,7 +372,7 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	if enemy == nil or d > l.engage then
 		return false
 	end
-	if d < tooNear then
+	if d < tooNear and not (enemy.role == "Cavalry" and safeFrom(state, r, enemy, d)) then
 		fallBack(bots, state, r, enemy, l.back)
 		return true
 	end
@@ -349,11 +383,14 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	if r.assignedTargetId ~= enemy.id then
 		Battle.order(state, r.id, { kind = "Target", targetId = enemy.id })
 	end
-	if d <= close + SimpleBots.AGAIN / 2 and Fire.reachShare(state, r, enemy) >= 0.5 then
+	local dug = atStakes(r) or r.staking ~= nil -- it doesn't leave its stakes for a better shot
+	local far = if dug then math.max(close, reachOf(state, r)) else close + SimpleBots.AGAIN / 2
+	if d <= far and Fire.reachShare(state, r, enemy) >= 0.5 then
 		if r.move ~= nil then
 			Battle.order(state, r.id, { kind = "Halt" })
 		end
 		bots.goals[r.id] = nil
+		plant(state, r)
 	else
 		approach(bots, state, r, enemy, d, close)
 	end

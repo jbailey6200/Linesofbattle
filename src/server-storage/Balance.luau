@@ -704,8 +704,9 @@ local Balance = {
 		charge = { within = 50, reloading = 6, worn = 0.4, own = 0.75, every = 120, sideEvery = 120 },
 		-- Light infantry (one bot a side) fights at arm's length: goes for an enemy within `engage`, stands
 		-- at about `close`, steps `back` off from foot nearer than `tooNear`, and runs horseBack from horse
-		-- within `horse`; `again` seconds between two steps back.
-		light = { engage = 230, close = 185, tooNear = 125, back = 70, horse = 160, horseBack = 110, again = 5 },
+		-- within `horse`, unless its stakes are in the way; `again` seconds between two steps back. (Until Dec 25
+		-- 230, 185, 125 and 70: it was on the move two thirds of a battle and each man fired three times.)
+		light = { engage = 330, close = 220, tooNear = 90, back = 50, horse = 160, horseBack = 110, again = 5 },
 	},
 
 	disorder = {
