@@ -12,9 +12,9 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   studs. A loaded gun takes 5 s to change over. Bots' guns choose by range.
 - The guards fire muskets at enemies within musket range.
 - HUD: Round Shot (F) and Canister (C) stand where Fire and Charge are for foot; Limber Up / Unlimber is G.
-- Numbers: `Balance.artillery`, `roundShot`, `canister`. `lune run tools/guntest` measures them: a standing
-  line of 40 loses about 10 men a minute to round shot at 100 to 350 studs, 16 to canister at 60; a line
-  that walks up and fires loses 8 to 14 and wins, so guns need friends beside them.
+- Numbers: `Balance.artillery`, `roundShot`, `canister`; `lune run tools/guntest` measures them. A gun's
+  round shot kills about 1.3 men at any range; canister about 3.5 at 30 studs, 2.6 at 60, 1.7 at 90 and
+  1.1 at 115. A line that walks right up to a battery alone still beats it: guns need friends beside them.
 - Drawn by `Render/BatteryView` (guns, limbers, teams through `Render/Guns` and `Anim/GunDrill`; state in
   `Render/GunState`). The men with a place at a gun walk to it and are then moved by the drill, their
   muskets put by; the guards are ordinary foot. The shot is seen and heard 0.4 s after its event.

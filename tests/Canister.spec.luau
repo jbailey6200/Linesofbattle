@@ -24,10 +24,10 @@ end
 
 return function(t: TestKit.Kit)
 	t.describe("Canister (7.4, 7B.15)", function()
-		t.it("kills about 2 a gun point-blank (10 a 5-gun salvo), and is always deadlier closer", function()
+		t.it("kills 3 or 4 a gun point-blank (Dec 24, was 2), and is always deadlier closer", function()
 			local close, mid, far = average(15), average(70), average(115)
-			t.expect(close).toBeGreaterThan(1.7)
-			t.expect(close).toBeLessThan(2.3)
+			t.expect(close).toBeGreaterThan(2.8)
+			t.expect(close).toBeLessThan(4)
 			t.expect(mid).toBeLessThan(close)
 			t.expect(far).toBeLessThan(mid)
 			t.expect(far).toBeGreaterThan(0.3) -- still bites at the edge of its range

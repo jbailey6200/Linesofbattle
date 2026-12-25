@@ -404,7 +404,7 @@ export type CanisterResult = { victims: { number }, band: SimTypes.Band, range: 
 
 --[[
 	Canister (7.4, 7B.15): one gun's blast into a 30° cone, within 120 studs. It kills
-	binomial(40, 0.05 × falloff × killMult × flank) of the target's men inside the cone (×1.3 into a
+	binomial(40, 0.1 × falloff × killMult × flank) of the target's men inside the cone (×1.3 into a
 	flank or the rear), picked at random among them. Bearers are skipped while any soldier lives.
 	nil out of range.
 ]]

@@ -195,7 +195,9 @@ local Balance = {
 		range = 120,
 		coneDeg = 30, -- full cone
 		balls = 40, -- per gun: binomial(40, p × falloff)
-		p = 0.05,
+		-- Dec 24: 0.05 until a player could pick it. Then it hit no better than round shot at 60 studs and
+		-- nobody 4 times in 10 at 90; now it is the better load inside about 100, 3 to 1 at 30.
+		p = 0.1,
 		nearRange = 20, -- full strength at or inside this
 		farFalloff = 0.25, -- at 120 studs
 		flank = 1.3, -- into the flank or rear
