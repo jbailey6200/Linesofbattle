@@ -7,6 +7,7 @@
 	is never changed: the pieces come back if he does. Pure (Lune and Roblox).
 ]]
 
+local Armoury = require("./Armoury")
 local Experience = require("./Experience")
 local FlagRules = require("../Looks/FlagRules")
 local LookRules = require("../Looks/LookRules")
@@ -19,11 +20,23 @@ function Wardrobe.stars(regiments: { [string]: Experience.Regiment }?, unit: str
 	return if reg then (Experience.earned(reg.xp, unit)) else 0
 end
 
--- stars: how many this unit type has earned, for the weapons that are earned (LookRules.owns).
-function Wardrobe.wearable(saved: any, unit: string, owned: { [string]: any }?, stars: number?): LookRules.Look
+-- stars: how many this unit type has earned, for the finishes that are earned (LookRules.owns). stock: his weapons
+-- (Lobby/Armoury); a slot whose weapon he hasn't a copy of carries what the unit type is issued.
+function Wardrobe.wearable(
+	saved: any,
+	unit: string,
+	owned: { [string]: any }?,
+	stars: number?,
+	stock: Armoury.Stock?
+): LookRules.Look
 	local look = LookRules.repair(saved, unit)
+	local s: Armoury.Stock = stock or { armoury = {}, looks = {} }
+	local short = false
+	for slot, id in look.arms do
+		short = short or (slot ~= "finish" and not Armoury.carries(s, unit, id, Armoury.tierOf(look, slot)))
+	end
 	local blocked = FlagRules.blocked(look.flag) ~= nil
-	if #LookRules.missing(look, owned, stars) == 0 and not blocked then
+	if #LookRules.missing(look, owned, stars) == 0 and not blocked and not short then
 		return look
 	end
 	local base = LookRules.default(unit)
@@ -45,9 +58,16 @@ function Wardrobe.wearable(saved: any, unit: string, owned: { [string]: any }?, 
 	for slot, n in look.dyes do
 		raw.dyes[slot] = if dyed(n) then n else nil -- (LookRules.clean fills the default in)
 	end
-	raw.arms = {}
+	raw.arms, raw.tiers = {}, {}
 	for slot, id in look.arms do
-		raw.arms[slot] = if LookRules.owns(owned, id, nil, stars) then id else nil -- (the slot's first, as above)
+		local tier = Armoury.tierOf(look, slot)
+		local his = if slot == "finish"
+			then LookRules.owns(owned, id, nil, stars)
+			else Armoury.carries(s, unit, id, tier)
+		if his then
+			raw.arms[slot] = id
+			raw.tiers[slot] = if slot == "finish" then nil else tier
+		end
 	end
 	local f = look.flag
 	raw.flag = {
@@ -69,11 +89,12 @@ end
 function Wardrobe.all(
 	looks: { [string]: any },
 	owned: { [string]: any }?,
-	regiments: { [string]: Experience.Regiment }?
+	regiments: { [string]: Experience.Regiment }?,
+	stock: Armoury.Stock?
 ): { [string]: LookRules.Look }
 	local out = {}
 	for unit, look in looks do
-		out[unit] = Wardrobe.wearable(look, unit, owned, Wardrobe.stars(regiments, unit))
+		out[unit] = Wardrobe.wearable(look, unit, owned, Wardrobe.stars(regiments, unit), stock)
 	end
 	return out
 end

@@ -74,10 +74,16 @@ end
 -- whatever a player left behind; nil: as it was.
 local function respawnAs(st: any, r: any): any?
 	local role = SimpleBots.respawnRole(st, r, services.OrderService.isOwned)
-	if role == nil or role == r.role then
+	if role == nil then
 		return nil
 	end
-	return { role = role, strength = Catalog.UNITS[role].men, stats = Stats.freeze(StatTiers, role, 1) }
+	-- (Its own weapons too: not the ones of a player who has left it.)
+	return {
+		role = role,
+		strength = Catalog.UNITS[role].men,
+		stats = Stats.freeze(StatTiers, role, 1),
+		arms = SimpleBots.arms(r.id, role),
+	}
 end
 
 -- Starts a battle with these regiments. Stops any running one first.
@@ -145,7 +151,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 					-- A bot may come back as another unit type: every client rebuilds its men (else a no-op).
 					local r = Battle.regiment(state, e.regiment)
 					if r then
-						services.ReplicationService.setRole(r.id, r.role, #r.alive)
+						services.ReplicationService.setRole(r.id, r.role, #r.alive, r.arms, r.armTiers)
 					end
 				end
 			end

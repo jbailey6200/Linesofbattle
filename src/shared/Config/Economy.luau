@@ -36,17 +36,22 @@ Lobby.PRICES = table.freeze({
 	emblem = 1000, -- emblems and the paid field patterns ("flag pieces")
 })
 
--- Battle pay, paid on the server at the end of a battle (ProgressionService.matchEnded): about 200 for
--- a whole one. Every line is scaled by the share of the battle the player commanded.
+-- Battle pay, paid on the server at the end of a battle (ProgressionService.matchEnded), in gold and in experience
+-- for the regiment type commanded. Jeremy, Dec 24: "based on kills mostly", with some for wins and points taken.
+-- perKill makes a usual battle pay about 160 for kills whatever the type: in whole bot battles of 15 minutes a line
+-- regiment kills about 111 men, light infantry 26, horse about 290 (tools/camptest). Artillery is not measured (no
+-- player has a battery yet).
 Lobby.PAY = table.freeze({
-	finish = 100, -- for finishing
-	perKill = 1, -- per enemy soldier your regiment killed while you commanded it
-	killCap = 100, -- kill gold at most this much a battle
-	perPointHeld = 20, -- per point your side holds at the end
-	win = 60, -- your side won
+	perKill = table.freeze({ Line = 1.5, Light = 6, Cavalry = 0.6, Artillery = 1.5 }) :: { [string]: number },
+	killCap = 300, -- kills pay at most this much a battle
+	finish = 20, -- for finishing, by the share of the battle he commanded
+	perPointTaken = 10, -- each objective his regiment took ...
+	pointsCap = 100, -- ... up to this much a battle
+	win = 30, -- by the share too
 	minSeconds = 120, -- a regiment commanded for less than this in a battle pays nothing
-	privateRate = 0.5, -- on a private server every line pays half (and nothing goes to the kills boards)
-	firstWin = 100, -- extra for the first win of each UTC day, whole whatever the share
+	privateRate = 0.5, -- on a private server the gold is halved (and nothing goes to the kills boards)
+	firstWin = 100, -- extra gold for the first win of each UTC day, whole whatever the share
+	firstWinXp = 50, -- ... and experience
 })
 
 -- A regiment nobody orders and whose officer doesn't move goes to a bot, and its player to camp. The
@@ -202,6 +207,7 @@ Lobby.SAVE = table.freeze({
 Lobby.LIMITS = table.freeze({
 	claim = { maxRequests = 2, windowSeconds = 2 },
 	buy = { maxRequests = 3, windowSeconds = 2 },
+	armoury = { maxRequests = 4, windowSeconds = 2 },
 	look = { maxRequests = 2, windowSeconds = 1 },
 	unit = { maxRequests = 3, windowSeconds = 2 },
 	board = { maxRequests = 2, windowSeconds = 4 },

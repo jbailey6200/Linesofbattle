@@ -31,6 +31,8 @@ export type Name =
 	| "ShopBuy"
 	| "SetLook"
 	| "SetUnit"
+	| "Armoury"
+	| "PackOpened"
 	| "PlaceStar"
 	| "FetchBoard"
 	| "BoardView"
@@ -62,12 +64,14 @@ local CLASSES: { { name: Name, class: string } } = {
 	{ name = "ShopBuy", class = "RemoteEvent" }, -- C→S, item or bundle id: buy with gold (camp only)
 	{ name = "SetLook", class = "RemoteEvent" }, -- C→S, (unit type, look table): save a look (camp only)
 	{ name = "SetUnit", class = "RemoteEvent" }, -- C→S, unit type: the unit I take to battle
+	{ name = "Armoury", class = "RemoteEvent" }, -- C→S, (action, id, tier?): "open" a pack, "combine", "sell", "buy" a weapon (camp only)
+	{ name = "PackOpened", class = "RemoteEvent" }, -- S→one: (packId, cards): what came out of my pack
 	{ name = "PlaceStar", class = "RemoteEvent" }, -- C→S, (unit type, skill): place an earned star (camp only)
 	{ name = "FetchBoard", class = "RemoteEvent" }, -- C→S, none: send me the kills boards
 	{ name = "BoardView", class = "RemoteEvent" }, -- S→one: top 10 of this week and all time, my place
 	{ name = "BattlePay", class = "RemoteEvent" }, -- S→one: my pay lines and kills after a battle
 	{ name = "LobbyTest", class = "RemoteEvent" }, -- C→S, "gold" | "day": test tools (Studio or TEST_TOOLS only)
-	{ name = "RegimentLook", class = "RemoteEvent" }, -- S→all, (regimentId, look?): a regiment changed hands mid-battle
+	{ name = "RegimentLook", class = "RemoteEvent" }, -- S→all, (regimentId, look?, role?, slots?, arms?, armTiers?): a regiment changed hands mid-battle, or came back as another
 	{ name = "Lobby", class = "RemoteEvent" }, -- C→S, (action, arg): the field camp's "play", "leave", "vote", "march", "busy" (LobbyService)
 	{ name = "SetSetting", class = "RemoteEvent" }, -- C→S, (key, value): save one of Config/Settings (DataService); 5 per 2 s
 }

@@ -32,6 +32,10 @@ local KINDS: { [string]: string } = {
 	login_reward = "TimedReward",
 	starter = "Onboarding",
 	shop_buy = "Shop",
+	pack_open = "Shop",
+	pack_repeat = "Shop",
+	weapon_buy = "Shop",
+	weapon_sell = "Gameplay",
 	robux_pack = "IAP",
 	robux_repeat = "IAP",
 }

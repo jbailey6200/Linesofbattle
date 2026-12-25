@@ -21,8 +21,6 @@
 		results = {
 			winner = 0 | 1 | 2,                -- 0 a draw
 			reason = string?, mode = string?, seconds = number?, -- for the result screen (BattlePay.result)
-			pointsHeld = { [1] = n, [2] = n }?, -- points each side holds at the end; default: read from
-			                                    -- the battle state (Take and Hold nodes)
 			battleKey = string?,               -- optional unique id; default: one per battle state
 			players = { { player, userId, side, kills } }?, -- MatchService's list: who fought on
 			                                   -- which side (used when the tally missed him)
@@ -40,7 +38,6 @@ local BattleEnd = require(ReplicatedStorage.Shared.Lobby.BattleEnd)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
-local Objectives = require(ReplicatedStorage.Shared.Sim.Objectives)
 local KillTally = require(ReplicatedStorage.Shared.Lobby.KillTally)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
@@ -97,21 +94,6 @@ local function private(): boolean
 	return game.PrivateServerId ~= "" and game.PrivateServerOwnerId ~= 0
 end
 
--- Points each side holds now (Take and Hold), from the battle state; {0, 0} without points.
-function ProgressionService.pointsHeld(state: any): { number }
-	local held: { number } = { 0, 0 }
-	local hold = state and state.hold
-	if hold then
-		for _, n in hold.nodes do
-			local side = Objectives.holder(n)
-			if side == 1 or side == 2 then
-				held[side] += 1
-			end
-		end
-	end
-	return held
-end
-
 function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]: { [string]: any } }
 	local r: { [string]: any } = results or {}
 	local key = if type(r.battleKey) == "string" then r.battleKey else `{services.DataService.jobId()}:{battleCount}`
@@ -121,9 +103,6 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 	end
 	paidKey = key
 	local winner = if type(r.winner) == "number" then r.winner else 0
-	local held: any = if type(r.pointsHeld) == "table"
-		then r.pointsHeld
-		else ProgressionService.pointsHeld(services.BattleService.current())
 	local now = os.time()
 	local weekId = Calendar.weekId(now)
 	local listed: { [number]: number } = {}
@@ -150,7 +129,6 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 					share = KillTally.share(tally, userId),
 					seconds = KillTally.seconds(tally, userId),
 					kills = kills,
-					pointsHeld = if type(held[side]) == "number" then held[side] else 0,
 					won = winner == side,
 					draw = winner == 0,
 					rate = if private() then Lobby.PAY.privateRate else 1,

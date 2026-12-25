@@ -79,10 +79,16 @@ function ReplicationService.battleStarted(state: any, battleId: number)
 	currentId = battleId
 	local roster = {}
 	for _, r in state.regiments do
-		table.insert(
-			roster,
-			{ id = r.id, side = r.side, role = r.role, slots = #r.alive, x = r.x, z = r.z, arms = r.arms }
-		)
+		table.insert(roster, {
+			id = r.id,
+			side = r.side,
+			role = r.role,
+			slots = #r.alive,
+			x = r.x,
+			z = r.z,
+			arms = r.arms,
+			armTiers = r.armTiers,
+		})
 	end
 	addLooks(roster)
 	table.clear(sentLooks)
@@ -132,17 +138,31 @@ function ReplicationService.setOwners(list: { { regiment: number, userId: number
 end
 
 -- A regiment rebuilt as another unit type mid-battle (a late joiner's own pick): every client
--- rebuilds its men; players who join later get it in BattleStart.
-function ReplicationService.setRole(id: number, role: string, slots: number)
+-- rebuilds its men; players who join later get it in BattleStart. arms, armTiers: what it carries now.
+function ReplicationService.setRole(
+	id: number,
+	role: string,
+	slots: number,
+	arms: { [string]: string }?,
+	armTiers: { [string]: number }?
+)
 	if startInfo == nil then
 		return
 	end
 	for _, entry in startInfo.regiments do
-		if entry.id == id and (entry.role ~= role or entry.slots ~= slots) then
-			entry.role, entry.slots, entry.arms = role, slots, nil
+		local carries = lookKey({ arms or {}, armTiers or {} })
+		if
+			entry.id == id
+			and (
+				entry.role ~= role
+				or entry.slots ~= slots
+				or lookKey({ entry.arms or {}, entry.armTiers or {} }) ~= carries
+			)
+		then
+			entry.role, entry.slots, entry.arms, entry.armTiers = role, slots, arms, armTiers
 			addLooks(startInfo.regiments)
 			sentLooks[id] = lookKey(entry.look)
-			Remotes.event("RegimentLook"):FireAllClients(id, entry.look, role, slots)
+			Remotes.event("RegimentLook"):FireAllClients(id, entry.look, role, slots, arms or {}, armTiers or {})
 		end
 	end
 end

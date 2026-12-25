@@ -83,6 +83,21 @@ function SimpleBots.respawnRole(state: BattleState, r: Regiment, isHuman: (numbe
 	return "Light"
 end
 
+-- What a bot carries, by its unit type's job, the same every time it comes back: a line regiment one of the full
+-- length muskets (equals, but for the ball), light infantry a military rifle, horse sabre and pistols. All Standard.
+local BOT_LINE = { "wpn_musket_line", "wpn_musket_long", "wpn_line_springfield", "wpn_line_potsdam" }
+local BOT_LIGHT = { "wpn_rifle", "wpn_rifle_harpers" }
+function SimpleBots.arms(id: number, role: string): { [string]: string }?
+	if role == "Line" then
+		return { musket = BOT_LINE[id % #BOT_LINE + 1], blade = "side_bayonet" }
+	elseif role == "Light" then
+		return { musket = BOT_LIGHT[id % #BOT_LIGHT + 1], blade = "side_bayonet" }
+	elseif role == "Cavalry" then
+		return { blade = "side_sabre", pistol = "pist_american" }
+	end
+	return nil
+end
+
 local function able(r: Regiment): boolean
 	return RegimentSim.isAlive(r) and r.goneAt == nil and r.moraleState ~= "Broken" and r.moraleState ~= "Spent"
 end
@@ -271,10 +286,18 @@ local function fallBack(bots: Bots, state: BattleState, r: Regiment, threat: Reg
 	Battle.order(state, r.id, { kind = "Move", x = bx, z = bz, facing = math.atan2(tx - bx, tz - bz) })
 end
 
+-- How near a bot must be to shoot: a little inside its gun's effective range.
+local function reachOf(state: BattleState, r: Regiment): number
+	return state.balance.weapons[r.weapon].effectiveRange * 0.9
+end
+
 -- Light infantry with an enemy about: runs from horse, steps back from foot that comes near, else shoots
 -- from its own range. Returns whether that is what it does this look.
 local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	local l = state.balance.bots.light
+	-- From its own gun's range, if that is shorter (a player may have left it with a musket).
+	local close = math.min(l.close, reachOf(state, r))
+	local tooNear = math.min(l.tooNear, close * 0.65)
 	local horse, hd = nearestEnemy(state, r, l.horse, true)
 	if horse and hd <= l.horse then
 		fallBack(bots, state, r, horse, l.horseBack)
@@ -284,7 +307,7 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	if enemy == nil or d > l.engage then
 		return false
 	end
-	if d < l.tooNear then
+	if d < tooNear then
 		fallBack(bots, state, r, enemy, l.back)
 		return true
 	end
@@ -295,13 +318,13 @@ local function light(bots: Bots, state: BattleState, r: Regiment): boolean
 	if r.assignedTargetId ~= enemy.id then
 		Battle.order(state, r.id, { kind = "Target", targetId = enemy.id })
 	end
-	if d <= l.close + SimpleBots.AGAIN / 2 and Fire.reachShare(state, r, enemy) >= 0.5 then
+	if d <= close + SimpleBots.AGAIN / 2 and Fire.reachShare(state, r, enemy) >= 0.5 then
 		if r.move ~= nil then
 			Battle.order(state, r.id, { kind = "Halt" })
 		end
 		bots.goals[r.id] = nil
 	else
-		approach(bots, state, r, enemy, d, l.close)
+		approach(bots, state, r, enemy, d, close)
 	end
 	return true
 end

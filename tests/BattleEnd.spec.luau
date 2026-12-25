@@ -14,7 +14,6 @@ return function(t: TestKit.Kit)
 				share = 0.5,
 				seconds = 450,
 				kills = 7,
-				pointsHeld = 2,
 				won = true,
 				commanded = "Line",
 			}
@@ -97,11 +96,11 @@ return function(t: TestKit.Kit)
 			t.expect(r.lost).toBe(12)
 			t.expect(r.bestVolley).toBe(5)
 			t.expect(r.pointsTaken).toBe(2)
-			t.expect(r.xp).toBe(170)
+			t.expect(r.xp).toBe(20 * 1.5 + 2 * 10 + 20 + 30 + 50)
 			t.expect(r.starsEarned).toBe(1) -- 100 for the first
-			t.expect(r.xpNext).toBe(80) -- 70 of the second's 150
-			t.expect(r.lines[1].name).toBe("Finishing")
-			t.expect(r.lines[1].gold).toBe(100)
+			t.expect(r.xpNext).toBe(60) -- 50 of the second's 110
+			t.expect(r.lines[1].name).toBe("Enemies down")
+			t.expect(r.lines[1].gold).toBe(30)
 		end)
 
 		t.it("credits the profile's unit when the commanded one isn't a unit", function()

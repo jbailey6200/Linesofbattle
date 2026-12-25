@@ -14,16 +14,19 @@
 		                                                     -- worn pieces really have (LookRules.slots)
 		flag = { pattern = "pat_hoist", colours = { 1, 9, 19 }, emblem = "emb_muskets", emblemColour = 7 },
 		arms = { musket = "wpn_musket_line", blade = "side_bayonet", finish = "fin_plain" }, -- Config/Arms,
-		                                                     -- one a slot (cavalry: blade, pistol, finish)
+		                                                     -- one a slot (cavalry: blade, pistol, carbine, finish)
+		tiers = { musket = 3 },                              -- each weapon's tier (Config/WeaponStats)
 	}
 	The server never trusts the client's table: `clean` builds a fresh look from known fields only.
 ]]
 
+local Armoury = require("../Lobby/Armoury")
 local Arms = require("../Config/Arms")
 local Catalog = require("../Config/Catalog")
 local FlagRules = require("./FlagRules")
 local Lobby = require("../Config/Economy")
 local Palette = require("../Config/Palette")
+local WeaponStats = require("../Config/WeaponStats")
 
 export type Flag = { pattern: string, colours: { number }, emblem: string, emblemColour: number }
 export type Look = {
@@ -33,6 +36,7 @@ export type Look = {
 	dyes: { [string]: number },
 	flag: Flag,
 	arms: { [string]: string },
+	tiers: { [string]: number },
 }
 
 local LookRules = {}
@@ -111,6 +115,7 @@ local function copyLook(l: any, unit: string): Look
 			emblemColour = l.flag.emblemColour,
 		},
 		arms = Arms.default(unit),
+		tiers = {},
 	}
 end
 
@@ -219,7 +224,8 @@ function LookRules.unitOpen(owned: { [string]: any }?, unit: string, allOpen: bo
 	return def.item == nil or LookRules.owns(owned, def.item, allOpen)
 end
 
--- Every catalog id a look uses (coat, hat, extras, dyes, pattern, emblem, flag colours, arms).
+-- Every catalog id a look uses (coat, hat, extras, dyes, pattern, emblem, flag colours, finish). Its weapons are
+-- asked of the armoury instead (missingArms).
 function LookRules.itemsOf(look: Look): { string }
 	local ids: { string } = { look.hat, look.flag.pattern, look.flag.emblem }
 	if look.coat then
@@ -250,10 +256,23 @@ function LookRules.itemsOf(look: Look): { string }
 	if look.flag.emblem ~= "emb_none" then
 		dye(look.flag.emblemColour)
 	end
-	for _, id in look.arms do
-		table.insert(ids, id)
+	if look.arms.finish then
+		table.insert(ids, look.arms.finish)
 	end
 	return ids
+end
+
+-- The slots of a look whose weapon this unit type can't be given (Lobby/Armoury). stock nil: only what is issued.
+function LookRules.missingArms(look: Look, unit: string, stock: Armoury.Stock?): { string }
+	local out = {}
+	local s: Armoury.Stock = stock or { armoury = {}, looks = {} }
+	for _, slot in Arms.slots(unit) do
+		local id = look.arms[slot]
+		if id and slot ~= "finish" and not Armoury.mayCarry(s, unit, id, Armoury.tierOf(look, slot)) then
+			table.insert(out, slot)
+		end
+	end
+	return out
 end
 
 -- The items of a look the player doesn't own (what "Try on" shows with a price).
@@ -328,7 +347,8 @@ function LookRules.clean(raw: any, unit: string): (Look?, string?)
 			end
 		end
 	end
-	local look: Look = { coat = coat, hat = hat, extras = extras, dyes = {}, flag = base.flag, arms = base.arms }
+	local look: Look =
+		{ coat = coat, hat = hat, extras = extras, dyes = {}, flag = base.flag, arms = base.arms, tiers = {} }
 	local dyes = raw.dyes
 	if type(dyes) ~= "table" then
 		return nil, "shape"
@@ -360,6 +380,13 @@ function LookRules.clean(raw: any, unit: string): (Look?, string?)
 					return nil, "arms"
 				end
 				look.arms[slot] = id
+				local tier = if type(raw.tiers) == "table" then raw.tiers[slot] else nil
+				if slot ~= "finish" and tier ~= nil then
+					if not WeaponStats.isTier(tier) then
+						return nil, "arms"
+					end
+					look.tiers[slot] = tier
+				end
 			end
 		end
 	end
@@ -369,14 +396,16 @@ end
 --[[
 	The server's check on a save (bible 9B.5): clean, then every piece owned or free, the unit open,
 	and the flag not blocked. Returns the look to store, or nil and the reason. stars: how many the unit type
-	has earned (weapons that are earned, not sold); left out, only the owned set opens them.
+	has earned (finishes that are earned, not sold); left out, only the owned set opens them. stock: his weapons;
+	left out, only the pieces the unit type is issued pass.
 ]]
 function LookRules.validate(
 	raw: any,
 	unit: string,
 	owned: { [string]: any }?,
 	allOpen: boolean?,
-	stars: number?
+	stars: number?,
+	stock: Armoury.Stock?
 ): (Look?, string?)
 	local look, reason = LookRules.clean(raw, unit)
 	if look == nil then
@@ -390,6 +419,9 @@ function LookRules.validate(
 			return nil, "notOwned"
 		end
 	end
+	if #LookRules.missingArms(look, unit, stock) > 0 then
+		return nil, "noCopy"
+	end
 	local blocked = FlagRules.blocked(look.flag)
 	if blocked then
 		return nil, "flagBlocked"
@@ -401,8 +433,20 @@ end
 function LookRules.repair(raw: any, unit: string): Look
 	local look, why = LookRules.clean(raw, unit)
 	if look == nil and why == "arms" then -- a weapon that is gone costs him the weapon, not his uniform
-		local rest = table.clone(raw)
-		rest.arms = nil
+		local rest, arms = table.clone(raw), {}
+		for _, slot in Arms.slots(unit) do
+			local id = if type(raw.arms) == "table" then raw.arms[slot] else nil
+			arms[slot] = if Arms.fits(id, slot, unit) then id else nil
+		end
+		rest.arms = arms
+		if type(raw.tiers) == "table" then
+			rest.tiers = {}
+			for slot in arms do
+				rest.tiers[slot] = if WeaponStats.isTier(raw.tiers[slot]) then raw.tiers[slot] else nil
+			end
+		else
+			rest.tiers = nil
+		end
 		look = LookRules.clean(rest, unit)
 	end
 	return look or LookRules.default(unit)

@@ -1,20 +1,15 @@
 --!strict
 --[[
-	Experience (docs/lobby-panels.md "Experience"): what a regiment earns in battle and what a star costs.
-	First guesses, to be tuned. A battle gives about 200 experience, so all 20 stars take about 57
-	battles with one unit type (the plan's 11B.2 pace). What a star does in battle is Config/StatTiers.
+	Experience (docs/lobby-panels.md "Experience"): what a star costs. A battle gives about 200 (Economy.PAY: mostly
+	for kills), so all 20 stars take about 46 battles with one unit type, the first of them only one. What a star does in
+	battle is Config/StatTiers.
 ]]
 
 return table.freeze({
-	-- Earned at the end of a battle by the regiment type the player commanded.
-	finish = 100, -- scaled by the share of the battle he commanded
-	perKill = 1,
-	killCap = 100,
-	win = 50,
-
-	-- Star n (1..20) costs firstStar + (n - 1) * stepStar.
+	-- Star n (1..20) costs firstStar x growth ^ (n - 1): early stars come fast and each later one takes longer
+	-- (Jeremy, Dec 24: "logarithmic, basically"). 10,250 or so for all of them.
 	firstStar = 100,
-	stepStar = 50,
+	growth = 1.15,
 
 	-- A regiment's name by the stars it has earned: the last one reached.
 	titles = table.freeze({

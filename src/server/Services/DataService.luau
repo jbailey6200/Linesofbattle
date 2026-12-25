@@ -137,6 +137,16 @@ function DataService.owned(player: Player): { [string]: boolean }
 	return Tester.owned(DataService.isTester(player), if s then s.data.owned else {}, Catalog.ORDER)
 end
 
+-- His weapons and which regiments carry them (Lobby/Armoury): every tier of everything for a tester. Never write to it.
+function DataService.stock(player: Player): { armoury: any, looks: any, all: boolean }
+	local s = sessions[player]
+	return {
+		armoury = if s then s.data.armoury else {},
+		looks = if s then s.data.looks else {},
+		all = DataService.isTester(player),
+	}
+end
+
 -- Why nothing may be bought, claimed or changed now ("loading", "readOnly"), or nil when it may.
 function DataService.refusal(player: Player): string?
 	local s = sessions[player]
@@ -179,7 +189,10 @@ function DataService.view(player: Player): { [string]: any }?
 		gold = data.gold,
 		owned = owned,
 		unit = services.ShopService.unitOf(player),
-		looks = Wardrobe.all(data.looks, has, data.regiments),
+		looks = Wardrobe.all(data.looks, has, data.regiments, DataService.stock(player)),
+		armoury = data.armoury,
+		pity = data.pity,
+		restricted = services.ArmouryService.restricted(player),
 		regiments = data.regiments,
 		calendar = {
 			day = data.calendar.day,

@@ -19,6 +19,7 @@
 ]]
 
 local Arms = require("./Arms")
+local WeaponStats = require("./WeaponStats")
 local FlagEmblems = require("./FlagEmblems")
 local Lobby = require("./Economy")
 local Palette = require("./Palette")
@@ -385,14 +386,14 @@ if FlagEmblems.SHEET ~= "" then
 	end
 end
 
--- Weapons and finishes: looks only, one a slot.
+-- Weapons (from packs, kept by tier in the armoury: Lobby/Armoury) and finishes (looks only), one a slot.
 for _, a in Arms.ITEMS do
 	add({
 		id = a.id,
 		kind = "arms",
 		name = a.name,
 		price = a.price or 0,
-		free = a.price == nil and a.stars == nil,
+		free = a.slot == "finish" and a.price == nil and a.stars == nil,
 		shop = a.price ~= nil,
 		units = a.units :: any,
 		slot = a.slot,
@@ -446,10 +447,15 @@ function Catalog.clash(a: string, b: string): boolean
 		or (ib ~= nil and ib.excludes ~= nil and table.find(ib.excludes, a) ~= nil)
 end
 
--- Seconds to load, for the HUD's countdown (display copy of Balance.weapons; Lobby.spec checks they
--- agree). Cavalry has nothing to load.
-function Catalog.reloadSeconds(role: string?): number
-	return if role == "Light" then 40 elseif role == "Artillery" then 15 else 20
+-- Seconds the gun a regiment carries takes to load, before stars, for the HUD's countdown (Config/WeaponStats, a
+-- display copy of Balance.weapons). arms: what it carries; nil: what its unit type is issued.
+function Catalog.reloadSeconds(role: string?, arms: { [string]: string }?): number
+	if role == "Artillery" then
+		return 15
+	end
+	local a = arms or Arms.default(role or "Line")
+	local gun = WeaponStats.get(if role == "Cavalry" then a.carbine or a.pistol else a.musket)
+	return if gun and gun.seconds then gun.seconds elseif role == "Light" then 33.4 else 20
 end
 
 return table.freeze(Catalog)

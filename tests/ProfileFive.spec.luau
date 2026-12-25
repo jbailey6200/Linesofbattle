@@ -52,7 +52,7 @@ return function(t: TestKit.Kit)
 		t.it("a version 4 save keeps everything it had", function()
 			local d, ok = Profile.migrate(saved4(), 99)
 			t.expect(ok).toBe(true)
-			t.expect(d.dataVersion).toBe(5)
+			t.expect(d.dataVersion).toBe(Profile.VERSION)
 			t.expect(d.gold).toBe(5230) -- no starter gold for an old player
 			t.expect(d.owned).toEqual({ unit_cavalry = true, hat_bicorne = true, dye_14 = true })
 			t.expect(d.unit).toBe("Cavalry")
@@ -75,28 +75,31 @@ return function(t: TestKit.Kit)
 			t.expect(d.onboarding).toBe(Profile.ONBOARDING_DONE)
 			t.expect(#Funnel.ONBOARDING).toBe(Profile.ONBOARDING_DONE)
 		end)
-		t.it("cavalry's stars on Aim and Reload come back to be placed again; foot keep theirs", function()
-			local d = Profile.migrate(saved4(), 99)
-			local horse = d.regiments.Cavalry
-			t.expect(horse.xp).toBe(1500)
-			t.expect(horse.stars).toEqual({ Charge = 2, Aim = 1, Reload = 1, Discipline = 1, Stamina = 1 })
-			t.expect(Experience.earned(1500, "Cavalry")).toBe(6)
-			t.expect(Experience.free(horse, "Cavalry")).toBe(5) -- 6 earned, 1 still on Charge
-			t.expect(select(2, Experience.place(horse, "Cavalry", "Aim"))).toBe("stat")
-			t.expect(select(2, Experience.place(horse, "Cavalry", "Reload"))).toBe("stat")
-			t.expect((Experience.place(horse, "Cavalry", "Stamina"))).toBe(true)
-			t.expect((Experience.place(d.regiments.Line, "Line", "Aim"))).toBe(true)
-		end)
-		t.it("cavalry with every star earned has none left over once its three skills are full", function()
+		t.it(
+			"cavalry's stars on Aim and Reload came back in version 5, and can be placed there again; foot keep theirs",
+			function()
+				local d = Profile.migrate(saved4(), 99)
+				local horse = d.regiments.Cavalry
+				t.expect(horse.xp).toBe(1500)
+				t.expect(horse.stars).toEqual({ Charge = 2, Aim = 1, Reload = 1, Discipline = 1, Stamina = 1 })
+				t.expect(Experience.earned(1500, "Cavalry")).toBe(8)
+				t.expect(Experience.free(horse, "Cavalry")).toBe(7) -- 8 earned, 1 still on Charge
+				t.expect((Experience.place(horse, "Cavalry", "Aim"))).toBe(true)
+				t.expect((Experience.place(horse, "Cavalry", "Reload"))).toBe(true)
+				t.expect((Experience.place(horse, "Cavalry", "Stamina"))).toBe(true)
+				t.expect((Experience.place(d.regiments.Line, "Line", "Aim"))).toBe(true)
+			end
+		)
+		t.it("cavalry with every star earned has none left over once its skills are full", function()
 			local reg = Experience.new("Cavalry")
-			reg.xp = 11500
+			reg.xp = 10250
 			local placed = 0
 			for _, stat in Experience.placeable("Cavalry") do
 				while Experience.place(reg, "Cavalry", stat) do
 					placed += 1
 				end
 			end
-			t.expect(placed).toBe(12)
+			t.expect(placed).toBe(20)
 			t.expect(Experience.free(reg, "Cavalry")).toBe(0)
 			t.expect(Experience.title(reg.xp, "Cavalry")).toBe("Elite")
 		end)
@@ -212,15 +215,18 @@ return function(t: TestKit.Kit)
 			cav.hat = "hat_cav_bearskin"
 			t.expect(Wardrobe.wearable(cav, "Cavalry", {}).hat).toBe("hat_cav_shako")
 		end)
-		t.it("a weapon earned by stars stays in the men's hands; one not earned is the slot's first", function()
+		t.it("a weapon he has a copy of is in the men's hands; without one they carry what they are issued", function()
 			local look: any = LookRules.default("Line")
 			local first = look.arms.musket
-			look.arms.musket = "wpn_musket_short" -- 4 stars
-			t.expect(Wardrobe.wearable(look, "Line", {}, 4).arms.musket).toBe("wpn_musket_short")
-			t.expect(Wardrobe.wearable(look, "Line", {}, 3).arms.musket).toBe(first)
-			t.expect(Wardrobe.all({ Line = look }, {}, { Line = { xp = 100000, stars = {} } }).Line.arms.musket)
-				.toBe("wpn_musket_short")
-			t.expect(Wardrobe.all({ Line = look }, {}).Line.arms.musket).toBe(first)
+			look.arms.musket, look.tiers.musket = "wpn_rifle_long", 3
+			local looks = { Line = look }
+			local stock = { armoury = { wpn_rifle_long = { 0, 0, 1, 0 } }, looks = looks }
+			local worn = Wardrobe.wearable(look, "Line", {}, 0, stock)
+			t.expect(worn.arms.musket).toBe("wpn_rifle_long")
+			t.expect(worn.tiers.musket).toBe(3)
+			t.expect(Wardrobe.all(looks, {}, {}, stock).Line.arms.musket).toBe("wpn_rifle_long")
+			t.expect(Wardrobe.all(looks, {}).Line.arms.musket).toBe(first)
+			t.expect((Wardrobe.wearable(look, "Line", {}, 20).tiers.musket or 2)).toBe(2)
 		end)
 		t.it("a flag that isn't allowed any more is worn as the default one", function()
 			local look: any = LookRules.default("Line")

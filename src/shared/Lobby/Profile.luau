@@ -3,11 +3,13 @@
 	Profile (docs/schema.md): the saved data of one player, its version and its migrations. Pure
 	(Lune and Roblox). DataService stores it; only the server's services change it.
 
-	Version 5 (Dec 24, the audit's changes): as version 4, with trials, firstWin, settings, onboarding:
+	Version 6 (Dec 25, weapons from packs): as version 5, with armoury and pity, and looks with tiers:
 	{
-		dataVersion = 5,
+		dataVersion = 6,
 		gold = 0,                               -- whole number, never negative (EconomyService)
 		owned = { [itemId] = true },            -- bought or earned items (Config/Catalog ids)
+		armoury = { [weaponId] = { n, n, n, n } }, -- copies by tier, Cracked to Masterwork (Lobby/Armoury)
+		pity = { [packId] = 0 },                -- packs in a row with nothing Fine or better (Lobby/PackRules)
 		unit = "Line",                          -- chosen unit type
 		looks = { Line = Look, Light = Look, Cavalry = Look }, -- Looks/LookRules
 		regiments = { Line = { xp = 0, stars = { Aim = 1, ... } }, ... }, -- Lobby/Experience
@@ -21,21 +23,26 @@
 		onboarding = 0,                         -- last step of the first-session funnel logged (Util/Funnel)
 		createdAt = 0, lastSeen = 0,
 	}
-	Version 4 (Dec 24) gave each unit type its experience and stars. Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
+	Version 5 (Dec 24) gave trials, firstWin, settings and onboarding; weapons were in `owned`, looks only. Version 4 (Dec 24) gave each unit type its experience and stars. Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
 	(Dec 23, the lobby) had foot looks of a hat and five dyes only. Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
 	= "YYYY-MM-DD" }, stats = { kills }, purchases.
 ]]
 
+local Armoury = require("./Armoury")
+local Arms = require("../Config/Arms")
 local Catalog = require("../Config/Catalog")
 local Experience = require("./Experience")
 local Lobby = require("../Config/Economy")
 local LookRules = require("../Looks/LookRules")
+local Packs = require("../Config/Packs")
 local Settings = require("../Config/Settings")
 
 export type Data = {
 	dataVersion: number,
 	gold: number,
 	owned: { [string]: boolean },
+	armoury: Armoury.Counts,
+	pity: { [string]: number },
 	unit: string,
 	looks: { [string]: LookRules.Look },
 	regiments: { [string]: Experience.Regiment },
@@ -53,7 +60,7 @@ export type Data = {
 
 local Profile = {}
 
-Profile.VERSION = 5
+Profile.VERSION = 6
 Profile.ONBOARDING_DONE = 7 -- Util/Funnel's last step
 
 -- The unit types that must be unlocked, by item id.
@@ -89,6 +96,8 @@ function Profile.default(now: number?): Data
 		dataVersion = Profile.VERSION,
 		gold = 0,
 		owned = {},
+		armoury = {},
+		pity = {},
 		unit = "Line",
 		looks = looks,
 		regiments = regiments,
@@ -189,6 +198,40 @@ local migrations: { [number]: (any) -> any } = {
 		old.dataVersion = 5
 		return old
 	end,
+	-- 5 -> 6: weapons are kept by the copy. One bought, or earned with stars, becomes Standard copies: as many as
+	-- the unit types it could arm (the bayonets: line and light), so every regiment keeps what it carries.
+	[5] = function(old: any): any
+		local armoury: Armoury.Counts = {}
+		local function give(id: string)
+			Armoury.add(armoury, id, 2, if string.find(id, "bayonet") then 2 else 1)
+		end
+		if type(old.owned) == "table" then
+			for id, v in old.owned do
+				if v == true and Arms.isWeapon(id) then
+					give(id)
+				end
+			end
+		end
+		-- (The experience these asked for then: 4, 9 and 14 stars at 100, 150, 200...)
+		local EARNED = {
+			{ "Line", 700, "wpn_musket_short" },
+			{ "Light", 700, "wpn_musket_light" },
+			{ "Cavalry", 700, "pist_french" },
+			{ "Cavalry", 2700, "lance_french" },
+			{ "Cavalry", 2700, "pist_sea" },
+			{ "Cavalry", 5950, "lance_british" },
+			{ "Cavalry", 5950, "pist_duelling" },
+		}
+		for _, e: any in EARNED do
+			local reg = if type(old.regiments) == "table" then old.regiments[e[1]] else nil
+			if type(reg) == "table" and type(reg.xp) == "number" and reg.xp >= e[2] and armoury[e[3]] == nil then
+				give(e[3])
+			end
+		end
+		old.armoury = armoury
+		old.dataVersion = 6
+		return old
+	end,
 }
 
 local function whole(v: any, fallback: number): number
@@ -225,9 +268,16 @@ function Profile.migrate(raw: any, now: number?): (Data, boolean)
 	out.gold = whole(data.gold, 0)
 	if type(data.owned) == "table" then
 		for id, v in data.owned do
-			if v == true and Catalog.get(id) then
+			if v == true and Catalog.get(id) and not Arms.isWeapon(id) then
 				out.owned[id] = true
 			end
+		end
+	end
+	out.armoury = Armoury.repair(data.armoury)
+	if type(data.pity) == "table" then
+		for _, pack in Packs.LIST do
+			local dry = whole(data.pity[pack.id], 0)
+			out.pity[pack.id] = if dry > 0 then math.min(dry, Packs.GUARANTEE) else nil
 		end
 	end
 	out.unit = if Catalog.isUnit(data.unit) then data.unit else "Line"

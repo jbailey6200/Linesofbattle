@@ -67,6 +67,9 @@ HoldMode.lobbyRoles = nil :: { [number]: string }?
 -- ... and this (regiment id -> skill -> stars) from the marching players' experience.
 HoldMode.lobbyTiers = nil :: { [number]: { [string]: number } }?
 
+-- ... and this (regiment id -> its weapons and their tiers, ShopService.armsFor). The rest are bots: SimpleBots.arms.
+HoldMode.lobbyArms = nil :: { [number]: { arms: { [string]: string }, tiers: { [string]: number } } }?
+
 function HoldMode.roster(strength: number, tiers: { number }): { any }?
 	if not on then
 		return nil
@@ -79,6 +82,12 @@ function HoldMode.roster(strength: number, tiers: { number }): { any }?
 		for _, spec in specs :: { any } do
 			spec.tiers = HoldMode.lobbyTiers and HoldMode.lobbyTiers[spec.id]
 			spec.strength = Catalog.UNITS[spec.role].men
+			local his = HoldMode.lobbyArms and HoldMode.lobbyArms[spec.id]
+			if his then
+				spec.arms, spec.armTiers = his.arms, his.tiers
+			else
+				spec.arms = SimpleBots.arms(spec.id, spec.role)
+			end
 		end
 		return specs
 	end

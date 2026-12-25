@@ -213,17 +213,17 @@ return function(t: TestKit.Kit)
 			t.expect(into).toBe(99)
 			t.expect(cost).toBe(100)
 			t.expect((Experience.earned(100, "Line"))).toBe(1)
-			t.expect((Experience.earned(250, "Line"))).toBe(2)
-			local all, _, none = Experience.earned(11500, "Line")
+			t.expect((Experience.earned(220, "Line"))).toBe(2)
+			local all, _, none = Experience.earned(10250, "Line")
 			t.expect(all).toBe(20)
 			t.expect(none).toBe(nil)
-			t.expect((Experience.earned(11499, "Line"))).toBe(19)
+			t.expect((Experience.earned(10249, "Line"))).toBe(19)
 			t.expect(Experience.title(0, "Line")).toBe("Raw")
-			t.expect(Experience.title(11500, "Line")).toBe("Elite")
+			t.expect(Experience.title(10250, "Line")).toBe("Elite")
 		end)
 		t.it("places only earned stars, on known skills, up to 5", function()
 			local reg = Experience.new("Line")
-			reg.xp = 1000 -- 5 stars
+			reg.xp = 700 -- 5 stars
 			t.expect(select(2, Experience.place(reg, "Line", "Charge"))).toBe("stat")
 			t.expect(select(2, Experience.place(reg, "Line", 3))).toBe("stat")
 			for _ = 1, 4 do
@@ -233,11 +233,11 @@ return function(t: TestKit.Kit)
 			t.expect((Experience.place(reg, "Line", "Reload"))).toBe(true)
 			t.expect(select(2, Experience.place(reg, "Line", "Reload"))).toBe("noStar")
 		end)
-		t.it("a battle gives nothing for no time commanded", function()
-			t.expect(Experience.battle(0, 0, true)).toBe(0)
-			t.expect(Experience.battle(1, 50, true)).toBe(200)
-			t.expect(Experience.battle(1, 9999, false)).toBe(200)
-			t.expect(Experience.battle(0 / 0, 0, false)).toBe(0)
+		t.it("line infantry has all twenty stars after about sixty typical battles", function()
+			local typical = Pay.xp(Pay.lines({ share = 1, seconds = 900, kills = 80, pointsTaken = 1, won = false }))
+			t.expect(typical).toBe(150)
+			local battles = 10250 / (typical + 15) -- (half of them won)
+			t.expect(battles > 45 and battles < 75).toBe(true)
 		end)
 		t.it("an older save gets new regiments; bad or too many stars are repaired", function()
 			local data = Profile.migrate({ dataVersion = 3, gold = 70, unit = "Light" })
@@ -337,40 +337,51 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Gold", function()
-		t.it("a typical battle pays about 200", function()
-			local lines = Pay.lines({ share = 1, seconds = 900, kills = 30, pointsHeld = 1, won = true })
-			local total = Pay.total(lines)
-			t.expect(total).toBe(100 + 30 + 20 + 60)
+		t.it("a typical battle pays mostly for the enemies down", function()
+			local lines = Pay.lines({ share = 1, seconds = 900, kills = 100, pointsTaken = 1, won = true })
+			t.expect(lines[1]).toEqual({ reason = "kills", amount = 150, xp = 150 })
+			t.expect(Pay.total(lines)).toBe(150 + 10 + 20 + 30)
+			t.expect(Pay.xp(lines)).toBe(Pay.total(lines))
 		end)
-		t.it("kill gold is capped, and every line is scaled by the share commanded", function()
-			local whole = Pay.lines({ share = 1, seconds = 900, kills = 500, pointsHeld = 0, won = false })
-			t.expect(whole[2].amount).toBe(Lobby.PAY.killCap)
-			local half = Pay.lines({ share = 0.5, seconds = 450, kills = 30, pointsHeld = 3, won = true })
+		t.it("a kill is worth what it is to the unit type, and is capped", function()
+			local function kills(unit: string?, n: number): number
+				return Pay.lines({ share = 0, seconds = 900, kills = n, unit = unit, won = false })[1].amount
+			end
+			t.expect(kills("Light", 20)).toBe(120)
+			t.expect(kills("Cavalry", 200)).toBe(120)
+			t.expect(kills(nil, 80)).toBe(120)
+			t.expect(kills("Line", 5000)).toBe(Lobby.PAY.killCap)
+		end)
+		t.it("finishing and winning go by the share commanded; kills and points are his own, whole", function()
 			local by: { [string]: number } = {}
-			for _, l in half do
+			for _, l in Pay.lines({ share = 0.5, seconds = 450, kills = 30, pointsTaken = 3, won = true }) do
 				by[l.reason] = l.amount
 			end
-			t.expect(by).toEqual({ finish = 50, kills = 15, points = 30, win = 30 })
+			t.expect(by).toEqual({ finish = 10, kills = 45, points = 30, win = 15 })
 		end)
 		t.it("under two minutes commanded pays nothing, not even a win", function()
-			local i = { share = 0.13, seconds = 119.9, kills = 9, pointsHeld = 5, won = true, firstWin = true }
+			local i = { share = 0.13, seconds = 119.9, kills = 9, pointsTaken = 5, won = true, firstWin = true }
 			t.expect(#Pay.lines(i)).toBe(0)
 			i.seconds = 120
 			t.expect(Pay.total(Pay.lines(i)) > 0).toBe(true)
 			i.seconds = 0 / 0
 			t.expect(#Pay.lines(i)).toBe(0)
 		end)
-		t.it("today's first win pays 100 more, whole; a private server pays half", function()
-			local i = { share = 0.5, seconds = 450, kills = 0, pointsHeld = 0, won = true, firstWin = true, rate = 1 }
-			t.expect(Pay.total(Pay.lines(i))).toBe(50 + 30 + 100)
-			i.rate = Lobby.PAY.privateRate
-			t.expect(Pay.total(Pay.lines(i))).toBe(25 + 15 + 50)
-			i.won = false
-			t.expect(Pay.total(Pay.lines(i))).toBe(25)
-			for _, l in Pay.lines(i) do
-				t.expect(type(Pay.NAMES[l.reason])).toBe("string")
+		t.it(
+			"today's first win pays 100 more, whole; a private server pays half the gold, all the experience",
+			function()
+				local i = { share = 0.5, seconds = 450, kills = 0, won = true, firstWin = true, rate = 1 }
+				t.expect(Pay.total(Pay.lines(i))).toBe(10 + 15 + 100)
+				local xp = Pay.xp(Pay.lines(i))
+				t.expect(xp).toBe(10 + 15 + 50)
+				i.rate = Lobby.PAY.privateRate
+				t.expect(Pay.total(Pay.lines(i))).toBe(5 + 8 + 50)
+				t.expect(Pay.xp(Pay.lines(i))).toBe(xp)
+				for _, l in Pay.lines(i) do
+					t.expect(type(Pay.NAMES[l.reason])).toBe("string")
+				end
 			end
-		end)
+		)
 	end)
 
 	t.describe("Kills while you command", function()

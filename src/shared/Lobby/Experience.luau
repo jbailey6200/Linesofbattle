@@ -3,8 +3,8 @@
 	Experience (docs/lobby-panels.md "Experience"): each unit type a player owns is a regiment that gains
 	experience in battle. Experience earns stars; the player places each star on one of the
 	regiment's five skills (Config/StatTiers: tier 1 to 5, which the panel shows as 1 to 5 stars).
-	Every skill starts at one star, so 20 more can be earned. Cavalry's Aim and Reload take none for now
-	(nothing a rider does in a battle reads them): 12 of its 20 stars can be placed. Pure (Lune and Roblox): the server
+	Every skill starts at one star, so 20 more can be earned. Cavalry's Aim and Reload are its pistols' and
+	carbines' (Dec 25). What a battle gives is Lobby/Pay. Pure (Lune and Roblox): the server
 	checks and changes it (ProgressionService), the designer only shows it.
 ]]
 
@@ -25,10 +25,9 @@ function Experience.stats(unit: string): { string }
 	return if unit == "Cavalry" then HORSE else FOOT
 end
 
--- The skills that take stars.
-local HORSE_PLACEABLE = table.freeze({ "Charge", "Discipline", "Stamina" })
+-- The skills that take stars: all of them.
 function Experience.placeable(unit: string): { string }
-	return if unit == "Cavalry" then HORSE_PLACEABLE else FOOT
+	return Experience.stats(unit)
 end
 
 function Experience.new(unit: string): Regiment
@@ -43,9 +42,9 @@ function Experience.maxStars(unit: string): number
 	return #Experience.stats(unit) * (Experience.MAX_TIER - 1)
 end
 
--- What star number n costs.
+-- What star number n costs: each a little more than the last, in whole tens.
 function Experience.cost(n: number): number
-	return Config.firstStar + (n - 1) * Config.stepStar
+	return math.floor(Config.firstStar * Config.growth ^ (n - 1) / 10 + 0.5) * 10
 end
 
 -- Stars earned from this much experience, the experience into the next one, and what the next costs
@@ -107,14 +106,6 @@ function Experience.title(xp: number, unit: string): string
 	return name
 end
 
--- Experience for one battle: finishing and winning by the share of it commanded, and the kills.
-function Experience.battle(share: number, kills: number, won: boolean): number
-	local s = math.clamp(if share == share then share else 0, 0, 1)
-	return math.floor(Config.finish * s + 0.5)
-		+ math.min(Config.killCap, math.max(0, math.floor(kills)) * Config.perKill)
-		+ (if won then math.floor(Config.win * s + 0.5) else 0)
-end
-
 -- A saved regiment repaired: a missing or broken field gets its default, and never more stars placed
 -- than earned (the stars all come back to be placed again, the experience stays).
 function Experience.repair(raw: any, unit: string): Regiment
@@ -141,26 +132,32 @@ function Experience.repair(raw: any, unit: string): Regiment
 end
 
 local WORDS: { [string]: { does: string, gain: string } } = {
-	Aim = { does = "Shots land closer together.", gain = "% tighter" },
-	Reload = { does = "The next volley comes sooner.", gain = "% faster" },
+	Aim = { does = "Shots land a little closer. The gun does the rest.", gain = "% tighter" },
+	Reload = { does = "The next volley comes sooner.", gain = "" },
 	Bayonet = { does = "Hits harder in melee.", gain = "% harder" },
 	Charge = { does = "The charge and the sabres hit harder.", gain = "% harder" },
 	Discipline = { does = "Forms up, turns and recovers quicker.", gain = "% quicker" },
 	Stamina = { does = "Tires more slowly.", gain = "% less tired" },
 }
 
-local function gain(unit: string, stat: string, tier: number): string
-	local tiers = (StatTiers :: any)[unit][stat]
-	local percent = math.abs(tiers[tier] - 1) * 100
-	-- One decimal at most, and none when it is whole ("1.3", "10").
-	local text = string.gsub(string.format("%.1f", percent), "%.0$", "")
-	return text .. WORDS[stat].gain
+-- One decimal at most, and none when it is whole ("1.3", "10").
+local function number(n: number): string
+	return (string.gsub(string.format("%.1f", n), "%.0$", ""))
+end
+
+local function gain(unit: string, stat: string, tier: number, seconds: number?): string
+	local m = (StatTiers :: any)[unit][stat][tier]
+	if stat == "Reload" then
+		return `loads in {number((seconds or 20) * m)} s`
+	end
+	return number(math.abs(m - 1) * 100) .. WORDS[stat].gain
 end
 
 -- The panel's words for a skill at a tier: what it does, what it gives now, and with one more star.
-function Experience.describe(unit: string, stat: string, tier: number): (string, string, string?)
-	local now = if tier <= 1 then "No bonus yet." else `Now {gain(unit, stat, tier)}.`
-	local next_ = if tier < Experience.MAX_TIER then `Next star: {gain(unit, stat, tier + 1)}.` else nil
+-- seconds: what the regiment's own gun takes to load, before stars (Config/WeaponStats; a musket's 20).
+function Experience.describe(unit: string, stat: string, tier: number, seconds: number?): (string, string, string?)
+	local now = if tier <= 1 and stat ~= "Reload" then "No bonus yet." else `Now {gain(unit, stat, tier, seconds)}.`
+	local next_ = if tier < Experience.MAX_TIER then `Next star: {gain(unit, stat, tier + 1, seconds)}.` else nil
 	return WORDS[stat].does, now, next_
 end
 

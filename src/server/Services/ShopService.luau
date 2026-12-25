@@ -94,16 +94,33 @@ function ShopService.lookFor(userId: number, unit: string): LookRules.Look?
 		data.looks[unit],
 		unit,
 		services.DataService.owned(player :: Player),
-		Wardrobe.stars(data.regiments, unit)
+		Wardrobe.stars(data.regiments, unit),
+		services.DataService.stock(player :: Player)
 	)
 end
 
-local function publishLooks(player: Player)
+-- What his regiment of this type takes to battle: Config/Arms ids by slot, and each one's tier.
+function ShopService.armsFor(player: Player, unit: string): ({ [string]: string }?, { [string]: number }?)
+	local look = ShopService.lookFor(player.UserId, unit)
+	if look == nil then
+		return nil, nil
+	end
+	return table.clone(look.arms), table.clone(look.tiers)
+end
+
+function ShopService.publishLooks(player: Player)
 	local data = services.DataService.get(player)
 	if data then
 		player:SetAttribute(
 			"Looks",
-			HttpService:JSONEncode(Wardrobe.all(data.looks, services.DataService.owned(player), data.regiments))
+			HttpService:JSONEncode(
+				Wardrobe.all(
+					data.looks,
+					services.DataService.owned(player),
+					data.regiments,
+					services.DataService.stock(player)
+				)
+			)
 		)
 	end
 end
@@ -142,7 +159,7 @@ local function buy(player: Player, itemId: any)
 	if ok then
 		services.EconomyService.note(player, -(price or 0), "shop_buy", id)
 		services.TelemetryService.shop(player, "Bought")
-		publishLooks(player) -- (a piece he had been wearing free pieces for)
+		ShopService.publishLooks(player) -- (a piece he had been wearing free pieces for)
 	end
 	LobbyRequests.reply(player, "buy", ok, why, id)
 end
@@ -172,7 +189,8 @@ local function setLook(player: Player, unit: any, raw: any)
 		unit,
 		owned,
 		if mayUse(player, data, unit) then true else nil,
-		Wardrobe.stars(data.regiments, unit)
+		Wardrobe.stars(data.regiments, unit),
+		services.DataService.stock(player)
 	)
 	if look == nil then
 		LobbyRequests.reply(player, "look", false, why, unit)
@@ -181,7 +199,7 @@ local function setLook(player: Player, unit: any, raw: any)
 	services.DataService.update(player, function(d: any)
 		d.looks[unit] = look
 	end)
-	publishLooks(player)
+	ShopService.publishLooks(player)
 	LobbyRequests.reply(player, "look", true, nil, unit)
 end
 
@@ -218,7 +236,7 @@ function ShopService.start()
 	Remotes.event("SetLook").OnServerEvent:Connect(setLook)
 	Remotes.event("SetUnit").OnServerEvent:Connect(setUnit)
 	services.DataService.onLoaded(function(player: Player)
-		publishLooks(player)
+		ShopService.publishLooks(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		trialNow[player] = nil

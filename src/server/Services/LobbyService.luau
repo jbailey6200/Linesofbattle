@@ -235,8 +235,16 @@ local function play(player: Player)
 	local progress: any = services.ProgressionService
 	local stars = if progress then progress.starsOf(player, role) else nil
 	local stats = Stats.freeze(StatTiers, role, 1, stars)
-	Respawn.fresh(state, r, { role = role, strength = Catalog.UNITS[role].men, stats = stats })
-	services.ReplicationService.setRole(r.id, r.role, #r.alive)
+	local arms, armTiers = nil :: any, nil :: any
+	if shop then
+		arms, armTiers = shop.armsFor(player, role)
+	end
+	Respawn.fresh(
+		state,
+		r,
+		{ role = role, strength = Catalog.UNITS[role].men, stats = stats, arms = arms, armTiers = armTiers }
+	)
+	services.ReplicationService.setRole(r.id, r.role, #r.alive, r.arms, r.armTiers)
 	services.OrderService.command(player, id)
 	services.MatchService.joined(player, side, role)
 	done(player, "play")

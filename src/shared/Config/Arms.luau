@@ -1,12 +1,15 @@
 --!strict
 --[[
-	Arms (docs/lobby-panels.md "Arms"): the weapons and finishes a regiment can be given. LOOKS ONLY (Jeremy,
-	Dec 24: "everything in the designer is just reskins"): nothing here changes a number in battle, and nothing
-	in Sim or Balance may read it. Config/Catalog lists every one of these as an item of kind "arms"; the picks
-	are saved in the unit's look (Looks/LookRules `arms`), one item a slot.
-	- price: sold for gold. First guesses, like the rest of Config/Economy.
-	- stars: earned, never sold: opens for a unit type at this many stars (a rank's number in Config/Experience).
-	- Neither: every regiment has it from the start. The first item of a unit type's slot always is one of these.
+	Arms (docs/lobby-panels.md "Arms", docs/weapon-stats.md): the weapons and finishes a regiment can be given. What a
+	weapon does in battle is Balance.weapons and Balance.blades (Sim/Arsenal); what a player is shown of it, and the
+	four tiers, Config/WeaponStats. Config/Catalog lists every one of these as an item of kind "arms"; the picks are
+	saved in the unit's look (Looks/LookRules `arms`, and `tiers` for each weapon's tier), one a slot.
+	- Weapons come from packs (Config/Packs) and are kept in the profile's armoury by tier (Lobby/Armoury): one copy
+	  arms one unit type. No weapon asks for stars (Jeremy, Dec 24: "if you have a relatively unseasoned regiment, but
+	  you give them a good gun, that should be allowed").
+	- issue: the unit types that are given a Standard one of these, free and for good.
+	- Line and light infantry share one list; carbines are for horse, and its slot may stay empty.
+	- Finishes are looks only. price: sold for gold. stars: earned, never sold: opens for a unit type at this many.
 	Each id is a mesh or a finish picture of Config/ArmsKit; docs/arms-models.md names the real piece behind it.
 ]]
 
@@ -16,155 +19,158 @@ export type Item = {
 	units: { string },
 	name: string,
 	does: string, -- how it looks, in a few words
+	issue: { string }?,
 	stars: number?,
 	price: number?,
 }
 
 local Arms = {}
 
-local GOLD = { weapon = 4000, pistol = 2000, finish = 3500, gilt = 7000 }
+local GOLD = { finish = 3500, gilt = 7000 }
 
 Arms.SLOTS = table.freeze({ "musket", "blade", "finish" })
-Arms.HORSE_SLOTS = table.freeze({ "blade", "pistol", "finish" }) -- horse has pistols, not muskets
+Arms.HORSE_SLOTS = table.freeze({ "blade", "pistol", "carbine", "finish" })
+Arms.MAY_BE_EMPTY = table.freeze({ carbine = true }) :: { [string]: boolean }
 Arms.SLOT_NAMES = table.freeze({
-	musket = "Musket",
+	musket = "Long arm",
 	blade = "Blade",
 	pistol = "Pistol",
+	carbine = "Carbine",
 	finish = "Finish",
 }) :: { [string]: string }
 
-local LINE, LIGHT, FOOT, HORSE = { "Line" }, { "Light" }, { "Line", "Light" }, { "Cavalry" }
+local FOOT, HORSE = { "Line", "Light" }, { "Cavalry" }
 local ALL = { "Line", "Light", "Cavalry" }
 
 Arms.ITEMS = {
 	{
 		id = "wpn_musket_line",
 		slot = "musket",
-		units = LINE,
+		units = FOOT,
 		name = "Line musket",
 		does = "Three brass bands, bright barrel.",
+		issue = { "Line" },
 	},
 	{
 		id = "wpn_line_potsdam",
 		slot = "musket",
-		units = LINE,
+		units = FOOT,
 		name = "Fusilier musket",
 		does = "Broad brass bands and a deep stock.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "wpn_line_springfield",
 		slot = "musket",
-		units = LINE,
+		units = FOOT,
 		name = "Armoury musket",
 		does = "Steel bands on dark walnut.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "wpn_musket_long",
 		slot = "musket",
-		units = LINE,
+		units = FOOT,
 		name = "Long musket",
 		does = "The longest barrel in the line.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_short_paget",
-		slot = "musket",
-		units = LINE,
-		name = "Horse carbine",
-		does = "A stubby little gun on a sling.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_short_pioneer",
-		slot = "musket",
-		units = LINE,
-		name = "Pioneer musket",
-		does = "Short and plain, for the axe men.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_short_blunderbuss",
-		slot = "musket",
-		units = LINE,
-		name = "Blunderbuss",
-		does = "A mouth like a trumpet.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_musket_short",
-		slot = "musket",
-		units = LINE,
-		name = "Short musket",
-		does = "A trim steel-bound carbine.",
-		stars = 4,
-	},
-	{ id = "wpn_rifle", slot = "musket", units = LIGHT, name = "Rifle", does = "Browned barrel, brass patch box." },
-	{
-		id = "wpn_light_fowler",
-		slot = "musket",
-		units = LIGHT,
-		name = "Fowling piece",
-		does = "A gentleman's slim hunting gun.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_rifle_harpers",
-		slot = "musket",
-		units = LIGHT,
-		name = "Frontier rifle",
-		does = "Half stock, bare steel rib.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_rifle_jaeger",
-		slot = "musket",
-		units = LIGHT,
-		name = "Hunter's rifle",
-		does = "Short, blond and heavy in the butt.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_rifle_long",
-		slot = "musket",
-		units = LIGHT,
-		name = "Long rifle",
-		does = "Slim maple and a very long barrel.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_rifle_long_double",
-		slot = "musket",
-		units = LIGHT,
-		name = "Double rifle",
-		does = "Two barrels, one over the other.",
-		price = GOLD.weapon,
-	},
-	{
-		id = "wpn_long_jezail",
-		slot = "musket",
-		units = LIGHT,
-		name = "Desert long gun",
-		does = "Brass bands and inlay end to end.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "wpn_musket_light",
 		slot = "musket",
-		units = LIGHT,
+		units = FOOT,
 		name = "Light musket",
 		does = "Steel-bound, off a dragoon's saddle.",
-		stars = 4,
 	},
-	{ id = "side_bayonet", slot = "blade", units = FOOT, name = "Bayonet", does = "A plain spike round the muzzle." },
+	{
+		id = "wpn_short_pioneer",
+		slot = "musket",
+		units = FOOT,
+		name = "Pioneer musket",
+		does = "Short and plain, for the axe men.",
+	},
+	{
+		id = "wpn_short_blunderbuss",
+		slot = "musket",
+		units = FOOT,
+		name = "Blunderbuss",
+		does = "A mouth like a trumpet.",
+	},
+	{
+		id = "wpn_light_fowler",
+		slot = "musket",
+		units = FOOT,
+		name = "Fowling piece",
+		does = "A gentleman's slim hunting gun.",
+	},
+	{
+		id = "wpn_long_jezail",
+		slot = "musket",
+		units = FOOT,
+		name = "Desert long gun",
+		does = "Brass bands and inlay end to end.",
+	},
+	{
+		id = "wpn_rifle",
+		slot = "musket",
+		units = FOOT,
+		name = "Rifle",
+		does = "Browned barrel, brass patch box.",
+		issue = { "Light" },
+	},
+	{
+		id = "wpn_rifle_harpers",
+		slot = "musket",
+		units = FOOT,
+		name = "Frontier rifle",
+		does = "Half stock, bare steel rib.",
+	},
+	{
+		id = "wpn_rifle_jaeger",
+		slot = "musket",
+		units = FOOT,
+		name = "Hunter's rifle",
+		does = "Short, blond and heavy in the butt.",
+	},
+	{
+		id = "wpn_rifle_long",
+		slot = "musket",
+		units = FOOT,
+		name = "Long rifle",
+		does = "Slim maple and a very long barrel.",
+	},
+	{
+		id = "wpn_rifle_long_double",
+		slot = "musket",
+		units = FOOT,
+		name = "Double rifle",
+		does = "Two barrels, one over the other.",
+	},
+	{
+		id = "wpn_short_paget",
+		slot = "carbine",
+		units = HORSE,
+		name = "Horse carbine",
+		does = "A stubby little gun on a sling.",
+	},
+	{
+		id = "wpn_musket_short",
+		slot = "carbine",
+		units = HORSE,
+		name = "Short musket",
+		does = "A trim steel-bound carbine.",
+	},
+	{
+		id = "side_bayonet",
+		slot = "blade",
+		units = FOOT,
+		name = "Bayonet",
+		does = "A plain spike round the muzzle.",
+		issue = FOOT,
+	},
 	{
 		id = "side_sword_bayonet",
 		slot = "blade",
 		units = FOOT,
 		name = "Sword bayonet",
 		does = "A short sword at the muzzle.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "side_pioneer_bayonet",
@@ -172,7 +178,6 @@ Arms.ITEMS = {
 		units = FOOT,
 		name = "Long bayonet",
 		does = "Longer, on a heavy socket.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "side_plug_bayonet",
@@ -180,7 +185,6 @@ Arms.ITEMS = {
 		units = FOOT,
 		name = "Plug bayonet",
 		does = "An old dagger with an ivory grip.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "side_sabre",
@@ -188,6 +192,7 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Curved sabre",
 		does = "A broad blade, plain steel guard.",
+		issue = HORSE,
 	},
 	{
 		id = "side_sabre_french",
@@ -195,7 +200,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Hussar sabre",
 		does = "Three brass bars round the hand.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "side_cuirassier",
@@ -203,7 +207,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Cuirassier sword",
 		does = "Long, straight, brass-hilted.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "side_heavy_sword",
@@ -211,7 +214,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Heavy sword",
 		does = "Straight and square, a trooper's tool.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "side_sabre_officer",
@@ -219,7 +221,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Officer's sabre",
 		does = "Deep curve, ivory grip.",
-		price = GOLD.weapon,
 	},
 	{
 		id = "lance_french",
@@ -227,7 +228,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Lance",
 		does = "A red and white pennon over the line.",
-		stars = 9,
 	},
 	{
 		id = "lance_british",
@@ -235,7 +235,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Long lance",
 		does = "Longer still, with a wrist loop.",
-		stars = 14,
 	},
 	{
 		id = "pist_american",
@@ -243,6 +242,7 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Service pistol",
 		does = "Steel bands, issued by the crate.",
+		issue = HORSE,
 	},
 	{
 		id = "pist_spanish",
@@ -250,7 +250,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Miquelet pistol",
 		does = "A foreign lock and a steel butt.",
-		price = GOLD.pistol,
 	},
 	{
 		id = "pist_brass",
@@ -258,7 +257,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Brass pistol",
 		does = "Brass barrel, folding spike.",
-		price = GOLD.pistol,
 	},
 	{
 		id = "pist_french",
@@ -266,7 +264,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Hussar pistol",
 		does = "One brass band, one brass butt.",
-		stars = 4,
 	},
 	{
 		id = "pist_sea",
@@ -274,7 +271,6 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Sea pistol",
 		does = "Long and plain, made for boarding.",
-		stars = 9,
 	},
 	{
 		id = "pist_duelling",
@@ -282,9 +278,14 @@ Arms.ITEMS = {
 		units = HORSE,
 		name = "Duelling pistol",
 		does = "Eight-sided barrel, saw-back grip.",
-		stars = 14,
 	},
-	{ id = "fin_plain", slot = "finish", units = ALL, name = "Plain", does = "As issued." },
+	{
+		id = "fin_plain",
+		slot = "finish",
+		units = ALL,
+		name = "Plain",
+		does = "As issued.",
+	},
 	{
 		id = "fin_black",
 		slot = "finish",
@@ -335,6 +336,10 @@ Arms.ITEMS = {
 	},
 } :: { Item }
 
+-- The dragoon musket is on both lists (French dragoons and light companies both carried it): the same item in horse's
+-- carbine slot.
+local SECOND_SLOT: { [string]: { [string]: string } } = { wpn_musket_light = { Cavalry = "carbine" } }
+
 local byId: { [string]: Item } = {}
 for _, item in Arms.ITEMS do
 	byId[item.id] = item
@@ -345,10 +350,28 @@ function Arms.slots(unit: string): { string }
 	return if unit == "Cavalry" then Arms.HORSE_SLOTS else Arms.SLOTS
 end
 
+function Arms.isWeapon(id: any): boolean
+	local item = Arms.get(id)
+	return item ~= nil and item.slot ~= "finish"
+end
+
+-- May this unit type carry this item in this slot?
+function Arms.fits(id: any, slot: string, unit: string): boolean
+	local item = Arms.get(id)
+	if item == nil then
+		return false
+	end
+	local second = SECOND_SLOT[item.id]
+	if second and second[unit] == slot then
+		return true
+	end
+	return item.slot == slot and table.find(item.units, unit) ~= nil
+end
+
 function Arms.list(unit: string, slot: string): { Item }
 	local out = {}
 	for _, item in Arms.ITEMS do
-		if item.slot == slot and table.find(item.units, unit) then
+		if Arms.fits(item.id, slot, unit) then
 			table.insert(out, item)
 		end
 	end
@@ -359,23 +382,33 @@ function Arms.get(id: any): Item?
 	return if type(id) == "string" then byId[id] else nil
 end
 
--- What a unit type carries until its player picks something else: the first of each slot.
+-- Is it given to this unit type, free (at Standard)?
+function Arms.issued(id: string, unit: string): boolean
+	local item = byId[id]
+	return item ~= nil and item.issue ~= nil and table.find(item.issue :: { string }, unit) ~= nil
+end
+
+-- What a unit type carries until its player picks something else: what it is issued, and the plain finish. A slot
+-- that may be empty is.
 function Arms.default(unit: string): { [string]: string }
 	local out = {}
 	for _, slot in Arms.slots(unit) do
-		out[slot] = Arms.list(unit, slot)[1].id
+		if not Arms.MAY_BE_EMPTY[slot] then
+			local list = Arms.list(unit, slot)
+			out[slot] = list[1].id
+			for _, item in list do
+				if Arms.issued(item.id, unit) then
+					out[slot] = item.id
+					break
+				end
+			end
+		end
 	end
 	return out
 end
 
--- May this unit type carry this item in this slot?
-function Arms.fits(id: any, slot: string, unit: string): boolean
-	local item = Arms.get(id)
-	return item ~= nil and item.slot == slot and table.find(item.units, unit) ~= nil
-end
-
--- Is this item the regiment's to use? stars: how many its unit type has earned.
-function Arms.has(item: Item, stars: number, owned: { [string]: any }): boolean
+-- Is this finish the regiment's to use? stars: how many its unit type has earned.
+function Arms.hasFinish(item: Item, stars: number, owned: { [string]: any }): boolean
 	if owned[item.id] == true then
 		return true
 	end
@@ -385,7 +418,7 @@ function Arms.has(item: Item, stars: number, owned: { [string]: any }): boolean
 	return item.price == nil
 end
 
--- Earned and never looked at: the "!" (what a regiment starts with, or was bought, is never new).
+-- A finish earned and never looked at: the "!" (what a regiment starts with, or was bought, is never new).
 function Arms.isNew(item: Item, stars: number, seen: { [string]: boolean }): boolean
 	return item.stars ~= nil and stars >= item.stars and not seen[item.id]
 end
