@@ -213,7 +213,7 @@ local function addBody(view: any, slot: number)
 	end
 end
 
-local function riding(v: RegimentView.View, slot: number): boolean
+local function onHorse(v: RegimentView.View, slot: number): boolean
 	return v.horses ~= nil or v.saddled[slot] ~= nil
 end
 
@@ -232,7 +232,7 @@ local function stepRagdolls(camPos: Vector3)
 			table.remove(pendingBalls, i)
 			local v, slot = p.view, p.slot
 			v.pending[slot] = false
-			if riding(v, slot) then
+			if onHorse(v, slot) then
 				-- On horseback: RegimentView takes horse and man apart (HorseHit), on its next step.
 				local cause: "ball" | "shell" = if p.near then "shell" else "ball"
 				v.hits[slot] = { cause = cause, dirX = p.dirX, dirZ = p.dirZ, near = p.near or 0 }
@@ -373,7 +373,7 @@ function SoldierRenderer.holdShots(regimentId: number, slots: { number }, second
 	end
 	for _, slot in slots do
 		v.pending[slot] = true
-		if from and riding(v, slot) then
+		if from and onHorse(v, slot) then
 			local d = (manAt(v, slot) - from) * Vector3.new(1, 0, 1)
 			local dir = if d.Magnitude > 0.1 then d.Unit else Vector3.zAxis
 			v.hits[slot] = { cause = "canister", dirX = dir.X, dirZ = dir.Z, near = 0 }

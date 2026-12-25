@@ -590,14 +590,14 @@ function Guns.draw(
 			}
 		elseif m and m.horse then
 			-- (On a ridden horse: the place he comes back to.)
-			local on = Guns.mount(gun, m.horse)
-			local h, cf = gun.horses[on], (if loose.ridden[on] then home else stood)[on]
+			local which = Guns.mount(gun, m.horse)
+			local h, cf = gun.horses[which], (if loose.ridden[which] then home else stood)[which]
 			if h and cf then
 				local joints: { CFrame } = {}
 				for j, pose in GunClips.DRIVER do
 					joints[j] = toCFrame(pose)
 				end
-				local mate = gun.horses[if on % 2 == 1 then on + 1 else on - 1]
+				local mate = gun.horses[if which % 2 == 1 then which + 1 else which - 1]
 				men[place] = { root = Horses.seat(h, cf) * RIDER_UP, joints = joints, horse = h, mate = mate }
 			end
 		end
