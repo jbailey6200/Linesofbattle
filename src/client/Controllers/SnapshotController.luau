@@ -96,6 +96,7 @@ end
 
 local FIRE_AGAIN = 8 -- seconds between two of an officer's signs to fire
 
+local signs = 0
 local function ordered(order: { [string]: any })
 	local me = Players.LocalPlayer
 	local id = me:GetAttribute("RegimentId")
@@ -106,6 +107,8 @@ local function ordered(order: { [string]: any })
 	local sign = OfficerPose.signFor(order.kind, bit32.btest(pose.flags, SnapshotCodec.FLAGS.following))
 	if sign then
 		OfficerPose.point(me.Character, sign)
+		signs += 1
+		me:SetAttribute("LastSign", `{signs} {sign}`) -- (for checks in Studio, beside LastOrder)
 		local was = doing[id :: number]
 		if sign == "fire" and was then
 			was.volleyAt = os.clock() -- (the volley itself isn't signed again)
