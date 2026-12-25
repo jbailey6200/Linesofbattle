@@ -1544,5 +1544,432 @@
     ]
    }
   }
+ ],
+ "artillery_rules": {
+  "Range": "effective yards with round shot / 25 (2,500 yd = 100; mortars: furthest range); a musket is 4",
+  "Canister": "canister yards / 7 (700 yd = 100); mortars none",
+  "Reload": "rounds a minute x 25, as for muskets",
+  "Power": "weight of shot or shell / 145 lb (the 12-inch shell = 100)",
+  "Mobility": "672 lb (the British light 6-pounder's barrel) / barrel weight"
+ },
+ "artillery": [
+  {
+   "id": "six",
+   "name": "British light 6-pounder (RHA)",
+   "scores": {
+    "Range": 26,
+    "Canister": 53,
+    "Reload": 50,
+    "Power": 4,
+    "Mobility": 100
+   },
+   "real": {
+    "rng": [
+     650.6919999999999,
+     "napoleonguide: 550-640 m"
+    ],
+    "can": [
+     371.82399999999996,
+     "napoleonguide: 320-360"
+    ],
+    "rpm": [
+     2,
+     "historyofwar: 2 round shot or 3 canister a minute"
+    ],
+    "lb": [
+     6,
+     "6 lb shot"
+    ],
+    "tube": [
+     672,
+     "6 cwt (docs/guns-models.md)"
+    ]
+   },
+   "game": {
+    "range": 976,
+    "canister": 558,
+    "interval": 30
+   }
+  },
+  {
+   "id": "french6",
+   "name": "French Year XI 6-pounder",
+   "scores": {
+    "Range": 32,
+    "Canister": 60,
+    "Reload": 50,
+    "Power": 4,
+    "Mobility": 78
+   },
+   "real": {
+    "rng": [
+     792.8599999999999,
+     "napoleonguide: 725 m"
+    ],
+    "can": [
+     421.03599999999994,
+     "napoleonguide: 360-410"
+    ],
+    "rpm": [
+     2,
+     "historyofwar"
+    ],
+    "lb": [
+     6.5,
+     "6 French lb (est in English lb)"
+    ],
+    "tube": [
+     860,
+     "Wikipedia: 390 kg"
+    ]
+   },
+   "game": {
+    "range": 1189,
+    "canister": 632,
+    "interval": 30
+   }
+  },
+  {
+   "id": "austrian6",
+   "name": "Austrian cavalry 6-pounder",
+   "scores": {
+    "Range": 18,
+    "Canister": 58,
+    "Reload": 50,
+    "Power": 4,
+    "Mobility": 75
+   },
+   "real": {
+    "rng": [
+     459.31199999999995,
+     "napoleonguide: 370-470 m"
+    ],
+    "can": [
+     404.63199999999995,
+     "napoleonguide: 370"
+    ],
+    "rpm": [
+     2,
+     "historyofwar"
+    ],
+    "lb": [
+     6,
+     "est"
+    ],
+    "tube": [
+     900,
+     "est"
+    ]
+   },
+   "game": {
+    "range": 689,
+    "canister": 607,
+    "interval": 30
+   }
+  },
+  {
+   "id": "nine",
+   "name": "British 9-pounder",
+   "scores": {
+    "Range": 34,
+    "Canister": 64,
+    "Reload": 50,
+    "Power": 6,
+    "Mobility": 44
+   },
+   "real": {
+    "rng": [
+     847.54,
+     "napoleonguide: 725-825 m"
+    ],
+    "can": [
+     448.376,
+     "napoleonguide: 410"
+    ],
+    "rpm": [
+     2,
+     "historyofwar"
+    ],
+    "lb": [
+     9,
+     "9 lb shot"
+    ],
+    "tube": [
+     1512,
+     "13.5 cwt (docs/guns-models.md)"
+    ]
+   },
+   "game": {
+    "range": 1271,
+    "canister": 673,
+    "interval": 30
+   }
+  },
+  {
+   "id": "twelve",
+   "name": "French 12-pounder (Gribeauval)",
+   "scores": {
+    "Range": 39,
+    "Canister": 94,
+    "Reload": 25,
+    "Power": 9,
+    "Mobility": 31
+   },
+   "real": {
+    "rng": [
+     984.2399999999999,
+     "Wikipedia: 900 m"
+    ],
+    "can": [
+     656.16,
+     "Wikipedia: 600 m"
+    ],
+    "rpm": [
+     1,
+     "Wikipedia: one round a minute"
+    ],
+    "lb": [
+     12.9,
+     "Wikipedia: nearly 13 English lb"
+    ],
+    "tube": [
+     2172,
+     "Wikipedia: 985 kg"
+    ]
+   },
+   "game": {
+    "range": 1476,
+    "canister": 984,
+    "interval": 60
+   }
+  },
+  {
+   "id": "austrian12",
+   "name": "Austrian 12-pounder",
+   "scores": {
+    "Range": 28,
+    "Canister": 72,
+    "Reload": 25,
+    "Power": 8,
+    "Mobility": 37
+   },
+   "real": {
+    "rng": [
+     699.904,
+     "napoleonguide: 640 m"
+    ],
+    "can": [
+     503.056,
+     "napoleonguide: 460"
+    ],
+    "rpm": [
+     1,
+     "est, as the French 12"
+    ],
+    "lb": [
+     12,
+     "est"
+    ],
+    "tube": [
+     1795,
+     "814 kg (docs/guns-models.md)"
+    ]
+   },
+   "game": {
+    "range": 1050,
+    "canister": 755,
+    "interval": 60
+   }
+  },
+  {
+   "id": "russian12",
+   "name": "Russian 12-pounder, smaller proportion",
+   "scores": {
+    "Range": 32,
+    "Canister": 79,
+    "Reload": 25,
+    "Power": 7,
+    "Mobility": 64
+   },
+   "real": {
+    "rng": [
+     801.6088,
+     "napoleonguide: 640-825 m"
+    ],
+    "can": [
+     552.2679999999999,
+     "napoleonguide: 460-550"
+    ],
+    "rpm": [
+     1,
+     "est"
+    ],
+    "lb": [
+     10.8,
+     "est: 12 Russian lb"
+    ],
+    "tube": [
+     1056,
+     "479 kg (docs/guns-models.md)"
+    ]
+   },
+   "game": {
+    "range": 1202,
+    "canister": 828,
+    "interval": 60
+   }
+  },
+  {
+   "id": "unicorn",
+   "name": "Russian half-pood unicorn",
+   "scores": {
+    "Range": 28,
+    "Canister": 79,
+    "Reload": 38,
+    "Power": 12,
+    "Mobility": 40
+   },
+   "real": {
+    "rng": [
+     699.904,
+     "napoleonguide: 640 m (max 1,600-2,250)"
+    ],
+    "can": [
+     552.2679999999999,
+     "napoleonguide: 460-550"
+    ],
+    "rpm": [
+     1.5,
+     "est"
+    ],
+    "lb": [
+     18,
+     "half a pood = 8.2 kg shell"
+    ],
+    "tube": [
+     1680,
+     "762 kg"
+    ]
+   },
+   "game": {
+    "range": 1050,
+    "canister": 828,
+    "interval": 40
+   }
+  },
+  {
+   "id": "mortar",
+   "name": "French 12-inch mortar (Gomer)",
+   "scores": {
+    "Range": 56,
+    "Canister": 0,
+    "Reload": 12,
+    "Power": 100,
+    "Mobility": 20
+   },
+   "real": {
+    "rng": [
+     1390,
+     "Adye: 1,390 yd at 3 1/2 lb, 45 degrees"
+    ],
+    "can": [
+     0,
+     "fires no canister"
+    ],
+    "rpm": [
+     0.5,
+     "est"
+    ],
+    "lb": [
+     145,
+     "est: a 12-inch shell"
+    ],
+    "tube": [
+     3395,
+     "Wikipedia: 1,540 kg"
+    ]
+   },
+   "game": {
+    "range": 2085,
+    "canister": 0,
+    "interval": 120
+   }
+  },
+  {
+   "id": "teninch",
+   "name": "British 10-inch iron mortar",
+   "scores": {
+    "Range": 100,
+    "Canister": 0,
+    "Reload": 12,
+    "Power": 62,
+    "Mobility": 38
+   },
+   "real": {
+    "rng": [
+     2536,
+     "Adye 1798: 2,536 yd at 4 1/2 lb"
+    ],
+    "can": [
+     0,
+     "fires no canister"
+    ],
+    "rpm": [
+     0.5,
+     "est"
+    ],
+    "lb": [
+     90,
+     "est: a 10-inch shell"
+    ],
+    "tube": [
+     1792,
+     "16 cwt (Adye)"
+    ]
+   },
+   "game": {
+    "range": 3804,
+    "canister": 0,
+    "interval": 120
+   }
+  },
+  {
+   "id": "royal",
+   "name": "British 5 1/2 inch brass mortar (Royal)",
+   "scores": {
+    "Range": 47,
+    "Canister": 0,
+    "Reload": 25,
+    "Power": 11,
+    "Mobility": 100
+   },
+   "real": {
+    "rng": [
+     1175,
+     "Adye: 1,175 yd at 6 oz"
+    ],
+    "can": [
+     0,
+     "fires no canister"
+    ],
+    "rpm": [
+     1,
+     "est: one shell by hand"
+    ],
+    "lb": [
+     16,
+     "est"
+    ],
+    "tube": [
+     140,
+     "est"
+    ]
+   },
+   "game": {
+    "range": 1762,
+    "canister": 0,
+    "interval": 60
+   }
+  }
  ]
 }

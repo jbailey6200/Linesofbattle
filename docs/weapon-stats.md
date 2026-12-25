@@ -221,6 +221,52 @@ Real rifles keep the job of shooting a line from where it cannot reply, now from
 about a quarter fewer than today's tuned rifle. The Baker is clearly the best rifle in battle: the Kentucky aims
 better, but a minute a shot halves its fire.
 
+## Artillery
+
+Guns get their own scales (a musket scores 4 on the artillery Range). `tools/arms/weapon_stats.py` ARTILLERY has every
+value with its source or "est".
+
+| Stat | Rule |
+| --- | --- |
+| Range | effective yards with round shot / 25 (mortars: furthest range in Adye) |
+| Canister | canister yards / 7; mortars none |
+| Reload | rounds a minute x 25 |
+| Power | shot or shell pounds / 145 (the 12-inch shell = 100) |
+| Mobility | 672 lb (British light 6-pounder barrel) / barrel weight |
+
+| Gun | Range | Canister | Reload | Power | Mobility |
+|---|---|---|---|---|---|
+| British light 6-pounder (RHA) | 26 | 53 | 50 | 4 | 100 |
+| French Year XI 6-pounder | 32 | 60 | 50 | 4 | 78 |
+| Austrian cavalry 6-pounder | 18 | 58 | 50 | 4 | 75 |
+| British 9-pounder | 34 | 64 | 50 | 6 | 44 |
+| French 12-pounder (Gribeauval) | 39 | 94 | 25 | 9 | 31 |
+| Austrian 12-pounder | 28 | 72 | 25 | 8 | 37 |
+| Russian 12-pounder, smaller proportion | 32 | 79 | 25 | 7 | 64 |
+| Russian half-pood unicorn | 28 | 79 | 38 | 12 | 40 |
+| French 12-inch mortar (Gomer) | 56 | 0 | 12 | 100 | 20 |
+| British 10-inch iron mortar | 100 | 0 | 12 | 62 | 38 |
+| British 5 1/2 inch brass mortar (Royal) | 47 | 0 | 25 | 11 | 100 |
+
+Best field gun: the French 12-pounder (range, canister). Most mobile: the British light 6-pounder. Furthest: the 10-inch
+mortar. On the musket's 1.5 studs a yard a 6-pounder would reach ~980 studs (canister ~560); today 400 and 120, maps
+~700-1,200 studs across: guns need their own ratio (0.6 studs a yard keeps 400; canister then ~230).
+Sources: [napoleonguide range table](https://napoleonguide.com/artillery_ranges.htm),
+[Canon de 12 Gribeauval](https://en.wikipedia.org/wiki/Canon_de_12_Gribeauval),
+[Adye](https://www.gutenberg.org/cache/epub/73283/pg73283-images.html),
+[History of War](https://www.historyofwar.org/articles/weapons_artillery_napoleonic.html).
+
+## How to use this for decisions
+
+1. Pick the ground scale per class: real musket : rifle : 6-pounder ranges are 1 : 2 : 6.5, today 1 : 1.5 : 2.7.
+2. Match each weapon's job to its scores (Kentucky sharpshooters, Baker skirmishers, heavy musket + bayonet for the line,
+   cuirassier sword for shock horse, curved sabre for light horse); the bots can pick by the same stats.
+3. Show the scores as bars in the Arms tab so players see the trade.
+4. Price from the scores: upgrades (Potsdam, Baker) vs sidegrades with a real weakness (Kentucky, Jaeger, lance, carbine).
+5. Try every change in `tools/weapontest.luau` before Studio.
+6. Build rules cheapest first: numbers the Sim has (range, aim, reload), then misfires and plug bayonet, then reach, kill,
+   speed and ball carry.
+
 ## Open for Jeremy
 
 - Put these in the game (weapons stop being looks only)? Then Power, Reliability, Reach, Kill and Speed need small

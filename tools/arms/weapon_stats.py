@@ -173,6 +173,62 @@ RULES = {
 }
 
 
+# Artillery (Dec 25, Jeremy: "Append and add artillery"). Its own scales: guns reach far past the musket's.
+#   rng: yards, effective with round shot (mortars: furthest range in Adye's tables, no "effective" for them)
+#   can: yards, canister (mortars fire none)
+#   rpm: rounds a minute; lb: weight of the shot or shell in English pounds; tube: barrel weight in pounds
+M = 1.0936  # yards a metre
+ARTILLERY = [
+    dict(id="six", name="British light 6-pounder (RHA)", rng=(595 * M, "napoleonguide: 550-640 m"),
+         can=(340 * M, "napoleonguide: 320-360"), rpm=(2, "historyofwar: 2 round shot or 3 canister a minute"),
+         lb=(6, "6 lb shot"), tube=(672, "6 cwt (docs/guns-models.md)")),
+    dict(id="french6", name="French Year XI 6-pounder", rng=(725 * M, "napoleonguide: 725 m"),
+         can=(385 * M, "napoleonguide: 360-410"), rpm=(2, "historyofwar"), lb=(6.5, "6 French lb (est in English lb)"),
+         tube=(860, "Wikipedia: 390 kg")),
+    dict(id="austrian6", name="Austrian cavalry 6-pounder", rng=(420 * M, "napoleonguide: 370-470 m"),
+         can=(370 * M, "napoleonguide: 370"), rpm=(2, "historyofwar"), lb=(6, "est"), tube=(900, "est")),
+    dict(id="nine", name="British 9-pounder", rng=(775 * M, "napoleonguide: 725-825 m"),
+         can=(410 * M, "napoleonguide: 410"), rpm=(2, "historyofwar"), lb=(9, "9 lb shot"),
+         tube=(1512, "13.5 cwt (docs/guns-models.md)")),
+    dict(id="twelve", name="French 12-pounder (Gribeauval)", rng=(900 * M, "Wikipedia: 900 m"),
+         can=(600 * M, "Wikipedia: 600 m"), rpm=(1, "Wikipedia: one round a minute"),
+         lb=(12.9, "Wikipedia: nearly 13 English lb"), tube=(2172, "Wikipedia: 985 kg")),
+    dict(id="austrian12", name="Austrian 12-pounder", rng=(640 * M, "napoleonguide: 640 m"),
+         can=(460 * M, "napoleonguide: 460"), rpm=(1, "est, as the French 12"), lb=(12, "est"),
+         tube=(1795, "814 kg (docs/guns-models.md)")),
+    dict(id="russian12", name="Russian 12-pounder, smaller proportion", rng=(733 * M, "napoleonguide: 640-825 m"),
+         can=(505 * M, "napoleonguide: 460-550"), rpm=(1, "est"), lb=(10.8, "est: 12 Russian lb"),
+         tube=(1056, "479 kg (docs/guns-models.md)")),
+    dict(id="unicorn", name="Russian half-pood unicorn", rng=(640 * M, "napoleonguide: 640 m (max 1,600-2,250)"),
+         can=(505 * M, "napoleonguide: 460-550"), rpm=(1.5, "est"), lb=(18, "half a pood = 8.2 kg shell"),
+         tube=(1680, "762 kg")),
+    dict(id="mortar", name="French 12-inch mortar (Gomer)", rng=(1390, "Adye: 1,390 yd at 3 1/2 lb, 45 degrees"),
+         can=(0, "fires no canister"), rpm=(0.5, "est"), lb=(145, "est: a 12-inch shell"), tube=(3395, "Wikipedia: 1,540 kg")),
+    dict(id="teninch", name="British 10-inch iron mortar", rng=(2536, "Adye 1798: 2,536 yd at 4 1/2 lb"),
+         can=(0, "fires no canister"), rpm=(0.5, "est"), lb=(90, "est: a 10-inch shell"), tube=(1792, "16 cwt (Adye)")),
+    dict(id="royal", name="British 5 1/2 inch brass mortar (Royal)", rng=(1175, "Adye: 1,175 yd at 6 oz"),
+         can=(0, "fires no canister"), rpm=(1, "est: one shell by hand"), lb=(16, "est"), tube=(140, "est")),
+]
+
+ART_RULES = {
+    "Range": "effective yards with round shot / 25 (2,500 yd = 100; mortars: furthest range); a musket is 4",
+    "Canister": "canister yards / 7 (700 yd = 100); mortars none",
+    "Reload": "rounds a minute x 25, as for muskets",
+    "Power": "weight of shot or shell / 145 lb (the 12-inch shell = 100)",
+    "Mobility": "672 lb (the British light 6-pounder's barrel) / barrel weight",
+}
+
+
+def art_scores(a):
+    return {
+        "Range": clamp(a["rng"][0] / 25),
+        "Canister": clamp(a["can"][0] / 7) if a["can"][0] else 0,
+        "Reload": clamp(a["rpm"][0] * 25),
+        "Power": clamp(a["lb"][0] / 145 * 100),
+        "Mobility": clamp(672 / a["tube"][0] * 100),
+    }
+
+
 def clamp(x):
     return max(1, min(100, round(x)))
 
@@ -238,6 +294,12 @@ def main():
             "id": b["id"], "name": b["name"], "piece": b["piece"], "use": b["use"], "scores": blade_scores(b),
             "fire": b.get("fire"), "note": b.get("note"), "real": {"lb": b["lb"], "kill": b["kill"]},
         })
+    out["artillery_rules"] = ART_RULES
+    out["artillery"] = [
+        {"id": a["id"], "name": a["name"], "scores": art_scores(a), "real": {k: a[k] for k in ("rng", "can", "rpm", "lb", "tube")},
+         "game": {"range": round(a["rng"][0] * 1.5), "canister": round(a["can"][0] * 1.5), "interval": round(60 / a["rpm"][0])}}
+        for a in ARTILLERY
+    ]
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "weapon_stats.json"), "w") as f:
         json.dump(out, f, indent=1)
@@ -248,6 +310,9 @@ def main():
             s = r["scores"]
             print(f"{r['name']:18} {s['Range']:4} {s['Accuracy']:4} {s['Reload']:4} {s['Power']:4} {s['Reliability']:4} "
                   f"{s['Handling']:4} {str(s['Reach'] or '-'):>4}  {r['game']}  ball {r['ball_g']} g")
+    print("\nartillery")
+    for r in out["artillery"]:
+        print(r["name"], r["scores"], r["game"])
     print("\nblades")
     for r in out["blades"]:
         s = r["scores"]
