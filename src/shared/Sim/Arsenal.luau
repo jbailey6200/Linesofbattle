@@ -5,7 +5,8 @@
 	- gun: the firearm's numbers with its tier in them. blade: what the men fight with hand to hand (the butt, for a gun
 	  that takes no bayonet).
 	- blow / impact / reachEdge: a blow's kill chance against that of the unit type's issue weapon, which is 1: the
-	  bayonet on a line musket for foot, the curved sabre for horse. So Balance.melee stays tuned as it was.
+	  bayonet on a line musket for foot, the curved sabre for horse. So Balance.melee stays tuned as it was. A foot sabre
+	  (`hand`: held, not on the muzzle) is set against the horse's sabre, blade against blade, and reaches without the gun.
 	- plug bayonets: stepPlugs notes who has them fixed; plugged says a regiment can't fire.
 	A regiment's arms are `arms` (Config/Arms: slot -> id) and `armTiers` (slot -> 1..4, nil: Standard). Pure Luau.
 ]]
@@ -20,7 +21,7 @@ local Arsenal = {}
 Arsenal.STANDARD = 2
 
 export type Gun = SimTypes.WeaponStats
-export type Blade = { length: number, kill: number, speed: number, plug: boolean? }
+export type Blade = { length: number, kill: number, speed: number, plug: boolean?, hand: boolean? }
 
 -- Which slot holds the piece a regiment fires with.
 local function firingSlot(r: Regiment): string
@@ -85,7 +86,9 @@ end
 -- What the men of a regiment fight with, and that weapon's tier.
 function Arsenal.blade(r: Regiment, balance: Balance): (Blade, number)
 	local id = r.arms and r.arms.blade
-	if r.role ~= "Cavalry" and (balance.weapons[r.weapon] or {} :: any).bayonet == false then
+	local held = if id then balance.blades[id] else nil
+	local inHand = held ~= nil and held.hand == true
+	if r.role ~= "Cavalry" and not inHand and (balance.weapons[r.weapon] or {} :: any).bayonet == false then
 		return balance.blades.butt, Arsenal.tier(r, "musket")
 	end
 	local issue = if r.role == "Cavalry" then "side_sabre" else "side_bayonet"
@@ -102,9 +105,9 @@ function Arsenal.blow(r: Regiment, balance: Balance): number
 		return 1
 	end
 	local b, tier = Arsenal.blade(r, balance)
-	local issue = issueOf(r, balance)
+	local issue = if b.hand then balance.blades.side_sabre else issueOf(r, balance)
 	local mult = (b.kill / issue.kill) * (b.speed / issue.speed)
-	if r.role ~= "Cavalry" then
+	if r.role ~= "Cavalry" and not b.hand then
 		local gun, bess = balance.weapons[r.weapon], balance.weapons.musket
 		mult *= (gun.handling or 1) / (bess.handling or 1)
 	end
@@ -126,10 +129,11 @@ local function overreach(r: Regiment, balance: Balance): number
 	if r.role == "Artillery" then
 		return 0
 	end
-	local inches = Arsenal.blade(r, balance).length
+	local b = Arsenal.blade(r, balance)
+	local inches = b.length
 	local issue = issueOf(r, balance).length
 	if r.role ~= "Cavalry" then
-		inches += balance.weapons[r.weapon].length or 0
+		inches += if b.hand then 0 else balance.weapons[r.weapon].length or 0
 		issue += balance.weapons.musket.length or 0
 	end
 	return (inches - issue) / 1.08

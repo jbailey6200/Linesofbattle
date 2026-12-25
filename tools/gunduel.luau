@@ -1,7 +1,7 @@
 --!strict
 --[[
 	gunduel (Dec 25): a line of 40 with one long arm against a line of 40 with the line musket, all Standard.
-	  lune run tools/gunduel <weapon id> [battles = 60]
+	  lune run tools/gunduel <weapon id> [battles = 60] [blade = side_bayonet]
 	stand: both stand and shoot for 240 s at 100 and at 200 studs. close: the musket marches in from 300 studs to 90 and
 	then shoots; charge: it marches in the same way and charges at 60. Wins are by men left.
 ]]
@@ -14,6 +14,7 @@ local StatTiers = require("../src/shared/Config/StatTiers")
 
 local GUN = process.args[1] or "wpn_rifle"
 local SEEDS = tonumber(process.args[2]) or 60
+local BLADE = process.args[3] or "side_bayonet"
 
 local function spec(id: number, gun: string, z: number, facing: number): any
 	return {
@@ -24,7 +25,7 @@ local function spec(id: number, gun: string, z: number, facing: number): any
 		z = z,
 		facing = facing,
 		tier = 1,
-		arms = { musket = gun, blade = "side_bayonet" },
+		arms = { musket = gun, blade = if id == 1 then BLADE else "side_bayonet" },
 	}
 end
 

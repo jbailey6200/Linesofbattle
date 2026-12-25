@@ -14,6 +14,7 @@ export type Stats = {
 	seconds: number?,
 	bayonet: boolean?, -- takes one
 	plug: boolean?, -- goes in the muzzle: no fire while it is fixed
+	hand: boolean?, -- a foot sabre: held, not on the muzzle
 }
 export type Tier = {
 	name: string,
@@ -204,6 +205,7 @@ WeaponStats.ITEMS = {
 	side_sword_bayonet = { scores = { Reach = 73, Kill = 70, Speed = 16 } },
 	side_pioneer_bayonet = { scores = { Reach = 73, Kill = 70, Speed = 16 } },
 	side_plug_bayonet = { scores = { Reach = 64, Kill = 70, Speed = 18 }, plug = true },
+	side_briquet = { scores = { Reach = 27, Kill = 50, Speed = 96 }, hand = true },
 	side_sabre = { scores = { Reach = 36, Kill = 60, Speed = 85 } },
 	side_sabre_french = { scores = { Reach = 37, Kill = 63, Speed = 75 } },
 	side_heavy_sword = { scores = { Reach = 37, Kill = 60, Speed = 69 } },

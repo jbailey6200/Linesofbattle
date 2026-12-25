@@ -3,6 +3,7 @@
 -- player is shown of a weapon is what the battle uses (Config/WeaponStats against Balance).
 local Armoury = require("../src/shared/Lobby/Armoury")
 local Arms = require("../src/shared/Config/Arms")
+local Arsenal = require("../src/shared/Sim/Arsenal")
 local Balance = require("../src/server-storage/Balance")
 local Catalog = require("../src/shared/Config/Catalog")
 local LookRules = require("../src/shared/Looks/LookRules")
@@ -50,6 +51,7 @@ return function(t: TestKit.Kit)
 				else
 					t.expect(B.blades[id] ~= nil).toBe(true)
 					t.expect(B.blades[id].plug == true).toBe(item.plug == true)
+					t.expect(B.blades[id].hand == true).toBe(item.hand == true)
 				end
 			end
 			for n, tier in WeaponStats.TIERS do
@@ -57,6 +59,22 @@ return function(t: TestKit.Kit)
 				t.expect({ b.accuracy, b.misfire, b.power, b.blade })
 					.toEqual({ tier.accuracy, tier.misfire, tier.power, tier.blade })
 			end
+		end)
+		t.it("a foot sabre is held: worse than a bayonet, better than the butt of a rifle that takes none", function()
+			local function blow(gun: string, blade: string): number
+				local r: any = { role = "Line", weapon = gun, arms = { musket = gun, blade = blade } }
+				return Arsenal.blow(r, B)
+			end
+			local function edge(gun: string, blade: string): number -- against a bayonet's first blows
+				local r: any = { role = "Line", weapon = gun, arms = { musket = gun, blade = blade } }
+				local e: any = { role = "Line", weapon = "wpn_musket_line", arms = {} }
+				return Arsenal.reachEdge(r, e, B)
+			end
+			t.expect(blow("wpn_musket_line", "side_briquet") < 1).toBe(true)
+			t.expect(edge("wpn_musket_line", "side_briquet") < 0.9).toBe(true)
+			t.expect(blow("wpn_rifle_long", "side_briquet") > blow("wpn_rifle_long", "side_bayonet")).toBe(true)
+			-- What is on his shoulder doesn't change it.
+			t.expect(blow("wpn_rifle_long", "side_briquet")).toBe(blow("wpn_musket_line", "side_briquet"))
 		end)
 		t.it("every weapon has numbers, and a better tier is never worse on any bar", function()
 			for _, a in Arms.ITEMS do

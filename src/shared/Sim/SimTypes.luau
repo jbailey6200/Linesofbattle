@@ -321,7 +321,7 @@ export type Balance = {
 	},
 	collision: { springPerSec: number, friendlyHard: boolean },
 	weapons: { [Weapon]: WeaponStats },
-	blades: { [string]: { length: number, kill: number, speed: number, plug: boolean? } },
+	blades: { [string]: { length: number, kill: number, speed: number, plug: boolean?, hand: boolean? } },
 	tiers: { { accuracy: number, misfire: number, power: number, blade: number } },
 	arsenal: {
 		reachEdge: number,

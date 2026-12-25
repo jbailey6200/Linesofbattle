@@ -1384,6 +1384,29 @@
    }
   },
   {
+   "id": "side_briquet",
+   "name": "Foot sabre",
+   "piece": "French infantry sabre (briquet), year IX/XI",
+   "use": "chop",
+   "scores": {
+    "Reach": 27,
+    "Kill": 50,
+    "Speed": 96
+   },
+   "fire": null,
+   "note": "held instead of a bayonet",
+   "real": {
+    "lb": [
+     1.87,
+     "sevenswords.uk: 0.8-0.9 kg"
+    ],
+    "kill": [
+     50,
+     "est: a short hatchet point, less cut against heavy cloth"
+    ]
+   }
+  },
+  {
    "id": "side_sabre",
    "name": "Curved sabre",
    "piece": "British 1796 light cavalry sabre",
