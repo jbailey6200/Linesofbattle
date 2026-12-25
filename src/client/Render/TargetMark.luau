@@ -15,8 +15,12 @@ TargetMark.ABOVE = 5 -- studs over the men's chests
 TargetMark.SIZE_PC, TargetMark.SIZE_PHONE = 26, 30 -- pixels
 TargetMark.COLOR = Color3.fromRGB(214, 40, 32)
 
+TargetMark.FLASH = 0.45 -- seconds of the pop when a target is picked
+
 local gui: BillboardGui? = nil
 local att: Attachment? = nil
+local scale: UIScale? = nil
+local flashAt = -math.huge
 
 local function build(): (BillboardGui, Attachment)
 	local a = Instance.new("Attachment")
@@ -51,9 +55,26 @@ local function build(): (BillboardGui, Attachment)
 		stroke.Parent = bar
 		bar.Parent = g
 	end
+	local sc = Instance.new("UIScale")
+	sc.Parent = g
+	scale = sc
 	local player = game:GetService("Players").LocalPlayer
 	g.Parent = player:WaitForChild("PlayerGui")
 	return g, a
+end
+
+-- The pick was just made: the marker pops big and white, then settles back to red (with the
+-- confirm sound, played by InputController).
+function TargetMark.flash()
+	flashAt = os.clock()
+end
+
+-- How far into the pop (1 just picked .. 0 settled): pure, for the spec.
+function TargetMark.pop(since: number): number
+	if since < 0 or since >= TargetMark.FLASH then
+		return 0
+	end
+	return 1 - since / TargetMark.FLASH
 end
 
 -- Over `at` (the picked regiment's middle, at chest height), or hidden with nil.
@@ -67,9 +88,22 @@ function TargetMark.show(at: Vector3?)
 	if gui == nil or att == nil then
 		gui, att = build()
 	end
-	local bob = math.sin(os.clock() * 4) * 0.4;
-	(att :: Attachment).WorldPosition = at + Vector3.new(0, TargetMark.ABOVE + bob, 0);
-	(gui :: BillboardGui).Enabled = true
+	local bob = math.sin(os.clock() * 4) * 0.4
+	local a = att :: Attachment
+	a.WorldPosition = at + Vector3.new(0, TargetMark.ABOVE + bob, 0)
+	local g = gui :: BillboardGui
+	g.Enabled = true
+	local p = TargetMark.pop(os.clock() - flashAt)
+	if scale then
+		scale.Scale = 1 + 0.8 * p
+	end
+	local color = TargetMark.COLOR:Lerp(Color3.new(1, 1, 1), p)
+	for _, name in { "Left", "Right" } do
+		local bar = g:FindFirstChild(name) :: Frame?
+		if bar then
+			bar.BackgroundColor3 = color
+		end
+	end
 end
 
 return TargetMark
