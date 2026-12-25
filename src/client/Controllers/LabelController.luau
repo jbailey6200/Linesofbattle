@@ -42,6 +42,7 @@ type Plate = {
 	name: TextLabel,
 	side: number,
 	role: string?,
+	owner: Player?, -- whose it is, as last heard
 }
 local plates: { [number]: Plate } = {}
 local PLATE_W, PLATE_H = 220, 34
@@ -61,11 +62,11 @@ end
 -- With several regiments of my own (Campaign/Brigade) "Capt. Jeremy's Regiment" stood over each of them:
 -- they are named as on their buttons, and the one my orders go to is gold.
 local COMMANDED = Color3.fromHex("E2B84E")
-local function dress(p: Plate, id: number, player: Player?)
+local function dress(p: Plate, id: number)
 	local me = Players.LocalPlayer
 	local ids = Brigade.read(me:GetAttribute("Brigade"))
 	local at = table.find(ids, id)
-	p.name.Text = if at then `{at} · {title(nil, id, p.role)}` else title(player, id, p.role)
+	p.name.Text = if at then `{at} · {title(nil, id, p.role)}` else title(p.owner, id, p.role)
 	p.name.TextColor3 = if at and me:GetAttribute("RegimentId") == id
 		then COMMANDED
 		else SideColors.get("text", p.side, Theme.Colors.Text)
@@ -143,6 +144,7 @@ local function plate(r: any, owners: { any }?): Plate
 		name = name,
 		side = r.side,
 		role = r.role,
+		owner = who,
 	}
 end
 
@@ -215,7 +217,7 @@ function LabelController.battleStarted(regiments: { any }, owners: { any }?)
 		local p = plate(r, owners)
 		plates[r.id] = p
 		if table.find(Brigade.read(Players.LocalPlayer:GetAttribute("Brigade")), r.id) then
-			dress(p, r.id, nil)
+			dress(p, r.id)
 		end
 	end
 end
@@ -367,20 +369,20 @@ function LabelController.start()
 			return
 		end
 		local userId = Workspace:GetAttribute(`Owner{id}`)
-		local player = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
-		dress(p, id, player)
+		p.owner = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+		dress(p, id)
 	end
 	-- The names and strength bars take the side colours setting at once.
 	SideColors.changed(function()
 		for id, p in plates do
-			rename(id)
+			dress(p, id)
 			p.fill.BackgroundColor3 = SideColors.get("bar", p.side, Theme.Colors.Text)
 		end
 	end)
 	for _, name in { "Brigade", "RegimentId" } do
 		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
-			for id in plates do
-				rename(id)
+			for id, p in plates do
+				dress(p, id)
 			end
 		end)
 	end
