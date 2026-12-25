@@ -1204,7 +1204,8 @@ function InputController.view(): ContextBar.View?
 	local m = machine
 	local pose = ownPose()
 	local entry = rosterEntry(ownId())
-	if m == nil or pose == nil or entry == nil then
+	-- (A campaign battle that is over: its result card has the screen.)
+	if m == nil or pose == nil or entry == nil or Players.LocalPlayer:GetAttribute("CampaignResult") ~= nil then
 		return nil
 	end
 	local morale = SnapshotCodec.MORALE_STATES[pose.moraleState] or "Steady"

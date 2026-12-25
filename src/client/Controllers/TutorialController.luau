@@ -124,7 +124,9 @@ function TutorialController.start()
 	task.spawn(function()
 		while true do
 			task.wait(EVERY)
-			local fighting = me:GetAttribute("RegimentId") ~= nil and Workspace:GetAttribute("MatchState") == "Battle"
+			local fighting = me:GetAttribute("RegimentId") ~= nil
+				and Workspace:GetAttribute("MatchState") == "Battle"
+				and me:GetAttribute("CampaignResult") == nil
 			if not fighting then
 				state = nil
 				PromptLine.set(line, "", false, nil)
