@@ -46,7 +46,7 @@ Brawl.HORSE_ON_HORSE = 6.2 -- studs: two horsemen reach each other from here, si
 Brawl.HORSE_PAIR = 2.6 -- studs: ... and may come this close
 Brawl.HORSE_SPACE = 5.4 -- studs: two horses keep this far apart
 Brawl.HORSE_YIELD = 0.12 -- the share of a push the horse takes (the man on foot takes the rest)
-Brawl.GIVE_WAY = 30 -- studs/s, at most, he steps out of the way of a man in a scene (clients)
+Brawl.GIVE_WAY = 30 -- studs/s, at most, he is pushed aside, or steps out of the way of a scene (clients)
 Brawl.THROUGH = 22 -- studs a horseman rides on past the man he struck
 Brawl.THROUGH_SECONDS = 2.5 -- ... for at most this long
 Brawl.PASS_CUT = 5 -- studs: a man this close to a passing horseman is cut at
@@ -444,6 +444,13 @@ function Brawl.step(
 			p.yaw = face
 		end
 	end
+	-- (Drawn, 60 times a second: a crowd's pushes add up to a jump, so each man is moved at most GIVE_WAY.)
+	local before: { { x: number, z: number } } = {}
+	if footReach then
+		for i, f in fighters do
+			before[i] = { x = f.pos.x, z = f.pos.z }
+		end
+	end
 	-- Bodies push apart (both sides), half each, in order: nobody inside anybody.
 	for _ = 1, 2 do
 		table.clear(cells)
@@ -498,6 +505,15 @@ function Brawl.step(
 					end
 				end
 			end
+		end
+	end
+	for i, was in before do
+		local p = fighters[i].pos
+		local dx, dz = p.x - was.x, p.z - was.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		local most = Brawl.GIVE_WAY * dt
+		if d > most then
+			p.x, p.z = was.x + dx / d * most, was.z + dz / d * most
 		end
 	end
 	return blows

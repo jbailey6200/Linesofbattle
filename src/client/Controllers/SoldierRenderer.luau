@@ -37,6 +37,7 @@ local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
 local KillMarkers = require(script.Parent.Parent.Render.KillMarkers)
+local StepLog = require(script.Parent.Parent.Render.StepLog)
 local SoldierFactory = require(script.Parent.SoldierFactory)
 local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
 
@@ -47,6 +48,9 @@ local NEAR, MID = 120, 1400 -- one regiment a side in this scene: no far blocks 
 local NEAR_EAGLE = 400 -- from the eagle view (~280 high) the men still walk, within the pose budget
 local MID_INTERVAL, FAR_INTERVAL = 0.1, 0.2
 local OFF_SCREEN_INTERVAL = 0.7 -- seconds between moves of a regiment nobody is looking at
+-- Hand to hand this near, men run about at 18 to 32 studs/s: 10 moves a second show as hops, so a PC moves them
+-- every frame (Dec 25).
+local BRAWL_SMOOTH = 260
 -- Faction colours for the far band (until sides pick theirs, 9B.2).
 local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
@@ -86,6 +90,8 @@ local clock = 0
 local partsList: { BasePart } = {}
 local cframeList: { CFrame } = {}
 local stats = { moved = 0, regiments = 0 }
+local sought: { [number]: { at: number, seen: boolean } } = {} -- menInSight
+local steps: StepLog.Log? = nil -- Studio checks (DevSteps)
 
 local function nearBudget(): number
 	return if UserInputService.PreferredInput == Enum.PreferredInput.Touch then NEAR_BUDGET_PHONE else NEAR_BUDGET_PC
@@ -679,6 +685,7 @@ function SoldierRenderer.clear()
 	end
 	table.clear(batteries)
 	table.clear(guardsFired)
+	table.clear(sought)
 	for _, v in views do
 		RegimentView.destroy(v)
 	end
@@ -730,6 +737,29 @@ function SoldierRenderer.stats(): { moved: number, regiments: number }
 end
 
 -- poses: interpolated regiment poses (x, z relative to the map origin); masks: alive per regiment.
+-- Whether any living man of it is in sight. A brawl, or the walk back from one, takes men far from where the
+-- regiment itself is said to stand, so its centre and ends alone would leave men in full view unmoved. Asked
+-- again every MID_INTERVAL.
+local function menInSight(v: RegimentView.View, camera: Camera): boolean
+	local last = sought[v.id]
+	if last and clock - last.at < MID_INTERVAL then
+		return last.seen
+	end
+	local seen = false
+	for slot, alive in v.mask do
+		local st = v.loco[slot]
+		if alive and st then
+			local _, on = camera:WorldToViewportPoint(Vector3.new(st.x, Current.height(st.x, st.z) + 3, st.z))
+			if on then
+				seen = true
+				break
+			end
+		end
+	end
+	sought[v.id] = { at = clock, seen = seen }
+	return seen
+end
+
 -- Where a regiment's target stands (its drawn front centre), for its men to turn toward as they fire.
 local function aimOf(targetId: number?): Vector3?
 	local t = if targetId and targetId ~= 0 then byId[targetId] else nil
@@ -805,10 +835,14 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			local near = if camera0 and (camera0.isOverhead() or controllers.SpyglassController.isUp())
 				then NEAR_EAGLE
 				else NEAR
+			if not onScreen and dist >= near and dist < MID then
+				onScreen = menInSight(v, camera)
+			end
 			-- Out of sight it is still moved now and then: a regiment left where it was last seen
 			-- stood there frozen when the camera came back to that spot (Dec 22, the horse).
 			local visible = onScreen or dist < near or clock >= v.nextUpdate + OFF_SCREEN_INTERVAL
-			local interval = if dist < near then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
+			local smooth = v.brawl ~= nil and onScreen and dist < BRAWL_SMOOTH and not isPhone()
+			local interval = if dist < near or smooth then 0 elseif dist < MID then MID_INTERVAL else FAR_INTERVAL
 			local far = dist >= MID
 			if far ~= v.far then
 				local look = SoldierFactory.sideLook(v.side)
@@ -931,6 +965,12 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	if #partsList > 0 then
 		workspace:BulkMoveTo(partsList, cframeList, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+	if steps then
+		StepLog.frame(steps, views, clock, function(at: Vector3): boolean
+			local _, on = camera:WorldToViewportPoint(at)
+			return on
+		end)
+	end
 	stats.moved = moved
 	stats.regiments = #views
 end
@@ -988,6 +1028,15 @@ function SoldierRenderer.start()
 	if game:GetService("RunService"):IsStudio() then
 		workspace:GetAttributeChangedSignal("DevHorses"):Connect(function()
 			workspace:SetAttribute("DevHorsesOut", riderless())
+		end)
+		-- DevSteps = 3 (studs) starts a log of every longer step of a living man in one frame; 0 ends it and
+		-- puts what it saw in DevStepsOut.
+		workspace:GetAttributeChangedSignal("DevSteps"):Connect(function()
+			local least = workspace:GetAttribute("DevSteps")
+			if steps then
+				workspace:SetAttribute("DevStepsOut", StepLog.report(steps))
+			end
+			steps = if type(least) == "number" and least > 0 then StepLog.new(least) else nil
 		end)
 	end
 	-- A regiment changed hands mid-battle (the march out, a late joiner, a leaver): its new look.

@@ -48,6 +48,8 @@ end)
 local RegimentView = {}
 
 local EASE = 1.5
+local MOVED = 60 -- studs between two updates: the regiment was put somewhere else (as Interpolation's JUMP)
+local STRAY, JOG = 60, 14 -- a man this many studs from his place (a melee led him off) jogs back, at studs/s
 -- Dec 24: firing men turn toward the target's centre (seconds from the volley, and how far).
 local AIM_TURN_IN = 0.3 -- turned in by then (the "present")
 local AIM_TURN_END = 2.6 -- back to the front by then (the last man fires about 2.05 s in)
@@ -70,6 +72,7 @@ export type View = {
 	lastX: number,
 	lastZ: number,
 	lastFacing: number,
+	placed: Vector2?, -- where the regiment stood when its men were last moved (not its far blocks)
 	firedAt: number, -- client clock of the last volley seen in the snapshot flags
 	loadTime: number, -- seconds into the loading drill, and the clock when that was worked out
 	loadAt: number,
@@ -499,6 +502,9 @@ function RegimentView.update(
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
+	local here, placed = Vector2.new(x, z), view.placed
+	local elsewhere = placed ~= nil and (here - placed).Magnitude > MOVED
+	view.placed = here
 	local regroup = view.regroup == true and view.brawl == nil
 	if regroup then
 		view.regroup = nil
@@ -590,14 +596,17 @@ function RegimentView.update(
 		local speed = 0
 		if view.mask[i] then
 			-- Each man walks to his own spot (Locomotion): speeds up and brakes, faces the way he
-			-- walks and turns to the ordered facing when there. A big jump (a new battle, a long
-			-- hitch) puts him there at once.
+			-- walks and turns to the ordered facing when there. A regiment put somewhere else (a new
+			-- battle, a long hitch) has him there at once; a man a melee led far off comes back on foot.
 			local st = view.loco[i]
 			local served = if view.serving then view.serving[i] else nil
 			local at = if served then served.root.Position else spot.Position
-			if st == nil or view.fallen[i] or math.abs(st.x - at.X) + math.abs(st.z - at.Z) > 150 then
+			if st == nil or view.fallen[i] or (elsewhere and not fighter) then
 				st = Locomotion.new(at.X, at.Z, facing + lean, view.horses ~= nil)
 				view.loco[i] = st
+				if fighter then
+					fighter.pos = st
+				end
 			end
 			assert(st, "locomotion state")
 			local u = (follow - 2.6) / 2.4
@@ -612,7 +621,9 @@ function RegimentView.update(
 				fighter.lastX, fighter.lastZ = st.x, st.z
 			else
 				-- Round trees the same way the Sim's men go (Steer, item 11).
-				speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, cap, delay)
+				local stray = (st.x - at.X) ^ 2 + (st.z - at.Z) ^ 2 > STRAY ^ 2
+				local pace = if stray then math.max(cap, JOG) else cap
+				speed = Steer.step(WORLD, st, at.X, at.Z, manFacing + lean, dt, pace, delay)
 			end
 			-- A gunner walks to his place at the gun (a guard taking a fallen man's); there, the gun's
 			-- drill moves him.
