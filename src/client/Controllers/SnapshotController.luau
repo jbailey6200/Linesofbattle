@@ -385,7 +385,11 @@ function SnapshotController.start()
 			end
 		end
 		OfficerPose.step(officers)
-		OfficerHorse.step(officers, dt)
+		OfficerHorse.step(
+			officers,
+			dt,
+			if controllers.SpyglassController.isUp() then Players.LocalPlayer.Character else nil
+		)
 	end)
 	RunService.RenderStepped:Connect(function(dt: number)
 		controllers.SpyglassController.update()
