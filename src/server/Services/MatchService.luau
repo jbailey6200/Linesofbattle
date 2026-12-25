@@ -155,6 +155,64 @@ local function publishLobby()
 	publish()
 end
 
+-- A campaign battle (CampaignService) in this server: the camp's clock and vote stop, MatchState is
+-- Battle and MatchMode "Campaign", and the camp's own end of battle, idle and kill checks leave it
+-- alone. On again while it is on: its clock starts now (the map was being built). Off: back to camp
+-- with a fresh countdown. False if the camp isn't running or is mid-battle.
+local campaignOn = false
+local decided: any = nil -- the vote's winner, from its close to the march out
+function MatchService.campaign(on: boolean, seconds: number?): boolean
+	local l = loop
+	if l == nil then
+		return false
+	end
+	if on then
+		if campaignOn then
+			endsAt = now() + (seconds or 0)
+			publish()
+			return true
+		elseif matchState ~= "Camp" then
+			return false
+		end
+		campaignOn = true
+		voteOpen = false
+		decided = nil
+		table.clear(votes)
+		table.clear(wants)
+		for _, p in Players:GetPlayers() do
+			p:SetAttribute("WantsMarch", nil)
+			p:SetAttribute("MarchSoon", nil)
+			p:SetAttribute("Vote", nil)
+			p:SetAttribute("BattleKills", nil)
+			p:SetAttribute("BattleSide", nil)
+		end
+		Workspace:SetAttribute("MarchVotes", nil)
+		Workspace:SetAttribute("MarchNeeded", nil)
+		for _, key in RESULT_KEYS do
+			Workspace:SetAttribute(key, nil) -- (or camp would show the last battle's result again after it)
+		end
+		Workspace:SetAttribute("MatchMode", "Campaign")
+		matchState = "Battle"
+		endsAt = now() + (seconds or 0)
+	else
+		if not campaignOn then
+			return false
+		end
+		campaignOn = false
+		LobbyRules.battleOver(l, now(), lobbyRules)
+		Workspace:SetAttribute("MatchMode", nil)
+		matchState = "Camp"
+		newOffer()
+		endsAt = l.endsAt
+	end
+	publishLobby()
+	return true
+end
+
+function MatchService.inCampaign(): boolean
+	return campaignOn
+end
+
 -- A vote (LobbyService checked the request's rate and shape). True if it counts.
 function MatchService.vote(player: Player, choice: any): boolean
 	local l = loop
@@ -288,7 +346,6 @@ local function creditKills(state: any)
 	end
 end
 
-local decided: any = nil -- the vote's winner, from its close to the march out
 local function decide(): any
 	return LobbyRules.winner(votes, offers, draw)
 end
@@ -677,11 +734,11 @@ function MatchService.start()
 				end
 			end
 		end
-		if LobbyMode.on() and matchState == "Battle" and outcome == nil and state.tick % 5 == 0 then
+		if LobbyMode.on() and matchState == "Battle" and outcome == nil and not campaignOn and state.tick % 5 == 0 then
 			creditKills(state)
 			idleStep(state)
 		end
-		if matchState == "Battle" and outcome == nil and not UnitTestMode.on() then
+		if matchState == "Battle" and outcome == nil and not UnitTestMode.on() and not campaignOn then
 			local o = MatchRules.outcome(state, watch)
 			if o and LobbyMode.on() then
 				endBattle(o, state)

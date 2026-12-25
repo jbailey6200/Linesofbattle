@@ -158,6 +158,30 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Bots with guns", function()
+		t.it("keep behind their own foot on the road", function()
+			local s = Battle.new({
+				seed = 5,
+				balance = B,
+				regiments = {
+					spec(1, 1, 0, -900, "Artillery", "gun_british"),
+					spec(3, 1, 0, -700, "Line"),
+					spec(2, 2, 0, 600, "Line"),
+				},
+			})
+			local guns, foot = Battle.regiment(s, 1) :: any, Battle.regiment(s, 3) :: any
+			guns.formation = "Limbered"
+			local bots = SimpleBots.new(function(id)
+				return id ~= 1 -- (the lines are players', and stand still)
+			end)
+			for _ = 1, 900 do
+				SimpleBots.step(bots, s)
+				Battle.step(s)
+			end
+			local far = RegimentSim.distance(guns.x, guns.z, foot.x, foot.z)
+			t.expect(guns.z < foot.z).toBe(true)
+			t.expect(far > 50 and far < 130).toBe(true)
+		end)
+
 		t.it("come up, unlimber in range, fire, and go on when nobody is left", function()
 			local s = Battle.new({
 				seed = 5,

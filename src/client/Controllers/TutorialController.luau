@@ -51,6 +51,10 @@ end
 local function goal(): string
 	local mode = Workspace:GetAttribute("MatchMode") or Workspace:GetAttribute("GameMode")
 	local t: any = Strings.Teach
+	local campaign = Workspace:GetAttribute("CampaignGoal")
+	if mode == "Campaign" and type(campaign) == "string" then
+		return campaign
+	end
 	return Strings.format(
 		if mode == "TakeAndHold" then t.GoalHold else t.GoalDeathmatch,
 		{ side = SideColors.name(mySide(), Strings) }

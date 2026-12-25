@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Battle = require(ReplicatedStorage.Shared.Sim.Battle)
+local CampaignBattle = require(ReplicatedStorage.Shared.Campaign.CampaignBattle)
 local Grid = require(ReplicatedStorage.Shared.Sim.Grid)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
@@ -87,7 +88,9 @@ local function respawnAs(st: any, r: any): any?
 end
 
 -- Starts a battle with these regiments. Stops any running one first.
-function BattleService.startBattle(regiments: { Spec }, seed: number?)
+-- override: a campaign battle (CampaignService) changes the finished config last (its own regiments,
+-- ground, nodes, camps, tickets and ai).
+function BattleService.startBattle(regiments: { Spec }, seed: number?, override: ((config: any) -> ())?)
 	BattleService.stopBattle()
 	battleId = (battleId + 1) % 256
 	local battleSeed = seed or os.time()
@@ -129,6 +132,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?)
 	}
 	HoldMode.battle(config) -- Take and Hold: its nodes and the village's grid
 	UnitTestMode.battle(config) -- the unit testing ground: every AI decision off, no camps
+	CampaignBattle.finish(config, override)
 	state = Battle.new(config)
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)

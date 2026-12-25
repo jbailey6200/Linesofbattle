@@ -25,6 +25,8 @@ dropped, never kicked for; the first one dropped in a burst is answered with the
 | `BattlePay` | S→one | gold, kills, lines {reason, amount, xp}, xp, unit, result (below) | |
 | `SetSetting` | C→S | key, value | `Config/Settings.clean`; anywhere, also in battle |
 | `Lobby` | C→S | action, arg (below) | |
+| `Campaign` | C→S | "start", campaign id, battle id | in camp between battles, commanding nothing; a built battle he may play (battle 1 is free); 1 per 2 s |
+| `Campaign` | S→one | "refused", why (`Strings.Campaign.Refused`) | |
 | `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Economy TEST_TOOLS |
 
 **ProfileView, the newer fields**

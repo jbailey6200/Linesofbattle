@@ -1,0 +1,276 @@
+--!strict
+--[[
+	CampaignService (Config/Campaigns, Campaign/Scenario; docs/campaigns.md): campaign battles.
+
+	The Campaign remote, from a player in camp: ("start", campaignId, battleId). Checked: the camp is
+	running and between battles, he commands nothing, the battle is built and he may play it
+	(Campaign/CampaignRules: battle 1 is free; there is no pass yet, so nobody owns one).
+	- In Studio, and on a server reserved for a campaign, it is played right here: the camp's loop
+	  pauses (MatchService.campaign), the battle's map is built (MapService.use), the battle starts
+	  with the scenario's own config (BattleService.startBattle's override) and he commands its player
+	  regiment. In plain Studio nobody can travel between servers, so this is how it is tested.
+	- On a live public server it would pause everyone's camp, so it reserves a server of this place
+	  and sends him there with the battle in his teleport data; that server plays it when he arrives
+	  (and checks him again: teleport data comes from the client). Alone, with no camp.
+	The end (Scenario.outcome, every tick): the battle holds still, his Player attribute CampaignResult
+	says how it went (JSON: campaign, battle, won, reason, stars, lines), and RESULTS_SECONDS later he is
+	back in camp (on a reserved server: back to a public one). Leaving the battle loses it.
+	While it runs: Workspace CampaignEndsAt (server time it is won), CampaignName, CampaignGoal.
+	Not yet: saving the record (CampaignRules.record), pay, a pass, co-op.
+]]
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local Workspace = game:GetService("Workspace")
+
+ReplicatedStorage:WaitForChild("Shared", 10)
+local CampaignBattle = require(ReplicatedStorage.Shared.Campaign.CampaignBattle)
+local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
+local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Scenario = require(ReplicatedStorage.Shared.Campaign.Scenario)
+local LobbyMode = require(game:GetService("ServerScriptService").Server.Util.LobbyMode)
+
+local CampaignService = {}
+
+CampaignService.RESULTS_SECONDS = 12
+CampaignService.RATE = 2 -- seconds between a player's requests
+
+local services: { [string]: any } = {}
+local last: { [Player]: number } = {}
+
+type Run = {
+	player: Player,
+	campaignId: string,
+	battleId: string,
+	def: any,
+	ctx: Scenario.Ctx?,
+	over: boolean,
+}
+local run: Run? = nil
+
+-- A server Roblox reserved (TeleportService:ReserveServer), not a player's private server.
+local function reserved(): boolean
+	return game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+end
+
+local function refuse(player: Player, why: string)
+	Remotes.event("Campaign"):FireClient(player, "refused", why)
+end
+
+local function setWorld(def: any, endsAt: number)
+	Workspace:SetAttribute("CampaignEndsAt", endsAt)
+	Workspace:SetAttribute("CampaignName", def.name)
+	Workspace:SetAttribute("CampaignGoal", if def.briefing then def.briefing[1] else nil)
+end
+
+-- May he start this battle now; why not if not.
+local function check(player: Player, campaignId: any, battleId: any): (any?, string?)
+	if type(campaignId) ~= "string" or type(battleId) ~= "string" then
+		return nil, "unknown"
+	end
+	local campaign = Campaigns.get(campaignId)
+	local def, index = Campaigns.battle(campaignId, battleId)
+	if campaign == nil or def == nil or index == nil then
+		return nil, "unknown"
+	end
+	local ok, why = CampaignRules.canPlay(campaign, index, nil, false)
+	if not ok then
+		return nil, why
+	end
+	if not LobbyMode.on() or services.MatchService.getState() ~= "Camp" or run ~= nil then
+		return nil, "busy"
+	end
+	if services.OrderService.regimentOf(player) ~= nil then
+		return nil, "inBattle"
+	end
+	return def, nil
+end
+
+-- Back to camp, whatever happened: the battle gone, its attributes cleared, the camp's loop running.
+local function leave(r: Run)
+	local player = r.player
+	if player.Parent then
+		player:SetAttribute("CampaignResult", nil)
+		services.OrderService.command(player, nil)
+	end
+	services.BattleService.stopBattle()
+	for name, value in CampaignBattle.leftovers(r.def) do
+		Workspace:SetAttribute(name, if value == false then nil else value)
+	end
+	services.MatchService.campaign(false)
+	run = nil
+	if reserved() and player.Parent then
+		local ok, err = pcall(function()
+			local options = Instance.new("TeleportOptions")
+			options.ForcePublicServer = true
+			TeleportService:TeleportAsync(game.PlaceId, { player }, options)
+		end)
+		if not ok then
+			warn(`[CampaignService] teleport back failed: {err}`) -- (he is in this server's camp)
+		end
+	end
+end
+
+local function finish(r: Run, won: boolean, reason: string, stars: number, lines: { boolean })
+	if r.over then
+		return
+	end
+	r.over = true
+	services.BattleService.setRunning(false)
+	if r.player.Parent then
+		r.player:SetAttribute(
+			"CampaignResult",
+			HttpService:JSONEncode({
+				campaign = r.campaignId,
+				battle = r.battleId,
+				won = won,
+				reason = reason,
+				stars = stars,
+				lines = lines,
+			})
+		)
+	end
+	task.delay(CampaignService.RESULTS_SECONDS, leave, r)
+end
+
+-- Builds the ground and starts the battle; false if he left the server meanwhile.
+local function begin(r: Run): boolean
+	local def, player = r.def, r.player
+	services.MapService.use(def.map) -- (yields while the ground is built)
+	if not player.Parent then
+		return false
+	end
+	Workspace:SetAttribute("MatchMap", def.map)
+	for name, value in CampaignBattle.bare(def) do
+		Workspace:SetAttribute(name, value)
+	end
+	local override, slot = CampaignBattle.override(def, services.OrderService.isOwned)
+	services.BattleService.startBattle({}, os.time(), override)
+	local state = services.BattleService.current()
+	local ctx = slot.ctx :: Scenario.Ctx
+	state.tickets[2] = Scenario.ENEMY_TICKETS
+	state.deploying = false
+	ctx.state = state
+	r.ctx = ctx
+	services.OrderService.command(player, CampaignBattle.playerRegiment(def))
+	services.MatchService.campaign(true, def.seconds) -- its clock, from now
+	setWorld(def, Workspace:GetServerTimeNow() + def.seconds)
+	services.BattleService.setRunning(true)
+	return true
+end
+
+-- Plays the battle in this server, for him.
+local function play(player: Player, campaignId: string, battleId: string, def: any)
+	if not services.MatchService.campaign(true, def.seconds) then
+		refuse(player, "busy")
+		return
+	end
+	local r: Run = { player = player, campaignId = campaignId, battleId = battleId, def = def, ctx = nil, over = false }
+	run = r
+	player:SetAttribute("CampaignResult", nil)
+	local ok, started = pcall(begin, r)
+	if not ok then
+		warn(`[CampaignService] {battleId} didn't start: {started}`)
+	end
+	if not ok or not started then
+		r.over = true
+		leave(r)
+		if player.Parent then
+			refuse(player, "failed")
+		end
+	end
+end
+
+local function start(player: Player, campaignId: any, battleId: any)
+	local def, why = check(player, campaignId, battleId)
+	if def == nil then
+		refuse(player, why or "unknown")
+		return
+	end
+	if RunService:IsStudio() or reserved() then
+		play(player, campaignId, battleId, def)
+		return
+	end
+	-- A server of its own (live): reserve one and send him with the battle.
+	local ok, err = pcall(function()
+		local options = Instance.new("TeleportOptions")
+		options.ReservedServerId = HttpService:GenerateGUID(false) -- (a new id opens a new server)
+		options:SetTeleportData({ campaign = campaignId, battle = battleId })
+		TeleportService:TeleportAsync(game.PlaceId, { player }, options)
+	end)
+	if not ok then
+		warn(`[CampaignService] teleport failed: {err}`)
+		refuse(player, "teleport")
+	end
+end
+
+function CampaignService.current(): Run?
+	return run
+end
+
+function CampaignService.init(s: { [string]: any })
+	services = s
+end
+
+function CampaignService.start()
+	Remotes.event("Campaign").OnServerEvent:Connect(function(player: Player, action: any, a: any, b: any)
+		local t = os.clock()
+		if t - (last[player] or -math.huge) < CampaignService.RATE then
+			return
+		end
+		last[player] = t
+		if action == "start" then
+			task.spawn(start, player, a, b)
+		end
+	end)
+	services.BattleService.onTick(function(state: any)
+		local r = run
+		if r == nil or r.over or r.ctx == nil or r.ctx.state ~= state then
+			return
+		end
+		-- He left the battle (or the server): it is lost.
+		if not r.player.Parent or services.OrderService.regimentOf(r.player) == nil then
+			finish(r, false, "left", 0, { false, false, false })
+			return
+		end
+		local o = Scenario.outcome(r.ctx :: Scenario.Ctx, state)
+		if o then
+			finish(r, o.won, o.reason, o.stars, o.starLines)
+		end
+	end)
+	-- The way there failed after it was asked for (full, blocked, no network): he is still in camp.
+	TeleportService.TeleportInitFailed:Connect(function(player: Player)
+		refuse(player, "teleport")
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		last[player] = nil
+	end)
+	-- A server reserved for a campaign: the battle in the arriving player's teleport data.
+	if reserved() then
+		local function arrived(player: Player)
+			local data = player:GetJoinData().TeleportData
+			if type(data) ~= "table" then
+				return
+			end
+			-- Wait for the camp to be up (MatchService starts last).
+			local deadline = os.clock() + 30
+			while services.MatchService.getState() ~= "Camp" and os.clock() < deadline do
+				task.wait(0.5)
+			end
+			last[player] = os.clock()
+			start(player, (data :: any).campaign, (data :: any).battle)
+		end
+		Players.PlayerAdded:Connect(function(player: Player)
+			task.spawn(arrived, player)
+		end)
+		for _, player in Players:GetPlayers() do
+			task.spawn(arrived, player)
+		end
+	end
+end
+
+return CampaignService

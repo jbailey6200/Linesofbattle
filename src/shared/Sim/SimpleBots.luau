@@ -45,6 +45,7 @@ SimpleBots.RETRY = 10 -- seconds: a bot standing short of its goal is sent again
 SimpleBots.ARRIVED = 30 -- studs from its goal: there
 SimpleBots.FOOT_BESIDE_GUNS = 3 -- a side with fewer line bots than this (the guns' own place counted) brings no guns
 SimpleBots.GUNS_REACH = 0.8 -- of the guns' range: an enemy in sight this near, they unlimber
+SimpleBots.GUNS_BEHIND = 80 -- studs a battery on the road keeps behind the foremost foot
 SimpleBots.GUNS_WAIT = 12 -- seconds with nobody in range and sight before they limber up and go on
 
 export type Bots = {
@@ -384,7 +385,37 @@ local function battery(bots: Bots, state: BattleState, r: Regiment): boolean
 		end
 		Battle.order(state, r.id, { kind = "Formation", formation = "Limbered" })
 	end
-	return r.formingTo ~= nil
+	if r.formingTo ~= nil then
+		return true
+	end
+	-- On the road it keeps behind the foot nearest the enemy, never ahead of them (Dec 25: at Rivercross a battery
+	-- went over the bridge alone and died on the far bank). With no foot on the field it goes for the points itself.
+	local front: Regiment? = nil
+	local frontGap = math.huge
+	for _, f in state.regiments do
+		if f.side == r.side and (f.role == "Line" or f.role == "Light") and able(f) then
+			for _, e in state.regiments do
+				if e.side ~= r.side and able(e) then
+					local gap = RegimentSim.distance(f.x, f.z, e.x, e.z)
+					if gap < frontGap then
+						front, frontGap = f, gap
+					end
+				end
+			end
+		end
+	end
+	if front == nil then
+		return false
+	end
+	local far = RegimentSim.distance(r.x, r.z, front.x, front.z)
+	if far > SimpleBots.GUNS_BEHIND then
+		local k = (far - SimpleBots.GUNS_BEHIND) / far
+		send(bots, state, r, r.x + (front.x - r.x) * k, r.z + (front.z - r.z) * k)
+	elseif r.move ~= nil then
+		bots.goals[r.id] = nil
+		Battle.order(state, r.id, { kind = "Halt" })
+	end
+	return true
 end
 
 -- What a player left it with that a bot never uses: hold fire, Square, Follow, a kept facing
