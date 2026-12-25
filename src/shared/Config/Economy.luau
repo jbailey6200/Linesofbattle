@@ -29,6 +29,7 @@ Lobby.TRIALS = 3
 Lobby.PRICES = table.freeze({
 	unit_light = 4000, -- (Robux target: 349)
 	unit_cavalry = 10000, -- (Robux target: 599)
+	unit_artillery = 10000,
 	dye = 1500,
 	hat = 4000,
 	coat = 4000, -- the new uniform set (Config/UniformKit): coat cuts but the lapelled one
@@ -97,6 +98,7 @@ Lobby.GOLD_PACKS = table.freeze({
 Lobby.ITEM_PRODUCTS = table.freeze({
 	unit_light = 0,
 	unit_cavalry = 0,
+	unit_artillery = 0,
 }) :: { [string]: number }
 
 --[[

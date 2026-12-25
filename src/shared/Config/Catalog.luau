@@ -2,7 +2,7 @@
 --[[
 	Catalog (bible 5.3, docs/lobby-panels.md): every item the camp's designer and shop know, by id.
 	Ids are strings with a type prefix and are saved in profiles, so they are never renamed or reused:
-	- unit_  a unit type unlock (Light, Cavalry; Line is free)
+	- unit_  a unit type unlock (Light, Cavalry, Artillery; Line is free)
 	- dye_   a palette dye, dye_1 .. dye_24 (Config/Palette; 12 free)
 	- hat_   a hat (foot: the new uniform set's 12) or the cavalry's helmet and uniform
 	- coat_  a coat cut of the new uniform set (foot)
@@ -24,7 +24,7 @@ local FlagEmblems = require("./FlagEmblems")
 local Lobby = require("./Economy")
 local Palette = require("./Palette")
 
-export type UnitType = "Line" | "Light" | "Cavalry"
+export type UnitType = "Line" | "Light" | "Cavalry" | "Artillery"
 
 export type Item = {
 	id: string,
@@ -50,7 +50,7 @@ export type Item = {
 
 local Catalog = {}
 
-Catalog.UNIT_TYPES = table.freeze({ "Line", "Light", "Cavalry" }) :: { UnitType }
+Catalog.UNIT_TYPES = table.freeze({ "Line", "Light", "Cavalry", "Artillery" }) :: { UnitType }
 
 -- Each unit type: its name, the item that unlocks it (nil: free), its uniform and hats.
 export type UnitDef = {
@@ -107,6 +107,15 @@ Catalog.UNITS = table.freeze({
 		coats = table.freeze({}),
 		extras = table.freeze({}),
 		men = 20,
+	}),
+	Artillery = table.freeze({
+		name = "Artillery",
+		item = "unit_artillery",
+		uniform = "flat_line",
+		hats = FOOT_HATS,
+		coats = FOOT_COATS,
+		extras = FOOT_EXTRAS,
+		men = 20, -- two guns
 	}),
 }) :: { [string]: UnitDef }
 
@@ -185,6 +194,15 @@ add({
 	shop = true,
 	unit = "Cavalry",
 })
+add({
+	id = "unit_artillery",
+	kind = "unit",
+	name = "Artillery",
+	price = Lobby.PRICES.unit_artillery,
+	free = false,
+	shop = true,
+	unit = "Artillery",
+})
 
 for n, d in Palette.DYES do
 	add({
@@ -198,7 +216,7 @@ for n, d in Palette.DYES do
 	})
 end
 
-local FOOT = table.freeze({ "Line", "Light" }) :: { UnitType }
+local FOOT = table.freeze({ "Line", "Light", "Artillery" }) :: { UnitType }
 -- Foot hats: id, name, Config/UniformKit item, dyed pieces, free?, old Assets/Hats model.
 local HATS: { { any } } = {
 	{ "hat_shako", "Flared shako", "shako-flared", { "cord", "facing", "felt", "plume" }, true },
@@ -398,6 +416,19 @@ for _, a in Arms.ITEMS do
 		units = a.units :: any,
 		slot = a.slot,
 		stars = a.stars,
+	})
+end
+
+for _, g in Arms.GUNS do
+	add({
+		id = g.id,
+		kind = "arms",
+		name = g.name,
+		price = 0,
+		free = true,
+		shop = false,
+		units = g.units :: any,
+		slot = g.slot,
 	})
 end
 

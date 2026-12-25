@@ -443,6 +443,13 @@ local Balance = {
 	artillery = { -- horse artillery (Dec 24): it limbers up to move and unlimbers to fire (Sim/Battery)
 		limberSeconds = 6, -- either way
 		swapSeconds = 5, -- a loaded gun told to take the other shot draws its charge first
+		-- Every gun's own numbers come from its real figures (Sim/Ordnance, Config/GunStats).
+		studsPerYard = 0.6, -- the British 6-pounder's 651 yards are 390 studs, its canister's 372 are 223
+		mortarStudsPerYard = 0.3, -- (the 10-inch threw 2,536 yards)
+		canisterCurve = 2, -- thins out fast, then slowly: about as before inside 115 studs, and a few balls beyond
+		canisterFar = 0.08, -- of its full strength at the end of its reach
+		paceByBarrel = 0.15, -- a barrel twice as heavy moves 10% slower
+		limberByBarrel = 0.25, -- ... and takes 19% longer to limber
 		turnOnly = 12, -- studs: guns in action given a move this short only turn to its facing
 	},
 
