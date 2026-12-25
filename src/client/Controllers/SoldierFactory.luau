@@ -2449,6 +2449,7 @@ function SoldierFactory.release(rig: Rig)
 	rig.hand, rig.sling = nil, nil
 	ArmsKit.draw(rig.model, false)
 	SoldierFactory.disarm(rig, false)
+	SoldierFactory.maul(rig, false)
 	SoldierFactory.sidearm(rig, nil)
 	SoldierFactory.mount(rig, false)
 	SoldierFactory.gait(rig, "", 1)

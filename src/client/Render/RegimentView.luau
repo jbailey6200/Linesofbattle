@@ -579,8 +579,7 @@ function RegimentView.update(
 			and not fighter
 			and soldier
 			and local2.Y < Formations.RANK_SPACING / 2
-			and since > 2.5
-			and (pose == "stand" or pose == "reload")
+			and FieldClips.works(pose)
 		local stepUp = if atStakes then FieldClips.STEP_UP else 0
 		local spot = slotCFrame(x, z, facing, local2.X + offset, local2.Y - stepUp, TORSO_Y)
 		local manFacing = facing
@@ -774,6 +773,9 @@ function RegimentView.update(
 				if not inThisShot and pose and STANDING[pose] then
 					manPose = "stand"
 				end
+			end
+			if atStakes then
+				inThisShot = false -- (a maul in his hands)
 			end
 			local shotAgo: number? = nil -- seconds since his own shot in this volley (before it: under 0)
 			-- Light infantry in loose order (Dec 24): each man loads after his own shot, not all of them

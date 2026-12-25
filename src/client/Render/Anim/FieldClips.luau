@@ -74,6 +74,12 @@ function FieldClips.stakes(what: "on" | "off", now: number, slot: number): (stri
 	return name, (now / (FieldClips.SECONDS :: any)[name] + part(slot, 0.618)) % 1
 end
 
+-- Do they work at the stakes while the regiment does this (Poses)? Whatever it does standing: with an enemy in
+-- sight it is never just "stand", and the ranks behind go on firing.
+function FieldClips.works(pose: string?): boolean
+	return pose ~= nil and pose ~= "march" and pose ~= "charge" and pose ~= "melee"
+end
+
 -- How far a bearer tips the pole forward from upright, radians.
 function FieldClips.colours(mode: ("charge" | "fight" | "cheer" | "march")?, now: number, slot: number): number
 	local t = now + slot * 0.37

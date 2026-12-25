@@ -63,10 +63,12 @@ function SnapshotController.alive(regimentId: number): { boolean }?
 	return masks[regimentId]
 end
 
--- A regiment's officer, if a player is one, gives the order it is seen to carry out (OfficerPose).
+-- A regiment's officer, if a player is one, gives the order it is seen to carry out (OfficerPose). My own does it
+-- as I order it (ordered): a new formation is only seen seconds later, and one standing is never seen to halt.
 local function gesture(id: number, order: OfficerPose.Order)
 	for _, player in Players:GetPlayers() do
-		if player.Character and player:GetAttribute("RegimentId") == id then
+		local mine = player == Players.LocalPlayer and order ~= "fire"
+		if player.Character and player:GetAttribute("RegimentId") == id and not mine then
 			OfficerPose.point(player.Character, order)
 		end
 	end
@@ -93,6 +95,23 @@ local function gestures(snap: SnapshotCodec.Snapshot)
 end
 
 local FIRE_AGAIN = 8 -- seconds between two of an officer's signs to fire
+
+local function ordered(order: { [string]: any })
+	local me = Players.LocalPlayer
+	local id = me:GetAttribute("RegimentId")
+	local pose = if type(id) == "number" then lastPoses[id] else nil
+	if me.Character == nil or pose == nil then
+		return
+	end
+	local sign = OfficerPose.signFor(order.kind, bit32.btest(pose.flags, SnapshotCodec.FLAGS.following))
+	if sign then
+		OfficerPose.point(me.Character, sign)
+		local was = doing[id :: number]
+		if sign == "fire" and was then
+			was.volleyAt = os.clock() -- (the volley itself isn't signed again)
+		end
+	end
+end
 
 local function mirror(snap: SnapshotCodec.Snapshot?)
 	local player = Players.LocalPlayer
@@ -386,6 +405,7 @@ function SnapshotController.init(c: { [string]: any })
 end
 
 function SnapshotController.start()
+	controllers.InputController.onOrder(ordered)
 	Remotes.event("BattleStart").OnClientEvent:Connect(function(payload: { [string]: any })
 		if type(payload) ~= "table" or type(payload.regiments) ~= "table" then
 			return

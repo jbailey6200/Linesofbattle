@@ -22,11 +22,28 @@ end
 -- His other orders, shorter (Dec 25), each a line of { seconds, degrees the arm is raised }.
 export type Order = "charge" | "fire" | "march" | "halt" | "form"
 OfficerPose.ORDERS = {
-	fire = { { 0, 160 }, { 0.3, 165 }, { 0.5, 72 }, { 0.95, 78 }, { 1.3, 60 } }, -- up, and down hard
+	fire = { { 0, 160 }, { 0.3, 172 }, { 0.6, 172 }, { 0.78, 50 }, { 1.3, 58 }, { 1.7, 45 } }, -- up, and down hard
 	march = { { 0, 120 }, { 0.35, 140 }, { 0.65, 92 }, { 1.2, 94 }, { 1.6, 70 } }, -- forward
 	halt = { { 0, 130 }, { 0.3, 172 }, { 1.2, 170 }, { 1.6, 130 } }, -- held up
 	form = { { 0, 140 }, { 0.3, 178 }, { 0.6, 140 }, { 0.9, 178 }, { 1.2, 140 }, { 1.5, 178 }, { 1.9, 130 } }, -- waved
 } :: { [string]: { { number } } }
+
+-- The sign for an order as its player sends it (InputController.send), or nil. following: the regiment is after
+-- him already, so Follow stops it. (A charge shows when the server has begun it.)
+function OfficerPose.signFor(kind: string, following: boolean): Order?
+	if kind == "Follow" then
+		return if following then "halt" else "march"
+	elseif kind == "Move" then
+		return "march"
+	elseif kind == "Halt" then
+		return "halt"
+	elseif kind == "Formation" or kind == "Stakes" then
+		return "form"
+	elseif kind == "FireNow" then
+		return "fire"
+	end
+	return nil
+end
 
 function OfficerPose.seconds(order: Order?): number
 	local keys = if order then OfficerPose.ORDERS[order] else nil
@@ -113,12 +130,15 @@ local function joints(character: Model): Joints?
 	}
 end
 
--- order: which (nil: the charge). A charge cuts any other short; the rest wait for nothing and are dropped.
+local CUT = 0.4 -- seconds into a sign after which another may cut it short
+
+-- order: which (nil: the charge). A charge cuts any other short, and any other a different one but the charge.
 function OfficerPose.point(character: Model, order: Order?)
 	local new: Order = order or "charge"
 	local at, old = startedAt[character], orderOf[character]
 	local busy = at ~= nil and os.clock() - at < OfficerPose.seconds(old)
-	if not busy or (new == "charge" and old ~= "charge") then
+	local cuts = old ~= "charge" and old ~= new and (new == "charge" or at == nil or os.clock() - at > CUT)
+	if not busy or cuts then
 		startedAt[character] = os.clock() -- a second start doesn't throw the arm up again
 		orderOf[character] = new
 	end

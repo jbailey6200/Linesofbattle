@@ -15,6 +15,7 @@ local StakeRows = {}
 StakeRows.GAP = 2.6 -- studs between stakes
 local LENGTH = 5.2
 local DRIVE = 1.4 -- studs a stake is driven down
+local EACH = 2.6 -- seconds the men are at one stake, of those they take over the row
 local LEAN = math.rad(50) -- from upright, toward the enemy
 local BARK = Color3.fromRGB(94, 68, 44)
 local CUT = Color3.fromRGB(196, 164, 116)
@@ -91,6 +92,8 @@ function StakeRows.set(key: string, text: any, height: (number, number) -> numbe
 			* CFrame.Angles(lean, 0, 0) -- +y leans toward +z, the way the row faces
 			* CFrame.Angles(0, 0, math.rad(90)) -- the cylinder's x along that
 		local shaft = frame * CFrame.new(LENGTH / 2, 0, 0)
+		-- Men work all along the row, and each has two or three to put in.
+		local turn = if seconds then math.max(seconds - EACH, 0) * ((i * 0.618) % 1) else 0
 		for _, part in
 			{
 				{ Vector3.new(LENGTH, 0.42, 0.42), BARK, shaft },
@@ -103,21 +106,19 @@ function StakeRows.set(key: string, text: any, height: (number, number) -> numbe
 			local info
 			local from: CFrame
 			if seconds then
-				-- Stood in its hole, and down to its depth under the mauls.
+				-- When its turn comes it is stood in its hole, then goes down to its depth under the mauls.
 				from = part[3] * CFrame.new(DRIVE, 0, 0)
-				info = TweenInfo.new(
-					seconds * 0.7,
-					Enum.EasingStyle.Linear,
-					Enum.EasingDirection.Out,
-					0,
-					false,
-					seconds * 0.2 * rng:NextNumber()
-				)
+				info = TweenInfo.new(EACH * 0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, turn)
 			else
 				from = part[3] * CFrame.new(-LENGTH, 0, 0)
 				info = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.6 * i / count)
 			end
 			local p = pole(folder, part[1], part[2], from)
+			if seconds then
+				p.Transparency = 1
+				local shown = TweenInfo.new(0.15, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, turn)
+				TweenService:Create(p, shown, { Transparency = 0 }):Play()
+			end
 			TweenService:Create(p, info, { CFrame = part[3] }):Play()
 		end
 	end

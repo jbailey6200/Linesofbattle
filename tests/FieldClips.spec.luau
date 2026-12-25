@@ -33,6 +33,16 @@ return function(t: TestKit.Kit)
 			t.expect(faces[45] == 1 and faces[-45] == 1 and faces[135] == 1 and faces[-135] == 1).toBe(true)
 		end)
 
+		t.it("men work at the stakes with an enemy in sight, and not on the march or in a fight", function()
+			for _, pose in { "stand", "reload", "makeReady", "present", "fire" } do
+				t.expect(FieldClips.works(pose)).toBe(true)
+			end
+			for _, pose in { "march", "charge", "melee" } do
+				t.expect(FieldClips.works(pose)).toBe(false)
+			end
+			t.expect(FieldClips.works(nil)).toBe(false)
+		end)
+
 		t.it("a face fires at what is before it, not at what is behind the square", function()
 			t.expect(FieldClips.faces(0, math.rad(50))).toBe(true)
 			t.expect(FieldClips.faces(math.pi, math.rad(-170))).toBe(true)
@@ -63,6 +73,15 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("Officer's other orders", function()
+		t.it("follow what the player orders", function()
+			t.expect(OfficerPose.signFor("Follow", false)).toBe("march")
+			t.expect(OfficerPose.signFor("Follow", true)).toBe("halt")
+			t.expect(OfficerPose.signFor("Halt", false)).toBe("halt")
+			t.expect(OfficerPose.signFor("Formation", false)).toBe("form")
+			t.expect(OfficerPose.signFor("FireNow", false)).toBe("fire")
+			t.expect(OfficerPose.signFor("Target", false)).toBe(nil)
+		end)
+
 		t.it("raise the arm and let it down again, shorter than the charge", function()
 			for order in OfficerPose.ORDERS do
 				local long = OfficerPose.seconds(order :: any)
