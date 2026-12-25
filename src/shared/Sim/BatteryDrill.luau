@@ -51,16 +51,20 @@ BatteryDrill.Limbered = {
 	{ x = 5.2, z = -10 },
 } :: { Place }
 
--- Place i of a gun that stands gx along the battery's front, or nil.
+-- Place i of a gun that stands gx along the battery's front, or nil. The rules' x runs the other way than a
+-- man's right hand (RegimentSim.right: +X facing +Z), so it is turned over here, and the gun at gx < 0 is the
+-- right-hand one (Dec 25: the guards stood in the way of the man who brings the rounds).
 function BatteryDrill.place(limbered: boolean, i: number, gx: number): Place?
 	local p = (if limbered then BatteryDrill.Limbered else BatteryDrill.Unlimbered)[i]
-	if p == nil or i < BatteryDrill.FIRST_GUARD or gx < 0 then
-		return p
-	elseif limbered then
+	if p == nil then
+		return nil
+	elseif i < BatteryDrill.FIRST_GUARD or gx >= 0 then
 		return { x = -p.x, z = p.z }
+	elseif limbered then
+		return { x = p.x, z = p.z }
 	end
 	-- In action, behind the other gun's three, beyond the man who brings up the rounds.
-	return { x = p.x - BatteryDrill.GUN_SPACING, z = p.z + 7.5 }
+	return { x = BatteryDrill.GUN_SPACING - p.x, z = p.z + 7.5 }
 end
 
 return BatteryDrill

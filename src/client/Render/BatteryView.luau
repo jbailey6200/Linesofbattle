@@ -146,7 +146,7 @@ function BatteryView.step(
 				local slot = posts[place]
 				local gx, gz = GunDrill.guard(state, place)
 				if slot and gx and gz and teamed and drawn.men[place] == nil then
-					local out = along + gx
+					local out = along - gx -- (BatteryDrill.place)
 					serving[slot] = {
 						root = CFrame.new(
 							x + rx * out - math.sin(facing) * gz,

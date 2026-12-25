@@ -79,7 +79,7 @@ function GunState.of(id: number, k: number, x: number, rate: number, now: number
 		t = now - track.since,
 		since = if shot then now - shot else nil,
 		reload = (if mortar then GunState.MORTAR_INTERVAL else GunState.INTERVAL) / math.max(rate, 0.1),
-		side = if x < 0 then -1 else 1,
+		side = if x < 0 then 1 else -1, -- (the rules' x runs to the left: BatteryDrill.place)
 	}
 end
 
