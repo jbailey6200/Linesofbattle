@@ -457,11 +457,11 @@ local function film(scenes: CampaignScenes.Scenes, shots: { CampaignScenes.Shot 
 end
 
 -- What somebody says of the battle, as it happens.
-local function speak(scenes: CampaignScenes.Scenes, wave: number?, left: number)
+local function speak(scenes: CampaignScenes.Scenes, attack: number?, left: number)
 	local men, full = strength()
 	local fallen = attr("CampaignFallen")
 	local now: Moments.Now = {
-		wave = wave,
+		wave = attack,
 		fallen = if type(fallen) == "string" then fallen else nil,
 		regiment = mine() :: any,
 		men = men,
