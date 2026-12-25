@@ -1,66 +1,69 @@
-# Sound
+# Sound and music
 
-Every sound is a named slot in `src/client/Sound/SoundBank.luau`. To replace one, change its one `ids` line to `"rbxassetid://<number>"`; several ids take turns at random. An empty list is silent and safe. For each new clip: add its row to `docs/licenses.md`, and give "lines" permission to use it before the id goes in, or Studio refuses to save the place.
+Every sound is a named slot in `src/client/Sound/SoundBank.luau`, every tune a line in `src/client/Sound/MusicBank.luau`. To replace one, change its number; several ids take turns at random. An empty list is silent and safe. Each clip has its row in `docs/licenses.md`.
 
-Nobody has listened to any of this yet: volumes, reaches and the built-in stand-ins were chosen on paper.
+**Nobody has listened to these clips in the game yet.** They were chosen from the store by title and description. `tools/soundcheck.luau`, run in Studio, says which load and how loud each one is; then listen, and level the volumes.
+
+Take new clips from APM Music and Pro Sound Effects (search the store by those creators): Roblox licenses them for every game. A clip from another player needs his permission for "lines", or Studio refuses to save the place. Only the two musket shots and the marching feet are such clips.
 
 ## How it works
 
-- `SoundPlayer`: 28 sounds at once (14 on a touch device), each with its own limit, shortest gap and reach. A more important sound takes the place of a less important one. An unknown name, an empty slot or a clip that won't load is silent; clips that won't load are named once in the output.
-- Volume: SoundGroup "Battle" follows the player's Sound setting, "Buttons" the Buttons setting; 0 is mute.
+- `SoundPlayer`: 28 sounds at once (14 on a touch device), each with its own limit, shortest gap and reach. A more important sound takes the place of a less important one. A `cut` clip is faded out after its `seconds`. An unknown name, an empty slot or a clip that won't load is silent; clips that won't load are named once in the output.
+- Volume: SoundGroups "Battle", "Music" and "Buttons" follow the player's settings of those names (Battle: Sound); 0 is mute.
 - From the overhead view, the player hears from 70 studs over the field, not from up at the camera.
-- `SoundRules`: how many, how often, which. Tested in `tests/Sound.spec.luau`.
+- `SoundRules`, `MusicRules`: how many, how often, which. Tested in `tests/Sound.spec.luau`.
 - `BattleSound`: the hooks. `UiSound.play(name)`: buttons and panels.
+- **Every button clicks by itself** (`UiSound.watch`); one that plays its own sound keeps only that. New buttons need no code.
 
-## Clips still needed (empty slots)
+## Music
 
-| Slot | Clip to find |
-|---|---|
-| chargeFoot | 20 to 40 men yelling as they go in, about 3 s, a drum roll under it is welcome |
-| shout | one man's shout or grunt in a fight, 2 to 4 different clips |
-| hoofWalk, hoofTrot, hoofGallop | loops: a troop of horses on grass at each gait (one clip may serve all three) |
-| cheer | crowd of men cheering, 3 to 5 s |
-| wind | loop, 30 s or longer: light wind over fields, a few birds |
-| campFire | loop, 10 s or longer: a camp fire crackling |
-| ballDirt | short dry thud in soil |
-| ballWhiz | chosen: 77736455292000 and 76818267001119; "lines" needs permission first |
+| Mood | When | What |
+|---|---|---|
+| camp | in camp, or watching | fiddle, whistle and folk tunes, 8 to 20 s apart |
+| muster | deploying | fife and drum |
+| battle | you have a regiment on the field | quiet marches and tension, from 12 s in, 20 to 45 s apart |
+| closing | the last minute | two urgent pieces |
+| victory, defeat | after the fanfare or the sting, for 50 s, on into camp | British Grenadiers or Rule Britannia; a slow piece with a bugle |
+
+A change of mood fades the old tune out. While a marching regiment's drum is heard close by, the music drops to a third. With the setting at 0, no music is loaded.
 
 ## Every sound
 
-"Stand-in" is a file built into the Roblox client; check it in Studio.
+| Slot | Plays when |
+|---|---|
+| musketNear / Mid / Far | a volley: 1 crack for one aimed shot, up to 6 for a full line (4 on a phone); by distance: under 150, 400, beyond |
+| pistolNear | riders' pistols, under 150 studs (beyond: musketMid) |
+| cannonNear / Mid / Far | a gun fires round shot |
+| canister, mortar | a gun fires canister; a mortar throws its bomb |
+| bombBurst, debris | the bomb bursts, and earth comes down |
+| shotDirt | a round shot strikes the ground, at its graze and after its skip |
+| ballWhiz, ballDirt | a ball passes within 6 studs of the camera; a miss strikes the ground close by |
+| reload | a regiment within 60 studs is loading: a quiet click now and then |
+| gunLoad, gunRam | a gun's crew within 130 studs, 4 to 8 s after its shot |
+| limber, gunWheels | a battery limbers up or unlimbers; loop at the nearest moving guns |
+| marchDrum, marchFeet | loops at the nearest marching foot, within 160 studs |
+| hoofWalk / Trot / Gallop, hoofBeat | loops at the nearest moving horse, by its speed, with single steps over them |
+| horseFall, horseCry | a rider or his horse goes down |
+| steel, thrust, butt, shout | a blow lands in a fight within 170 studs: uneven, more often with more men |
+| fall, cry | about one in three of the men who fall near you; about one in seven cries out |
+| chargeFoot, chargeHorse, unsheath | foot or horse is ordered to charge; the officer's sword |
+| impact | a charge strikes home (with dust, and a shake when near) |
+| callDrum, callBugle | your order to halt, follow, change formation or set stakes: drum for foot and guns, bugle for cavalry and light infantry |
+| killTick | with each kill skull |
+| countdown | each of the last 5 seconds: before the march out, of deployment, of the battle |
+| battleStart, respawn | the battle begins; your regiment is back on the field |
+| victory (with cheer), defeat | the result, for a player who fought, and of a campaign battle |
+| stake | light infantry's stakes go in: four knocks |
+| flagUp, flagDown | at a point's pole, as its banner starts to move |
+| pointTaken, pointLost | your banner reaches the top; your banner comes off the pole |
+| wind; campAir, campFire | loops: on the field; in camp |
+| campWork, horseSnort | in camp, every 12 to 32 s, somewhere past the fire |
+| uiClick | any button without a sound of its own |
+| uiConfirm, uiDeny, uiCoin, uiReward, uiStar, uiOpen, uiClose | `UiSound.play("click")` and so on, from the panels |
+| uiRank, uiCrate | a promotion on the results card; a pack is opened |
+| uiNote, uiOrder | a short message comes up; a small order in battle (pace, fire at will) |
 
-| Slot | Plays when | Clip now |
-|---|---|---|
-| musketNear / Mid / Far | a volley: 1 crack for one aimed shot, up to 6 for a full line (4 on a phone); by distance: under 150, 400, beyond | store: 130729359112925, 129944384098631 |
-| cannonNear / Mid / Far | a gun, shell or canister (no unit has one yet) | stand-in: impact_explosion_03, bass |
-| ballWhiz | a ball passes within 6 studs of the camera | EMPTY |
-| ballDirt | a miss strikes the ground close by | EMPTY |
-| reload | a regiment within 60 studs is loading: a quiet click now and then | stand-in: snap |
-| marchDrum, marchFeet | loops at the nearest marching foot, within 160 studs | store: 1842279455, 86035037107172 |
-| hoofWalk / Trot / Gallop | loops at the nearest moving horse, by its speed | EMPTY |
-| hoofBeat | single beats, only while that gait's loop is empty | stand-in: collide |
-| horseFall | a rider and his horse go down | stand-in: collide, slow |
-| steel, thrust, butt | a blow lands in a fight within 170 studs: uneven, more often with more men | steel: 9119072660, 9119072674; stand-in: swordlunge, collide |
-| shout | with about one blow in four | EMPTY |
-| fall | about one in three of the men who fall near you, quiet | stand-in: collide, slow |
-| chargeFoot | foot is ordered to charge | EMPTY |
-| chargeHorse | horse is ordered to charge | bugle, 1838998408 |
-| unsheath | the same moment: the officer's sword | stand-in: unsheath |
-| impact | a charge strikes home (with dust, and a shake when near) | stand-in: impact_explosion_03, fast |
-| killTick | with each kill skull | stand-in: clickfast |
-| countdown | each of the last 5 seconds: before the march out, of deployment, of the battle | stand-in: button |
-| battleStart | the battle begins | drum roll, 1842251033 |
-| victory, defeat | the result, for a player who fought | stand-in: victory; defeat: 9045918379 |
-| cheer | with victory | EMPTY |
-| respawn | your regiment is back on the field | stand-in: unsheath, slow |
-| stake | light infantry's stakes go in: four knocks | stand-in: collide |
-| flagUp, flagDown | at a point's pole, as its banner starts to move | stand-in: swordlunge, slow |
-| pointTaken, pointLost | your banner reaches the top; your banner comes off the pole | stand-in: electronicpingshort, normal / slow |
-| wind | loop, on the field | EMPTY |
-| campFire | loop, at the camp's fire | EMPTY |
-| uiClick, uiConfirm, uiDeny, uiCoin, uiReward, uiStar, uiOpen, uiClose | `UiSound.play("click")` and so on, from the panels | stand-in |
-
-Not done: music, birds as their own sound, voices for orders other than the charge, vibration.
+Not done: a real horse's neigh and a real troop at the gallop (neither library has one: a donkey's steps and pitched-up grunts stand in), spoken orders, vibration.
 
 ## Effects that come with them
 

@@ -3,10 +3,12 @@
 	BattleSound: the battle's and the camp's sounds, from what the other modules already know. Each
 	hook is one call: VfxController starts and steps it, and sends it charges and horse; SoldierRenderer
 	sends blows, falls and loading; NodeBanners the points' flags; StakeRows its stakes. The match
-	(countdown, start, victory or defeat, coming back) is read from the workspace here.
+	(countdown, start, victory or defeat, coming back) is read from the workspace here, the crews at the
+	guns from GunState, my orders from InputController. It steps the music too (MusicPlayer).
 	What plays and how often is SoundRules; the clips are SoundBank; docs/sound.md has the list.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -14,14 +16,20 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Brawl = require(ReplicatedStorage.Shared.Sim.Brawl)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local GunState = require(script.Parent.Parent.Render.GunState)
+local MusicPlayer = require(script.Parent.MusicPlayer)
 local SoundBank = require(script.Parent.SoundBank)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local SoundRules = require(script.Parent.SoundRules)
+local UiSound = require(script.Parent.UiSound)
 
 local BattleSound = {}
 
 local BLOW_HEARD = 170 -- studs from the player's ears
 local FALL_CHANCE = 0.35 -- of the men who fall, the share that is heard
+local CRY_CHANCE = 0.15 -- and that cries out
+local CREW_HEARD = 130 -- studs: the crews working at their guns
+local THICKEN = 6 -- single hoof beats are this much rarer over a gait's loop
 local FLAGS_QUIET = 3 -- seconds after a match changes state: the points are being reset
 local HOOVES = { "hoofWalk", "hoofTrot", "hoofGallop" }
 
@@ -34,6 +42,8 @@ local wasStrong: { id: number, men: number }? = nil
 local secondsLeft: number? = nil
 local lookAt = 0
 local embers: BasePart? = nil
+local campNext = 0
+local crews: { [number]: { phase: string, since: { [number]: number } } } = {}
 
 local function ownId(): number?
 	local id = Players.LocalPlayer:GetAttribute("RegimentId")
@@ -50,9 +60,22 @@ function BattleSound.cracks(men: number): { number }
 	return out
 end
 
--- "musket" or "cannon" going off at `at`.
+-- "musket", "pistol", "cannon", "canister" or "mortar" going off at `at`, or a "bombBurst".
 function BattleSound.shot(kind: string, at: Vector3)
 	SoundPlayer.play(SoundRules.band(kind, (SoundPlayer.ears() - at).Magnitude), at)
+end
+
+-- A round shot (or a bomb's pieces) strikes the ground; hard: it throws earth up.
+function BattleSound.strikes(at: Vector3, hard: boolean)
+	SoundPlayer.play("shotDirt", at, if hard then 1 else 0.6)
+	if hard then
+		SoundPlayer.play("debris", at)
+	end
+end
+
+-- The nearest guns on the move (nil: none near).
+function BattleSound.wheels(at: Vector3?)
+	SoundPlayer.loop("gunWheels", at ~= nil, at)
 end
 
 -- The nearest marching foot (nil: none near).
@@ -61,15 +84,15 @@ function BattleSound.march(at: Vector3?)
 	SoundPlayer.loop("marchFeet", at ~= nil, at)
 end
 
--- The nearest moving horse and its speed (nil: none near): its gait's loop, or beats till it has one.
+-- The nearest moving horse and its speed (nil: none near): its gait's loop, and beats round it.
 function BattleSound.horse(at: Vector3?, speed: number)
 	local gait = if at then SoundRules.hoof(speed) else nil
 	for _, name in HOOVES do
 		SoundPlayer.loop(name, name == gait, at)
 	end
 	local now = os.clock()
-	if at and gait and not SoundBank.has(gait) and now >= nextBeat then
-		nextBeat = now + SoundRules.beatGap(gait, math.random())
+	if at and gait and now >= nextBeat then
+		nextBeat = now + SoundRules.beatGap(gait, math.random()) * (if SoundBank.has(gait) then THICKEN else 1)
 		SoundPlayer.play("hoofBeat", at + Vector3.new(math.random(-8, 8), 0, math.random(-8, 8)))
 	end
 end
@@ -128,8 +151,12 @@ end
 function BattleSound.fell(at: Vector3, mounted: boolean)
 	if mounted then
 		SoundPlayer.play("horseFall", at)
+		SoundPlayer.play("horseCry", at)
 	elseif math.random() < FALL_CHANCE then
 		SoundPlayer.play("fall", at)
+	end
+	if math.random() < CRY_CHANCE then
+		SoundPlayer.play("cry", at)
 	end
 end
 
@@ -202,16 +229,110 @@ local function lookAtClock()
 	secondsLeft = left
 end
 
--- The loops round me: the fire in camp, the wind on the field.
+-- The loops round me: birds, the fire and now and then someone at work in camp; wind on the field.
 local function lookAround()
 	local camp = Workspace:GetAttribute("LobbyOn") == true and ownId() == nil
 	SoundPlayer.loop("wind", not camp)
-	if camp and SoundBank.has("campFire") and (embers == nil or embers.Parent == nil) then
+	SoundPlayer.loop("campAir", camp)
+	if camp and (embers == nil or embers.Parent == nil) then
 		local folder = Workspace:FindFirstChild("Camp")
 		local found = folder and folder:FindFirstChild("Embers", true)
 		embers = if found and found:IsA("BasePart") then found else nil
 	end
-	SoundPlayer.loop("campFire", camp and embers ~= nil, embers and embers.Position)
+	local fire = if camp and embers then embers.Position else nil
+	SoundPlayer.loop("campFire", fire ~= nil, fire)
+	local now = os.clock()
+	if fire and now >= campNext then
+		campNext = now + 12 + 20 * math.random()
+		local turn = math.random() * 2 * math.pi
+		local at = fire + Vector3.new(math.cos(turn), 0, math.sin(turn)) * (35 + 30 * math.random())
+		SoundPlayer.play(if math.random() < 0.5 then "campWork" else "horseSnort", at)
+	end
+end
+
+-- The crews near me: the trail coming off its limber or going on, the round and the rammer.
+local function lookAtGuns()
+	local snapshots = controllers.SnapshotController
+	local info = snapshots and snapshots.info()
+	if info == nil then
+		return
+	end
+	local ears, now = SoundPlayer.ears(), os.clock()
+	for id, track in GunState.byRegiment do
+		local pose = snapshots.poses()[id]
+		if pose == nil then
+			continue
+		end
+		local crew = crews[id]
+		if crew == nil then
+			crew = { phase = track.phase :: string, since = {} }
+			crews[id] = crew
+		end
+		local x, z = pose.x + info.originX, pose.z + info.originZ
+		local at = Vector3.new(x, Current.height(x, z) + 3, z)
+		local near = pose.strength > 0 and (at - ears).Magnitude < CREW_HEARD
+		if track.phase ~= crew.phase then
+			crew.phase = track.phase
+			if near and (track.phase == "Limbering" or track.phase == "Unlimbering") then
+				SoundPlayer.play("limber", at)
+			end
+		end
+		for k, shot in track.shots do
+			local since = now - shot
+			local work = SoundRules.gunWork(crew.since[k] or since, since)
+			crew.since[k] = since
+			if work and near then
+				SoundPlayer.play(work, at)
+			end
+		end
+	end
+end
+
+-- My order: the drum or the bugle at my regiment, or a tap.
+local function ordered(order: { [string]: any })
+	local snapshots = controllers.SnapshotController
+	local info, id = snapshots and snapshots.info(), ownId()
+	local pose = if info and id then snapshots.poses()[id] else nil
+	if pose == nil then
+		return
+	end
+	local role: string? = nil
+	for _, r in info.regiments do
+		if r.id == id then
+			role = r.role
+		end
+	end
+	local call = SoundRules.call(order.kind, role)
+	if call == "uiOrder" then
+		UiSound.otherwise("order")
+	elseif call then
+		local x, z = pose.x + info.originX, pose.z + info.originZ
+		SoundPlayer.play(call, Vector3.new(x, Current.height(x, z) + 4, z))
+	end
+end
+
+local function result(what: string?)
+	if what then
+		SoundPlayer.play(what)
+		if what == "victory" then
+			SoundPlayer.play("cheer")
+		end
+		MusicPlayer.result(what)
+	end
+end
+
+-- A campaign battle's end is on the player, not in the match's attributes.
+local function campaignResult()
+	local raw = Players.LocalPlayer:GetAttribute("CampaignResult")
+	if type(raw) ~= "string" then
+		return
+	end
+	local ok, v = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	if ok and type(v) == "table" then
+		result(if v.won == true then "victory" else "defeat")
+	end
 end
 
 function BattleSound.start(all: { [string]: any })
@@ -225,16 +346,18 @@ function BattleSound.start(all: { [string]: any })
 		end
 		if state == "Battle" or state == "Deploy" then
 			mySide = nil
+			table.clear(crews)
 		end
 	end)
 	Workspace:GetAttributeChangedSignal("MatchWinner"):Connect(function()
-		local result = SoundRules.result(Workspace:GetAttribute("MatchWinner"), mySide)
-		if result then
-			SoundPlayer.play(result)
-			if result == "victory" then
-				SoundPlayer.play("cheer")
-			end
-		end
+		result(SoundRules.result(Workspace:GetAttribute("MatchWinner"), mySide))
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("CampaignResult"):Connect(campaignResult)
+	if all.InputController then
+		all.InputController.onOrder(ordered)
+	end
+	task.spawn(function()
+		UiSound.watch(Players.LocalPlayer:WaitForChild("PlayerGui"))
 	end)
 end
 
@@ -247,7 +370,10 @@ function BattleSound.update(dt: number)
 		lookAtMine()
 		lookAtClock()
 		lookAround()
+		lookAtGuns()
+		MusicPlayer.look(secondsLeft)
 	end
+	MusicPlayer.step(dt)
 end
 
 return BattleSound
