@@ -20,6 +20,9 @@ GUNS = {
     "six": dict(muzzle=3.24, vent=1.75, top=0.44, staff=6.83, deep=5.05, strokes=2, back=1.6, up=2.5, heaves=1, trail=0.0, hold=(0.6, 1.35, 6.65), screw=(-0.15, 3.4, 2.75)),
     "nine": dict(muzzle=3.83, vent=2.1, top=0.58, staff=7.9, deep=6.0, strokes=3, back=2.2, up=3.35, heaves=2, trail=0.42, hold=(0.72, 1.3, 7.0), screw=(-0.15, 3.4, 3.2)),
     "twelve": dict(muzzle=4.73, vent=2.64, top=0.64, staff=9.1, deep=7.2, strokes=3, back=3.0, up=4.0, heaves=2, trail=0.9, hold=(1.3, 1.1, 7.45), screw=(-0.45, 3.3, 3.45), ropes=True),
+    "austrian12": dict(muzzle=4.19, vent=1.92, top=0.58, staff=8.3, deep=6.05, strokes=3, back=2.8, up=3.9, heaves=2, trail=2.0, hold=(0.92, 1.3, 9.35), screw=(-0.36, 2.7, 3.35), ropes=True),
+    # The unicorn, short and wide; the Russian 12-pounder on the same carriage shares it.
+    "unicorn": dict(muzzle=2.76, vent=1.76, top=0.65, staff=6.4, deep=4.3, strokes=2, back=2.5, up=3.7, heaves=2, trail=0.58, hold=(1.25, 0.95, 7.4), screw=(-0.4, 2.6, 3.7)),
 }
 
 
@@ -198,7 +201,7 @@ def drill(g):
         (8.4 + c, dict(at=T_AT, prop=SPIKE_UP, **LEFT_UP)),
         (9.8 + c, dict(R=("g", sx, sy, sz), **SIGHT)),  # a hand on the screw, his eye along the barrel
         (10.2 + c, dict(R=("g", sx, sy - 0.15, sz), **SIGHT)),
-        (10.6 + c, dict(R=("g", sx, sy, sz), **SIGHT)),
+        (10.6 + c - (0.4 if far > 1 else 0), dict(R=("g", sx, sy, sz), **SIGHT)),  # further to go behind a long trail
         (11.15 + c, dict(at=(-2.0, 7.6 + far, -22), prop=SPIKE_UP, look=AHEAD, **LEFT_UP)),
         (11.8 + c, dict(at=(-1.35, 10.1 + far, -25), prop=spike_in(), lean=(-14, 0, 0), look=AHEAD, **LEVER)),
         (12.15 + c, dict(at=(-1.65, 10.1 + far, -25), prop=spike_in(-0.35), lean=(-18, 0, 6), look=AHEAD, **LEVER)),
@@ -272,12 +275,12 @@ def drill(g):
             out.append((t, dict(at=(q[0], q[2], yaw + turn), **hands, **k)))
         return out
 
-    def bearer(side):
+    def bearer(side, off=5.4):
         hands = dict(R=("g", hx + 0.25, hy, hz + 0.25), L=("g", hx - 0.25, hy, hz - 0.25)) if side > 0 else dict(R=("g", 0.25 - hx, hy, hz - 0.25), L=("g", -hx - 0.25, hy, hz + 0.25))
         at = (side * (hx + 1.3), hz + 0.05, side * 90, hands)
         return [*by_gun([0], *at, lean=(-30, 0, 0), drop=-0.55),
                 *by_gun([0.9, *_swing[1:]], *at, lean=(-22, 0, 0), drop=-0.35),
-                *by_gun([5.4], *at, lean=(-34, 0, 0), drop=-0.7)]
+                *by_gun([off], *at, lean=(-34, 0, 0), drop=-0.7)]
 
     def pusher(side):
         hands = dict(R=("g", side * 3.2 + 0.3, 3.2, 2.45 if side > 0 else 2.3), L=("g", side * 3.2 - 0.3, 3.2, 2.3 if side > 0 else 2.45))
@@ -285,7 +288,7 @@ def drill(g):
 
     UNLIMBER = {
         "trail": [*bearer(-1), (OFF, dict(at=T_AT, look=AHEAD))],
-        "vent": [*bearer(1), (OFF, dict(at=V_OUT))],
+        "vent": [*bearer(1, 4.95 if far > 1 else 5.4), (OFF, dict(at=V_OUT))],
         "sponge": [*pusher(1), (OFF, dict(at=OUT))],
         "load": [*pusher(-1), (OFF, dict(at=L_OUT))],
         "fire": [(0, dict(at=(-6.2, -2.2, 150))), (1.0, dict(at=(-6.2, -2.2, 160))), (2.2, dict(at=(-6.7, 2.2, 190))),  # round behind the men at the wheels

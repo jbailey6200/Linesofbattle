@@ -44,8 +44,14 @@ local TOOLS = {
 	plumb = "mortar_plumb",
 }
 -- What a drill's men take in hand, besides the first four of TOOLS and canister.
-local OWN: { [string]: { string } } =
-	{ twelve = { "gun_rope" }, mortar = { "mortar_bar", "mortar_shell", "mortar_powder", "mortar_plumb" } }
+local BOMBS = { "mortar_bar", "mortar_shell", "mortar_powder", "mortar_plumb" }
+local OWN: { [string]: { string } } = {
+	twelve = { "gun_rope" },
+	austrian12 = { "gun_rope" },
+	mortar = BOMBS,
+	teninch = BOMBS,
+	royal = { "mortar_royal_shell", "mortar_powder", "mortar_plumb" },
+}
 
 type Piece = { id: string, part: MeshPart? }
 export type Gun = {
@@ -164,7 +170,7 @@ function Guns.warm(name: string)
 		"gun_handspike",
 		"gun_portfire",
 	}
-	if kit.drill ~= "mortar" then
+	if kit.limber ~= "" then
 		table.insert(ids, "gun_round")
 		table.insert(ids, "gun_canister")
 	end
@@ -393,7 +399,12 @@ function Guns.draw(
 	end
 	local inAction = plan.limber == nil or (g.yaw < 1 and left == nil)
 	for i, s in kit.still do
-		put(`still{i}`, if inAction then on(s.at.X, s.at.Z, 0) * CFrame.new(0, s.at.Y, 0) else HIDDEN)
+		put(
+			`still{i}`,
+			if inAction then on(s.at.X, s.at.Z, 0) * CFrame.new(0, s.at.Y, 0) else HIDDEN,
+			nil,
+			if s.scale then Vector3.one * s.scale else nil
+		)
 	end
 	local coffer = kit.coffer
 	if coffer then
@@ -495,7 +506,10 @@ function Guns.draw(
 		end
 		local slot = `tool{place}`
 		if tool then
-			local id = if tool == "round" and canister then "gun_canister" else TOOLS[tool]
+			local id = if tool == "round" and canister
+				then "gun_canister"
+				elseif tool == "shell" and kit.drill == "royal" then "mortar_royal_shell"
+				else TOOLS[tool]
 			put(slot, held, id, kit.tools[tool])
 		elseif gun.pieces[slot] then
 			put(slot, HIDDEN)

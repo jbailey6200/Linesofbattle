@@ -60,9 +60,20 @@ return function(t: TestKit.Kit)
 			t.expect(math.abs(plan("Unlimbered", 60, 14).gun.back) < 1e-3).toBe(true)
 		end)
 		t.it("each bigger piece has its own drill: more men, a harder kick, its own time", function()
-			for drill, crew in { nine = 6, twelve = 8, mortar = 6 } do
+			for drill, crew in
+				{
+					nine = 6,
+					twelve = 8,
+					austrian12 = 8,
+					unicorn = 6,
+					mortar = 6,
+					teninch = 6,
+					royal = 4,
+				}
+			do
 				local gun: any = table.clone(GUN)
-				gun.drill, gun.limber = drill, if drill == "mortar" then "" else "limber"
+				local mortar = drill == "mortar" or drill == "teninch" or drill == "royal"
+				gun.drill, gun.limber = drill, if mortar then "" else "limber"
 				local function at(since: number?): GunDrill.Plan
 					return GunDrill.plan({ phase = "Unlimbered", t = 60, since = since, reload = 30, side = 1 }, gun)
 				end
@@ -89,7 +100,7 @@ return function(t: TestKit.Kit)
 				t.expect(serving).toBe(crew)
 				t.expect(math.abs(GunDrill.loadTime(30 - GunClips.SHOT, 30, drill) - seconds) < 1e-6).toBe(true)
 				local back = at(GunClips.SHOT + 0.4).gun.back
-				t.expect(if drill == "mortar" then back > 0.3 else back > 2).toBe(true)
+				t.expect(if mortar then back > 0.3 else back > 2).toBe(true)
 				t.expect(math.abs(at(29).gun.back) < 1e-3).toBe(true)
 			end
 		end)
@@ -110,6 +121,15 @@ return function(t: TestKit.Kit)
 			t.expect(GunClips.sample("load", "left", 12, "mortar").what).toBe(nil)
 			t.expect(GunClips.sample("load", "chief", 7, "mortar").what).toBe("powder")
 			t.expect(GunClips.sample("load", "chief", 16, "mortar").what).toBe("plumb")
+		end)
+		t.it("the little mortar's tube never moves, and one man carries its shell", function()
+			for s = 0, GunClips.seconds("load", "royal"), 0.25 do
+				local _, _, _, tube = GunClips.track("royal", s)
+				t.expect(math.abs(tube - 45) < 0.1).toBe(true)
+			end
+			t.expect(GunClips.sample("load", "load", 5.5, "royal").what).toBe("powder")
+			t.expect(GunClips.sample("load", "load", 8.5, "royal").what).toBe("shell")
+			t.expect(GunClips.sample("load", "load", 10, "royal").what).toBe(nil)
 		end)
 		t.it("nothing jumps while it changes over, and the team keeps clear of the gun", function()
 			for _, side in { -1, 1 } do

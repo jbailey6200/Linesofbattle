@@ -11,8 +11,9 @@
 	- Unlimbered: after each shot the crew loads (the "load" clip, stretched to the real reload), then stands
 	  ready. The match comes down first, so the shot is drawn GunClips.SHOT after the event.
 	- Limbering: the same way back; the team drives round to the front again.
-	- The 12-pounder takes two of the guards (places 8 and 9) to its ropes. The mortar has no limber and no team: it
-	  stands where it was built, its own six men about it, whatever the phase.
+	- The French and Austrian 12-pounders take two of the guards (places 8 and 9) to their ropes. The mortars have no
+	  limber and no team: they stand where they were built, their own six men (four at the little one) about them,
+	  whatever the phase.
 	Guards (places 8 to 10) and anyone the plan leaves out stand where the rules put them.
 ]]
 local GunClips = require("./GunClips")
@@ -63,7 +64,9 @@ local HEAVY: { [number]: string } = {
 	[9] = "left",
 }
 local MORTAR: { [number]: string } = { "chief", "spike", "sponge", "right", "left", "match" }
-GunDrill.CREWS = { twelve = HEAVY, mortar = MORTAR } :: { [string]: { [number]: string } }
+local LITTLE: { [number]: string } = { "chief", "sponge", "load", "match" }
+GunDrill.CREWS =
+	{ twelve = HEAVY, austrian12 = HEAVY, mortar = MORTAR, teninch = MORTAR, royal = LITTLE } :: { [string]: { [number]: string } }
 GunDrill.CHANGE = 6 -- seconds either way (Balance artillery)
 GunDrill.TEAM_X = 1.45 -- each horse of a pair from the pole
 GunDrill.WHEELERS, GunDrill.LEADERS = 7.4, 18.9 -- their roots ahead of the limber's axle

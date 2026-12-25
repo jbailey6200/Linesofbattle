@@ -1,15 +1,19 @@
 --!strict
 --[[
 	GunClips: reads the gun crews' drills (GunKeys and its sisters, made by tools/guns/crew.py): "six" for the
-	6-pounders, "nine", "twelve" and "mortar". Pure numbers, so Lune tests it.
+	6-pounders, the others by their guns' names (the Russian 12-pounder has the unicorn's). Pure numbers, so Lune tests it.
 	A man's clip gives, at a time: each joint's Motor6D.Transform (seven numbers: place and quaternion, in
 	KeyClips.JOINTS order without the last, the musket's), where he stands from his gun, and where what he
 	holds is from his own middle (HumanoidRootPart).
 ]]
 local GunKeys = require("./GunKeys")
+local GunKeysAustrian12 = require("./GunKeysAustrian12")
 local GunKeysMortar = require("./GunKeysMortar")
 local GunKeysNine = require("./GunKeysNine")
+local GunKeysRoyal = require("./GunKeysRoyal")
+local GunKeysTeninch = require("./GunKeysTeninch")
 local GunKeysTwelve = require("./GunKeysTwelve")
+local GunKeysUnicorn = require("./GunKeysUnicorn")
 
 local GunClips = {}
 
@@ -26,8 +30,16 @@ type Holds = { what: string, from: number, till: number }
 type List = { frames: { Frame }, at: { number } } -- at: each one's number, GunKeys.FPS of them a second
 type Keys = { clips: { [string]: any }, track: string }
 
-local DRILLS: { [string]: Keys } =
-	{ six = GunKeys :: any, nine = GunKeysNine :: any, twelve = GunKeysTwelve :: any, mortar = GunKeysMortar :: any }
+local DRILLS: { [string]: Keys } = {
+	six = GunKeys :: any,
+	nine = GunKeysNine :: any,
+	twelve = GunKeysTwelve :: any,
+	austrian12 = GunKeysAustrian12 :: any,
+	unicorn = GunKeysUnicorn :: any,
+	mortar = GunKeysMortar :: any,
+	teninch = GunKeysTeninch :: any,
+	royal = GunKeysRoyal :: any,
+}
 
 GunClips.JOINTS = GunKeys.JOINTS :: { string }
 GunClips.STAND = 3 -- a man's middle above the ground in these clips

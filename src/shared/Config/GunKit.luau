@@ -4,11 +4,11 @@
 -- a carriage or a limber, in the trunnions for a barrel, in the hub for a wheel (its outside at +X; the left one is the
 -- same mesh turned half round), at the grip for what the crew hold. The muzzle, and a limber's team, are at -Z.
 -- middle: the middle of the mesh's box from its pivot. An empty id is not uploaded yet.
--- A piece without wheels or a limber (the mortar) has "" for them.
+-- A piece without wheels or a limber (the mortars) has "" for them.
 
 export type Item = { mesh: string, size: Vector3, middle: Vector3 }
 export type Seat = { on: string, clip: string, at: Vector3, yaw: number }
-export type Still = { mesh: string, at: Vector3 }
+export type Still = { mesh: string, at: Vector3, scale: number? }
 export type Gun = {
 	name: string,
 	drill: string, -- the crew's clips (GunClips)
@@ -41,6 +41,21 @@ export type Gun = {
 local GunKit = {}
 
 GunKit.items = {
+	gun_austrian12_barrel = {
+		mesh = "",
+		size = Vector3.new(2.1600, 1.4859, 7.3440),
+		middle = Vector3.new(0.0000, 0.1726, -0.0630),
+	},
+	gun_austrian12_carriage = {
+		mesh = "",
+		size = Vector3.new(6.9300, 3.9865, 11.5785),
+		middle = Vector3.new(0.0000, 1.9752, 4.1962),
+	},
+	gun_austrian12_wheel = {
+		mesh = "",
+		size = Vector3.new(1.7550, 4.8268, 4.8268),
+		middle = Vector3.new(0.1647, 0.0000, 0.0000),
+	},
 	gun_austrian_barrel = {
 		mesh = "rbxassetid://87758774985557",
 		size = Vector3.new(1.4580, 1.1430, 5.5980),
@@ -136,6 +151,21 @@ GunKit.items = {
 		size = Vector3.new(0.3055, 0.3102, 1.2420),
 		middle = Vector3.new(-0.0047, 0.0000, 0.0630),
 	},
+	gun_russian12_barrel = {
+		mesh = "",
+		size = Vector3.new(2.2320, 1.3065, 6.1020),
+		middle = Vector3.new(0.0000, 0.1356, 0.0360),
+	},
+	gun_russian_carriage = {
+		mesh = "",
+		size = Vector3.new(6.9300, 4.0815, 9.8442),
+		middle = Vector3.new(0.0000, 2.0137, 3.4389),
+	},
+	gun_russian_wheel = {
+		mesh = "",
+		size = Vector3.new(1.8450, 4.7909, 4.7909),
+		middle = Vector3.new(0.1683, 0.0000, 0.0000),
+	},
 	gun_sponge = {
 		mesh = "rbxassetid://101981312259783",
 		size = Vector3.new(0.3142, 0.3191, 6.8310),
@@ -155,6 +185,11 @@ GunKit.items = {
 		mesh = "rbxassetid://111010939408742",
 		size = Vector3.new(1.8450, 5.1840, 5.1840),
 		middle = Vector3.new(0.1683, 0.0000, 0.0000),
+	},
+	gun_unicorn_barrel = {
+		mesh = "",
+		size = Vector3.new(2.2320, 1.6001, 5.4990),
+		middle = Vector3.new(0.0000, 0.1508, 0.2025),
 	},
 	limber_austrian_body = {
 		mesh = "rbxassetid://95134414542938",
@@ -181,6 +216,11 @@ GunKit.items = {
 		size = Vector3.new(1.4850, 3.9600, 3.9600),
 		middle = Vector3.new(0.1539, 0.0000, 0.0000),
 	},
+	limber_russian_body = {
+		mesh = "",
+		size = Vector3.new(6.3000, 2.2590, 12.6034),
+		middle = Vector3.new(0.0000, 2.7945, -4.3217),
+	},
 	mortar_bar = {
 		mesh = "rbxassetid://80845562241507",
 		size = Vector3.new(4.8600, 0.2632, 0.2566),
@@ -195,6 +235,16 @@ GunKit.items = {
 		mesh = "rbxassetid://97865493287440",
 		size = Vector3.new(4.1760, 2.1060, 4.8600),
 		middle = Vector3.new(0.0000, 1.0530, 0.2700),
+	},
+	mortar_iron_barrel = {
+		mesh = "",
+		size = Vector3.new(2.8080, 1.9759, 2.9700),
+		middle = Vector3.new(0.0000, 0.1371, -1.1250),
+	},
+	mortar_iron_bed = {
+		mesh = "",
+		size = Vector3.new(3.2940, 2.1780, 5.1300),
+		middle = Vector3.new(0.0000, 1.0890, -0.6750),
 	},
 	mortar_pile = {
 		mesh = "rbxassetid://118826854553014",
@@ -216,6 +266,26 @@ GunKit.items = {
 		size = Vector3.new(0.5641, 0.5318, 1.2230),
 		middle = Vector3.new(0.0000, 0.0000, -0.1615),
 	},
+	mortar_royal_barrel = {
+		mesh = "",
+		size = Vector3.new(1.5300, 0.9720, 1.4625),
+		middle = Vector3.new(0.0000, 0.0000, -0.4927),
+	},
+	mortar_royal_bed = {
+		mesh = "",
+		size = Vector3.new(1.5870, 1.1458, 2.9070),
+		middle = Vector3.new(-0.0030, 0.5729, 0.1665),
+	},
+	mortar_royal_box = {
+		mesh = "",
+		size = Vector3.new(1.4904, 0.6480, 1.7280),
+		middle = Vector3.new(-0.0033, 0.3240, 0.0000),
+	},
+	mortar_royal_shell = {
+		mesh = "",
+		size = Vector3.new(0.4554, 0.4788, 0.5723),
+		middle = Vector3.new(0.0000, 0.0000, -0.0469),
+	},
 	mortar_shell = {
 		mesh = "rbxassetid://93648455383789",
 		size = Vector3.new(1.0374, 1.4539, 1.0374),
@@ -227,9 +297,22 @@ GunKit.paints = {
 	gun_paint_green = "rbxassetid://82191108823472",
 	gun_paint_grey = "rbxassetid://76044086149321",
 	gun_paint_ochre = "rbxassetid://86660243754826",
+	gun_paint_russian = "",
 } :: { [string]: string }
 
-GunKit.ORDER = { "british", "french", "austrian", "nine", "twelve", "mortar" }
+GunKit.ORDER = {
+	"british",
+	"french",
+	"austrian",
+	"nine",
+	"twelve",
+	"austrian12",
+	"unicorn",
+	"russian12",
+	"mortar",
+	"teninch",
+	"royal",
+}
 
 GunKit.guns = {
 	british = {
@@ -393,6 +476,102 @@ GunKit.guns = {
 		coffer = { at = Vector3.new(0.0000, 1.9710, 5.5800), tip = 0.47 },
 		seats = {},
 	},
+	austrian12 = {
+		name = "Austrian 12-pounder",
+		drill = "austrian12",
+		paint = "gun_paint_ochre",
+		barrel = "gun_austrian12_barrel",
+		carriage = "gun_austrian12_carriage",
+		wheel = "gun_austrian12_wheel",
+		trunnion = Vector3.new(0.0000, 3.9060, -0.4590),
+		rest = 1,
+		hub = Vector3.new(2.7900, 2.4120, 0.0000),
+		muzzle = Vector3.new(0.0000, 0.0000, -3.7260),
+		vent = Vector3.new(0.0000, 0.5832, 2.3760),
+		eye = Vector3.new(0.0000, 0.8460, 8.9460),
+		towTurn = 0.2497,
+		towBehind = 9.0556,
+		reach = { muzzle = 0.000, vent = 0.000, trail = 0.000 },
+		limber = "limber_austrian_body",
+		limberWheel = "limber_austrian_wheel",
+		limberHub = Vector3.new(2.6640, 1.8900, 0.0000),
+		pintle = Vector3.new(0.0000, 3.1050, 0.0000),
+		pole = Vector3.new(0.0000, 2.9700, -10.4400),
+		bed = Vector3.new(0.0000, 0.0000, 0.0000),
+		tips = Vector3.new(0.0000, 2.4120, 0.0000),
+		tools = {
+			staff = Vector3.new(1.270, 1.270, 1.215),
+			round = Vector3.new(1.270, 1.270, 1.270),
+		},
+		still = {
+			{ mesh = "gun_bucket", at = Vector3.new(4.3000, 0.8500, -7.8500) },
+		},
+		seats = {},
+	},
+	unicorn = {
+		name = "Russian half-pood unicorn",
+		drill = "unicorn",
+		paint = "gun_paint_russian",
+		barrel = "gun_unicorn_barrel",
+		carriage = "gun_russian_carriage",
+		wheel = "gun_russian_wheel",
+		trunnion = Vector3.new(0.0000, 3.8880, -0.2250),
+		rest = 1,
+		hub = Vector3.new(2.8260, 2.3850, 0.0000),
+		muzzle = Vector3.new(0.0000, 0.0000, -2.5380),
+		vent = Vector3.new(0.0000, 0.6507, 1.9800),
+		eye = Vector3.new(0.0000, 0.8730, 7.4700),
+		towTurn = 0.2765,
+		towBehind = 7.5990,
+		reach = { muzzle = 0.000, vent = 0.000, trail = 0.000 },
+		limber = "limber_russian_body",
+		limberWheel = "limber_french_wheel",
+		limberHub = Vector3.new(2.6640, 1.9800, 0.0000),
+		pintle = Vector3.new(0.0000, 2.9700, 0.0000),
+		pole = Vector3.new(0.0000, 2.9700, -10.4400),
+		bed = Vector3.new(0.0000, 0.0000, 0.0000),
+		tips = Vector3.new(0.0000, 2.3850, 0.0000),
+		tools = {
+			staff = Vector3.new(1.450, 1.450, 0.937),
+			round = Vector3.new(1.553, 1.553, 1.553),
+		},
+		still = {
+			{ mesh = "gun_bucket", at = Vector3.new(4.3000, 0.8500, -6.4200) },
+		},
+		seats = {},
+	},
+	russian12 = {
+		name = "Russian 12-pounder",
+		drill = "unicorn",
+		paint = "gun_paint_russian",
+		barrel = "gun_russian12_barrel",
+		carriage = "gun_russian_carriage",
+		wheel = "gun_russian_wheel",
+		trunnion = Vector3.new(0.0000, 3.8700, -0.2250),
+		rest = 1,
+		hub = Vector3.new(2.8260, 2.3850, 0.0000),
+		muzzle = Vector3.new(0.0000, 0.0000, -3.0060),
+		vent = Vector3.new(0.0000, 0.5157, 2.1780),
+		eye = Vector3.new(0.0000, 0.8730, 7.4700),
+		towTurn = 0.2765,
+		towBehind = 7.5990,
+		reach = { muzzle = 0.468, vent = 0.198, trail = 0.000 },
+		limber = "limber_russian_body",
+		limberWheel = "limber_french_wheel",
+		limberHub = Vector3.new(2.6640, 1.9800, 0.0000),
+		pintle = Vector3.new(0.0000, 2.9700, 0.0000),
+		pole = Vector3.new(0.0000, 2.9700, -10.4400),
+		bed = Vector3.new(0.0000, 0.0000, 0.0000),
+		tips = Vector3.new(0.0000, 2.3850, 0.0000),
+		tools = {
+			staff = Vector3.new(1.250, 1.250, 0.937),
+			round = Vector3.new(1.297, 1.297, 1.297),
+		},
+		still = {
+			{ mesh = "gun_bucket", at = Vector3.new(4.3000, 0.8500, -6.4200) },
+		},
+		seats = {},
+	},
 	mortar = {
 		name = "French 12-inch mortar",
 		drill = "mortar",
@@ -422,6 +601,71 @@ GunKit.guns = {
 		still = {
 			{ mesh = "mortar_platform", at = Vector3.new(0.0000, 0.0000, 0.0000) },
 			{ mesh = "mortar_pile", at = Vector3.new(0.5800, 0.0000, 11.1700) },
+		},
+		seats = {},
+	},
+	teninch = {
+		name = "British 10-inch mortar",
+		drill = "teninch",
+		paint = "gun_paint_grey",
+		barrel = "mortar_iron_barrel",
+		carriage = "mortar_iron_bed",
+		wheel = "",
+		trunnion = Vector3.new(0.0000, 1.3950, 0.0000),
+		rest = 45,
+		hub = Vector3.zero,
+		muzzle = Vector3.new(0.0000, 0.0000, -2.6190),
+		vent = Vector3.new(0.0000, 0.7560, -0.0900),
+		eye = Vector3.zero,
+		towTurn = 0,
+		towBehind = 0,
+		reach = { muzzle = 0, vent = 0, trail = 0 },
+		limber = "",
+		limberWheel = "",
+		limberHub = Vector3.zero,
+		pintle = Vector3.zero,
+		pole = Vector3.zero,
+		bed = Vector3.new(0.0000, 0.1980, 0.0000),
+		tips = Vector3.new(0.0000, 0.2000, 1.9000),
+		tools = {
+			staff = Vector3.new(1.400, 1.400, 0.659),
+			shell = Vector3.new(0.820, 0.820, 0.820),
+		},
+		still = {
+			{ mesh = "mortar_platform", at = Vector3.new(0.0000, 0.0000, 0.0000) },
+			{ mesh = "mortar_pile", at = Vector3.new(0.4756, 0.0000, 10.9594), scale = 0.82 },
+		},
+		seats = {},
+	},
+	royal = {
+		name = "British 5 1/2 inch mortar",
+		drill = "royal",
+		paint = "gun_paint_grey",
+		barrel = "mortar_royal_barrel",
+		carriage = "mortar_royal_bed",
+		wheel = "",
+		trunnion = Vector3.new(0.0000, 0.7380, 0.0000),
+		rest = 45,
+		hub = Vector3.zero,
+		muzzle = Vector3.new(0.0000, 0.0000, -1.2330),
+		vent = Vector3.new(0.0000, 0.4590, -0.1890),
+		eye = Vector3.zero,
+		towTurn = 0,
+		towBehind = 0,
+		reach = { muzzle = 0, vent = 0, trail = 0 },
+		limber = "",
+		limberWheel = "",
+		limberHub = Vector3.zero,
+		pintle = Vector3.zero,
+		pole = Vector3.zero,
+		bed = Vector3.new(0.0000, 0.0000, 0.0000),
+		tips = Vector3.new(0.0000, 0.0000, 1.6000),
+		tools = {
+			staff = Vector3.new(1.150, 1.150, 0.454),
+			powder = Vector3.new(0.620, 0.620, 0.620),
+		},
+		still = {
+			{ mesh = "mortar_royal_box", at = Vector3.new(-4.6000, 0.0000, 1.9000) },
 		},
 		seats = {},
 	},

@@ -106,7 +106,7 @@ end
 return function(t: TestKit.Kit)
 	t.describe("Guns", function()
 		for _, name in Kit.ORDER do
-			if name == "mortar" then
+			if Kit.guns[name].limber == "" then
 				continue
 			end
 			t.it(`the {name} gun points the way the battery faces, and hangs on its limber on the road`, function()
@@ -116,7 +116,7 @@ return function(t: TestKit.Kit)
 				t.expect(math.abs(out.muzzle.Position.X - 30) < 0.01).toBe(true)
 				local ahead = -kit.trunnion.Z - kit.muzzle.Z
 				t.expect(math.abs(out.muzzle.Position.Z - (-20 + ahead)) < 0.02).toBe(true)
-				t.expect(ahead > 3 and ahead < 5).toBe(true)
+				t.expect(ahead > 2.5 and ahead < 5).toBe(true)
 				t.expect(math.abs(out.muzzle.Position.Y - 3.95) < 0.15).toBe(true)
 				local _, by = drawn(name, { phase = "Limbered", t = 9, reload = 15, side = 1 }, 0.7)
 				local carriage = by[kit.carriage] * CFrame.new(Kit.items[kit.carriage].middle):Inverse()
@@ -124,25 +124,45 @@ return function(t: TestKit.Kit)
 				t.expect((carriage * kit.eye - limber * kit.pintle).Magnitude < 0.06).toBe(true)
 			end)
 		end
-		t.it("the mortar stands on its platform, a bomb goes in at its mouth, and its tools come and go", function()
-			local kit = Kit.guns.mortar
-			local out, by = drawn("mortar", { phase = "Unlimbered", t = 60, reload = 15, side = 1 }, 0)
-			t.expect(by.limber_british_body).toBe(nil)
-			t.expect(by.mortar_platform ~= nil and by.mortar_pile ~= nil).toBe(true)
-			t.expect(math.abs(out.muzzle.Position.X - 30) < 0.01).toBe(true)
-			t.expect(out.muzzle.Position.Z > -20 + 1.4 and out.muzzle.Position.Y > 3.3).toBe(true) -- up and ahead
-			for place = 1, 6 do
-				t.expect(#out.men[place].joints).toBe(15)
-			end
-			-- 11.2 s into the loading the bomb is in the mouth of the upright tube
-			local whole = GunClips.seconds("load", "mortar")
-			local down, parts =
-				drawn("mortar", { phase = "Unlimbered", t = 60, since = 11.2 + 0.4, reload = whole + 0.8, side = 1 }, 0)
-			local bomb = parts.mortar_shell * CFrame.new(Kit.items.mortar_shell.middle):Inverse()
-			t.expect((bomb.Position - down.muzzle.Position).Magnitude < 1.2).toBe(true)
-			t.expect(math.abs(bomb.Position.X - 30) < 0.05).toBe(true)
-			t.expect(kit.limber).toBe("")
-		end)
+		for name, own in
+			{
+				mortar = { crew = 6, inside = 11.2, shell = "mortar_shell", store = "mortar_pile", platform = true },
+				teninch = { crew = 6, inside = 11.2, shell = "mortar_shell", store = "mortar_pile", platform = true },
+				royal = {
+					crew = 4,
+					inside = 9.2,
+					shell = "mortar_royal_shell",
+					store = "mortar_royal_box",
+					platform = false,
+				},
+			}
+		do
+			t.it(`the {name} stands ready, a bomb goes in at its mouth, and its tools come and go`, function()
+				local kit = Kit.guns[name]
+				local out, by = drawn(name, { phase = "Unlimbered", t = 60, reload = 15, side = 1 }, 0)
+				t.expect(by.limber_british_body).toBe(nil)
+				t.expect(by[own.store] ~= nil and (by.mortar_platform ~= nil) == own.platform).toBe(true)
+				t.expect(math.abs(out.muzzle.Position.X - 30) < 0.01).toBe(true)
+				-- up and ahead, at 45 degrees
+				local up = out.muzzle.Position.Y - (kit.bed.Y + kit.trunnion.Y)
+				t.expect(up > 0.8 and math.abs(out.muzzle.Position.Z + 20 - up) < 0.02).toBe(true)
+				for place = 1, own.crew do
+					t.expect(#out.men[place].joints).toBe(15)
+				end
+				-- inside: when the bomb is in the mouth
+				local whole = GunClips.seconds("load", name)
+				local down, parts = drawn(
+					name,
+					{ phase = "Unlimbered", t = 60, since = own.inside + 0.4, reload = whole + 0.8, side = 1 },
+					0
+				)
+				local scale = kit.tools.shell or Vector3.one
+				local bomb = parts[own.shell] * CFrame.new(Kit.items[own.shell].middle * scale):Inverse()
+				t.expect((bomb.Position - down.muzzle.Position).Magnitude < 1.2).toBe(true)
+				t.expect(math.abs(bomb.Position.X - 30) < 0.05).toBe(true)
+				t.expect(kit.limber).toBe("")
+			end)
+		end
 		t.it("a bigger gun's tools are bigger, and its rope pulls at the axle's end", function()
 			local gun = Guns.new("twelve", 1, 1)
 			local parts, cframes
