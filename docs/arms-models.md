@@ -76,5 +76,8 @@ Made in `tools/anim` (`export.py`, `export_fight.py`, `export_ride.py`), played 
 
 Jeremy: "too needly, and holding it wrong. should be straight wit the wrist". All six swords and the scabbard keep their
 traced length and curve, but the blade is twice as wide and 3.6 times as thick about its own middle, and the hilt
-1.6 times as large out from the guard (`WIDE`, `THICK`, `HILT` in `build_arms.py`). In every sword clip, mounted and on
-foot, the blade goes on from the forearm (`tools/anim/along.py`); lances, pistols and bayonets are as they were.
+1.6 times as large out from the guard (`WIDE`, `THICK`, `HILT` in `build_arms.py`). Then: "something about them still is
+unnatural": the sword grew out of the flat end of the hand. Now the grip lies in the fist, the blade leaves past the thumb
+in line with the hand, the guard is round the knuckles, and the wrist bends toward the line of the forearm. Shoulder,
+elbow and wrist are solved together for every key of every sword clip, mounted and on foot (`tools/anim/along.py`);
+lances, pistols and bayonets are as they were.

@@ -43,8 +43,8 @@ local DRILLS: { [string]: Keys } = {
 }
 
 GunClips.JOINTS = GunKeys.JOINTS :: { string }
--- A driver on his team horse: the horseman's seat, but both hands before him on the reins (the left as the right
--- turned over; the horseman's own left arm reaches across to the pommel, which looked awkward).
+-- A driver on his team horse: the horseman's seat, but both hands before him on the reins (the right as the left
+-- turned over: the horseman's own right arm holds a sword).
 local function driver(): { Pose }
 	local at: { [string]: number } = {}
 	for j, name in RideKeys.JOINTS :: { string } do
@@ -52,9 +52,9 @@ local function driver(): { Pose }
 	end
 	local out: { Pose } = {}
 	for j, name in GunKeys.JOINTS :: { string } do
-		local other = string.match(name, "^Left(%a+)$")
+		local other = string.match(name, "^Right(%a+)$")
 		if other == "Shoulder" or other == "Elbow" or other == "Wrist" then
-			local p = RideKeys.clips.ride_sit.frames[1].j[at[`Right{other}`]]
+			local p = RideKeys.clips.ride_sit.frames[1].j[at[`Left{other}`]]
 			out[j] = { -p[1], p[2], p[3], p[4], -p[5], -p[6], p[7] }
 		else
 			out[j] = RideKeys.clips.ride_sit.frames[1].j[at[name]]
