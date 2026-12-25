@@ -2,11 +2,14 @@
 --[[
 	Kit: what the officer has in his hand (Jeremy Dec 22: "you have a sword and shift takes out your
 	spyglass"): the sword, always, and the spyglass while he looks through it. Each is a Roblox Tool,
-	so everyone sees it with Roblox's own carrying pose. The sword is the pack's cavalry sabre; the
-	spyglass is wpn_spyglass, or our own shapes without it. In a Tool's grip -Z points out of the hand along the arm, +Y up.
+	so everyone sees it with Roblox's own carrying pose. The sword is the infantry officer's sabre of the
+	regiments' own set (Config/ArmsKit), or the pack's cavalry sabre while its mesh isn't there; the spyglass is wpn_spyglass, or our own shapes without it. In a Tool's grip -Z points out of the hand along the arm, +Y up.
 ]]
 
+local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ArmsKit = require(ReplicatedStorage.Shared.Config.ArmsKit)
 
 local Kit = {}
 
@@ -14,6 +17,9 @@ local BRASS = Color3.fromRGB(196, 150, 72)
 -- The pack sabre is 3.9 studs, cut for the riders; on the officer that read as a pole beside a 2 stud
 -- arm (Dec 22 check). A sabre is about the arm and a bit: 2.7 studs.
 local OFFICER_SABRE = 2.7 / 3.9
+-- The new set's, in the one weight the riders' swords have (Jeremy Dec 25: the old ones were "too needly"), a little
+-- shorter than theirs for the same reason.
+local SWORD, SWORD_SIZE = "side_sabre_officer", 0.85
 local LEATHER = Color3.fromRGB(84, 52, 34)
 
 local function dress(p: BasePart)
@@ -71,6 +77,42 @@ local function spyglass(tool: Tool)
 	piece(tool, h, Vector3.new(0.12, 0.46, 0.46), CFrame.new(0, 0, 0.18) * ALONG, BRASS, Enum.Material.Metal, true)
 end
 
+-- The officer's sabre, made once as the server starts (it takes a web call): grip at the origin, point along -Z.
+local sabre: MeshPart? = nil
+task.spawn(function()
+	local item = ArmsKit.items[SWORD]
+	local ok, part = pcall(function()
+		return AssetService:CreateMeshPartAsync(Content.fromUri(item.mesh))
+	end)
+	if not ok then
+		warn(`[Kit] {SWORD} did not load, the officer carries the old sabre: {part}`)
+		return
+	end
+	local p = part :: MeshPart
+	p.Name = "Blade"
+	p.Size = item.size * SWORD_SIZE
+	p.TextureID = ArmsKit.finishes.fin_plain
+	p.Color = Color3.new(1, 1, 1)
+	p.Material = Enum.Material.SmoothPlastic
+	dress(p)
+	sabre = p
+end)
+
+local function officerSabre(tool: Tool): boolean
+	local from = sabre
+	if from == nil then
+		return false
+	end
+	local h = handleOf(tool, Vector3.new(0.2, 0.2, 0.6))
+	local blade = from:Clone()
+	blade.CFrame = h.CFrame * CFrame.new(ArmsKit.items[SWORD].middle * SWORD_SIZE)
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1 = h, blade
+	w.Parent = blade
+	blade.Parent = tool
+	return true
+end
+
 -- A model from Assets/Weapons with its grip at the part "Grip" and pointing along that part's -Z.
 local function fromAsset(tool: Tool, name: string, scale: number?): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -120,7 +162,7 @@ function Kit.make(glass: boolean): Tool?
 		if not fromAsset(tool, "wpn_spyglass") then
 			spyglass(tool)
 		end
-	elseif fromAsset(tool, "wpn_sabre_cavalry", OFFICER_SABRE) then
+	elseif officerSabre(tool) or fromAsset(tool, "wpn_sabre_cavalry", OFFICER_SABRE) then
 		-- Up out of the fist, leaning a little forward.
 		tool.Grip = CFrame.Angles(math.rad(-65), 0, 0)
 	else
