@@ -1,24 +1,28 @@
 """Infantry sabre on foot (the arms' side_briquet: grip in the fist, blade along -Z, edge down), the musket slung on his back.
 Twins of fight.py's clips, same lengths and moments of contact, so the brawl picks them the same way: charge, guard, cut
 (for the thrust), stab (for the butt stroke), parry, hit; and draw, played backwards to sheathe it."""
+import numpy as np
 import fight
 HIP=(-1.22,-.50,-.62); HANG=(-.04,-.60,.80); HANG_UP=(0,.80,.60)   # the hilt at his left hip, the blade down and back (ArmsKit.HIP)
-SH=(-1.30,-.48,-.50)       # his left hand on the scabbard
+SH=(-1.40,-.60,-.12)       # his left hand by the scabbard
+FWD=(-1.10,.02,-.98); AFT=(-1.48,-.48,.48)   # and thrown forward or back against the sword arm
 def poses(s,st,rein):
     B=dict(yaw=22,waist=(-7,4,0),head=(-2,0),footR=(.46,-3,-.66),footL=(-.42,-3,.58),footYawR=4,footYawL=42,poleR=(1,-.6,.3),poleL=(-1,-.3,.5),root=(0,-.14,0))
     f=lambda **k: st(**{**B,**k})
-    run=lambda i,up: ({k:v for k,v in fight.ST['r%d'%i].items() if k not in('poleR','poleL','yaw','waist')}|dict(yaw=0,waist=(-14,-12,0),poleR=(1,-.2,.3),poleL=(-1,-.3,.5)),(1.62,1.85+up,-.80),(.05,.86,-.50),(0,.50,.86),SH)
+    def run(i,up):   # arms against legs, as a man runs: the left swings right through, the sword arm pumps a little
+        w=np.cos(np.pi*i/3); g={k:v for k,v in fight.ST['r%d'%i].items() if k not in('poleR','poleL','yaw','waist')}
+        return (g|dict(yaw=0,waist=(-15,-5-9*w,0),poleR=(1,-.4,.4),poleL=(-1,-.3,.5)),(1.55,.62+up,-1.22+.20*w),(.10,.80,-.55-.10*w),(0,.55,.80),(-1.24-.14*w*-1,-.34+.18*w,-.18-.70*w))
     out={
      'hguard': (f(),(1.10,.05,-1.55),(-.16,.55,-.82),(0,.82,.55),SH),
      'hbreath':(f(root=(0,-.17,0),waist=(-8,4,0)),(1.10,-.01,-1.55),(-.16,.57,-.80),(0,.78,.6),SH),
      # the cut: up over the right shoulder, down across his man to the left
-     'hhigh':  (f(root=(0,-.10,.10),waist=(2,-26,-5),head=(-2,4)),(1.75,1.85,-.20),(.10,.72,.68),(0,-.68,.72),SH),
+     'hhigh':  (f(root=(0,-.10,.10),waist=(2,-26,-5),head=(-2,4)),(1.75,1.85,-.20),(.10,.72,.68),(0,-.68,.72),FWD),
      'hover':  (f(root=(0,-.18,-.18),waist=(-10,-8,-4)),(1.55,1.45,-1.20),(.02,.82,-.55),(0,.5,.8),SH),
-     'hcut':   (f(root=(0,-.32,-.42),waist=(-22,14,2),head=(6,0),footR=(.46,-3,-1.25)),(.80,.62,-2.15),(-.30,-.22,-.93),(0,1,0),SH),
-     'hlow':   (f(root=(0,-.32,-.42),waist=(-24,30,3),head=(4,2),footR=(.46,-3,-1.25)),(-.12,-.28,-1.72),(-.72,-.50,-.48),(0,1,0),SH),
+     'hcut':   (f(root=(0,-.32,-.42),waist=(-22,14,2),head=(6,0),footR=(.46,-3,-1.25)),(.80,.62,-2.15),(-.30,-.22,-.93),(0,1,0),AFT),
+     'hlow':   (f(root=(0,-.32,-.42),waist=(-24,30,3),head=(4,2),footR=(.46,-3,-1.25)),(-.12,-.28,-1.72),(-.72,-.50,-.48),(0,1,0),AFT),
      # the stab: drawn back beside him, then his whole weight behind the point
-     'hback':  (f(root=(0,-.18,.14),waist=(-2,-30,0),head=(0,2)),(1.35,.30,-.42),(-.14,.06,-1),(0,1,0),SH),
-     'hstab':  (f(root=(0,-.36,-.48),waist=(-18,22,0),head=(8,0),footR=(.46,-3,-1.35)),(.80,.85,-2.45),(-.05,-.05,-1),(0,1,0),SH),
+     'hback':  (f(root=(0,-.18,.14),waist=(-2,-30,0),head=(0,2)),(1.35,.30,-.42),(-.14,.06,-1),(0,1,0),FWD),
+     'hstab':  (f(root=(0,-.36,-.48),waist=(-18,22,0),head=(8,0),footR=(.46,-3,-1.35)),(.80,.85,-2.45),(-.05,-.05,-1),(0,1,0),AFT),
      'hparry': (f(root=(0,-.14,.10),waist=(2,2,3),head=(0,-3)),(.95,.52,-1.30),(-.80,.55,-.22),(.2,.8,.5),SH),
      'hhit':   (f(root=(.06,-.22,.36),waist=(16,-16,-9),head=(20,12),footL=(-.42,-3,.95)),(1.35,-.10,-.75),(.42,.72,-.40),(0,.4,.9),(-1.25,-.20,-.60)),
      'hhit2':  (f(root=(.03,-.26,.24),waist=(-12,-8,-4),head=(-16,6)),(1.15,-.10,-1.05),(.10,.70,-.60),(0,.6,.8),SH),
