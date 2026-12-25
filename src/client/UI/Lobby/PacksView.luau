@@ -96,7 +96,7 @@ end
 function PacksView.pityWords(pity: any, pack: Packs.Pack): string
 	local n = PackRules.until_(pity, pack)
 	if n == nil then
-		return Strings.format(S.PackOne, { n = #pack.items })
+		return pack.blurb
 	end
 	return if n == 1 then S.PityNow else Strings.format(S.Pity, { n = n })
 end
@@ -128,7 +128,7 @@ function PacksView.card(
 	if n then
 		local bar = box(c, "Pity", 10, 155, L.card.w - 20, 5, Color3.fromRGB(70, 52, 34))
 		local fill = box(bar, "Fill", 0, 0, 0, 5, Kit.GOLD_ICON)
-		fill.Size = UDim2.fromScale((Packs.GUARANTEE - n + 1) / Packs.GUARANTEE, 1)
+		fill.Size = UDim2.fromScale((Packs.GUARANTEE - n) / (Packs.GUARANTEE - 1), 1)
 	end
 	local odds = Kit.button(c, S.Odds, "navy", UDim2.fromOffset(L.odds.w, L.button.h), UDim2.fromOffset(8, L.button.y))
 	odds.Name = "Odds"

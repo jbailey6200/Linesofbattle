@@ -49,7 +49,7 @@ Jeremy, Dec 24: everything in the designer "should be free to me for testing". `
 catalog item to anyone in Studio and, in a live server, to the place's owner only (a group's place: rank 255).
 Nobody else gets anything, and nothing is written to the owner's saved items. A look saved that way stays saved;
 if he stops being a tester it is worn with free pieces in place of the ones he doesn't own. In Studio, Workspace
-`DevOrdinary` = true shows the game as an ordinary player gets it. Turn the switch off before launch.
+`DevOrdinary` = true shows the game as an ordinary player gets it (use it to try Combine, Sell and real counts). Turn the switch off before launch.
 
 ## Leaderboard
 Enemy soldiers killed by your regiment while you command it. Two lists: this week (starts Monday UTC) and all
