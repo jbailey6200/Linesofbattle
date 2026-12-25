@@ -94,6 +94,7 @@ export type View = {
 	turn: number?, -- seconds between two shots of the same skirmisher
 	horses: { [number]: Horses.Horse }?, -- cavalry: each horseman's mount (cavalry step 1)
 	brawl: { [number]: any }?, -- in a brawl: each man's Brawl fighter by slot (SoldierRenderer sets it)
+	regroup: boolean?, -- its brawl is over: each man takes the nearest spot in the ranks
 	struck: { [number]: any }?, -- in a brawl: who is striking whom (BrawlClips.struck), per frame
 	bouts: Bouts.State?, -- the paired scenes (SoldierRenderer sets it)
 	rides: RideScenes.State?, -- ... and cavalry's
@@ -309,9 +310,15 @@ end
 --[[
 	Short paths (Jeremy Dec 21): when the line is re-formed (a new width) or turned about, the
 	living soldiers swap spots among themselves so each walks to the nearest new spot instead of
-	every man crossing the whole block. Rigs are interchangeable except the bearers, who keep theirs.
+	every man crossing the whole block. Rigs are interchangeable except the bearers, who keep theirs;
+	a horseman takes his horse along.
+	Never in a brawl: there each man's place, blows and scene go by his slot (SoldierRenderer.stepBrawls),
+	so a swap put one man's body in another's fight.
 ]]
 local function remap(view: View, slotWorld: (number) -> Vector3?)
+	if view.brawl ~= nil then
+		return
+	end
 	local strength = view.slots - Formations.BEARERS
 	local living: { number } = {}
 	for i = 1, strength do
@@ -347,7 +354,12 @@ local function remap(view: View, slotWorld: (number) -> Vector3?)
 	end
 	local rigs, drawn, angles = table.clone(view.rigs), table.clone(view.drawn), table.clone(view.angles)
 	local loco = table.clone(view.loco)
+	local horses = view.horses
+	local mounts = if horses then table.clone(horses) else nil
 	for slot, old in assign do
+		if horses and mounts then
+			horses[slot] = mounts[old]
+		end
 		view.rigs[slot] = rigs[old]
 		view.drawn[slot] = drawn[old]
 		view.angles[slot] = angles[old]
@@ -462,8 +474,12 @@ function RegimentView.update(
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	local turn = math.atan2(math.sin(facing - view.lastFacing), math.cos(facing - view.lastFacing))
 	view.lastX, view.lastZ, view.lastFacing = x, z, facing
-	if math.abs(turn) > math.rad(100) and view.drawn[1] ~= nil and view.role ~= "Artillery" then
-		-- An about-face: everyone turns where he stands and takes the nearest spot in the new front.
+	local regroup = view.regroup == true and view.brawl == nil
+	if regroup then
+		view.regroup = nil
+	end
+	if (math.abs(turn) > math.rad(100) or regroup) and view.drawn[1] ~= nil and view.role ~= "Artillery" then
+		-- An about-face, or the end of a brawl: everyone takes the nearest spot in the front from where he stands.
 		remap(view, function(slot: number): Vector3?
 			local p = view.to[slot]
 			if p == nil then
@@ -1077,6 +1093,11 @@ end
 
 -- World position of a slot's man as last drawn (for timing a ball's arrival).
 function RegimentView.slotPosition(view: View, slot: number): Vector3
+	local st = if view.brawl then view.loco[slot] else nil
+	if st then
+		-- In a brawl he is wherever the fight took him, not at his place in the ranks.
+		return Vector3.new(st.x, TORSO_Y + Current.height(st.x, st.z), st.z)
+	end
 	local p = view.to[slot] or Vector2.zero
 	return slotCFrame(view.lastX, view.lastZ, view.lastFacing, p.X, p.Y, TORSO_Y).Position
 end
@@ -1221,6 +1242,13 @@ function RegimentView.destroy(view: View)
 	for i, rig in view.rigs do
 		if view.ragdolled[i] then
 			Ragdoll.restore(rig)
+		end
+		if view.smokeFade > 0 then
+			for _, part in rig.model:GetChildren() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = 0 -- (or the next regiment gets half-faded muskets)
+				end
+			end
 		end
 		SoldierFactory.release(rig)
 	end

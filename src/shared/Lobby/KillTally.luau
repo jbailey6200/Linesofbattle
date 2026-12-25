@@ -53,7 +53,8 @@ local function count(t: Tally, state: any, ownerOf: { [number]: number })
 	local volley: { [number]: number } = {}
 	for _, e in state.events or {} do
 		if e.kind == "Death" then
-			local mine = ownerOf[e.regiment]
+			-- (No `by`: the colour party going down with the last man. They are free, as in the tickets.)
+			local mine = if e.by ~= nil then ownerOf[e.regiment] else nil
 			if mine then
 				t.lost[mine] = (t.lost[mine] or 0) + 1
 			end

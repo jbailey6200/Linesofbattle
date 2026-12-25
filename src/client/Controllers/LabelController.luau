@@ -307,7 +307,8 @@ function LabelController.update(poses: { [number]: any }, info: any)
 		if label.gui.Enabled then
 			local pose = poses[id]
 			if pose then
-				label.attachment.Position = Vector3.new(pose.x + info.originX, 0, pose.z + info.originZ)
+				local x, z = pose.x + info.originX, pose.z + info.originZ
+				label.attachment.Position = Vector3.new(x, Current.height(x, z), z) -- (on a hill too)
 			end
 			if label.tween == nil and now - label.shownAt >= Words.SHOW_SECONDS then
 				local tween = TweenService:Create(label.text, FADE, { TextTransparency = 1 })

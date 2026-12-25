@@ -65,7 +65,9 @@ end
 -- and casualties while he had it.
 local ROLL_EVERY = 10 -- ticks
 local rollIds: { [number]: boolean } = {}
-local function publishRoll(state: any)
+local rollOwner: { [number]: number } = {} -- who had each regiment at the last count (0: a bot)
+-- final: the battle is over and everyone's regiment already taken from him; the last count's owners stand.
+local function publishRoll(state: any, final: boolean?)
 	local now: { [number]: boolean } = {}
 	for _, r in state.regiments do
 		local userId = 0
@@ -74,6 +76,10 @@ local function publishRoll(state: any)
 				userId = player.UserId
 			end
 		end
+		if final then
+			userId = rollOwner[r.id] or 0
+		end
+		rollOwner[r.id] = userId
 		local key = if userId ~= 0 then userId else Roll.botKey(r.id)
 		now[r.id] = true
 		Workspace:SetAttribute(
@@ -147,7 +153,7 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 	end
 	paidKey = key
 	if tallyState then
-		publishRoll(tallyState)
+		publishRoll(tallyState, true)
 	end
 	local winner = if type(r.winner) == "number" then r.winner else 0
 	local now = os.time()

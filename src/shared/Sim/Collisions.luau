@@ -4,9 +4,12 @@
 	every tick, so they never pass through each other. Enemy regiments are not pushed apart: touching
 	enemies are in melee (Melee.luau, 7B.11) and hold each other there. Boxes are the footprints from Targeting;
 	overlap uses the separating-axis test on the two boxes' four axes and pushes along the shallowest.
+	A battery in action (a mortar always) never moves: whoever walks into it takes the whole push
+	(two of them share it).
 	Pairs are handled in id order, so the result is deterministic.
 ]]
 
+local Battery = require("./Battery")
 local LineOfSight = require("./LineOfSight")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
@@ -56,6 +59,11 @@ local function active(r: Regiment): boolean
 	return r.moraleState ~= "Spent" and RegimentSim.isAlive(r)
 end
 
+-- Guns off their limbers: they stay where they were put.
+local function planted(r: Regiment): boolean
+	return r.role == "Artillery" and r.formation ~= Battery.LIMBERED
+end
+
 function Collisions.resolve(state: BattleState, dt: number)
 	local balance = state.balance
 	local regiments = state.regiments
@@ -72,11 +80,13 @@ function Collisions.resolve(state: BattleState, dt: number)
 					if depth > 0 then
 						local friends = a.side == b.side
 						local share = if friends and balance.collision.friendlyHard then 1 else soft
-						local push = depth * share / 2
-						a.x -= nx * push
-						a.z -= nz * push
-						b.x += nx * push
-						b.z += nz * push
+						local push = depth * share
+						local aStays, bStays = planted(a), planted(b)
+						local mine = if aStays == bStays then 0.5 elseif aStays then 0 else 1
+						a.x -= nx * push * mine
+						a.z -= nz * push * mine
+						b.x += nx * push * (1 - mine)
+						b.z += nz * push * (1 - mine)
 					end
 				end
 			end

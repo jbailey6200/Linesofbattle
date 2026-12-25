@@ -79,6 +79,15 @@ function LobbyRules.marchedOut(loop: Loop, now: number, battleSeconds: number)
 	loop.resultsUntil = 0
 end
 
+--[[
+	The battle's end on the wall clock, `left` seconds of battle being left: `endsAt` as it was unless the two
+	have drifted a second apart (BattleService drops time after a hitch, so the battle ran on past a clock at 0:00).
+]]
+function LobbyRules.resync(endsAt: number, now: number, left: number): number
+	local real = now + math.max(left, 0)
+	return if math.abs(real - endsAt) > 1 then real else endsAt
+end
+
 -- The battle is over: everyone back to camp, the result shows for 10 s of the 60 s countdown.
 function LobbyRules.battleOver(loop: Loop, now: number, rules: Rules)
 	loop.state = "Camp"
