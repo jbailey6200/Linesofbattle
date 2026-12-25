@@ -5,7 +5,7 @@ it stands, x to its right, y up, z back (the muzzle looks along -z).
 
     python tools/guns/crew.py [drill]    each clip and how far any hand misses what it reaches for
 
-This file solves; drill_guns.py has the keys of the wheeled guns, drill_mortar.py the mortar's.
+This file solves; drill_guns.py has the keys of the wheeled guns, drill_mortar.py the big mortars', drill_royal.py the little one's.
 
 A man is a list of keys. at: where he stands and his turn (degrees, 0 looks ahead, 90 to the gun's left). R, L: what
 his hands are on: ("f", x, y, z) a place in the field, ("g", x, y, z) one on the gun (it recoils), ("t", x, y, z) one on
@@ -257,8 +257,9 @@ def solved(D, clip, man, fps=FPS):
 def drills():
     import drill_guns
     import drill_mortar
+    import drill_royal
 
-    return {**drill_guns.DRILLS, "mortar": drill_mortar.DRILL}
+    return {**drill_guns.DRILLS, **drill_mortar.DRILLS, "royal": drill_royal.DRILL}
 
 
 if __name__ == "__main__":

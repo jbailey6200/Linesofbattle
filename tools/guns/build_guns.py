@@ -1,5 +1,5 @@
 """
-The artillery's pieces (three 6-pounders, a 9-pounder, a 12-pounder and a mortar), each a low poly copy of one real gun (docs/guns-models.md names the piece, the
+The artillery's pieces (6-pounders, heavier guns and mortars), each a low poly copy of one real gun (docs/guns-models.md names the piece, the
 photos and which measures are read from a source and which off the photo). Modelled here, nothing copied from
 anyone's mesh. Built with the weapons' own mesh tools (tools/arms/build_arms.py).
 
@@ -28,6 +28,7 @@ PAINTS = {
     "gun_paint_grey": {"wood": (104, 116, 122), "dark": (38, 40, 43), "iron": (48, 49, 51), "brass": (164, 126, 62), "maple": (150, 112, 70), "paper": (184, 162, 118)},
     "gun_paint_green": {"wood": (92, 106, 66), "dark": (32, 34, 32), "iron": (38, 39, 40), "brass": (150, 114, 58), "maple": (150, 112, 70), "paper": (184, 162, 118)},
     "gun_paint_ochre": {"wood": (204, 154, 46), "dark": (34, 32, 30), "iron": (40, 39, 38), "brass": (178, 138, 66), "maple": (150, 112, 70), "paper": (184, 162, 118), "leather": (84, 46, 30)},
+    "gun_paint_russian": {"wood": (90, 108, 42), "dark": (30, 32, 26), "iron": (36, 37, 36), "brass": (178, 140, 62), "maple": (150, 112, 70), "paper": (184, 162, 118)},
 }
 arms.FINISHES.clear()
 arms.FINISHES.update(PAINTS)
@@ -124,6 +125,21 @@ BARRELS["twelve"] = dict(trunnion=36, bore=2.38, low=1.0, dolphins=True, stout=1
     (-7.4, 1.1), (-6.8, 2.4), (-5.2, 2.95), (-3.6, 2.4), (-2.8, 1.8), (-2.1, 2.0), (-1.7, 4.6), (-0.5, 6.4), (0, 7.3), (2.2, 7.3), (2.3, 6.9),
     (43.8, 6.3), (43.9, 6.7), (46, 6.7), (46.1, 5.75), (73.5, 4.75), (73.6, 5.25), (75.2, 5.25), (75.3, 4.7), (79.5, 4.95), (83.2, 6.0),
     (84.8, 6.2), (86, 5.6)])
+# Austrian 12-pounder of the Liechtenstein system, traced from the scaled sheet: 16 shot of 11.4 cm, about 814 kg
+BARRELS["austrian12"] = dict(trunnion=30.4, bore=2.33, low=2.3, dolphins=True, stout=1.3, arms=(12.0, 2.35), shoulders=(8.0, 3.3), vent=(4.0, 6.3), profile=[
+    (-9.7, 0.9), (-9.1, 1.9), (-7.4, 2.5), (-5.4, 2.1), (-3.6, 1.5), (-2.8, 1.9), (-2.4, 4.0), (-1.2, 5.4), (0, 6.5), (2.1, 6.5), (2.2, 6.1),
+    (16.4, 5.9), (16.5, 6.35), (18.4, 6.35), (18.5, 5.8), (33, 5.45), (33.1, 5.9), (34.8, 5.9), (34.9, 5.2), (56, 4.2), (56.1, 4.65), (57.6, 4.65),
+    (57.7, 4.2), (64.6, 4.1), (68.4, 5.0), (70.2, 5.3), (71.8, 4.6)])
+# Russian half-pood unicorn of 1805: bore 152 mm, 155 cm over all, 762 kg; its outline off the foot artillery's smaller one
+BARRELS["unicorn"] = dict(trunnion=25.6, bore=2.99, low=1.2, dolphins=True, stout=1.35, arms=(12.4, 2.7), shoulders=(8.8, 3.7), vent=(3.6, 7.05), profile=[
+    (-7.2, 1.2), (-6.5, 2.2), (-5.0, 2.6), (-3.6, 2.1), (-2.8, 1.6), (-2.2, 1.9), (-1.8, 4.9), (-0.7, 6.5), (0, 7.4), (2.2, 7.4), (2.3, 6.85),
+    (14.8, 6.75), (14.9, 7.2), (16.8, 7.2), (16.9, 6.6), (32.4, 6.2), (32.5, 6.7), (34.2, 6.7), (34.3, 5.75), (45.6, 5.25), (45.7, 5.75), (47.2, 5.75),
+    (47.3, 5.3), (49.8, 5.6), (52.4, 6.5), (53.8, 5.9)])
+# Russian 12-pounder "of the smaller proportion", 1805: 121 mm, 172 cm over all, 479 kg, off a side view of the gun cast in 1812
+BARRELS["russian12"] = dict(trunnion=27.6, bore=2.38, low=1.0, dolphins=True, stout=1.12, arms=(12.4, 2.7), shoulders=(8.8, 3.3), vent=(3.4, 5.55), profile=[
+    (-6.7, 1.0), (-6.1, 1.9), (-4.8, 2.25), (-3.5, 1.8), (-2.7, 1.35), (-2.1, 1.6), (-1.7, 3.8), (-0.6, 5.1), (0, 5.9), (1.9, 5.9), (2.0, 5.4),
+    (16.4, 5.2), (16.5, 5.6), (18.2, 5.6), (18.3, 5.0), (34.8, 4.5), (34.9, 4.95), (36.4, 4.95), (36.5, 4.25), (53.2, 3.65), (53.3, 4.1), (54.6, 4.1),
+    (54.7, 3.7), (57.2, 3.95), (59.4, 4.75), (61, 4.3)])
 
 
 def barrel(name):
@@ -155,6 +171,8 @@ WHEELS = {
     "french": dict(r=28.5, spokes=12, felloe=4.8, wide=3.0, hub=(5.6, 7.4), nave=16, dish=2.8),
     "nine": dict(r=30, spokes=12, felloe=4.8, wide=3.3, hub=(6.2, 7.6), nave=15, dish=2.4),
     "twelve": dict(r=28.8, spokes=12, felloe=5.6, wide=3.7, hub=(6.4, 8.4), nave=18, dish=3.0),
+    "austrian12": dict(r=26.7, spokes=12, felloe=5.4, wide=3.5, hub=(6.2, 8.0), nave=17, dish=3.0, plates=True),
+    "russian": dict(r=26.5, spokes=12, felloe=5.0, wide=3.2, hub=(6.0, 8.0), nave=18, dish=3.0, plates=True),
     "french_limber": dict(r=22, spokes=10, felloe=4.4, wide=2.8, hub=(5.2, 6.6), nave=14, dish=2.2),
 }
 
@@ -384,6 +402,88 @@ def twelve():
     return m
 
 
+def austrian12():
+    """The Liechtenstein carriage for the 12-pounder: the cavalry gun's two planks, heavier, without the bench or the two
+    feet it was longer by."""
+    m = Mesh()
+    axle(m, 26.8, 23, 38.5, 7.2, 8.2)
+    c, thick, lean = 8.6, 4.1, 0.016
+    line = [(17.4, 33.4), (15, 42.6), (0, 39.8), (-20, 34.6), (-31, 30.6), (-90, 11.0), (-98, 9.2), (-106, 10.6), (-109, 5.2), (-105.6, 1.2), (-98, 0), (-90, 0.2), (-80, 3), (-31, 18.6), (-20, 21.8), (3, 27.6)]
+    for s in (-1, 1):
+        out = c + thick / 2
+        m.side(line, s * c, thick, "wood", 0.45, lean)
+        capsquare(m, 5.1, 41.1, s * c, 3.1, 2.4)
+        for x, tilt, h0, h1 in ((-25, 2.9, 19.8, 33.0), (-1, 2.8, 26.2, 40), (-52, 2.6, 11.6, 24.2)):  # broad bands down the cheek
+            m.side([(x - 1.5 + tilt, h0), (x + 1.5 + tilt, h0 + 0.8), (x + 1.5, h1 + 0.8), (x - 1.5, h1)], s * c, thick + 0.5, "iron", 0, lean)
+        m.side([(17.7, 33.4), (15.2, 43), (13.9, 42.7), (16.2, 33.1)], s * c, thick + 0.4, "iron", 0, lean)
+        m.side([(-20, 35.2), (-20, 34.2), (-31, 30.2), (-52, 23.2), (-52, 24.2), (-31, 31.2)], s * c, thick - 0.6, "iron", 0, lean)
+        m.side([(-72, 9.8), (-94, 3.0), (-94, 5.0), (-72, 11.8)], s * c, thick + 0.5, "iron", 0, lean)  # the straps at its end, and its shoe
+        m.side([(-97, -0.2), (-94.6, -0.2), (-94.6, 10.2), (-97, 9.7)], s * c, thick + 0.5, "iron", 0, lean)
+        m.side([(-101, 0.4), (-106, 0.9), (-109.4, 5.2), (-106.4, 11), (-101, 10), (-101, 9.4), (-105.8, 10.2), (-108.6, 5.4), (-105.6, 1.6), (-101, 1)], s * c, thick + 0.6, "iron", 0, lean)
+        for x, h in ((-13, 30), (-37, 23), (9, 35)):
+            m.side([(x - 1.4, h - 1.4), (x + 1.4, h - 1.4), (x + 1.4, h + 1.4), (x - 1.4, h + 1.4)], s * (out + 0.1), 1.3, "iron", 0.3, lean)
+        m.loop([(12, s * (out - 0.6), 36), (13, s * (out + 3.6), 36), (10.2, s * (out + 4.4), 34.4), (9.4, s * (out + 3), 33.4)], 0.7, "iron")  # hooks for the drag ropes
+        m.loop([(-92, s * (out + 1.2), 5.6), (-93, s * (out + 5.2), 5.6), (-90.2, s * (out + 5.8), 4.6), (-89.2, s * (out + 4.6), 4)], 0.7, "iron")
+        m.loop([(-99, s * c, 9.4), (-101.4, s * c, 14.4), (-107.4, s * c, 15.4)], 0.7, "iron")  # the lever that shifts the trail
+    for x0, x1, h0, h1 in ((8.6, 14.2, 32, 39), (-37, -31, 19, 27.6), (-66, -61, 8.6, 16.6), (-105.4, -93.6, 1.4, 8.4)):
+        half = c - 1 + max(0, -x0) * lean
+        m.box(x0, x1, -half, half, h0, h1, "wood")
+    # The wedge under the breech on its bed, and the screw that pushes it.
+    m.side([(-4, 32.4), (-4, 30), (-31, 24.4), (-31, 27)], 0, 14.4, "wood", 0.2)
+    m.side([(-7, 31.4), (-7, 33.4), (-29, 37.2), (-29, 26.4)], 0, 8.6, "wood", 0.3)
+    m.side([(-29, 36), (-29.9, 36), (-29.9, 26.6), (-29, 26.6)], 0, 9.0, "iron", 0)
+    m.rod((-29, 0, 30.4), (-38, 0, 28.6), 1.05, "steel", sides=8)
+    m.loop([(-37.2, -4, 28.8), (-37.2, 4, 28.8)], 0.65, "iron")
+    m.box(-103, -96, -3.6, 3.6, 8, 9.3, "iron", 0)
+    m.eye(-99.4, 0, 9.6, 2.6, 0.8, "iron")  # the limber's spike comes up through here
+    m.eye(-107.6, 0, 6, 2.7, 0.65, "iron")
+    return m
+
+
+def russian():
+    """The 1805 carriage of the heavy Russian pieces: two deep planks in one straight slope to the ground, all their edges
+    bound in black, flower-shaped washers, a wedge on a screw under the breech, a drag chain on the breast."""
+    m = Mesh()
+    axle(m, 26.5, 23, 38.5, 7.2, 8.4)
+    c, thick, lean = 9.3, 4.0, 0.018
+    line = [(14.6, 27), (15.6, 41), (13.4, 42), (-3, 42), (-7, 40.2), (-30, 31.4), (-78, 11.4), (-88, 8.8), (-92.4, 4.4), (-89, 0.6), (-80, 0), (-70, 1.6), (-30, 17.6), (-8, 24), (2, 25)]
+    for s in (-1, 1):
+        out = c + thick / 2
+        m.side(line, s * c, thick, "wood", 0.45, lean)
+        capsquare(m, 2.5, 41.8, s * c, 3.0, 2.7)
+        m.side([(-7, 41), (-7, 39.8), (-30, 31), (-78, 11), (-78, 12.1), (-30, 32.3)], s * c, thick - 0.4, "iron", 0, lean)  # the bound top edge
+        m.side([(15, 27), (16, 41.2), (13.6, 42.4), (12.8, 41.7), (14.9, 40.6), (13.9, 27)], s * c, thick + 0.4, "iron", 0, lean)
+        m.side([(-76, 12.4), (-88, 9.2), (-92.9, 4.4), (-89.2, 0.2), (-80, -0.3), (-80, 0.5), (-88.7, 1.2), (-91.7, 4.4), (-87.6, 8.3), (-76, 11.5)], s * c, thick + 0.5, "iron", 0, lean)
+        for x, h0, h1 in ((-33, 16.2, 30.3), (-38.4, 14, 28.1), (-68, 2.2, 15.8)):  # bands, two of them close behind the breech
+            m.side([(x - 1.1, h0), (x + 1.1, h0 + 0.8), (x + 1.1, h1 + 0.8), (x - 1.1, h1)], s * c, thick + 0.5, "iron", 0, lean)
+        for x, h in ((-13, 31), (-24, 26)):  # washers like a flower: two squares, one on its corner
+            m.side([(x - 1.5, h - 1.5), (x + 1.5, h - 1.5), (x + 1.5, h + 1.5), (x - 1.5, h + 1.5)], s * (out + 0.1), 0.8, "iron", 0, lean)
+            m.side([(x - 2.3, h), (x, h - 2.3), (x + 2.3, h), (x, h + 2.3)], s * (out + 0.1), 0.6, "iron", 0, lean)
+            m.rod((x, s * (out + 0.2 - x * lean), h), (x, s * (out + 1.7 - x * lean), h), 0.85, "iron", sides=6)
+        m.eye(-15, s * (out + 0.75), 36, 1.6, 0.42, "iron", False)
+        m.rod((-15, s * (out - 0.4), 37.5), (-15, s * (out + 1.2), 37.5), 0.55, "iron", sides=5)
+        m.loop([(4, s * (out - 0.4), 36.4), (3.4, s * (out + 1), 37), (0.6, s * (out + 1), 34.6), (3.2, s * (out + 1), 31), (6.6, s * (out + 1), 33.6), (5.6, s * (out - 0.4), 35.4)], 0.85, "iron")  # the breast's drag hook
+        m.loop([(-52, s * (out + 0.6), 19), (-52.6, s * (out + 3.4), 20), (-60, s * (out + 3.4), 17), (-60, s * (out + 0.6), 15.8)], 0.6, "iron")  # handles to lift the trail by
+        m.eye(-82, s * (out + 2.2), 5.4, 2.5, 0.6, "iron", False)
+        m.rod((-82, s * (out + 0.8), 7.8), (-82, s * (out + 2.6), 7.8), 0.7, "iron", sides=5)
+    for x0, x1, h0, h1 in ((8, 13.6, 28, 34), (-44, -38.6, 14.6, 23), (-88, -76, 2, 8.4)):
+        half = c - 1 + max(0, -x0) * lean
+        m.box(x0, x1, -half, half, h0, h1, "wood")
+    # The bed between the planks with the wedge on it, the screw behind that draws it, its crank across.
+    m.side([(-7, 31.6), (-7, 29), (-41, 21.4), (-41, 24)], 0, 15.6, "wood", 0.2)
+    m.side([(-9, 30.6), (-9, 32.2), (-32, 35.6), (-32, 25.4)], 0, 10.6, "wood", 0.3)
+    m.side([(-32, 35), (-32.9, 35), (-32.9, 25.4), (-32, 25.4)], 0, 11, "iron", 0)
+    m.rod((-32.4, 0, 29.6), (-42, 0, 27.4), 1.0, "steel", sides=8)
+    m.loop([(-41.2, -4.4, 27.6), (-41.2, 4.4, 27.6)], 0.7, "brass")
+    # The chain hanging on the breast.
+    for k in range(4):
+        m.eye(14.6, 0, 30.4 - k * 2.5, 1.5, 0.42, "iron", False)
+    m.rod((13.2, 0, 31.8), (15.2, 0, 31.8), 0.7, "iron", sides=5)
+    m.box(-88, -76, -7, 7, 8.0, 9.3, "iron", 0)
+    m.eye(-83, 0, 9.7, 2.9, 0.85, "iron")
+    return m
+
+
 # ---- the mortar: 12 pouces, Gribeauval's iron bed and the tube with Gomer's cone-shaped chamber
 def mortar_barrel():
     """81 cm long with a mouth of 32.5 cm: 0 in the trunnions, close to the breech."""
@@ -416,6 +516,94 @@ def mortar_bed():
     m.box(20.4, 23, -11.8, 11.8, 11, 13, "iron", 0)
     m.box(-26, -13, -11.6, 11.6, 3.4, 12.4, "maple", 0.6)
     m.box(-14, 15, -11.6, 11.6, 1, 5, "maple", 0.3)
+    return m
+
+
+def iron_mortar_barrel():
+    """The British 10-inch land service mortar in cast iron, 33 inches long, 16 cwt: one plain drum on a round breech."""
+    m = Mesh()
+    skin = [(-4, 2.4), (-3.4, 4.6), (-1.6, 6.4), (2, 7.6), (6, 8.3), (10.8, 8.7), (10.9, 9.2), (12.6, 9.2), (12.7, 8.75), (25.4, 8.75), (25.6, 9.2), (26.6, 9.6), (28.2, 9.6), (29, 9.1)]
+    m.lathe(skin + [(29, 5.35), (28.3, 5.0), (23.6, 5.0)], "iron", 18, "black")
+    m.tube([(0, -15.6, 0, 3.1), (0, 15.6, 0, 3.1)], "iron", 12)
+    for s in (-1, 1):
+        m.rod((7, s * 6, 0), (1, s * 10, 0), 2.6, "iron", 2.4, 8)
+    m.loop([(15, -2.4, 8), (15, -2.4, 10.6), (15, 0, 11.6), (15, 2.4, 10.6), (15, 2.4, 8)], 0.9, "iron", 6)  # its one lug
+    m.box(-0.6, 2.6, -2, 2, 5.6, 8.2, "iron")
+    m.tube([(1, 0, -7.9, 0.55), (1, 0, -8.32, 0.55)], "black", 6)
+    return m
+
+
+def iron_mortar_bed():
+    """Its cast bed, painted grey: two humped cheeks on runners, their ends rolled over, a big wooden quoin ahead under
+    the tube. The trunnions lie 15.5 up."""
+    m = Mesh()
+    cheek = [(34, 1.4), (34, 6.6), (36, 8.6), (35.6, 11.2), (33.2, 12.4), (30, 11.4), (25, 10.8), (18, 12.4), (10, 15.8), (4.4, 16.6), (3.3, 14.2), (1.4, 12.5), (-1.4, 12.5), (-3.3, 14.2),
+             (-4.4, 16.6), (-8, 16), (-12, 12.6), (-15.4, 10.8), (-18, 12), (-20.6, 11), (-21, 8.4), (-19.4, 6.4), (-19.4, 1.4)]
+    for s in (-1, 1):
+        m.side(cheek, s * 12.6, 4.4, "wood", 0.5)
+        m.side([(35.6, 0), (35.6, 2), (-20.8, 2), (-20.8, 0)], s * 12.6, 7.2, "wood", 0.4)
+        hoop = [(6.6, 15.9), (4.6, 17.9), (2.6, 19.7), (0, 20.3), (-2.6, 19.7), (-4.6, 17.9), (-6.6, 15.9)]
+        m.side(hoop + [(-4.4, 15.6), (-3.2, 17), (-1.8, 18.4), (0, 18.8), (1.8, 18.4), (3.2, 17), (4.4, 15.6)], s * 12.6, 3.4, "iron", 0.2)
+        for x, h in ((28, 6.6), (-14.6, 6.4)):  # the bolts a handspike shifts it by
+            m.rod((x, s * 14, h), (x, s * 18.3, h), 1.5, "iron", sides=8)
+            m.rod((x, s * 14.6, h), (x, s * 15.7, h), 2.3, "iron", sides=6)
+        for x, h in ((13, 7), (3, 7)):
+            m.rod((x, s * 14.4, h), (x, s * 15.4, h), 1.1, "iron", sides=6)
+    for x, h, r in ((-14.6, 6.4, 1.5), (32, 5.4, 1.4), (6, 5, 1.4)):
+        m.rod((x, -13, h), (x, 13, h), r, "iron", sides=8)
+    m.box(12.6, 28.6, -10.6, 10.6, 2.2, 11.8, "wood", 0.4)
+    m.side([(13, 11.4), (28.4, 11.4), (28.4, 23.6), (21.4, 24.2), (14.6, 17.4)], 0, 20.6, "maple", 0.5)
+    m.box(27.9, 29.1, -10.7, 10.7, 14, 16.2, "iron", 0)
+    return m
+
+
+def royal_barrel():
+    """The brass 5 1/2 inch "Royal" of 1794: 16 1/4 inches long, all of it."""
+    m = Mesh()
+    skin = [(-2.65, 1.2), (-2.2, 2.5), (-0.8, 3.4), (2.2, 3.95), (4.6, 4.2), (4.7, 4.65), (5.3, 4.65), (5.4, 4.3), (6.0, 4.3), (6.1, 4.6), (6.6, 4.6), (6.7, 4.2), (9.6, 4.15), (11, 4.5), (12.2, 5.3), (13, 5.4), (13.6, 5.1)]
+    m.lathe(skin + [(13.6, 3.05), (13.1, 2.8), (9.8, 2.8)], "brass", 16, "black")
+    m.tube([(0, -8.5, 0, 1.7), (0, 8.5, 0, 1.7)], "brass", 10)
+    m.box(1.0, 3.2, -1.1, 1.1, 3.4, 4.9, "brass", 0.2)
+    m.tube([(2.1, 0, -4.7, 0.42), (2.1, 0, -5.02, 0.42)], "black", 6)
+    return m
+
+
+def royal_bed():
+    """Its bed, one block of wood painted black with rings to carry it by; the trunnions lie 8.2 up."""
+    m = Mesh()
+    m.side([(14.3, 0.3), (14.3, 9.4), (13.2, 10.5), (-17, 10.5), (-18, 9.4), (-18, 1.6), (-16.6, 0), (14, 0)], 0, 15.7, "dark", 0.6)
+    for s in (-1, 1):
+        m.side([(5.6, 10.2), (4.6, 11.3), (1.9, 11.5), (0, 11.9), (-1.9, 11.5), (-4.6, 11.3), (-5.6, 10.2)], s * 6.3, 2.0, "iron", 0.2)  # the straps over the trunnions
+        for x in (-5.6, 5.6):
+            m.eye(x, s * 6.3, 11.4, 1.0, 0.42, "iron", False)
+        m.loop([(4.8, s * 7.7, 10.8), (5.2, s * 8.3, 8.4), (4.8, s * 8.2, 5.6)], 0.32, "iron", 4)  # a key on its chain
+        for x in (9.4, -14):
+            m.rod((x, s * 7.4, 6.6), (x, s * 8.7, 6.6), 0.55, "iron", sides=5)
+            m.eye(x, s * 8.5, 5.4, 1.35, 0.35, "iron", False)
+    return m
+
+
+def royal_shell():
+    """A 5 1/2 inch shell, 0 in its middle, the fuse ahead."""
+    m = Mesh()
+    m.tube([(2.66 * math.sin(a), 0, 0, max(2.66 * math.cos(a), 0.05)) for a in (math.radians(d) for d in (-88, -58, -30, 0, 30, 58, 88))], "iron", 10)
+    m.tube([(2.4, 0, 0, 0.5), (3.7, 0, 0, 0.42)], "maple", 6)
+    return m
+
+
+def royal_box():
+    """An open box with the next shells."""
+    m = Mesh()
+    m.box(-9.6, 9.6, -6.6, 6.6, 0, 1, "maple", 0.2)
+    for s in (-6.1, 6.1):
+        m.box(-9.6, 9.6, s - 0.5, s + 0.5, 0.6, 5.6, "maple", 0.2)
+        m.loop([(-3, s * 1.08, 3.4), (-2, s * 1.3, 2.4), (2, s * 1.3, 2.4), (3, s * 1.08, 3.4)], 0.4, "paper")
+    for x in (-9.1, 9.1):
+        m.box(x - 0.5, x + 0.5, -5.8, 5.8, 0.6, 5.6, "maple", 0.2)
+    for x in (-5.8, 0, 5.8):
+        for s in (-2.8, 2.8):
+            ball(m, x, s, 3.4, 2.66, "iron", 8)
+            m.rod((x, s, 5.7), (x, s, 7.2), 0.5, "maple", 0.42, 6)
     return m
 
 
@@ -586,6 +774,29 @@ def limber_french():
     return m
 
 
+def limber_russian():
+    """The 1805 limber of the 12-pounder and the half-pood unicorn: low wheels, the pintle on the axle's bolster and a
+    small chest of ready rounds ahead of it, under a sloped lid."""
+    m = Mesh()
+    axle(m, 22, 23, 35, 6.2, 7)
+    m.box(-4, 4, -16, 16, 25.6, 31.2, "wood", 0.8)
+    m.box(-4.3, 4.3, -5, 5, 31, 32, "iron", 0)
+    m.rod((0, 0, 30), (0, 0, 38.5), 1.35, "iron", 0.8)
+    for s in (-1, 1):
+        m.side([(-20, 25), (-20, 28), (30, 27.4), (30, 24.4)], s * 9.4, 3.2, "wood", 0.35, 0.1)
+        m.rod((31, s * 24, 28), (2, s * 22, 23), 0.6, "iron", sides=5)
+    m.box(-22, -18.6, -15, 15, 27.4, 30.2, "wood")
+    m.box(29, 32.8, -29, 29, 26.6, 30, "wood")
+    m.box(8, 26, -15, 15, 27.6, 38, "wood", 0.5)
+    m.side([(6.8, 38), (27.2, 38), (27.2, 39.2), (18, 43.2), (16, 43.2), (6.8, 39.2)], 0, 32, "wood", 0.5)
+    for s in (-9, 9):
+        m.side([(7.7, 28), (7.7, 38.4), (6.5, 39.4), (15.9, 43.6), (18.1, 43.6), (27.5, 39.4), (26.3, 38.4), (26.3, 28)], s, 1.6, "iron", 0)
+    for s in (-1, 1):
+        m.loop([(13, s * 14.8, 34), (13, s * 17, 33), (21, s * 17, 33), (21, s * 14.8, 34)], 0.5, "iron")
+    pole(m, 27, 33, 116)
+    return m
+
+
 def coffer():
     """The French coffer: a chest with a hipped roof, carried between the cheeks on the road."""
     m = Mesh()
@@ -664,6 +875,11 @@ ITEMS |= {"gun_nine_barrel": lambda: barrel("nine"), "gun_nine_carriage": lambda
           "gun_twelve_barrel": lambda: barrel("twelve"), "gun_twelve_carriage": twelve, "gun_twelve_wheel": lambda: wheel("twelve"), "gun_rope": rope,
           "mortar_barrel": mortar_barrel, "mortar_bed": mortar_bed, "mortar_platform": mortar_platform, "mortar_shell": mortar_shell, "mortar_bar": mortar_bar,
           "mortar_pile": mortar_pile, "mortar_powder": mortar_powder, "mortar_plumb": mortar_plumb}
+ITEMS |= {"gun_austrian12_barrel": lambda: barrel("austrian12"), "gun_austrian12_carriage": austrian12, "gun_austrian12_wheel": lambda: wheel("austrian12"),
+          "gun_unicorn_barrel": lambda: barrel("unicorn"), "gun_russian12_barrel": lambda: barrel("russian12"), "gun_russian_carriage": russian,
+          "gun_russian_wheel": lambda: wheel("russian"), "limber_russian_body": limber_russian,
+          "mortar_iron_barrel": iron_mortar_barrel, "mortar_iron_bed": iron_mortar_bed,
+          "mortar_royal_barrel": royal_barrel, "mortar_royal_bed": royal_bed, "mortar_royal_shell": royal_shell, "mortar_royal_box": royal_box}
 ITEMS["limber_french_wheel"] = lambda: wheel("french_limber")
 ITEMS["limber_austrian_wheel"] = lambda: wheel("austrian_limber")
 ITEMS |= {"gun_coffer": coffer, "gun_sponge": sponge, "gun_handspike": handspike, "gun_bucket": bucket,

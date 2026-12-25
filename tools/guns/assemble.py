@@ -1,7 +1,7 @@
 """
 How the guns' pieces fit together, in inches (build_guns.py's axes), and a picture of them so.
 
-    python tools/guns/assemble.py <built_dir> <out.png> <british|french|austrian|nine|twelve|mortar> <unlimbered|limbered|loading> <view> [w h samples]
+    python tools/guns/assemble.py <built_dir> <out.png> <british|french|austrian|...|mortar|teninch|royal> <unlimbered|limbered|loading> <view> [w h samples]
 """
 
 import math
@@ -20,16 +20,27 @@ GUNS = {
     "austrian": dict(trunnion=(5.1, 44.2), wheel=(30.5, 26.8), eye=(-108, 8.4), paint="gun_paint_ochre", rest=1.0),
     "nine": dict(trunnion=(1.5, 43.3), wheel=(30.4, 30), eye=(-93.9, 5.4), paint="gun_paint_grey", rest=1.0),
     "twelve": dict(trunnion=(2.5, 43.4), wheel=(31.4, 28.8), eye=(-87, 9.9), paint="gun_paint_green", rest=1.0),
+    "austrian12": dict(trunnion=(5.1, 43.4), wheel=(31.0, 26.8), eye=(-99.4, 9.4), paint="gun_paint_ochre", rest=1.0),
+    "unicorn": dict(trunnion=(2.5, 43.2), wheel=(31.4, 26.5), eye=(-83, 9.7), paint="gun_paint_russian", rest=1.0, body="gun_russian"),
+    "russian12": dict(trunnion=(2.5, 43.0), wheel=(31.4, 26.5), eye=(-83, 9.7), paint="gun_paint_russian", rest=1.0, body="gun_russian"),
 }
-# The mortar has no wheels: bed and shells came up on wagons. up: its tube for the shot; 88 while it is loaded.
-MORTAR = dict(trunnion=(0, 21.5), floor=2.2, paint="gun_paint_green", rest=45)
+# Mortars have no wheels: bed and shells came up on wagons. up: the tube for the shot, and while it is loaded. The little
+# one is a block that never tips its tube, and needs no platform.
+MORTARS = {
+    "mortar": dict(name="French 12-inch mortar", trunnion=(0, 21.5), floor=2.2, paint="gun_paint_green", rest=45, up=88, barrel="mortar_barrel", bed="mortar_bed", muzzle=24.4, vent=(1.3, 9.2)),
+    "teninch": dict(name="British 10-inch mortar", trunnion=(0, 17.7), floor=2.2, paint="gun_paint_grey", rest=45, up=88, barrel="mortar_iron_barrel", bed="mortar_iron_bed", muzzle=29.1, vent=(1.0, 8.4)),
+    "royal": dict(name="British 5 1/2 inch mortar", trunnion=(0, 8.2), floor=0, paint="gun_paint_grey", rest=45, up=45, barrel="mortar_royal_barrel", bed="mortar_royal_bed", muzzle=13.7, vent=(2.1, 5.1)),
+}
 LIMBERS = {
     "british": dict(wheel=(30, 30), hook=(-12, 27.6), mesh="gun_british_wheel"),
     "french": dict(wheel=(29.6, 22), hook=(0, 33), mesh="limber_french_wheel"),
     "austrian": dict(wheel=(29.6, 21), hook=(0, 34.5), mesh="limber_austrian_wheel"),
     "nine": dict(wheel=(30, 30), hook=(-12, 27.6), mesh="gun_british_wheel", body="limber_british_body"),
     "twelve": dict(wheel=(29.6, 22), hook=(0, 33), mesh="limber_french_wheel", body="limber_french_body"),
+    "austrian12": dict(wheel=(29.6, 21), hook=(0, 34.5), mesh="limber_austrian_wheel", body="limber_austrian_body"),
+    "unicorn": dict(wheel=(29.6, 22), hook=(0, 33), mesh="limber_french_wheel", body="limber_russian_body"),
 }
+LIMBERS["russian12"] = LIMBERS["unicorn"]
 
 
 def towed(name):
@@ -77,18 +88,21 @@ def gun(built, name, base=Matrix(), turn=0.0, up=None):
     g = GUNS[name]
     axle = Matrix.Translation(at(0, 0, g["wheel"][1]))
     tip = base @ axle @ Matrix.Rotation(turn, 4, "X") @ axle.inverted()
-    place(built, f"gun_{name}_carriage", tip, g["paint"])
+    body = g.get("body", f"gun_{name}")
+    place(built, f"{body}_carriage", tip, g["paint"])
     up = g["rest"] if up is None else up
     x, h = g["trunnion"]
     place(built, f"gun_{name}_barrel", tip @ Matrix.Translation(at(x, 0, h)) @ Matrix.Rotation(-math.radians(up), 4, "X"), g["paint"])
-    wheels(built, base, f"gun_{name}_wheel", g, g["paint"])
+    wheels(built, base, f"{body}_wheel", g, g["paint"])
 
 
-def mortar(built, base=Matrix(), up=None):
-    x, h = MORTAR["trunnion"]
-    place(built, "mortar_platform", base, MORTAR["paint"])
-    place(built, "mortar_bed", base @ Matrix.Translation(at(0, 0, MORTAR["floor"])), MORTAR["paint"])
-    place(built, "mortar_barrel", base @ Matrix.Translation(at(x, 0, h)) @ Matrix.Rotation(-math.radians(MORTAR["rest"] if up is None else up), 4, "X"), MORTAR["paint"])
+def mortar(built, base=Matrix(), up=None, name="mortar"):
+    m = MORTARS[name]
+    x, h = m["trunnion"]
+    if m["floor"]:
+        place(built, "mortar_platform", base, m["paint"])
+    place(built, m["bed"], base @ Matrix.Translation(at(0, 0, m["floor"])), m["paint"])
+    place(built, m["barrel"], base @ Matrix.Translation(at(x, 0, h)) @ Matrix.Rotation(-math.radians(m["rest"] if up is None else up), 4, "X"), m["paint"])
 
 
 def limber(built, name, base=Matrix()):
@@ -140,8 +154,8 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = scene(w, h, samples)
     eye, aim = VIEWS[view]
-    if name == "mortar":
-        mortar(built, up=88 if state == "loading" else None)
+    if name in MORTARS:
+        mortar(built, up=MORTARS[name]["up"] if state == "loading" else None, name=name)
         eye = tuple(a * 0.62 for a in eye)
         aim = (0, 0, 1.4)
     elif state == "limbered":
