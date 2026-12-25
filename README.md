@@ -1,8 +1,8 @@
 # Lines of Battle
 
-A Roblox horse-and-musket battle game. You are an officer on the field commanding one regiment (line infantry 40 men, light infantry 20, cavalry 20). Battles are always 5 regiments against 5: at most 4 players a side, simple bots fill the rest. Between battles everyone stands in a field camp in the same server. Modes: Take and Hold and deathmatch, by vote. One map: Millfield. Not published.
+A Roblox horse-and-musket battle game. You are an officer on the field commanding one regiment (line infantry 40 men, light infantry 20, cavalry 20, artillery 20 with two guns). Battles are always 5 regiments against 5: at most 4 players a side, simple bots fill the rest. Between battles everyone stands in a field camp in the same server. Modes: Take and Hold and deathmatch, by vote. Five maps: Millfield, Rivercross, Ridge, Pinewood and Frozen Lake. One campaign battle against the AI. Kept private.
 
-**Current branch:** `feature/lobby-next`. `main` is far behind (Dec 22); don't start from it.
+**Branch:** `main` holds everything finished (Jeremy, Dec 24: only one thing to change). Start from it and merge back as soon as the check is green.
 
 ## Which document to trust
 
@@ -11,6 +11,7 @@ Jeremy's newest ruling wins over all of them, then the numbers in `src/shared/Co
 - [docs/lobby-design.md](docs/lobby-design.md): camp, round, 5 v 5, bots
 - [docs/lobby-panels.md](docs/lobby-panels.md): saving, gold, regiment window, experience, arms, shop
 - [docs/take-and-hold.md](docs/take-and-hold.md): the mode's rules
+- [docs/guns.md](docs/guns.md), [docs/weapon-stats.md](docs/weapon-stats.md), [docs/campaigns.md](docs/campaigns.md), [docs/sound.md](docs/sound.md): artillery, weapons and packs, the campaign, sound
 - [docs/schema.md](docs/schema.md), [docs/remotes.md](docs/remotes.md): saved data and remotes
 - [docs/architecture.md](docs/architecture.md): where the code lives
 - [docs/decisions.md](docs/decisions.md): Jeremy's rulings and departures from the first plan

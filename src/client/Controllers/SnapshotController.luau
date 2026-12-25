@@ -27,6 +27,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local OfficerHorse = require(script.Parent.Parent.Render.OfficerHorse)
 local OfficerPose = require(script.Parent.Parent.Render.OfficerPose)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local SnapshotOrder = require(ReplicatedStorage.Shared.Net.SnapshotOrder)
 
 local SnapshotController = {}
 
@@ -36,6 +37,7 @@ local info: { [string]: any }? = nil
 local history: { SnapshotCodec.Snapshot } = {}
 local clockOffset: number? = nil -- local clock minus battle time (Interpolation.clockOffset)
 local masks: { [number]: { boolean } } = {}
+local diedAt: { [number]: { [number]: number } } = {} -- regiment -> slot -> the tick of his Death record
 local stats = { snapshots = 0, rejected = 0, deaths = 0, events = 0 }
 local controllers: { [string]: any } = {}
 local lastPoses: { [number]: Interpolation.Pose } = {}
@@ -95,7 +97,9 @@ end
 local function applyMasks(snap: SnapshotCodec.Snapshot)
 	if snap.masks then
 		for i, r in snap.regiments do
-			masks[r.id] = snap.masks[i]
+			local died = diedAt[r.id] or {}
+			diedAt[r.id] = died
+			masks[r.id] = SnapshotOrder.mask(snap.masks[i], snap.tick, died)
 		end
 	end
 end
@@ -107,6 +111,15 @@ local function onSnapshot(b: buffer, full: boolean)
 	local snap = SnapshotCodec.decode(b, #info.regiments, full)
 	if snap == nil or snap.battleId ~= info.battleId then
 		stats.rejected += 1
+		return
+	end
+	local last = history[#history]
+	if last and not SnapshotOrder.newer(snap.tick, last.tick) then
+		-- Overtaken on the way: a late one would move everyone back. A FullState (reliable, in step with the
+		-- deaths) still says who is alive.
+		if full then
+			applyMasks(snap)
+		end
 		return
 	end
 	stats.snapshots += 1
@@ -158,6 +171,9 @@ local function onEvents(b: buffer)
 			if m then
 				m[rec.slot] = false
 			end
+			local died = diedAt[rec.regiment] or {}
+			died[rec.slot] = batch.tick
+			diedAt[rec.regiment] = died
 			stats.deaths += 1
 			-- Dec 24: a man of another regiment killed by mine gets a kill marker (SoldierRenderer).
 			-- (With several regiments, any of mine: a campaign battle.)
@@ -337,6 +353,7 @@ function SnapshotController.start()
 		GunState.reset()
 		clockOffset = nil
 		table.clear(masks)
+		table.clear(diedAt)
 		mirror(nil)
 		local p = payload :: any
 		-- Center the camera between the regiments, and snap to my regiment (RegimentId, set by the server).
@@ -374,7 +391,11 @@ function SnapshotController.start()
 			end
 		end
 		OfficerPose.step(officers)
-		OfficerHorse.step(officers, dt)
+		OfficerHorse.step(
+			officers,
+			dt,
+			if controllers.SpyglassController.isUp() then Players.LocalPlayer.Character else nil
+		)
 	end)
 	RunService.RenderStepped:Connect(function(dt: number)
 		controllers.SpyglassController.update()

@@ -256,6 +256,7 @@ local function play(player: Player)
 		{ role = role, strength = Catalog.UNITS[role].men, stats = stats, arms = arms, armTiers = armTiers }
 	)
 	services.ReplicationService.setRole(r.id, r.role, #r.alive, r.arms, r.armTiers)
+	services.ReplicationService.whole()
 	services.OrderService.command(player, id)
 	services.MatchService.joined(player, side, role)
 	done(player, "play")

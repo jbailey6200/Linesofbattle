@@ -186,8 +186,9 @@ function SpyglassController.update()
 	-- His whole self out of his own view while it is up: the tool, and his torso, arms and mount too
 	-- (looking down from the saddle the lens showed his own torso; Dec 22 check). Roblox's first person
 	-- only hides the head and hats.
+	local horse = character:FindFirstChild("Horse") -- (hidden always: OfficerHorse draws his)
 	for _, d in character:GetDescendants() do
-		if d:IsA("BasePart") then
+		if d:IsA("BasePart") and not (horse and d:IsDescendantOf(horse)) then
 			d.LocalTransparencyModifier = if up then 1 else 0
 		end
 	end

@@ -224,6 +224,11 @@ local function volley(
 		r.reload = math.max(r.reload, 1)
 		return nil
 	end
+	if result.shooters == 0 and group and share == nil then
+		-- None of a battery's guards bears on him: they stay loaded, and look again in a second.
+		r.reload = math.max(r.reload, 1)
+		return nil
+	end
 	if result.shooters == 0 and group and not commanded then
 		-- Not one of these skirmishers bears on it: no shot, so no smoke and no bang (Dec 24, the
 		-- audit's blanks). Their turn passes as if they had fired, so the pace of fire is the same.

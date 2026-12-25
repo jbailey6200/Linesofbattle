@@ -203,6 +203,36 @@ local function stepBodies()
 	end
 end
 
+-- This regiment's men are about to go back to the pool (it is rebuilt as another unit type): nothing may
+-- go on moving, fading or freezing them there, where they are another regiment's living men.
+local function forget(view: RegimentView.View)
+	for k = #bodies, 1, -1 do
+		if bodies[k].view == view then
+			showAll(bodies[k])
+			table.remove(bodies, k)
+		end
+	end
+	for k = #pendingBalls, 1, -1 do
+		if pendingBalls[k].view == view then
+			table.remove(pendingBalls, k)
+		end
+	end
+	for key, p in pendingShots do
+		if p.view == view then
+			pendingShots[key] = nil
+		end
+	end
+	for k = #activeRagdolls, 1, -1 do
+		if table.find(view.rigs, activeRagdolls[k].rig) then
+			table.remove(activeRagdolls, k)
+		end
+	end
+	for slot in view.dying do
+		Bouts.forget(bouts, view.id * 1000 + slot)
+		RideScenes.forget(rides, view.id * 1000 + slot)
+	end
+end
+
 local function addBody(view: any, slot: number)
 	if bodyOf(view, slot) == nil then
 		table.insert(
@@ -435,6 +465,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 		local pose = poses[v.id]
 		local on = pose ~= nil and bit32.btest(pose.flags, F.brawl)
 		if not on then
+			v.regroup = v.regroup or v.brawl ~= nil
 			v.brawl = nil
 			v.struck = nil
 			brawlSince[v.id] = nil
@@ -714,7 +745,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 			end
 			local mask = masks[v.id]
 			local formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line"
-			if mask then
+			-- (Rebuilt as another unit type, its men stand whole until the new list of who is alive comes.)
+			if mask and #mask == v.slots then
 				local files = pose.files or 0
 				local spacing = pose.spacing or 1
 				local changed = formation ~= v.formation or files ~= v.files or spacing ~= v.spacing
@@ -900,6 +932,7 @@ function SoldierRenderer.start()
 					batteries[regimentId] = nil
 				end
 				local side = v.side
+				forget(v)
 				RegimentView.destroy(v)
 				local fresh = RegimentView.new(regimentId, side, slots, role, look, arms, tiers)
 				for i, w in views do
