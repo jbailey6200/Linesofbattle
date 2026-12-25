@@ -29,6 +29,7 @@ Horses.SCALE = 0.88
 Horses.FAR = 260 -- studs from the camera past which horses are parked
 Horses.HIDDEN = CFrame.new(0, -500, 0)
 Horses.BOLT, Horses.BOLT_SPEED, Horses.BOLT_ACCEL = 7, 26, 12 -- a riderless horse: seconds, studs/s, studs/s²
+Horses.BOLT_TURN = 2.6 -- radians/s: how fast it wheels away
 Horses.ANIMATE = 140 -- studs from the camera within which the legs move (beyond, they stand)
 
 -- Coat tints over the pack's bay texture (multiplied, so they only darken).
@@ -65,7 +66,18 @@ export type Horse = {
 	speed: number, -- as last animated
 	fall: Fall?, -- shot: going down, or lying
 }
-type Fall = { t: number, speed: number, x: number, z: number, yaw: number, side: number, bolt: boolean? }
+type Fall = {
+	t: number,
+	speed: number,
+	x: number,
+	z: number,
+	yaw: number,
+	side: number,
+	bolt: boolean?,
+	shoveX: number, -- studs a cannonball or a bomb pushes it as it goes down
+	shoveZ: number,
+	away: number?, -- bolting: it wheels round to this yaw
+}
 
 local pool: { Horse } = {}
 local falling: { Horse } = {} -- shot horses, until they are gone or their slot lives again
@@ -333,6 +345,7 @@ function Horses.stand(h: Horse, x: number, z: number, yaw: number, flat: boolean
 	return base * CFrame.Angles(pitch, 0, roll)
 end
 
+local SHOVE_SECONDS = 0.7
 local TAIL_SWING, TAIL_LAG = 0.4, 0.08 -- the tail's share of the clip's swing, and its lag (s)
 
 -- The clips, read once from the template's AnimSaves (at the drawn scale).
@@ -402,7 +415,8 @@ function Horses.animate(h: Horse, speed: number, dt: number, seed: number)
 end
 
 -- Shot: the horse goes down from where it is drawn (at, its man's spot), over onto one side.
-function Horses.fall(h: Horse, at: CFrame, seed: number)
+-- side: which (1 its left), if it matters; shove: how far, and which way, it is pushed (HorseHit).
+function Horses.fall(h: Horse, at: CFrame, seed: number, side: number?, shove: Vector3?)
 	if h.fall then
 		return
 	end
@@ -413,13 +427,16 @@ function Horses.fall(h: Horse, at: CFrame, seed: number)
 		x = at.X,
 		z = at.Z,
 		yaw = math.atan2(look.X, look.Z),
-		side = if (seed * 0.618) % 1 < 0.5 then -1 else 1,
+		side = side or (if (seed * 0.618) % 1 < 0.5 then -1 else 1),
+		shoveX = if shove then shove.X else 0,
+		shoveZ = if shove then shove.Z else 0,
 	}
 	table.insert(falling, h)
 end
 
 -- Its rider is dead and it isn't: it runs off the way it faces, and is gone after BOLT seconds.
-function Horses.bolt(h: Horse, at: CFrame, speed: number, seed: number)
+-- away: a yaw it wheels round to, away from what frightened it.
+function Horses.bolt(h: Horse, at: CFrame, speed: number, seed: number, away: number?)
 	if h.fall then
 		return
 	end
@@ -428,6 +445,7 @@ function Horses.bolt(h: Horse, at: CFrame, speed: number, seed: number)
 	local f: Fall? = h.fall
 	if f then
 		f.bolt = true
+		f.away = away
 	end
 end
 
@@ -452,6 +470,11 @@ function Horses.stepFalls(dt: number, camPos: Vector3, parts: { BasePart }, cfra
 		f.t += dt
 		if f.bolt then
 			f.speed = math.min(f.speed + Horses.BOLT_ACCEL * dt, Horses.BOLT_SPEED)
+			local away = f.away
+			if away then
+				local turn = math.atan2(math.sin(away - f.yaw), math.cos(away - f.yaw))
+				f.yaw += math.clamp(turn, -Horses.BOLT_TURN * dt, Horses.BOLT_TURN * dt)
+			end
 			f.x += math.sin(f.yaw) * f.speed * dt
 			f.z += math.cos(f.yaw) * f.speed * dt
 			local gone = f.t >= Horses.BOLT
@@ -466,7 +489,9 @@ function Horses.stepFalls(dt: number, camPos: Vector3, parts: { BasePart }, cfra
 			continue
 		end
 		local p = HorseFall.at(f.t, f.speed, h.rootUp, h.halfWidth)
-		local x, z = f.x + math.sin(f.yaw) * p.ahead, f.z + math.cos(f.yaw) * p.ahead
+		local pushed = 1 - (1 - math.clamp(f.t / SHOVE_SECONDS, 0, 1)) ^ 2
+		local x = f.x + math.sin(f.yaw) * p.ahead + f.shoveX * pushed
+		local z = f.z + math.cos(f.yaw) * p.ahead + f.shoveZ * pushed
 		local cf = Horses.HIDDEN
 		if p.gone then
 			table.remove(falling, k) -- stays marked as fallen, out of sight, until up()

@@ -259,7 +259,12 @@ local function onEvents(b: buffer)
 					controllers.VfxController.cannon(gx, gz, tx, tz, muzzle)
 				end)
 				local flight = math.sqrt((tx - gx) ^ 2 + (tz - gz) ^ 2) / controllers.VfxController.BALL_SPEED
-				controllers.SoldierRenderer.holdShots(rec.to, canisterDeaths[rec.to] or {}, GunClips.SHOT + flight)
+				controllers.SoldierRenderer.holdShots(
+					rec.to,
+					canisterDeaths[rec.to] or {},
+					GunClips.SHOT + flight,
+					Vector3.new(gx, 0, gz)
+				)
 				canisterDeaths[rec.to] = nil
 			end
 		elseif rec.kind == "Charge" then

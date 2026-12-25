@@ -33,6 +33,7 @@ export type Drawn = {
 	guns: { Guns.Gun },
 	muzzles: { CFrame },
 	at: number, -- clock of the last step
+	living: number, -- men, then
 	riding: { [number]: { [number]: number } }, -- per gun, by slot, the horse he has out of the team
 	homes: { [number]: Vector3 }, -- by slot, where his place at the gun is
 }
@@ -52,6 +53,7 @@ function BatteryView.new(id: number, cloth: Color3?, facings: Color3?, gun: stri
 		guns = {},
 		muzzles = {},
 		at = 0,
+		living = 0,
 		riding = {},
 		homes = {},
 	}
@@ -89,6 +91,16 @@ function BatteryView.step(
 	local dt = math.clamp(now - b.at, 0, 0.5)
 	b.at = now
 	local soldiers = #mask - Formations.BEARERS
+	local living = 0
+	for slot = 1, soldiers do
+		living += if mask[slot] then 1 else 0
+	end
+	if living > b.living then
+		for _, g in b.guns do
+			Guns.remount(g)
+		end
+	end
+	b.living = living
 	local rx, rz = math.cos(facing), -math.sin(facing)
 	local serving: { [number]: Guns.Man } = {}
 	for k, posts in Battery.posts(mask, soldiers, guns) do
@@ -105,7 +117,8 @@ function BatteryView.step(
 			local riding = b.riding[k] or {}
 			b.riding[k] = riding
 			local teamed = #g.horses > 0
-			for place, horse in BatteryView.HORSES do
+			for place, own in BatteryView.HORSES do
+				local horse = Guns.mount(g, own)
 				local slot = posts[place]
 				if teamed and brawl and slot and brawl[slot] then
 					local taken = false -- (another man has it since the places changed)

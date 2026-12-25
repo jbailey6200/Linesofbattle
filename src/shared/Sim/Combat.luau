@@ -15,6 +15,8 @@
 local Arcs = require("./Arcs")
 local Arsenal = require("./Arsenal")
 local Ballistics = require("./Ballistics")
+local Battery = require("./Battery")
+local BatteryDrill = require("./BatteryDrill")
 local Grid = require("./Grid")
 local LineOfSight = require("./LineOfSight")
 local Men = require("./Men")
@@ -317,6 +319,45 @@ function Combat.volley(shooter: Regiment, target: Regiment, rng: Rng, balance: B
 	return result
 end
 
+Combat.HORSE_HALF = 3 -- studs of horse before and behind its rider: a ball or a splinter in it fells him too
+Combat.HORSE_SHARE = 0.5 -- ... of a ball's kill chance, when it would have passed the rider himself
+
+--[[
+	The men of a regiment who sit on horses, by slot, with the way each horse faces: a horseman is as big a mark
+	for a gun as his horse is (Jeremy Dec 25). Empty for foot.
+]]
+function Combat.horses(target: Regiment): { [number]: { x: number, z: number } }
+	local out: { [number]: { x: number, z: number } } = {}
+	local function add(slot: number)
+		local man = if target.men then target.men[slot] else nil
+		local x, z = RegimentSim.forward(if man then man.yaw else target.facing)
+		out[slot] = { x = x, z = z }
+	end
+	if target.role == "Cavalry" then
+		for slot in target.alive do
+			add(slot)
+		end
+	elseif target.role == "Artillery" and target.gunType ~= "mortar" then
+		for _, posts in Battery.posts(target.alive, target.startingStrength, #target.gunReload) do
+			for _, place in BatteryDrill.RIDERS do
+				if posts[place] then
+					add(posts[place])
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- How far (x, z) is from a man at p, or from the nearest of his horse.
+function Combat.reach(p: { x: number, z: number }, horse: { x: number, z: number }?, x: number, z: number): number
+	if horse == nil then
+		return RegimentSim.distance(p.x, p.z, x, z)
+	end
+	local k = math.clamp((x - p.x) * horse.x + (z - p.z) * horse.z, -Combat.HORSE_HALF, Combat.HORSE_HALF)
+	return RegimentSim.distance(p.x + horse.x * k, p.z + horse.z * k, x, z)
+end
+
 --[[
 	One ball from a gun at (gx, gz) at the target's center. errorDeg overrides the Balance error
 	(0 for an exact shot). Returns nil when out of range.
@@ -355,15 +396,28 @@ function Combat.roundShot(
 
 	-- Candidates in path order.
 	local positions = Men.positions(target)
-	type Candidate = { slot: number, t: number }
+	type Candidate = { slot: number, t: number, share: number }
 	local candidates: { Candidate } = {}
+	local horses = Combat.horses(target)
 	for _, slot in RegimentSim.hittableSlots(target) do
 		local p = positions[slot]
 		local px, pz = p.x - sx, p.z - sz
+		local horse, share = horses[slot], 1
+		if horse then
+			if math.abs(px * dz - pz * dx) > rs.killRadius then
+				share = Combat.HORSE_SHARE
+			end
+			-- The part of his horse nearest the ball's path.
+			local off, slant = px * dz - pz * dx, horse.x * dz - horse.z * dx
+			local k = if math.abs(slant) > 1e-3
+				then math.clamp(-off / slant, -Combat.HORSE_HALF, Combat.HORSE_HALF)
+				else 0
+			px, pz = px + horse.x * k, pz + horse.z * k
+		end
 		local t = px * dx + pz * dz
 		local inSkip = t >= rs.skipStart and t <= rs.skipStart + rs.skipLength
 		if t >= 0 and t <= rs.pathLength and not inSkip and math.abs(px * dz - pz * dx) <= rs.killRadius then
-			table.insert(candidates, { slot = slot, t = t })
+			table.insert(candidates, { slot = slot, t = t, share = share })
 		end
 	end
 	table.sort(candidates, function(a: Candidate, b: Candidate): boolean
@@ -378,7 +432,7 @@ function Combat.roundShot(
 		if #victims >= rs.maxKills then
 			break
 		end
-		if rng:next() < rs.killChance * rs.killDecay ^ #victims * killMult then
+		if rng:next() < rs.killChance * rs.killDecay ^ #victims * killMult * c.share then
 			table.insert(victims, c.slot)
 		end
 	end

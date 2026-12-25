@@ -97,9 +97,10 @@ local function burst(state: BattleState, bomb: SimTypes.Bomb, applyHits: ApplyHi
 	for _, e in state.regiments do
 		if e.side ~= by.side and e.strength > 0 then
 			local places = Men.positions(e)
+			local horses = Combat.horses(e)
 			for _, slot in RegimentSim.hittableSlots(e) do
 				local p = places[slot]
-				local d = RegimentSim.distance(p.x, p.z, bomb.toX, bomb.toZ)
+				local d = Combat.reach(p, horses[slot], bomb.toX, bomb.toZ)
 				if d <= m.radius then
 					table.insert(near, { r = e, slot = slot, d = d })
 				end

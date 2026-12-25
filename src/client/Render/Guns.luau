@@ -81,6 +81,8 @@ export type Man = {
 	root: CFrame, -- his HumanoidRootPart
 	joints: { CFrame }?, -- Motor6D.Transform in KeyClips.JOINTS order but the musket's, or nil: on a horse
 	wait: boolean?, -- a guard: only where he is to stand, on foot as any soldier
+	horse: Horses.Horse?, -- the horse of the team he sits on, and the other of its pair
+	mate: Horses.Horse?,
 	ride: CFrame?, -- his root on the horse he has out of the team (BatteryView)
 }
 export type Drawn = {
@@ -345,6 +347,19 @@ local function toCFrame(p: GunClips.Pose): CFrame
 	return CFrame.new(p[1], p[2], p[3], p[4], p[5], p[6], p[7])
 end
 
+-- The horse of the team a driver sits on: his own (the near one), or the other of the pair once it is shot.
+function Guns.mount(gun: Gun, horse: number): number
+	local own, mate = gun.horses[horse], gun.horses[horse + 1]
+	return if own and own.fall and mate and mate.fall == nil then horse + 1 else horse
+end
+
+-- Fresh horses for those shot (the battery is made up to strength again).
+function Guns.remount(gun: Gun)
+	for _, h in gun.horses do
+		Horses.up(h)
+	end
+end
+
 --[[
 	Moves everything to where the plan has it and says where the men are. x, z, facing: the gun's spot in the
 	world. Adds to parts and cframes, for one workspace:BulkMoveTo.
@@ -495,7 +510,7 @@ function Guns.draw(
 	local away: { [number]: boolean } = {}
 	for i, spot in plan.team do
 		local h = gun.horses[i]
-		if h then
+		if h and h.fall == nil then -- (shot: it lies where it fell, cut out of the traces)
 			local p = level * Vector3.new(spot.x, 0, spot.z)
 			local px, pz, yaw = p.X, p.Z, facing + math.rad(spot.yaw)
 			if train then
@@ -518,13 +533,13 @@ function Guns.draw(
 			local trace = gun.traces[(i - 1) * 2 + n]
 			local torso = h and h.torso
 			local slack = away[i] or away[i - 2] or (i <= 2 and limberAway) -- (traces off)
-			if h and torso and cf and not slack then
+			if h and h.fall == nil and torso and cf and not slack then
 				local body = cf * h.root.CFrame:ToObjectSpace(torso.CFrame)
 				local s = torso.Size
 				local from = body * Vector3.new(k * s.X * 0.515, -s.Y * 0.02, s.Z * 0.5)
 				local mate, ahead = gun.horses[i - 2], stood[i - 2]
 				local to
-				if mate and ahead and mate.torso then
+				if mate and mate.fall == nil and ahead and mate.torso then
 					to = ahead
 						* h.root.CFrame:ToObjectSpace(torso.CFrame)
 						* Vector3.new(k * s.X * 0.515, -s.Y * 0.02, -s.Z * 0.45)
@@ -575,13 +590,15 @@ function Guns.draw(
 			}
 		elseif m and m.horse then
 			-- (On a ridden horse: the place he comes back to.)
-			local h, cf = gun.horses[m.horse], (if loose.ridden[m.horse] then home else stood)[m.horse]
+			local on = Guns.mount(gun, m.horse)
+			local h, cf = gun.horses[on], (if loose.ridden[on] then home else stood)[on]
 			if h and cf then
 				local joints: { CFrame } = {}
 				for j, pose in GunClips.DRIVER do
 					joints[j] = toCFrame(pose)
 				end
-				men[place] = { root = Horses.seat(h, cf) * RIDER_UP, joints = joints }
+				local mate = gun.horses[if on % 2 == 1 then on + 1 else on - 1]
+				men[place] = { root = Horses.seat(h, cf) * RIDER_UP, joints = joints, horse = h, mate = mate }
 			end
 		end
 		local slot = `tool{place}`

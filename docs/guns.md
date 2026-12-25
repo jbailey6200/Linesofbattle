@@ -40,6 +40,22 @@ artillery; "a crew of 4-5 per, 2-4 on horse around it as carriers and the rest a
   (`VfxController.bomb`).
 - The testing ground's panel also picks the gun for both sides (`Config/GunNames`).
 
+## Guns against mounted men (Dec 25)
+
+Jeremy: "we need to handle artillery hitting horse mounted".
+
+- A horseman is as big a mark as his horse: `Combat.horses` gives it 3 studs before and behind him, for all cavalry and
+  for a battery's four drivers. A ball that would have passed the man but meets the horse has half the chance; a bomb is
+  measured to the nearest part of the horse. Canister is as before (its balls are counted, not aimed at one man).
+- Killed in 60 s by two guns, of 20 horse, before and after: British 6 at 200 studs, from ahead 7.6 and 8.3, from the side
+  9.7 and 14.8; mortar at 250, 9.7 and 11.5. A charge at a battery from 115 studs costs what it did (about 8 men).
+  Whole battles (camptest, 4): a battery's place kills 53 and 59, a horse regiment's 183 and 164.
+- Drawn (`Anim/HorseHit`, clients only): round shot takes the horse's legs away 7 times in 10 and flings the rider on over
+  it, else it takes the rider and the horse bolts; a bomb throws both, hardest beside it; canister knocks him back from the gun
+  and fells 6 horses in 10. Horses left alive wheel away from the shot. Drivers come off their team horse the same way; it
+  lies where it fell, out of the traces, and the next driver takes the other of the pair, which always lives (`Guns.mount`).
+- The officer can't be hurt yet: his life points are on Jeremy's list for later.
+
 ## Eleven guns, each by its real figures (Dec 25)
 
 Jeremy: "give the bigger cannons their own range and damage instead of firing like 6-pounders, and let bots use guns".

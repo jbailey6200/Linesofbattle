@@ -29,6 +29,7 @@ local BatteryView = require(script.Parent.Parent.Render.BatteryView)
 local Bouts = require(script.Parent.Parent.Render.Anim.Bouts)
 local BrawlClips = require(script.Parent.Parent.Render.Anim.BrawlClips)
 local RideScenes = require(script.Parent.Parent.Render.Anim.RideScenes)
+local HorseHit = require(script.Parent.Parent.Render.Anim.HorseHit)
 local RiderFall = require(script.Parent.Parent.Render.Anim.RiderFall)
 local SceneShow = require(script.Parent.Parent.Render.Anim.SceneShow)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
@@ -66,7 +67,7 @@ local MUSKET_PUSH = 0.15 -- a musket ball's push, against a cannonball's 1
 type Body = { view: any, slot: number, rig: any, at: number, fadeFrom: number?, saved: { [BasePart]: number }? }
 local bodies: { Body } = {}
 
-type Pending = { view: RegimentView.View, slot: number, at: number, dirX: number, dirZ: number }
+type Pending = { view: RegimentView.View, slot: number, at: number, dirX: number, dirZ: number, near: number? }
 type Active = { rig: any, endsAt: number }
 local pendingBalls: { Pending } = {}
 -- Item 9: men killed by a volley stand until their ball reaches them (ShotTrails / VfxController).
@@ -212,6 +213,16 @@ local function addBody(view: any, slot: number)
 	end
 end
 
+local function riding(v: RegimentView.View, slot: number): boolean
+	return v.horses ~= nil or v.saddled[slot] ~= nil
+end
+
+-- Where he was last drawn (a gunner isn't at his place in the ranks, nor anyone in a brawl).
+local function manAt(v: RegimentView.View, slot: number): Vector3
+	local cf = v.drawn[slot]
+	return if cf then cf.Position else RegimentView.slotPosition(v, slot)
+end
+
 local function stepRagdolls(camPos: Vector3)
 	local cap = if isPhone() then RAGDOLL_CAP_PHONE else RAGDOLL_CAP_PC
 	local i = 1
@@ -221,6 +232,12 @@ local function stepRagdolls(camPos: Vector3)
 			table.remove(pendingBalls, i)
 			local v, slot = p.view, p.slot
 			v.pending[slot] = false
+			if riding(v, slot) then
+				-- On horseback: RegimentView takes horse and man apart (HorseHit), on its next step.
+				local cause: "ball" | "shell" = if p.near then "shell" else "ball"
+				v.hits[slot] = { cause = cause, dirX = p.dirX, dirZ = p.dirZ, near = p.near or 0 }
+				continue
+			end
 			local pos = RegimentView.slotPosition(v, slot)
 			if not v.mask[slot] and not v.fallen[slot] and (pos - camPos).Magnitude < MID then
 				while #activeRagdolls >= cap do
@@ -228,10 +245,6 @@ local function stepRagdolls(camPos: Vector3)
 				end
 				v.fallen[slot] = true
 				v.ragdolled[slot] = true
-				local horse = if v.horses then v.horses[slot] else nil
-				if horse and v.drawn[slot] then
-					Horses.fall(horse, v.drawn[slot] :: CFrame, slot) -- (the ball takes them both)
-				end
 				Ragdoll.start(v.rigs[slot], p.dirX, p.dirZ, slot)
 				table.insert(activeRagdolls, { rig = v.rigs[slot], endsAt = clock + RAGDOLL_SECONDS })
 				ragdollStats.started += 1
@@ -325,11 +338,12 @@ function SoldierRenderer.blast(regimentId: number, slots: { number }, x: number,
 		return
 	end
 	for _, slot in slots do
-		local pos = RegimentView.slotPosition(v, slot)
+		local pos = manAt(v, slot)
 		local d = Vector3.new(pos.X - x, 0, pos.Z - z)
 		local dir = if d.Magnitude > 0.1 then d.Unit else Vector3.zAxis
 		v.pending[slot] = true
-		table.insert(pendingBalls, { view = v, slot = slot, at = clock, dirX = dir.X, dirZ = dir.Z })
+		local near = 1 - math.clamp(d.Magnitude / HorseHit.REACH, 0, 1)
+		table.insert(pendingBalls, { view = v, slot = slot, at = clock, dirX = dir.X, dirZ = dir.Z, near = near })
 	end
 end
 
@@ -351,13 +365,19 @@ end
 
 -- Item 9: these men of a regiment were killed by a volley; each stays up until his ball arrives
 -- (`seconds` from now unless a trail times it with shotArrives).
-function SoldierRenderer.holdShots(regimentId: number, slots: { number }, seconds: number)
+-- from: the gun, when it was canister.
+function SoldierRenderer.holdShots(regimentId: number, slots: { number }, seconds: number, from: Vector3?)
 	local v = byId[regimentId]
 	if v == nil then
 		return
 	end
 	for _, slot in slots do
 		v.pending[slot] = true
+		if from and riding(v, slot) then
+			local d = (manAt(v, slot) - from) * Vector3.new(1, 0, 1)
+			local dir = if d.Magnitude > 0.1 then d.Unit else Vector3.zAxis
+			v.hits[slot] = { cause = "canister", dirX = dir.X, dirZ = dir.Z, near = 0 }
+		end
 		pendingShots[`{regimentId}:{slot}`] = { view = v, slot = slot, at = clock + seconds }
 		KillMarkers.timed(`{regimentId}:{slot}`, seconds)
 	end
