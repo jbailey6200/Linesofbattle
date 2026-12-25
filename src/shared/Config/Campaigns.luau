@@ -1,0 +1,181 @@
+--!strict
+--[[
+	Campaigns (Jeremy Dec 24: "pay to unlock campaigns with the first battle being free and then a one
+	time purchase per campaign"; Dec 25: "build the free one as a test"). Design: the Claude Doc
+	"Lines of Battle: paid campaigns". Nothing secret: clients read it for the campaign board.
+
+	A campaign is a short run of hand-set battles against scripted enemies. Battle 1 of every campaign
+	is free; the rest open with one game pass per campaign (passId, 0 until Jeremy makes it). Each
+	battle needs the one before it won. The rules are Campaign/CampaignRules, the battles
+	Campaign/Scenario.
+
+	Battle fields:
+	  map            a Maps/<Name> module's NAME
+	  seconds        hold out this long and it is won
+	  reserve        men your side may lose in all (its tickets); every one gone and it is lost
+	  nodes          the map's node ids that are in play (the crossings); yours at the start
+	  loseIfAllHeld  the enemy holding every one of them at once loses the battle
+	  camps          where your side's wiped-out regiments come back (nil: the map's camps)
+	  regiments      ids: side 1 odd, side 2 even (as LobbyRules.roster). player = the one you command.
+	                 enemy groups wait out of sight until `release` s, march to `goal` (a node id), then
+	                 fight as the camp's bots do. Allies guard `post` (a node id) from its near bank.
+	  stars          1 for the win; 2: lost at most `keepShare` of the reserve; 3: the bonus line
+
+	Mine, not Jeremy's (open in the doc): names, the times and sizes of the waves, 3 stars, half pay
+	on a replay. 199 R$ in the doc; nothing is sold yet (no pass, passId 0).
+]]
+
+local N, S = 0, math.pi -- facings: north is +z
+
+local Campaigns = {}
+
+Campaigns.LIST = table.freeze({
+	{
+		id = "valley_road",
+		name = "The Valley Road",
+		blurb = "An army in retreat, and the regiments that hold the road behind it.",
+		passId = 0, -- the game pass that opens battles 2 to 5 (not made yet)
+		battles = {
+			{
+				id = "bridge",
+				name = "The Crossings",
+				free = true,
+				briefing = {
+					"The army is crossing behind you. Hold the stone bridge and the broad ford for ten minutes.",
+					"If the enemy raises his colours on both crossings, the road is lost.",
+				},
+				after = "The last wagons are over. Fall back along the valley road.",
+				map = "Rivercross",
+				seconds = 10 * 60,
+				reserve = 200,
+				nodes = { 1, 2 }, -- Stone bridge, Broad ford
+				loseIfAllHeld = true,
+				-- Fresh regiments come up from the hamlet behind the crossings, not from the map's far camps.
+				camps = {
+					{ x = -190, z = -210, facing = N },
+					{ x = 190, z = -210, facing = N },
+					{ x = 0, z = -300, facing = N },
+				},
+				regiments = {
+					{ id = 1, side = 1, role = "Line", player = true, x = -190, z = -45, facing = N, post = 1 },
+					{ id = 3, side = 1, role = "Line", x = 190, z = -45, facing = N, post = 2 },
+					{ id = 5, side = 1, role = "Light", x = -105, z = -40, facing = N, post = 1 },
+					-- The vanguard comes straight on.
+					{
+						id = 2,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = -200,
+						z = 430,
+						facing = S,
+						release = 15,
+						goal = 1,
+					},
+					{
+						id = 4,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = 200,
+						z = 430,
+						facing = S,
+						release = 15,
+						goal = 2,
+					},
+					-- Second wave, at the bridge.
+					{
+						id = 8,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = -320,
+						z = 560,
+						facing = S,
+						release = 165,
+						goal = 1,
+					},
+					{
+						id = 10,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = -80,
+						z = 560,
+						facing = S,
+						release = 165,
+						goal = 1,
+					},
+					-- Third: foot at the ford and horse looking for a flank.
+					{
+						id = 12,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = 320,
+						z = 560,
+						facing = S,
+						release = 330,
+						goal = 2,
+					},
+					{ id = 14, side = 2, role = "Cavalry", x = 460, z = 570, facing = S, release = 330, goal = 2 },
+					-- The last push, at both.
+					{
+						id = 16,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = -200,
+						z = 580,
+						facing = S,
+						release = 450,
+						goal = 1,
+					},
+					{
+						id = 18,
+						side = 2,
+						role = "Line",
+						strength = 30,
+						x = 200,
+						z = 580,
+						facing = S,
+						release = 450,
+						goal = 2,
+					},
+				},
+				stars = {
+					keepShare = 0.5,
+					bonus = "neverFell", -- the enemy never raised his colours on either crossing
+					bonusText = "Neither crossing ever fell",
+				},
+			},
+			-- Battles 2 to 5 are planned, not built (the doc's outline). Listed so the board can show them.
+			{ id = "rearguard", name = "The Rearguard", planned = true },
+			{ id = "village", name = "The Village", planned = true },
+			{ id = "ridge", name = "The Ridge", planned = true },
+			{ id = "counter", name = "The Counter-attack", planned = true },
+		},
+	},
+} :: { any })
+
+function Campaigns.get(id: string): any?
+	for _, c in Campaigns.LIST do
+		if c.id == id then
+			return c
+		end
+	end
+	return nil
+end
+
+-- The battle and its number in the campaign.
+function Campaigns.battle(campaignId: string, battleId: string): (any?, number?)
+	local c = Campaigns.get(campaignId)
+	for i, b in if c then c.battles else {} do
+		if b.id == battleId then
+			return b, i
+		end
+	end
+	return nil, nil
+end
+
+return Campaigns
