@@ -253,7 +253,16 @@ export type BattleState = {
 	ai: ((state: any) -> ())?, -- called every 1 s at tick step 2
 	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds); nil: none do
 	-- What a wiped-out regiment comes back as (Respawn; the camp's bots). nil, or nil from it: as it was.
-	respawnAs: ((state: any, r: Regiment) -> { role: string, strength: number, stats: any? }?)?,
+	respawnAs: ((
+		state: any,
+		r: Regiment
+	) -> {
+		role: string,
+		strength: number,
+		stats: any?,
+		arms: { [string]: string }?,
+		armTiers: { [string]: number }?,
+	}?)?,
 }
 
 export type Balance = {

@@ -28,6 +28,7 @@ export type View = {
 	xp: { gain: string, share: number, note: string }?,
 	stars: number, -- earned in this battle
 	starWords: string,
+	packs: boolean, -- gold enough for a weapon pack
 }
 export type Last = { -- the workspace's word on the battle, for what the payload leaves out
 	winner: number?, -- 0 a draw
@@ -59,8 +60,15 @@ local function clock(seconds: number): string
 end
 
 -- strings: Strings. sideName(side): "Red", "Blue". starCost: what the next star costs in all, for the
--- bar (Lobby/Experience), nil when not known.
-function ResultsModel.view(pay: any, last: Last, sideName: (number) -> string, starCost: number?, strings: any): View
+-- bar (Lobby/Experience), nil when not known. packs: he has the gold for a weapon pack.
+function ResultsModel.view(
+	pay: any,
+	last: Last,
+	sideName: (number) -> string,
+	starCost: number?,
+	strings: any,
+	packs: boolean?
+): View
 	local s = strings.Results
 	local r: any = if type(pay) == "table" and type(pay.result) == "table" then pay.result else {}
 	local p: any = if type(pay) == "table" then pay else {}
@@ -154,6 +162,7 @@ function ResultsModel.view(pay: any, last: Last, sideName: (number) -> string, s
 		noPay = #lines == 0 and (total or 0) == 0,
 		xp = xp,
 		stars = stars,
+		packs = packs == true,
 		starWords = if stars == 0 then "" elseif stars == 1 then s.Star else strings.format(s.Stars, { n = stars }),
 	}
 end
@@ -171,6 +180,7 @@ export type Layout = {
 	xpBar: Rect,
 	xpNote: Rect,
 	star: Rect?,
+	packs: Rect?,
 	place: Rect?, -- the way to the Regiment window (only with a star earned)
 	close: Rect,
 }
@@ -207,6 +217,7 @@ function ResultsModel.layout(v: View): Layout
 		xpBar = { x = left, y = xy + 24, w = col, h = 12 },
 		xpNote = { x = left, y = xy + 38, w = col, h = 20 },
 		star = if star then { x = right, y = xy + 26, w = col, h = 32 } else nil,
+		packs = if v.packs and not star then { x = right, y = xy + 34, w = col, h = 24 } else nil,
 		place = if star then { x = right + 4, y = buttonY, w = 220, h = 54 } else nil,
 		close = if star
 			then { x = left + col - 224, y = buttonY, w = 220, h = 54 }

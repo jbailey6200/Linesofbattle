@@ -351,9 +351,16 @@ function PhoneSmallHud.build(parent: Instance, w: number, ht: number, onAction: 
 end
 
 -- Draws a view: the Fire button, the Position and Orders buttons, the row, the men.
-function PhoneSmallHud.update(h: Handles, v: PhoneSmall.View, loaded: number, men: number, _full: number)
+function PhoneSmallHud.update(
+	h: Handles,
+	v: PhoneSmall.View,
+	loaded: number,
+	men: number,
+	_full: number,
+	seconds: number?
+)
 	local l = h.layout
-	local reloadSeconds = 20 -- about a musket's; Fire shows whole seconds left
+	local reloadSeconds = seconds or 20 -- about a musket's; Fire shows whole seconds left
 	local action, word, dim = PhoneSmall.fire(v, loaded, (1 - loaded) * reloadSeconds)
 	h.fireAction = action
 	local items = PhoneSmall.items(v, h.open) or {}

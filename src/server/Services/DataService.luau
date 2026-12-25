@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Armoury = require(ReplicatedStorage.Shared.Lobby.Armoury)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
 local BattleEnd = require(ReplicatedStorage.Shared.Lobby.BattleEnd)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
@@ -138,7 +139,7 @@ function DataService.owned(player: Player): { [string]: boolean }
 end
 
 -- His weapons and which regiments carry them (Lobby/Armoury): every tier of everything for a tester. Never write to it.
-function DataService.stock(player: Player): { armoury: any, looks: any, all: boolean }
+function DataService.stock(player: Player): Armoury.Stock
 	local s = sessions[player]
 	return {
 		armoury = if s then s.data.armoury else {},

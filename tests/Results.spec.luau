@@ -92,12 +92,22 @@ return function(t: TestKit.Kit)
 			ResultsModel.layout(none)
 		end)
 
+		t.it("says when there is gold for a pack, unless a star needs the room", function()
+			local pay = table.clone(FULL)
+			pay.result = table.clone(FULL.result)
+			pay.result.starsEarned = 0
+			local v = ResultsModel.view(pay, { winner = 2, side = 2 }, name, 200, Strings, true)
+			t.expect(ResultsModel.layout(v).packs ~= nil).toBe(true)
+			t.expect(ResultsModel.layout(ResultsModel.view(pay, {}, name, 200, Strings, false)).packs).toBe(nil)
+			t.expect(ResultsModel.layout(ResultsModel.view(FULL, {}, name, 200, Strings, true)).packs).toBe(nil)
+		end)
+
 		t.it("keeps every part on the card and off the others, star or not", function()
 			for _, stars in { 0, 1, 3 } do
 				local pay = table.clone(FULL)
 				pay.result = table.clone(FULL.result)
 				pay.result.starsEarned = stars
-				local v = ResultsModel.view(pay, { winner = 2, side = 2 }, name, 200, Strings)
+				local v = ResultsModel.view(pay, { winner = 2, side = 2 }, name, 200, Strings, true)
 				local l: any = ResultsModel.layout(v)
 				local all: { any } = {}
 				for _, r in l do

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local Config = require(ReplicatedStorage.Shared.Config.ArmsKit)
+local WeaponStats = require(ReplicatedStorage.Shared.Config.WeaponStats)
 local KeyClips = require(script.Parent.Anim.KeyClips)
 
 local ArmsKit = {}
@@ -195,6 +196,13 @@ function ArmsKit.musket(model: Model, grip: Motor6D, oldGrip: CFrame, carried: C
 	end
 	local gun = model:FindFirstChild("Musket") :: BasePart?
 	local fixed = model:FindFirstChild("Bayonet")
+	local stats = WeaponStats.get(id)
+	if gun and stats and stats.bayonet == false then
+		if fixed then
+			fixed:Destroy() -- this gun takes none (a fowler, most rifles)
+		end
+		return
+	end
 	if gun and not already(fixed, blade, carried.finish) then
 		local b = make(blade, "Bayonet", carried.finish, size * scale, gun)
 		if fixed and (b or fixed:GetAttribute("Arm") ~= nil) then

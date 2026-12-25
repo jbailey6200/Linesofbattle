@@ -250,10 +250,10 @@ function BeltHud.redrawDial(st: DialState)
 		return
 	end
 	local v = dialView(st)
-	local reloadSeconds = Catalog.reloadSeconds(st.view and st.view.role) -- the heart shows whole seconds left
+	local reloadSeconds = Catalog.reloadSeconds(st.view and st.view.role, st.view and st.view.arms) -- the heart shows whole seconds left
 	local action, word, dim = Dial.heart(v, st.reload, (1 - st.reload) * reloadSeconds)
 	if d.kind == "small" then
-		PhoneSmallHud.update(d, v, st.reload, st.men, st.full)
+		PhoneSmallHud.update(d, v, st.reload, st.men, st.full, reloadSeconds)
 		return
 	end
 	DialHud.update(

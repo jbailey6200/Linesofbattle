@@ -1125,6 +1125,7 @@ function InputController.view(): ContextBar.View?
 		role = entry.role or "Line",
 		formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line",
 		holdFire = bit32.band(pose.flags, SnapshotCodec.FLAGS.holdFire) ~= 0,
+		arms = (entry :: any).arms, -- (for the loading countdown)
 		-- The server's state, not a local toggle (a refused or overridden order showed wrongly).
 		following = bit32.band(pose.flags, SnapshotCodec.FLAGS.following) ~= 0,
 		holdFacing = bit32.band(pose.flags, SnapshotCodec.FLAGS.holdFacing) ~= 0,

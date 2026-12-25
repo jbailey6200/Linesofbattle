@@ -157,6 +157,9 @@ function ResultsCard.draw(parent: Instance, v: ResultsModel.View): Parts
 		end
 		words(frame, v.starWords, { x = r.x + 40, y = r.y, w = r.w - 40, h = r.h }, 20, LOST, true)
 	end
+	if l.packs then
+		words(frame, S.Packs, l.packs, 16, WON, true)
+	end
 	local placeStar: TextButton? = nil
 	if l.place then
 		placeStar = Kit.button(frame, S.PlaceStar, "red", UDim2.new())

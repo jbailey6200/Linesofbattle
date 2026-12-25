@@ -1,15 +1,16 @@
 --!strict
 --[[
 	ShopPanel (docs/lobby-panels.md "Shop", docs/pics/lobby/shop-*.jpg): the quartermaster and the Shop
-	button open it. What the buttons say and do is UI/Lobby/ShopModel. Tabs: Regiments, Sets (Config/
+	button open it. What the buttons say and do is UI/Lobby/ShopModel. Tabs: Packs (UI/Lobby/PacksView: weapons, colours
+	and flag pieces for gold, with every chance shown before he buys), Regiments, Sets (Config/
 	Economy BUNDLES: the pieces, how many are owned, one price), Dyes, Coats, Hats, Kit (each shown on a
 	turning soldier wearing it), Flags, and Gold only once a gold pack has a product id.
 	A buy takes two taps (the price, then "Buy?") and the server checks gold and ownership again
 	(ShopBuy). Without the gold it says how much is missing, and leads to the Gold tab if there is one.
 	Robux: only things with a product id (Config/Economy; all 0 for now, so none show). All prices are
 	asked for once before drawing (RobuxPrices); a failed one is a button that tries again. None for a
-	tester, who has everything free, or while the player's save hasn't loaded. No random boxes, nothing
-	sold in battle, no pop-up offers: a prompt only ever follows a tap here.
+	tester, who has everything free, or while the player's save hasn't loaded. Nothing is sold in battle, and
+	there are no pop-up offers: a prompt only ever follows a tap here.
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -22,6 +23,9 @@ local Kit = require(script.Parent.Kit)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local LobbyState = require(script.Parent.LobbyState)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
+local PacksView = require(script.Parent.PacksView)
+local Packs = require(ReplicatedStorage.Shared.Config.Packs)
+local PackRules = require(ReplicatedStorage.Shared.Lobby.PackRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local RobuxPrices = require(script.Parent.RobuxPrices)
 local Shop = require(ReplicatedStorage.Shared.Lobby.Shop)
@@ -56,7 +60,8 @@ end
 
 function ShopPanel.build(root: Frame, panels: any): any
 	local frame = panels.frame(root, S.Title)
-	local tab = "units"
+	local tab = "packs"
+	local over: (() -> ())? = nil -- closes the odds or the opened pack that lies over the shop
 	local armed: string? = nil -- the item whose "Buy?" is showing (second tap buys)
 	local status = Kit.label(frame, "", Kit.SMALL, Kit.DIM)
 	status.Size = UDim2.fromOffset(L.status.w, L.status.h)
@@ -166,18 +171,32 @@ function ShopPanel.build(root: Frame, panels: any): any
 		return true
 	end
 
+	local function uncover()
+		if over then
+			over()
+			over = nil
+		end
+	end
+
 	-- The gold button of an item or a set (and Robux beside it if it has a product), at x, w wide.
 	local function priceButton(c: Frame, item: { id: string, name: string }, x: number, w: number, productId: number)
 		local data = { owned = LobbyState.owned(), gold = LobbyState.gold() }
 		local price: number, why: string? = 0, nil
-		if Shop.bundle(item.id) then
+		local pack = Packs.get(item.id)
+		if pack then
+			price, why = pack.price, PackRules.refusal(data, pack.id)
+		elseif Shop.bundle(item.id) then
 			local p, reason = Shop.bundlePrice(data, item.id)
 			price, why = p or 0, reason
 		else
 			local _, reason = Shop.check(data, item.id, LobbyState.allOpen())
 			price, why = (Catalog.get(item.id) :: any).price, reason
 		end
-		local say = ShopModel.button(price, why, armed == item.id, who(), Strings)
+		local he = who()
+		if pack then
+			he.tester = false -- (a pack isn't a thing to have: a tester opens them for gold too)
+		end
+		local say = ShopModel.button(price, why, armed == item.id, he, Strings)
 		local y, h = L.button.y, L.button.h
 		local forSale = say.act ~= "none"
 		local half = (w - 6) / 2
@@ -212,7 +231,11 @@ function ShopPanel.build(root: Frame, panels: any): any
 			elseif say.act == "buy" then
 				armed = nil
 				status.Text = S.Working
-				LobbyState.buy(item.id)
+				if pack then
+					LobbyState.armoury("open", pack.id)
+				else
+					LobbyState.buy(item.id)
+				end
 			else
 				armed = item.id
 				status.Text = Strings.format(S.TapAgain, { name = item.name, n = Kit.comma(price) })
@@ -423,7 +446,8 @@ function ShopPanel.build(root: Frame, panels: any): any
 
 	local function fill()
 		putBack()
-		grid.CellSize = if tab == "sets"
+		local shut = tab == "packs" and LobbyState.restricted()
+		grid.CellSize = if tab == "sets" or shut
 			then UDim2.fromOffset(L.set.w, L.set.h)
 			else UDim2.fromOffset(L.card.w, L.card.h)
 		for _, c in body:GetChildren() do
@@ -441,7 +465,24 @@ function ShopPanel.build(root: Frame, panels: any): any
 			end
 			return out
 		end
-		if tab == "units" then
+		if shut then
+			PacksView.restricted(body, 1, function()
+				panels.open("Regiment", "arms")
+			end)
+		elseif tab == "packs" then
+			for _, pack in Packs.LIST do
+				order += 1
+				local c = card(order, pack.name)
+				PacksView.card(c, picture(c), pack, LobbyState.pity(), function()
+					uncover()
+					over = PacksView.odds(frame, pack, function()
+						over = nil
+					end)
+				end, function(x: number, w: number)
+					priceButton(c, pack, x, w, 0)
+				end)
+			end
+		elseif tab == "units" then
 			for _, item in items("unit") do
 				order += 1
 				local c = card(order, item.name)
@@ -554,6 +595,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 		setTab = Kit.tabs(tabRow, shown, S.Tabs, UDim2.new(1, 6, 1, 0), UDim2.new(), function(name: string)
 			tab = name
 			armed = nil
+			uncover()
 			rest()
 			body.CanvasPosition = Vector2.zero
 			refresh()
@@ -563,7 +605,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 	refresh = function()
 		makeTabs()
 		if table.find(shown, tab) == nil then
-			tab = "units"
+			tab = "packs"
 		end
 		setTab(tab)
 		fill()
@@ -575,6 +617,16 @@ function ShopPanel.build(root: Frame, panels: any): any
 		end
 	end)
 	LobbyState.replied(function(action: string, ok: boolean, reason: string?, extra: any)
+		if action == "armoury" and panels.isOpen("Shop") then
+			rest()
+			if not ok then
+				uncover() -- (the shop says why)
+				status.Text = LobbyState.reason(reason)
+				UiSound.play("deny")
+			end
+			refresh()
+			return
+		end
 		if action ~= "buy" or not panels.isOpen("Shop") then
 			return
 		end
@@ -587,6 +639,26 @@ function ShopPanel.build(root: Frame, panels: any): any
 			UiSound.play("deny")
 		end
 		refresh()
+	end)
+	LobbyState.opened(function(packId: string, cards: { any })
+		local pack = Packs.get(packId)
+		if pack == nil or not panels.isOpen("Shop") then
+			return
+		end
+		uncover()
+		local asked = false
+		local again = if LobbyState.gold() >= pack.price
+			then function()
+				if not asked then
+					asked = true -- (one tap, one pack)
+					LobbyState.armoury("open", pack.id)
+				end
+			end
+			else nil
+		over = PacksView.reveal(frame, pack, cards, again, function()
+			over = nil
+			refresh()
+		end)
 	end)
 	MarketplaceService.PromptProductPurchaseFinished:Connect(
 		function(userId: number, productId: number, bought: boolean)
@@ -606,11 +678,13 @@ function ShopPanel.build(root: Frame, panels: any): any
 				tab = arg
 			end
 			armed = nil
+			uncover()
 			rest()
 			askPrices()
 			refresh()
 		end,
 		hide = function()
+			uncover()
 			putBack() -- the preview soldiers go back to the pool
 		end,
 	}

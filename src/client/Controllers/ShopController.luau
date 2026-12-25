@@ -17,6 +17,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
+local Packs = require(ReplicatedStorage.Shared.Config.Packs)
 local ResultsCard = require(script.Parent.Parent.UI.ResultsCard)
 local ResultsModel = require(script.Parent.Parent.UI.ResultsModel)
 local SideColors = require(script.Parent.Parent.UI.SideColors)
@@ -77,7 +78,7 @@ local function showResults(playerGui: Instance, pay: any)
 	end
 	local v = ResultsModel.view(pay, last, function(side: number): string
 		return SideColors.name(side, Strings)
-	end, cost, Strings)
+	end, cost, Strings, LobbyState.gold() >= (Packs.get("pack_foot") :: Packs.Pack).price)
 	LobbyPanels.close()
 	ResultsCard.show(playerGui, v, function()
 		LobbyPanels.open("Regiment")
@@ -87,6 +88,7 @@ end
 -- Which open panel shows the answer to a request itself.
 local ANSWERED: { [string]: { string } } = {
 	buy = { "Shop", "Regiment" },
+	armoury = { "Shop", "Regiment" },
 	claim = { "Reward" },
 	look = { "Regiment" },
 	unit = { "Regiment" },

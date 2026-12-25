@@ -139,9 +139,9 @@ local function request(player: Player, action: any, id: any, tier: any)
 	local done: Done
 	local wait_ = services.DataService.refusal(player)
 	if wait_ then
-		done = { ok = false, why = wait_ }
+		done = { ok = false, why = wait_ } :: Done
 	elseif not services.ShopService.inCamp(player) then
-		done = { ok = false, why = "battle" }
+		done = { ok = false, why = "battle" } :: Done
 	else
 		done = act(player, id, tier)
 	end

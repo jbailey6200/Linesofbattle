@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -42,7 +43,7 @@ local OFF_SCREEN_INTERVAL = 0.7 -- seconds between moves of a regiment nobody is
 -- Faction colours for the far band (until sides pick theirs, 9B.2).
 local FACTION = { Color3.fromRGB(230, 60, 50), Color3.fromRGB(60, 110, 230) }
 local NEAR_BUDGET_PC, NEAR_BUDGET_PHONE = 300, 120
-local RELOAD_SECONDS = 20 -- musket reload (display copy of Balance.weapons.musket.reload)
+local RELOAD_SECONDS = 20 -- the loading drill as it was made, a musket's; other guns play it slower or faster
 --[[
 	Every death ragdolls (Jeremy Dec 21; cosmetic, the server sim is unchanged): a cannonball throws
 	him, a musket ball or bayonet pushes him and he crumples, and he drops his musket. At most 30 move
@@ -740,7 +741,12 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				-- The loading drill goes by how far the regiment has really loaded (the server's reload
 				-- phase, kept smooth between snapshots): it waits while they march (Dec 22).
 				local loadedTo = loaded * RELOAD_SECONDS
-				local step = if pose.speed > 0 then 0 else math.clamp(clock - v.loadAt, 0, 1)
+				local step = if pose.speed > 0
+					then 0
+					else math.clamp(clock - v.loadAt, 0, 1) * RELOAD_SECONDS / Catalog.reloadSeconds(
+						v.role,
+						v.arms
+					)
 				v.loadAt = clock
 				v.loadTime = math.clamp(v.loadTime + step, loadedTo - 0.3, loadedTo + 0.3)
 				local poseTime = if poseName == "reload" then math.max(v.loadTime, 0) else clock
@@ -807,36 +813,42 @@ end
 function SoldierRenderer.start()
 	-- A regiment changed hands mid-battle (the march out, a late joiner, a leaver): its new look.
 	-- With a role: it was rebuilt as another unit type (a late joiner's own pick), so its men are too.
-	Remotes.event("RegimentLook").OnClientEvent:Connect(function(regimentId: any, look: any, role: any, slots: any)
-		local v = if type(regimentId) == "number" then byId[regimentId] else nil
-		if v == nil then
-			return
-		end
-		if type(role) == "string" and type(slots) == "number" and (role ~= v.role or slots ~= #v.rigs) then
-			local b = batteries[regimentId]
-			if b then
-				BatteryView.destroy(b)
-				batteries[regimentId] = nil
+	Remotes.event("RegimentLook").OnClientEvent
+		:Connect(function(regimentId: any, look: any, role: any, slots: any, arms: any)
+			local v = if type(regimentId) == "number" then byId[regimentId] else nil
+			if v == nil then
+				return
 			end
-			local side = v.side
-			RegimentView.destroy(v)
-			local fresh = RegimentView.new(regimentId, side, slots, role, look)
-			for i, w in views do
-				if w == v then
-					views[i] = fresh
-				end
-			end
-			byId[regimentId] = fresh
 			local info = controllers.SnapshotController and controllers.SnapshotController.info()
 			for _, r in (info and info.regiments) or {} do
-				if r.id == regimentId then
-					r.role, r.slots = role, slots
+				if r.id == regimentId and type(arms) == "table" then
+					r.arms = arms -- (the HUD's loading countdown)
 				end
 			end
-		else
-			RegimentView.redress(v, look)
-		end
-	end)
+			if type(role) == "string" and type(slots) == "number" and (role ~= v.role or slots ~= #v.rigs) then
+				local b = batteries[regimentId]
+				if b then
+					BatteryView.destroy(b)
+					batteries[regimentId] = nil
+				end
+				local side = v.side
+				RegimentView.destroy(v)
+				local fresh = RegimentView.new(regimentId, side, slots, role, look, arms)
+				for i, w in views do
+					if w == v then
+						views[i] = fresh
+					end
+				end
+				byId[regimentId] = fresh
+				for _, r in (info and info.regiments) or {} do
+					if r.id == regimentId then
+						r.role, r.slots = role, slots
+					end
+				end
+			else
+				RegimentView.redress(v, look, arms)
+			end
+		end)
 	-- Light infantry's stakes, as the server lists them.
 	local function row(key: string)
 		if string.match(key, "^Stakes%d+$") then

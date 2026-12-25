@@ -190,7 +190,11 @@ end
 
 -- Dresses every man again in a look (a regiment changed hands mid-battle: ReplicationService's
 -- RegimentLook); nil puts back the side's own dress.
-function RegimentView.redress(view: View, saved: any?)
+-- arms: what it carries now, if that changed.
+function RegimentView.redress(view: View, saved: any?, arms: any?)
+	if type(arms) == "table" and view.role ~= "Artillery" then
+		view.arms = arms
+	end
 	local role = view.role
 	local custom = if type(saved) == "table" and role ~= "Artillery"
 		then SoldierFactory.custom(saved, role or "Line")

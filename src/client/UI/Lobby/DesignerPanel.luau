@@ -5,7 +5,8 @@
 	- Left, customization. A rail picks Coat, Hat, Kit, Flag or Arms (cavalry wear a pack uniform whole:
 	  Uniform, Flag and Arms); beside it the pieces as pictures, the parts of them that take a dye, and the
 	  24 dyes. One look at a time, nothing scrolls but the pieces. On a phone the pieces and the dyes take
-	  turns (Pieces, Colours), so that every button is a finger's size. Arms: ArmsView, looks only.
+	  turns (Pieces, Colours), so that every button is a finger's size. Arms: ArmsView; with a list of weapons open, the
+	  picked one's numbers, conditions, Combine and Sell lie over the experience (ArmsView.paintCard).
 	- Middle, your soldier, as big as the window allows, wearing what you pick (DesignerStage: the
 	  battle's own soldier, standing in the camp). Drag to turn him. Flag shows the bearer.
 	- Right, experience (Lobby/Experience): the regiment's name, the way to its next star, and its five
@@ -24,6 +25,10 @@ local Workspace = game:GetService("Workspace")
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local DesignerStage = require(script.Parent.DesignerStage)
 local Arms = require(ReplicatedStorage.Shared.Config.Arms)
+local ArmsModel = require(ReplicatedStorage.Shared.Lobby.ArmsModel)
+local Packs = require(ReplicatedStorage.Shared.Config.Packs)
+local StatTiers = require(ReplicatedStorage.Shared.Config.StatTiers)
+local WeaponStats = require(ReplicatedStorage.Shared.Config.WeaponStats)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local FlagRules = require(ReplicatedStorage.Shared.Looks.FlagRules)
 local FlagView = require(script.Parent.FlagView)
@@ -84,10 +89,28 @@ local function copy(look: any): any
 			emblemColour = look.flag.emblemColour,
 		},
 		arms = table.clone(look.arms),
+		tiers = table.clone(look.tiers or {}),
 	}
 end
 
-local function same(a: any, b: any): boolean
+-- Are these two looks the same? (A weapon with no tier kept is a Standard one.)
+local same: (any, any) -> boolean
+local function sameLook(a: any, b: any): boolean
+	local x, y = copy(a), copy(b)
+	for _, look in { x, y } do
+		for slot in look.arms do
+			look.tiers[slot] = if slot == "finish" then nil else look.tiers[slot] or WeaponStats.STANDARD
+		end
+		for slot in look.tiers do
+			if look.arms[slot] == nil then
+				look.tiers[slot] = nil
+			end
+		end
+	end
+	return same(x, y)
+end
+
+same = function(a: any, b: any): boolean
 	if type(a) ~= "table" or type(b) ~= "table" then
 		return a == b
 	end
@@ -165,15 +188,9 @@ local function setLock(b: GuiObject, on: boolean, px: number)
 	end
 end
 
--- The skills the window shows. Riders don't shoot in a battle, so Aim and Reload would be stars thrown away.
+-- The skills the window shows, in order.
 local function skills(unit: string): { string }
-	local out = {}
-	for _, stat in Experience.stats(unit) do
-		if unit ~= "Cavalry" or (stat ~= "Aim" and stat ~= "Reload") then
-			table.insert(out, stat)
-		end
-	end
-	return out
+	return Experience.stats(unit)
 end
 
 function DesignerPanel.build(root: Frame, panels: any): any
@@ -190,7 +207,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local big = false -- a phone: bigger buttons, the pieces and the dyes take turns
 	local colours = false -- (on a phone) the dyes' turn
 	local armsOpen: string? = nil -- the arms slot whose list is open
-	local seenArms: { [string]: boolean } = {} -- earned arms that have been looked at
+	local asking: string? = nil -- Combine or Sell tapped once
+	local seenArms: { [string]: boolean } = {} -- earned finishes that have been looked at
 
 	local refresh: () -> () = function() end
 
@@ -210,6 +228,10 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local header = Kit.panel(root, "panelNavy", UDim2.fromOffset(100, 52))
 	local left = Kit.panel(root, "panelNavy", UDim2.fromOffset(100, 100))
 	local right = Kit.panel(root, "panelParchment", UDim2.fromOffset(100, 100))
+	local weapon = Kit.panel(root, "panelParchment", UDim2.fromOffset(100, 100)) -- in its place, a weapon's numbers
+	weapon.Name = "Weapon"
+	weapon.Visible = false
+	local weaponIn = box(weapon, "Inner")
 
 	-- Header: name, unit types, gold, close.
 	local title = Kit.label(header, "Your regiment", 24, Kit.TEXT, true)
@@ -405,6 +427,11 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		return if ids[1] then Catalog.get(ids[1]) else nil, #ids
 	end
 
+	-- The first slot worn whose weapon he has no copy of for this regiment, and those slots.
+	local function missingArms(): { string }
+		return LookRules.missingArms(working, unit, LobbyState.stock())
+	end
+
 	-- Free battles left with a unit type he hasn't bought ("3 free battles"); nil when there are none.
 	local function trial(u: string): string?
 		local id = Catalog.UNITS[u].item
@@ -431,7 +458,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			table.remove(history, 1)
 		end
 		working = new
-		note, armed = nil, nil
+		note, armed, asking = nil, nil, nil
 		refresh()
 		dressStage()
 	end
@@ -764,13 +791,41 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 	end
 
-	-- ── Arms (Config/Arms): looks, kept in the look like the rest ───────────────────────────
-	local function armsState(): ArmsView.State
+	-- ── Arms (Config/Arms, Lobby/Armoury), kept in the look like the rest ──────────────────
+	local armsState: () -> ArmsView.State
+	-- Combine or Sell: the first tap asks, the second does it (the server checks it again).
+	local function armouryTap(what: string)
+		local at = armsOpen
+		local card = if at then ArmsModel.card(armsState().arms, at) else nil
+		local say = if card then (if what == "combine" then card.combine else card.sell) else nil
+		if at == nil or card == nil or say == nil then
+			return
+		end
+		local tier = working.tiers[at] or WeaponStats.STANDARD
+		local key = `{what}:{card.id}:{tier}`
+		if asking == key then
+			asking, note = nil, "..."
+			LobbyState.armoury(what, card.id, tier)
+		else
+			asking, note, armed = key, say.sure, nil
+		end
+		refresh()
+	end
+
+	armsState = function(): ArmsView.State
 		return {
 			unit = unit,
 			open = armsOpen,
-			worn = working.arms,
-			saved = saved.arms,
+			arms = {
+				unit = unit,
+				worn = working.arms,
+				tiers = working.tiers,
+				saved = saved.arms,
+				savedTiers = saved.tiers,
+				stock = LobbyState.stock(),
+				reload = (StatTiers :: any)[unit].Reload[regiment().stars.Reload],
+			},
+			fresh = LobbyState.fresh(),
 			stars = earnedStars(),
 			owned = LobbyState.owned(),
 			seen = seenArms,
@@ -779,27 +834,54 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				-- Leaving a list: everything in it has been seen.
 				if armsOpen then
 					for _, item in Arms.list(unit, armsOpen) do
-						if Arms.has(item, earnedStars(), LobbyState.owned()) then
+						LobbyState.fresh()[item.id] = nil
+						if item.slot == "finish" and Arms.hasFinish(item, earnedStars(), LobbyState.owned()) then
 							seenArms[item.id] = true
 						end
 					end
 				end
 				armsOpen = s
-				note = nil
+				note, armed, asking = nil, nil, nil
 				refresh()
 				dressStage()
 			end,
-			pickItem = function(item: Arms.Item)
-				if Arms.has(item, earnedStars(), LobbyState.owned()) then
-					seenArms[item.id] = true
+			pickItem = function(id: string)
+				local at = armsOpen
+				local item = Arms.get(id)
+				if at == nil then
+					return
 				end
-				if working.arms[item.slot] ~= item.id then
+				LobbyState.fresh()[id] = nil
+				if item and at == "finish" and Arms.hasFinish(item, earnedStars(), LobbyState.owned()) then
+					seenArms[id] = true
+				end
+				local want = if item then id else nil
+				if working.arms[at] ~= want then
 					local new = copy(working)
-					new.arms[item.slot] = item.id
+					new.arms[at] = want
+					-- The best of it he has; one he hasn't is shown as Standard.
+					new.tiers[at] = if want and at ~= "finish"
+						then ArmsModel.best(LobbyState.stock(), unit, id) or WeaponStats.STANDARD
+						else nil
 					change(new)
 				end
-				note = item.does
+				note = if item then item.does else nil
+				armed, asking = nil, nil
 				refresh()
+			end,
+			pickTier = function(tier: number)
+				local at = armsOpen
+				if at and working.arms[at] and (working.tiers[at] or WeaponStats.STANDARD) ~= tier then
+					local new = copy(working)
+					new.tiers[at] = tier
+					change(new)
+				end
+			end,
+			combine = function()
+				armouryTap("combine")
+			end,
+			sell = function()
+				armouryTap("sell")
 			end,
 		}
 	end
@@ -907,6 +989,11 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	end
 
 	-- ── Experience ──────────────────────────────────────────────────────────────────────────
+	-- What his own gun takes to load, before stars.
+	local function gunSeconds(): number
+		return Catalog.reloadSeconds(unit, saved.arms)
+	end
+
 	local function paintExperience()
 		local reg = regiment()
 		local earned, into, cost = Experience.earned(reg.xp, unit)
@@ -925,7 +1012,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			end
 			row.name.Text = stat
 			if big then
-				local _, now, next_ = Experience.describe(unit, stat, reg.stars[stat])
+				local _, now, next_ = Experience.describe(unit, stat, reg.stars[stat], gunSeconds())
 				row.more.Text = if stat == picked and next_ then next_ else now
 			end
 			row.button.BackgroundTransparency = if stat == picked then 0.6 else 1
@@ -939,7 +1026,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				end
 			end
 		end
-		local does, now, next_ = Experience.describe(unit, picked, reg.stars[picked])
+		local does, now, next_ = Experience.describe(unit, picked, reg.stars[picked], gunSeconds())
 		detail.Visible = not big
 		local last = rows[#stats].button -- (the words follow the last skill)
 		detail.Position = UDim2.fromOffset(16, last.Position.Y.Offset + last.Size.Y.Offset + 5)
@@ -982,11 +1069,30 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			text = if n > 1 then `Trying on {n} pieces you don't own yet.` else `Trying on: {item.name}. Not yours yet.`
 			press = `Buy {item.name} for {Kit.comma(item.price)}`
 			sold = item
+		elseif #missingArms() > 0 then
+			local at = missingArms()[1]
+			local state = armsState().arms
+			local card = ArmsModel.card(state, at)
+			local tier = working.tiers[at] or WeaponStats.STANDARD
+			local what = if card then `{WeaponStats.tierName(tier)} {string.lower(card.name)}` else ""
+			text = if card and card.user
+				then `{card.user} has your {what}. You need another.`
+				else `Trying a {what}. Not yours yet.`
+			if LobbyState.restricted() then
+				local cost = Packs.DIRECT[tier]
+				press = `Buy it for {Kit.comma(cost)}`
+				if armed == "arms" then
+					text = `Spend {Kit.comma(cost)} gold? Tap again to buy.`
+					press = `Yes, pay {Kit.comma(cost)} gold`
+				end
+			else
+				press = "See the packs"
+			end
 		elseif FlagRules.blocked(working.flag) then
 			text = "That flag isn't allowed. Change a colour or a piece."
 			kind = "navy"
-		elseif same(working, saved) then
-			text = if group == "arms" then "Weapons are looks: all fight the same." else "Your regiment wears this."
+		elseif sameLook(working, saved) then
+			text = if group == "arms" then "Your regiment carries this." else "Your regiment wears this."
 			press, kind = "Saved", "navy"
 		else
 			text = "Not saved yet."
@@ -1008,7 +1114,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			robux.Text = `R$ {Kit.comma(price)}`
 		end
 		hint.Visible = not turned
-		caption.Text = if armed then text else note or text
+		caption.Text = if armed and asking == nil then text else note or text
 		action.Text = press
 		Kit.skin(action, kind :: any)
 		gold.Text = Kit.comma(LobbyState.gold())
@@ -1046,6 +1152,13 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			buildCards(if group == "hat" then def.hats elseif group == "coat" then def.coats else def.extras, w)
 			paintCards()
 		end
+		local numbers = isArms and armsOpen ~= nil and armsOpen ~= "finish"
+		weapon.Visible, right.Visible = numbers, not numbers
+		if numbers then
+			ArmsView.paintCard(weaponIn, armsState(), weapon.Size.X.Offset, weapon.Size.Y.Offset)
+		else
+			Kit.clear(weaponIn)
+		end
 		paintDyes(w)
 		paintExperience()
 		paintAction()
@@ -1074,6 +1187,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(header, 0, 0, w, head)
 		place(left, 0, head, lw, body)
 		place(right, w - rw, head, rw, body)
+		place(weapon, w - rw, head, rw, body)
+		place(weaponIn, 0, 0, rw, body)
 		place(stage, lw, head, sw, body)
 		place(veil, -far, -far, far * 2 + w, far * 2 + h)
 		place(ask, (w - 440) / 2, (h - 190) / 2, 440, 190)
@@ -1166,12 +1281,12 @@ function DesignerPanel.build(root: Frame, panels: any): any
 
 	-- ── Changes not saved: ask before they are lost ─────────────────────────────────────────
 	local function leave(go: () -> ())
-		if LobbyState.view() == nil or same(working, saved) then
+		if LobbyState.view() == nil or sameLook(working, saved) then
 			go()
 			return
 		end
 		leaving = go
-		local savable = unitOpen() and missing() == nil and not FlagRules.blocked(working.flag)
+		local savable = unitOpen() and missing() == nil and #missingArms() == 0 and not FlagRules.blocked(working.flag)
 		askWords.Text = if savable
 			then "You have changes that aren't saved."
 			elseif FlagRules.blocked(working.flag) then "This flag isn't allowed, so your changes can't be saved."
@@ -1237,7 +1352,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local new = LookRules.randomise(unit, LobbyState.owned(), function(n: number): number
 			return math.random(1, math.max(1, n))
 		end)
-		new.arms = table.clone(working.arms) -- (the dress and the flag only)
+		new.arms, new.tiers = table.clone(working.arms), table.clone(working.tiers) -- (the dress and the flag only)
 		change(new)
 	end)
 	placeStar.Activated:Connect(function()
@@ -1271,11 +1386,54 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				LobbyState.buy(item.id)
 				caption.Text = "..."
 			end
-		elseif missing() == nil and not FlagRules.blocked(working.flag) and not same(working, saved) then
+		elseif unitOpen() and missing() == nil and #missingArms() > 0 then
+			local at = missingArms()[1]
+			local tier = working.tiers[at] or WeaponStats.STANDARD
+			if LobbyState.restricted() then
+				if LobbyState.gold() < Packs.DIRECT[tier] then
+					armed, note = nil, LobbyState.REASONS.gold
+				elseif armed ~= "arms" then
+					armed, asking = "arms", nil
+				else
+					armed, note = nil, "..."
+					LobbyState.armoury("buy", working.arms[at], tier)
+				end
+				refresh()
+				return
+			end
+			-- To the packs. What he is only trying on isn't lost work; any other change is.
+			local rest = copy(working)
+			for _, k in missingArms() do
+				rest.arms[k], rest.tiers[k] = saved.arms[k], saved.tiers[k]
+			end
+			local id = working.arms[at]
+			local pack = Packs.from(id)[1]
+			if sameLook(rest, saved) then
+				panels.open("Shop", if pack then "packs" else nil)
+			else
+				leave(function()
+					panels.open("Shop", "packs")
+				end)
+			end
+		elseif missing() == nil and not FlagRules.blocked(working.flag) and not sameLook(working, saved) then
 			LobbyState.saveLook(unit, working)
 			caption.Text = "Saving..."
 		end
 	end)
+	-- Two were combined: show him what he got, and keep what is saved in step with the server's.
+	local function showTier(id: any, tier: number)
+		local view = LobbyState.view()
+		local look = if view and type(view.looks) == "table"
+			then LookRules.clean((view.looks :: any)[unit], unit)
+			else nil
+		if look then
+			saved.arms, saved.tiers = table.clone(look.arms), table.clone(look.tiers)
+		end
+		if armsOpen and working.arms[armsOpen] == id then
+			working = copy(working)
+			working.tiers[armsOpen] = tier
+		end
+	end
 	robux.Activated:Connect(function()
 		local item = forSale()
 		if item and not Products.prompt(item.id) then
@@ -1311,6 +1469,20 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				note = why or "Not saved."
 				stay()
 			end
+		elseif what == "armoury" then
+			local e: any = if type(extra) == "table" then extra else {}
+			local item = Arms.get(e.id)
+			local tier = if WeaponStats.isTier(e.tier) then e.tier else WeaponStats.STANDARD
+			if not ok then
+				note = why or "That didn't work."
+			elseif e.action == "combine" then
+				note = `You have a {WeaponStats.tierName(tier + 1)} one now.`
+				showTier(e.id, tier + 1)
+			elseif e.action == "sell" then
+				note = `Sold for {Kit.comma(e.gold or 0)} gold.`
+			elseif item then
+				note = `Bought {item.name}.`
+			end
 		elseif what == "buy" then
 			local item = Catalog.get(extra)
 			if not ok then
@@ -1332,6 +1504,9 @@ function DesignerPanel.build(root: Frame, panels: any): any
 
 	return {
 		show = function(arg: any?)
+			if arg == "arms" then
+				group = "arms"
+			end
 			if open and (arg == nil or arg == unit) then
 				return -- (already looking at it: his changes stay)
 			end

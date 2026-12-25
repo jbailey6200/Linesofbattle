@@ -683,7 +683,7 @@ local function rebuild(h: Handles)
 	end
 	for k, it in list do
 		h.plates[k].frame.Visible = h.platesShown
-		setPlate(h.plates[k], it, h.loaded, Catalog.reloadSeconds(h.view and h.view.role), pad)
+		setPlate(h.plates[k], it, h.loaded, Catalog.reloadSeconds(h.view and h.view.role, h.view and h.view.arms), pad)
 	end
 	-- The plate under the mouse changed its words (Charge turning "Too Tired"): the parchment follows.
 	local at = h.tipAt
@@ -762,7 +762,7 @@ function BrassHud.card(
 		h.men, h.full = men, full
 		BrassHud.men(h)
 	end
-	local whole = Catalog.reloadSeconds(h.view and h.view.role)
+	local whole = Catalog.reloadSeconds(h.view and h.view.role, h.view and h.view.arms)
 	if math.ceil((1 - reload) * whole) ~= math.ceil((1 - h.loaded) * whole) then
 		h.loaded = reload
 		rebuild(h)

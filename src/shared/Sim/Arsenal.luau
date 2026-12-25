@@ -37,11 +37,12 @@ end
 
 -- What a regiment fires: the weapon id its arms say, or its unit type's issue piece. (RegimentSim.new)
 function Arsenal.firearm(role: string?, arms: { [string]: string }?): string
+	local a: { [string]: string } = arms or {}
 	if role == "Cavalry" then
 		-- Horse without a carbine or pistols never fires; canFire asks for `draw`, so "musket" says that.
-		return arms and (arms.carbine or arms.pistol) or "musket"
-	elseif role ~= "Artillery" and arms and arms.musket then
-		return arms.musket
+		return if a.carbine ~= nil then a.carbine elseif a.pistol ~= nil then a.pistol else "musket"
+	elseif role ~= "Artillery" and a.musket ~= nil then
+		return a.musket
 	end
 	return if role == "Light" then "rifle" else "musket"
 end

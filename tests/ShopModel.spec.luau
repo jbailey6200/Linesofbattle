@@ -45,8 +45,8 @@ return function(t: TestKit.Kit)
 			t.expect(ShopModel.goldTab(packs, true, false)).toBe(false)
 			t.expect(ShopModel.goldTab(packs, false, true)).toBe(false)
 			t.expect(ShopModel.goldTab(Economy.GOLD_PACKS, false, false)).toBe(false) -- no products yet
-			t.expect(#ShopModel.tabs(false, true)).toBe(7)
-			t.expect(#ShopModel.tabs(true, true)).toBe(8)
+			t.expect(#ShopModel.tabs(false, true)).toBe(8)
+			t.expect(#ShopModel.tabs(true, true)).toBe(9)
 		end)
 
 		t.it("shows a failed price lookup as a button that tries again", function()

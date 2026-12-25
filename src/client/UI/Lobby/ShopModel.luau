@@ -26,7 +26,7 @@ export type Button = {
 	act: "none" | "arm" | "buy" | "short" | "gold", -- what a tap does
 }
 
-ShopModel.TABS = { "units", "sets", "dyes", "coats", "hats", "kit", "flag", "gold" }
+ShopModel.TABS = { "packs", "units", "sets", "dyes", "coats", "hats", "kit", "flag", "gold" }
 
 ShopModel.LAYOUT = table.freeze({
 	tabs = { x = 22, y = 64, w = 676, h = 52 },
@@ -35,6 +35,7 @@ ShopModel.LAYOUT = table.freeze({
 	card = { w = 160, h = 222 }, -- four in a row
 	set = { w = 326, h = 222 }, -- two in a row
 	button = { y = 162, h = 52 },
+	odds = { w = 58 }, -- the Odds button of a pack's card, its price beside it
 })
 
 function ShopModel.comma(n: number): string

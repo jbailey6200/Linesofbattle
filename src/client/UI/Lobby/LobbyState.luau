@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Armoury = require(ReplicatedStorage.Shared.Lobby.Armoury)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -25,6 +26,8 @@ local changedHooks: { (any) -> () } = {}
 local replyHooks: { (string, boolean, string?, any) -> () } = {}
 local boardHooks: { (any) -> () } = {}
 local payHooks: { (any) -> () } = {}
+local packHooks: { (string, { any }) -> () } = {}
+local fresh: { [string]: boolean } = {} -- weapons out of a pack not looked at yet: a red "!" in the Arms tab
 local started = false
 
 function LobbyState.view(): { [string]: any }?
@@ -60,6 +63,39 @@ end
 
 function LobbyState.trials(): any
 	return if current then current.trials else nil
+end
+
+-- His weapons and which regiments carry them (Lobby/Armoury).
+function LobbyState.stock(): Armoury.Stock
+	local view = current
+	return {
+		armoury = if view and type(view.armoury) == "table" then view.armoury :: any else {},
+		looks = if view and type(view.looks) == "table" then view.looks :: any else {},
+		all = LobbyState.tester(),
+	}
+end
+
+-- Packs in a row with nothing Fine or better, by pack id.
+function LobbyState.pity(): any
+	return if current then current.pity else nil
+end
+
+-- Packs can't be offered to him (PolicyService, on the server).
+function LobbyState.restricted(): boolean
+	return current ~= nil and current.restricted == true
+end
+
+function LobbyState.fresh(): { [string]: boolean }
+	return fresh
+end
+
+function LobbyState.opened(fn: (packId: string, cards: { any }) -> ())
+	table.insert(packHooks, fn)
+end
+
+-- "open" a pack, or "combine", "sell", "buy" a weapon of a tier.
+function LobbyState.armoury(action: string, id: string, tier: number?)
+	Remotes.event("Armoury"):FireServer(action, id, tier)
 end
 
 function LobbyState.changed(fn: (any) -> ())
@@ -146,6 +182,19 @@ function LobbyState.start()
 	Remotes.event("LobbyReply").OnClientEvent:Connect(function(action: any, ok: any, reason: any, extra: any)
 		for _, fn in replyHooks do
 			task.spawn(fn, tostring(action), ok == true, if type(reason) == "string" then reason else nil, extra)
+		end
+	end)
+	Remotes.event("PackOpened").OnClientEvent:Connect(function(packId: any, cards: any)
+		if type(packId) ~= "string" or type(cards) ~= "table" then
+			return
+		end
+		for _, c in cards do
+			if c.tier then
+				fresh[c.id] = true
+			end
+		end
+		for _, fn in packHooks do
+			task.spawn(fn, packId, cards)
 		end
 	end)
 	Remotes.event("BoardView").OnClientEvent:Connect(function(view: any)
