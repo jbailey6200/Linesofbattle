@@ -45,7 +45,7 @@ export type Man = {
 }
 export type Plan = {
 	-- tube: how high a mortar points, degrees
-	gun: { back: number, yaw: number, tip: number, up: number, tube: number? }, -- studs rolled back, degrees turned, and tipped muzzle down (radians); up: the barrel's kick, degrees
+	gun: { back: number, yaw: number, tip: number, up: number, tube: number? }, -- studs rolled back, degrees turned, and tipped muzzle down (radians); up: the barrel's kick, degrees (not a mortar's)
 	limber: Spot?,
 	team: { Spot }, -- near wheeler, off wheeler, near leader, off leader: their roots
 	teamSpeed: number, -- studs/s, for their legs
@@ -290,7 +290,7 @@ function GunDrill.plan(state: State, gun: Gun): Plan
 			back = back,
 			yaw = yaw,
 			tip = tip,
-			up = if clip == "load" then 1.5 * math.max(0, 1 - t / 0.5) else 0,
+			up = if drives and clip == "load" then 1.5 * math.max(0, 1 - t / 0.5) else 0,
 			tube = if drives then nil else tube,
 		},
 		limber = limber,

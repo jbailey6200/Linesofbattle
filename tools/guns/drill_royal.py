@@ -21,9 +21,8 @@ def track(clip, t):
     if clip != "load":
         return 0, 0, 0, 45
     back = BACK * (1 - (1 - min(t / 0.22, 1)) ** 2) * (1 - smooth((t - 1.9) / 0.9))
-    jump = -7.0 * float(np.sin(np.pi * np.clip(t / 0.4, 0, 1)))
     turn = 4 * smooth((t - 9.6) / 0.4) - 6 * smooth((t - 10.1) / 0.4) + 2 * smooth((t - 10.6) / 0.3)
-    return back, turn, jump, 45
+    return back, turn, 0, 45  # it slides flat, like the big ones
 
 
 D = Drill(track, pivot=(0, 0, 1.6), trunnion=(0, UP, 0), staff=STAFF)

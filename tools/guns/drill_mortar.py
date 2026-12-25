@@ -13,7 +13,7 @@ from crew import AHEAD, REST_L, REST_R, SHOT, TOUCH, Drill, smooth
 
 LOAD = 20.0
 STAFF = 4.5  # its short sponge
-BACK = 0.5  # how far the bed jumps
+BACK = 0.5  # how far the bed slides back
 
 # up: the trunnions' height; rim: the mouth's with the tube upright; bar: how far the bar is above the bomb's middle, bomb:
 # that one's height on the pile; wide: half the tube's thickness; push: where the bed is pushed from behind; bolt: where
@@ -29,14 +29,13 @@ def drill(g):
     UP, RIM, BAR, BOMB, WIDE = g["up"], g["rim"], g["bar"], g["bomb"], g["wide"]
 
     def track(clip, t):
-        """How far back the bed is, its turn, how high its front jumps, and the tube's height (degrees)."""
+        """How far back the bed is, its turn, its tip (none), and the tube's height (degrees)."""
         if clip != "load":
             return 0, 0, 0, 45
         back = BACK * (1 - (1 - min(t / 0.25, 1)) ** 2) * (1 - smooth((t - 1.75) / 0.9))
-        jump = -4.0 * float(np.sin(np.pi * np.clip(t / 0.5, 0, 1)))
         tube = 45 + 43 * (smooth((t - 3.3) / 1.1) - smooth((t - 12.9) / 1.3))
         turn = 2.6 * smooth((t - 15.8) / 0.5) - 4.2 * smooth((t - 16.4) / 0.5) + 1.6 * smooth((t - 16.9) / 0.3)
-        return back, turn, jump, tube
+        return back, turn, 0, tube  # it slides flat: at 45 degrees the shot presses the bed down (docs/guns-models.md)
 
     D = Drill(track, pivot=(0, 0.2, g["rear"]), trunnion=(0, UP, 0), staff=STAFF)
     EARS = dict(R=("b", 0.62, 1.62, -0.12), L=("b", -0.62, 1.62, -0.12))
