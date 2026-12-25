@@ -8,10 +8,14 @@
 	              cavalry: the horseman's, then the other's: "s" a sabre, "l" a lance, "b" a bayonet ("sb", "ls", "sl")
 	  MeleeSlow   how fast it runs (default 1; 0.25 for a quarter)
 	  MeleeAt     (read only) the scene being shown and its second, "bind 1.35"
-	The men stand 16 studs ahead of where the camera was when the scene was asked for.
+	  MeleeCam    a Vector3: the camera watches the scene from X degrees round it, Y studs up, Z studs off; nil: yours
+	  MeleeSpot   a Vector3: where the scene stands (X and Z)
+	The men stand 16 studs ahead of where the camera was when the scene was asked for; with MeleeCam 60, clear of
+	the officer.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local ArmsKit = require(script.Parent.Parent.ArmsKit)
@@ -24,7 +28,7 @@ local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFa
 
 local SceneShow = {}
 
-local AHEAD, TORSO_Y, REST = 16, 3, 0.8
+local AHEAD, CLEAR_AHEAD, TORSO_Y, REST = 16, 60, 3, 0.8
 local SABRE: ArmsKit.Carried = { blade = "side_briquet" }
 local ROLES = { "a", "b", "c", "d" }
 
@@ -48,7 +52,7 @@ local armed: any = nil -- ... and MeleeArms
 local index, clock = 1, 0
 local place: Bouts.Bout? = nil
 
-local function clear()
+local function clear(stay: boolean?)
 	for _, rig in men do
 		SoldierFactory.release(rig)
 	end
@@ -57,7 +61,9 @@ local function clear()
 		Horses.release(h)
 	end
 	table.clear(horses)
-	place = nil
+	if not stay then
+		place = nil
+	end
 end
 
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- as RegimentView's
@@ -135,6 +141,22 @@ local function showRide(name: string, dt: number, now: number, parts: { BasePart
 	end
 end
 
+-- The loop's own camera (MeleeCam), after the game's has moved.
+if on then
+	RunService:BindToRenderStep("MeleeCam", Enum.RenderPriority.Last.Value, function()
+		local cam = Workspace:GetAttribute("MeleeCam")
+		local p = place
+		if shown == nil or p == nil or typeof(cam) ~= "Vector3" then
+			return
+		end
+		local yaw = p.yaw + math.rad(cam.X)
+		local x, z = p.x + math.sin(p.yaw) * SceneList.D / 2, p.z + math.cos(p.yaw) * SceneList.D / 2
+		local at = Vector3.new(x, Current.height(x, z) + 4, z)
+		local from = at + Vector3.new(math.sin(yaw) * cam.Z, cam.Y - 4, math.cos(yaw) * cam.Z)
+		Workspace.CurrentCamera.CFrame = CFrame.lookAt(from, at)
+	end)
+end
+
 function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: { CFrame })
 	if not on then
 		return
@@ -163,13 +185,15 @@ function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: {
 		scene = SceneList.SCENES[name]
 		ride = SceneList.RIDES[name]
 		if ride then
-			clear() -- (whoever died gets up as a new man)
+			clear(true) -- (whoever died gets up as a new man)
 		end
 	end
 	if place == nil then
 		local at = Workspace.CurrentCamera.CFrame
 		local flat = Vector3.new(at.LookVector.X, 0, at.LookVector.Z).Unit
-		local mid = at.Position + flat * AHEAD
+		local spot = Workspace:GetAttribute("MeleeSpot")
+		local off = if typeof(Workspace:GetAttribute("MeleeCam")) == "Vector3" then CLEAR_AHEAD else AHEAD
+		local mid = if typeof(spot) == "Vector3" then spot else at.Position + flat * off
 		-- Across the view: the lone man on the right, facing left.
 		local yaw = math.atan2(flat.X, flat.Z) + math.pi / 2
 		place = {

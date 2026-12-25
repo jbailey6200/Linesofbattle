@@ -101,6 +101,7 @@ export type View = {
 	saddles: { [number]: CFrame }, -- where a horseman dying in a scene left the saddle
 	atGun: { [number]: number }, -- when each of them reached his place there
 	smokeFade: number, -- how far its muskets are faded behind its own smoke bank (0 none)
+	byHand: { boolean }, -- ... whether hand to hand killed him
 	dieAt: { number? }, -- a man just killed falls at this moment (staggered)
 	lastNow: number,
 	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
@@ -208,6 +209,7 @@ function RegimentView.new(
 		saddles = {},
 		smokeFade = 0,
 		dieAt = {},
+		byHand = {},
 		dying = {},
 		lastNow = 0,
 		loco = {},
@@ -1013,6 +1015,9 @@ function RegimentView.update(
 		elseif not view.fallen[i] and not view.pending[i] then
 			-- Men drop one at a time as the volley's balls arrive, not all on one frame.
 			local at: number = view.dieAt[i] or now + ((follow - 2.6) / 2.4) * 0.9
+			if view.dieAt[i] == nil then
+				view.byHand[i] = fighter ~= nil
+			end
 			view.dieAt[i] = at
 			if now >= at then
 				view.fallen[i] = true
@@ -1024,7 +1029,12 @@ function RegimentView.update(
 					if horse.root.Position.Y > -100 then
 						where = Horses.seat(horse, horse.root.CFrame) * RIDER_UP
 					end
-					Horses.fall(horse, view.drawn[i] or cf, i)
+					-- (Killed hand to hand, it was he who was struck, not the horse: it runs off.)
+					if view.byHand[i] then
+						Horses.bolt(horse, view.drawn[i] or cf, horse.speed, i)
+					else
+						Horses.fall(horse, view.drawn[i] or cf, i)
+					end
 				end
 				SoldierFactory.clipOff(rig) -- no ramrod or cartridge on the dead
 				view.dieAt[i] = nil
