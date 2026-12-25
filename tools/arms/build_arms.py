@@ -633,6 +633,46 @@ def officer_sabre():
     return m
 
 
+def ink(points):
+    """Places read off the briquet's photo enlarged six times (159.6 px an inch), in inches."""
+    return [((x - 66) / 159.6, s, (y - 288) / 159.6, r) for x, y, s, r in points]
+
+
+def briquet():
+    """The French infantry sabre, year IX and XI, called the briquet: 23.2 in blade, brass hilt cast in one piece."""
+    m = Mesh(3.0, 0.45)
+    blade(m, [(5.5, 0.02), (7.2, 0.25), (9.5, 0.5), (12, 0.75), (15, 0.93), (18.5, 1.02), (21.9, 0.94), (24.1, 0.79), (26.4, 0.56), (27.7, 0.42), (28.62, 0.4)],
+          [(5.5, 1.55), (7.2, 1.73), (9.5, 1.91), (12, 2.09), (15, 2.24), (18.5, 2.31), (21.9, 2.18), (24.1, 1.96), (26.4, 1.55), (27.7, 1.1), (28.66, 0.47)], 0.3)
+    # The grip: ribs round it (28 on the real one, 14 here), under a plain strap that runs from the pommel along its back.
+    xs = [0.9 + 4.35 * i / 28 for i in range(29)]
+    top = [(0.9, -0.05), (1.6, -0.26), (2.7, -0.27), (3.8, -0.16), (5.3, 0.06)]
+    under = [(0.9, 0.7), (1.6, 0.6), (2.7, 0.75), (3.8, 1.02), (5.3, 1.38)]
+    m.loft(xs, top, [(x, lerp(under, x) - 0.08 * (i % 2)) for i, x in enumerate(xs)], [(x, 0.96 - 0.17 * (i % 2)) for i, x in enumerate(xs)], "brass")
+    m.tube([(0.7, 0, -0.06, 0.2), (1.6, 0, -0.2, 0.17), (2.7, 0, -0.21, 0.17), (3.8, 0, -0.1, 0.17), (5.3, 0, 0.1, 0.18)], "brass", 6)
+    m.loft((0.08, 0.24, 0.55, 1.0), [(0.08, 0.1), (0.24, -0.04), (0.55, -0.2), (1.0, -0.28)], [(0.08, 0.62), (0.24, 0.78), (1.0, 0.78)], [(0.08, 0.6), (0.24, 0.85), (1.0, 0.95)], "brass")
+    # One bar: from the pommel round the knuckles, across the blade, and on into the quillon with its ball.
+    m.tube(ink([(150, 340, 0, 0.2), (152, 430, 0, 0.2), (152, 510, 0, 0.2), (188, 605, 0, 0.2), (268, 690, 0, 0.2), (400, 755, 0, 0.2), (560, 778, 0, 0.2), (720, 758, 0, 0.2),
+                (830, 690, 0, 0.2), (890, 590, 0, 0.21), (922, 470, 0, 0.24), (936, 350, 0, 0.24), (956, 260, 0, 0.21), (1005, 172, 0, 0.19), (1070, 128, 0, 0.17), (1105, 122, 0, 0.17)]), "brass", 6)
+    m.tube(ink([(1088, 134, 0, 0.12), (1108, 142, 0, 0.26), (1134, 157, 0, 0.3), (1160, 170, 0, 0.24), (1174, 178, 0, 0.1)]), "brass", 8)
+    m.slab([(5.18, -0.12), (5.62, -0.1), (5.6, 0.75), (5.5, 1.6), (5.05, 1.6), (5.15, 0.75)], 0, 1.0, "brass", 0.12)
+    return m
+
+
+def briquet_scabbard():
+    """Its scabbard off the same photo, black leather with brass at both ends; it lies where the blade does."""
+    m = Mesh(3.0, 0.45)
+    top = [(5.45, 0.05), (7.4, 0.14), (8.4, 0.26), (10.2, 0.44), (12.1, 0.59), (14, 0.74), (17.7, 0.88), (21.5, 0.84), (23.4, 0.72), (25.6, 0.53), (26.8, 0.38), (28.3, 0.11), (29.2, -0.04), (29.65, -0.06)]
+    low = [(5.45, 1.56), (7.4, 1.8), (8.4, 1.91), (10.2, 2.02), (12.1, 2.17), (14, 2.31), (17.7, 2.46), (21.5, 2.34), (23.4, 2.19), (25.6, 1.92), (26.8, 1.65), (28.3, 1.05), (29.2, 0.45), (29.65, 0.14)]
+    wide = [(5.45, 0.6), (17, 0.56), (25, 0.48), (28.5, 0.34), (29.65, 0.12)]
+    def over(line, by):
+        return [(x, v + by) for x, v in line]
+    m.loft((7.3, 9.5, 12, 14.5, 17.7, 21, 23.4, 25.8), top, low, wide, "leather")
+    for xs in ((5.62, 7.45), (25.6, 26.8, 28.0, 28.9, 29.4, 29.65)):
+        m.loft(xs, over(top, -0.03), over(low, 0.03), over(wide, 0.06), "brass")
+    m.tube([(7.0, 0.26, 0.85, 0.27), (7.0, 0.42, 0.85, 0.2)], "brass", 8)  # the stud that holds it in the frog
+    return m
+
+
 def diamond(m, stations, colour="steel"):
     """A spear point of four faces: (x, half width, half thickness)."""
     m.skin([[m.vert(x, 0, -w, 0.1), m.vert(x, t, 0, 0.5), m.vert(x, 0, w, 0.9), m.vert(x, -t, 0, 0.5)] for x, w, t in stations], colour)
@@ -759,11 +799,13 @@ ITEMS = {name: (lambda name=name: gun(name)) for name in GUNS} | {name: (lambda 
     "side_sabre_french": french_sabre,
     "side_sabre_officer": officer_sabre,
     "side_cuirassier": cuirassier_sword,
+    "side_briquet": briquet,
     "lance_french": french_lance,
     "lance_british": british_lance,
     "eq_boots": boots,
     "eq_cartridge_box": cartridge_box,
     "eq_drill_book": drill_book,
+    "eq_briquet_scabbard": briquet_scabbard,
 }
 
 

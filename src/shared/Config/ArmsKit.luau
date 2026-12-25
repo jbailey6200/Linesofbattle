@@ -14,6 +14,12 @@ ArmsKit.items = {
 		middle = Vector3.new(0.0000, 0.0073, -0.3370),
 		tip = 0.9224,
 	},
+	eq_briquet_scabbard = {
+		mesh = "",
+		size = Vector3.new(0.0760, 0.2585, 2.4356),
+		middle = Vector3.new(0.0046, -0.0745, -1.4834),
+		tip = 2.7012,
+	},
 	eq_cartridge_box = {
 		mesh = "rbxassetid://121834562748119",
 		size = Vector3.new(0.9528, 1.4139, 0.5625),
@@ -79,6 +85,12 @@ ArmsKit.items = {
 		size = Vector3.new(0.1080, 0.2929, 2.1538),
 		middle = Vector3.new(0.0000, 0.0897, -0.8691),
 		tip = 1.9461,
+	},
+	side_briquet = {
+		mesh = "",
+		size = Vector3.new(0.1014, 0.4539, 2.8968),
+		middle = Vector3.new(0.0000, -0.0589, -1.1524),
+		tip = 2.6008,
 	},
 	side_cuirassier = {
 		mesh = "rbxassetid://135600644780882",
