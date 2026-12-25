@@ -125,6 +125,11 @@ local function coming(id: string): boolean
 	return templates[id] == nil and loading[id] == true
 end
 
+-- Its mesh is made, or on its way (false: it has no id, or failed).
+function ArmsKit.ready(id: string): boolean
+	return template(id) ~= nil or coming(id)
+end
+
 local function make(id: string, name: string, finish: string?, size: number, old: BasePart?): MeshPart?
 	local from = template(id)
 	if from == nil then

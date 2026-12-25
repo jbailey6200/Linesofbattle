@@ -2232,14 +2232,115 @@ function SoldierFactory.acquire(): Rig
 	return fresh
 end
 
+local SABRE_STEEL = Color3.fromRGB(196, 200, 206)
+
+-- Something in the rider's hand that may stay there: the arm he carries, or the old sabre until its mesh is
+-- there. Not the lance of the man who had this rig before, nor a sabre that fell out of the world with a body.
+local function hasSabre(rig: Rig): boolean
+	local held = if rig.sabreGrip then (rig.sabreGrip :: Motor6D).Part1 else nil
+	if held == nil or held.Parent == nil then
+		return false
+	end
+	local arm = held:GetAttribute("Arm")
+	local wants = (rig.carried and rig.carried.blade) or "side_sabre"
+	return arm == nil or arm == wants or ArmsKit.ready(wants)
+end
+
+-- The old sabre on his "Sabre Grip" joint: ArmsKit.sabre puts the one he carries in its place.
+local function oldSabre(rig: Rig)
+	if rig.sabreGrip then
+		(rig.sabreGrip :: Motor6D):Destroy()
+		rig.sabreGrip = nil
+	end
+	for _, p in rig.model:GetChildren() do
+		if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Sabre" then
+			p:Destroy()
+		end
+	end
+	local hand = rig.model:FindFirstChild("RightHand", true) :: BasePart?
+	-- The pack's cavalry sabre (wpn_sabre_cavalry: grip at its root, blade along -Z, edge down);
+	-- the plain two-part sabre below if the asset is missing.
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local weapons = assets and assets:FindFirstChild("Weapons")
+	local model = weapons and weapons:FindFirstChild("wpn_sabre_cavalry")
+	if hand and model and model:IsA("Model") and model.PrimaryPart then
+		local sabre = model:Clone()
+		local grip = Instance.new("Motor6D")
+		grip.Name = "Sabre Grip"
+		grip.Part0, grip.Part1 = hand, sabre.PrimaryPart
+		grip.C0, grip.C1 = CFrame.identity, CFrame.identity
+		grip.Parent = hand
+		local root = sabre.PrimaryPart :: BasePart
+		-- Each piece's place on the grip, taken from the template before anything moves.
+		local offsets: { [BasePart]: CFrame } = {}
+		for _, d in sabre:GetChildren() do
+			if d:IsA("BasePart") then
+				offsets[d] = root.CFrame:ToObjectSpace(d.CFrame)
+			end
+		end
+		for _, d in sabre:GetChildren() do
+			if d:IsA("BasePart") then
+				for _, c in d:GetChildren() do
+					if c:IsA("WeldConstraint") then
+						c:Destroy() -- (their links don't survive the file: weld each piece to the grip here)
+					end
+				end
+				if d ~= root then
+					local w = Instance.new("Weld")
+					w.Part0, w.Part1 = root, d
+					w.C0 = offsets[d]
+					w.Parent = d
+				end
+				d.Name = if d == root then "SabreGrip" else "Sabre_" .. d.Name
+				d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
+				d.CastShadow = false
+				d.Parent = rig.model
+			end
+		end
+		sabre:Destroy()
+		rig.sabreGrip = grip
+		hand = nil -- done
+	end
+	if hand then
+		local blade = Instance.new("Part")
+		blade.Name = "Sabre"
+		blade.Size = Vector3.new(0.07, 0.22, 2.7)
+		blade.Color = SABRE_STEEL
+		blade.Material = Enum.Material.Metal
+		blade.CanCollide, blade.CanTouch, blade.CanQuery, blade.Massless = false, false, false, true
+		blade.CastShadow = false
+		local guard = Instance.new("Part")
+		guard.Name = "SabreGuard"
+		guard.Size = Vector3.new(0.12, 0.42, 0.5)
+		guard.Color = Color3.fromRGB(170, 140, 70)
+		guard.Material = Enum.Material.Metal
+		guard.CanCollide, guard.CanTouch, guard.CanQuery, guard.Massless = false, false, false, true
+		local gw = Instance.new("Weld")
+		gw.Part0, gw.Part1 = blade, guard
+		gw.C0 = CFrame.new(0, -0.05, 1.3) -- at the hilt end
+		gw.Parent = guard
+		local grip = Instance.new("Motor6D")
+		grip.Name = "Sabre Grip"
+		grip.Part0, grip.Part1 = hand, blade
+		grip.C0 = CFrame.identity
+		grip.C1 = CFrame.new(0, 0, 1.45) -- the grip is the hilt: the blade runs out along -Z
+		grip.Parent = hand
+		blade.Parent = rig.model
+		guard.Parent = rig.model
+		rig.sabreGrip = grip
+	end
+end
+
 --[[
 	Mounting (cavalry step 3): a rider stows his musket and carries a sabre on its own joint from the
 	right hand ("Sabre Grip", C0 = C1 at the grip, blade along -Z), as the mounted clips expect.
 ]]
-local SABRE_STEEL = Color3.fromRGB(196, 200, 206)
 function SoldierFactory.mount(rig: Rig, on: boolean)
 	if rig.mounted == on then
-		return
+		local held = if on and rig.sabreGrip then (rig.sabreGrip :: Motor6D).Part1 else nil
+		if not on or (held and held.Parent) then
+			return -- (a sabre lost with his last body is made again)
+		end
 	end
 	rig.mounted = on
 	for _, name in { "Musket", "MusketMetal", "Bayonet", "Ramrod", "Cartridge" } do
@@ -2248,79 +2349,8 @@ function SoldierFactory.mount(rig: Rig, on: boolean)
 			p.Transparency = if on then 1 else (if name == "Ramrod" or name == "Cartridge" then 1 else 0)
 		end
 	end
-	if on and rig.sabreGrip == nil then
-		local hand = rig.model:FindFirstChild("RightHand", true) :: BasePart?
-		-- The pack's cavalry sabre (wpn_sabre_cavalry: grip at its root, blade along -Z, edge down);
-		-- the plain two-part sabre below if the asset is missing.
-		local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
-		local weapons = assets and assets:FindFirstChild("Weapons")
-		local model = weapons and weapons:FindFirstChild("wpn_sabre_cavalry")
-		if hand and model and model:IsA("Model") and model.PrimaryPart then
-			local sabre = model:Clone()
-			local grip = Instance.new("Motor6D")
-			grip.Name = "Sabre Grip"
-			grip.Part0, grip.Part1 = hand, sabre.PrimaryPart
-			grip.C0, grip.C1 = CFrame.identity, CFrame.identity
-			grip.Parent = hand
-			local root = sabre.PrimaryPart :: BasePart
-			-- Each piece's place on the grip, taken from the template before anything moves.
-			local offsets: { [BasePart]: CFrame } = {}
-			for _, d in sabre:GetChildren() do
-				if d:IsA("BasePart") then
-					offsets[d] = root.CFrame:ToObjectSpace(d.CFrame)
-				end
-			end
-			for _, d in sabre:GetChildren() do
-				if d:IsA("BasePart") then
-					for _, c in d:GetChildren() do
-						if c:IsA("WeldConstraint") then
-							c:Destroy() -- (their links don't survive the file: weld each piece to the grip here)
-						end
-					end
-					if d ~= root then
-						local w = Instance.new("Weld")
-						w.Part0, w.Part1 = root, d
-						w.C0 = offsets[d]
-						w.Parent = d
-					end
-					d.Name = if d == root then "SabreGrip" else "Sabre_" .. d.Name
-					d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
-					d.CastShadow = false
-					d.Parent = rig.model
-				end
-			end
-			sabre:Destroy()
-			rig.sabreGrip = grip
-			hand = nil -- done
-		end
-		if hand then
-			local blade = Instance.new("Part")
-			blade.Name = "Sabre"
-			blade.Size = Vector3.new(0.07, 0.22, 2.7)
-			blade.Color = SABRE_STEEL
-			blade.Material = Enum.Material.Metal
-			blade.CanCollide, blade.CanTouch, blade.CanQuery, blade.Massless = false, false, false, true
-			blade.CastShadow = false
-			local guard = Instance.new("Part")
-			guard.Name = "SabreGuard"
-			guard.Size = Vector3.new(0.12, 0.42, 0.5)
-			guard.Color = Color3.fromRGB(170, 140, 70)
-			guard.Material = Enum.Material.Metal
-			guard.CanCollide, guard.CanTouch, guard.CanQuery, guard.Massless = false, false, false, true
-			local gw = Instance.new("Weld")
-			gw.Part0, gw.Part1 = blade, guard
-			gw.C0 = CFrame.new(0, -0.05, 1.3) -- at the hilt end
-			gw.Parent = guard
-			local grip = Instance.new("Motor6D")
-			grip.Name = "Sabre Grip"
-			grip.Part0, grip.Part1 = hand, blade
-			grip.C0 = CFrame.identity
-			grip.C1 = CFrame.new(0, 0, 1.45) -- the grip is the hilt: the blade runs out along -Z
-			grip.Parent = hand
-			blade.Parent = rig.model
-			guard.Parent = rig.model
-			rig.sabreGrip = grip
-		end
+	if on and not hasSabre(rig) then
+		oldSabre(rig)
 	end
 	local sabreGrip = rig.sabreGrip
 	if on and sabreGrip and rig.r15 then

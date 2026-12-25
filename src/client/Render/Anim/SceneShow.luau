@@ -155,7 +155,9 @@ local function showRide(name: string, dt: number, now: number, parts: { BasePart
 			local pos = Vector3.new(x, TORSO_Y + Current.height(x, z), z)
 			table.insert(parts, rig.root)
 			table.insert(cframes, CFrame.lookAt(pos, pos + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
-			local clip, at = SoldierFactory.handClip(rig, `{if arm == "s" then "hand_" else ""}{name}_d`, u, now)
+			-- (No sabre's mesh, no sabre: he fights with the bayonet, as in a battle.)
+			local sword = arm == "s" and ArmsKit.hand(rig.model) ~= nil
+			local clip, at = SoldierFactory.handClip(rig, `{if sword then "hand_" else ""}{name}_d`, u, now)
 			SoldierFactory.playClip(rig, clip, at, now, false)
 		end
 	end
@@ -166,14 +168,19 @@ if on then
 	RunService:BindToRenderStep("MeleeCam", Enum.RenderPriority.Last.Value, function()
 		local cam = Workspace:GetAttribute("MeleeCam")
 		local p = place
+		local camera = Workspace.CurrentCamera
 		if shown == nil or p == nil or typeof(cam) ~= "Vector3" then
+			if camera:GetAttribute("HeldBy") == "MeleeCam" then
+				camera:SetAttribute("HeldBy", nil)
+			end
 			return
 		end
 		local yaw = p.yaw + math.rad(cam.X)
 		local x, z = p.x + math.sin(p.yaw) * SceneList.D / 2, p.z + math.cos(p.yaw) * SceneList.D / 2
 		local at = Vector3.new(x, Current.height(x, z) + 4, z)
 		local from = at + Vector3.new(math.sin(yaw) * cam.Z, cam.Y - 4, math.cos(yaw) * cam.Z)
-		Workspace.CurrentCamera.CFrame = CFrame.lookAt(from, at)
+		camera:SetAttribute("HeldBy", "MeleeCam") -- (CameraController keeps off it)
+		camera.CFrame = CFrame.lookAt(from, at)
 	end)
 end
 
@@ -260,7 +267,11 @@ function SceneShow.step(dt: number, now: number, parts: { BasePart }, cframes: {
 			table.insert(cframes, CFrame.lookAt(pos, pos + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
 			SoldierFactory.gait(rig, "", 1)
 			local u = math.clamp(clock / scene.seconds, 0, 1)
-			local clip, at = SoldierFactory.handClip(rig, `{if sword then "hand_" else ""}{name}_{role}`, u, now)
+			local part = `{if sword then "hand_" else ""}{name}_{role}`
+			if sword and ArmsKit.hand(rig.model) == nil then
+				part = if arms == "s" then "scene_guard" else `{name}_{role}` -- no sabre's mesh: the bayonet
+			end
+			local clip, at = SoldierFactory.handClip(rig, part, u, now)
 			SoldierFactory.playClip(rig, clip, at, now, false)
 		end
 	end
