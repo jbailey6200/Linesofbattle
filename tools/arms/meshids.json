@@ -1,6 +1,7 @@
 {
   "meshes": {
     "eq_boots": "rbxassetid://112226394880372",
+    "eq_briquet_scabbard": "rbxassetid://89419480749856",
     "eq_cartridge_box": "rbxassetid://121834562748119",
     "eq_drill_book": "rbxassetid://86247276918508",
     "lance_british": "rbxassetid://106860192498187",
@@ -12,8 +13,14 @@
     "pist_sea": "rbxassetid://81295560757632",
     "pist_spanish": "rbxassetid://130080843902637",
     "side_bayonet": "rbxassetid://78321192156131",
+    "side_briquet": "rbxassetid://95134731648615",
+    "side_cuirassier": "rbxassetid://83685128522562",
+    "side_heavy_sword": "rbxassetid://84767658739903",
     "side_pioneer_bayonet": "rbxassetid://78847363938634",
     "side_plug_bayonet": "rbxassetid://140021409776376",
+    "side_sabre": "rbxassetid://82203493962852",
+    "side_sabre_french": "rbxassetid://91313904310918",
+    "side_sabre_officer": "rbxassetid://132103053868299",
     "side_sword_bayonet": "rbxassetid://107649126435902",
     "wpn_light_fowler": "rbxassetid://121341847648599",
     "wpn_line_potsdam": "rbxassetid://117109023043826",
