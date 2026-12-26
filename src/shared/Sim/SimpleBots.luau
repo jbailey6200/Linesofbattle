@@ -805,6 +805,11 @@ function SimpleBots.step(bots: Bots, state: BattleState)
 	for _, r in state.regiments do
 		local list = sides[r.side]
 		r.cautiousFire = not bots.isHuman(r.id) or nil
+		if not bots.isHuman(r.id) then
+			-- A player's facing order holds for 10 s against turning to the enemy; a bot's march is no such order (Dec 26:
+			-- halted with an enemy close on its flank or behind it, it stood loaded, facing away, for those 10 s).
+			r.lastFacingOrderAt = -math.huge
+		end
 		if list and not bots.isHuman(r.id) and able(r) and r.charge == nil and r.brawl == nil then
 			takeOver(bots, state, r)
 			table.insert(list, r)

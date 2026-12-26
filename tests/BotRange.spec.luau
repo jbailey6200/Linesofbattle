@@ -89,6 +89,27 @@ return function(t: TestKit.Kit)
 			t.expect(s.regiments[1].cautiousFire).toBe(nil)
 		end)
 
+		t.it("a bot just marched turns at once on an enemy close behind it; a player's front holds for 10 s", function()
+			for _, human in { false, true } do
+				local s = Battle.new({
+					seed = 1,
+					balance = B,
+					regiments = {
+						{ id = 1, side = 1, strength = 40, x = 0, z = 0, facing = 0 },
+						{ id = 2, side = 2, strength = 40, x = 0, z = -60, facing = 0 },
+					},
+					ai = SimpleBots.hook(SimpleBots.new(function(id: number): boolean
+						return human or id == 2
+					end)),
+				} :: any)
+				s.regiments[2].holdFire = true
+				s.regiments[1].lastFacingOrderAt = 0 -- its march's facing, ordered this moment
+				local volleys = run(s, 20)
+				t.expect(#volleys > 0).toBe(true)
+				t.expect(volleys[1].time < 10).toBe(not human)
+			end
+		end)
+
 		-- Studio, Dec 24: two bot pairs stood 100-118 studs apart for minutes without firing (a bot
 		-- halted for its nearest enemy while its sticky target was out of range). Bots only: no bot
 		-- stands loaded, with a target, for over 10 s without firing or moving, in either mode.
