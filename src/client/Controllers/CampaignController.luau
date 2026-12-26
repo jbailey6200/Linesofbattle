@@ -24,6 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
+local Brigade = require(ReplicatedStorage.Shared.Campaign.Brigade)
 local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
 local CampaignScenes = require(ReplicatedStorage.Shared.Config.CampaignScenes)
 local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
@@ -31,12 +32,15 @@ local Lobby = require(ReplicatedStorage.Shared.Config.Lobby)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
+local CampaignMap = require(script.Parent.Parent.UI.CampaignMap)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local Film = require(script.Parent.Parent.UI.Film)
+local Shots = require(ReplicatedStorage.Shared.Campaign.Shots)
 local Moments = require(ReplicatedStorage.Shared.Campaign.Moments)
 local Scenario = require(ReplicatedStorage.Shared.Campaign.Scenario)
 local Waves = require(ReplicatedStorage.Shared.Campaign.Waves)
+local Letter = require(script.Parent.Parent.UI.Letter)
 local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
@@ -85,6 +89,7 @@ local worn: { [number]: boolean } = {} -- my regiments he has been told are worn
 local onward: { campaign: string, battle: string }? = nil -- what the result card's red button starts
 local marchTold = false -- ... and that the camp marches out
 local starsAt: number? = nil -- when the result card came up
+local letterDue: { scenes: any, seconds: number }? = nil -- to be read when the ending is over
 local landed = 0 -- how many of its stars have
 local STAR_FIRST, STAR_EACH = 0.5, 0.55 -- seconds
 local warned: string? = nil -- the fallen crossing he has been told of
@@ -195,91 +200,71 @@ local function tagOf(campaign: any, index: number, ready: boolean): string
 	return if why == "previous" then L.Previous elseif why == "pass" then L.Pass else L.Soon
 end
 
+local letterOf: any = nil -- the scenes of the battle picked on the map
+local function readLetter(letter: any, seconds: number?, quick: boolean, scenes: any, done: (() -> ())?)
+	Letter.show(letter, seconds, quick, function()
+		Film.quiet()
+		if done then
+			done()
+		end
+	end)
+	if not quick and scenes and letter.line and scenes.lines[letter.line] then
+		Film.voice(scenes.lines[letter.line])
+	end
+end
+
 local function fillCard()
 	local p = parts
 	if p == nil then
 		return
 	end
-	for _, c in p.list:GetChildren() do
-		if c:IsA("GuiObject") then
-			c:Destroy()
-		end
-	end
 	local k = p.k
-	local pick = chosen
-	local y = 0
-	for _, campaign in Campaigns.LIST do
-		local head = label(p.list, 17 * k, INK)
-		head.TextXAlignment = Enum.TextXAlignment.Left
-		head.Text = campaign.name
-		box(head, 0, y, p.listW * 0.62, 24 * k)
-		local got, most = CampaignRules.stars(campaign, LobbyState.campaigns())
-		local sum = label(p.list, 12 * k, INK)
-		sum.TextXAlignment = Enum.TextXAlignment.Right
-		sum.Text = Strings.format(L.StarCount, { n = got, all = most })
-		box(sum, p.listW * 0.62, y, p.listW * 0.38 - 8 * k, 24 * k)
-		y += 24 * k
-		local blurb = label(p.list, 12 * k, INK, BODY)
-		blurb.TextXAlignment = Enum.TextXAlignment.Left
-		blurb.Text = campaign.blurb or ""
-		box(blurb, 0, y, p.listW, 32 * k)
-		y += 36 * k
-		for i, b in campaign.battles do
-			local ready = playable(campaign, i)
-			local row = Instance.new("TextButton")
-			row.AutoButtonColor = ready
-			row.Text = ""
-			row.BackgroundColor3 = if pick and pick.battle == b.id
-				then Color3.fromHex("D9C9A0")
-				else Color3.fromHex("E8DCB8")
-			row.BackgroundTransparency = 0.2
-			row.BorderSizePixel = 0
-			local rowH = if touch() then math.max(44, 30 * k) else 30 * k -- (a finger needs 44)
-			box(row, 0, y, p.listW, rowH)
-			row.Parent = p.list
-			local name = label(row, 14 * k, if ready then INK else GREY)
-			name.TextXAlignment = Enum.TextXAlignment.Left
-			name.Text = `{i}. {b.name}`
-			box(name, 8 * k, 0, p.listW * 0.65, rowH)
-			local tag = label(row, 12 * k, if ready then Color3.fromHex("2F6B3A") else GREY)
-			tag.TextXAlignment = Enum.TextXAlignment.Right
-			local his = (LobbyState.campaigns() or {})[campaign.id]
-			local entry = if his then his[b.id] else nil
-			tag.Text = tagOf(campaign, i, ready)
-			box(tag, p.listW * 0.55, 0, p.listW * 0.45 - 8 * k, rowH)
-			if entry and entry.won and ready and Sheet.has("star") then -- his best stars, in place of a word
-				tag.Text = ""
-				for s = 1, 3 do
-					local star = Instance.new("ImageLabel")
-					star.Name = "Best"
-					star.BackgroundTransparency = 1
-					Sheet.cut(star, "star")
-					star.ImageColor3 = if s <= entry.stars then Color3.fromHex("C98A1B") else GREY
-					star.ImageTransparency = if s <= entry.stars then 0 else 0.6
-					box(star, p.listW - (8 + (4 - s) * 19) * k, (rowH - 18 * k) / 2, 18 * k, 18 * k)
-					star.Parent = row
-				end
-			end
-			if ready then
-				row.Activated:Connect(function()
-					UiSound.play("click")
-					chosen = { campaign = campaign.id, battle = b.id }
-					fillCard()
-				end)
-			end
-			y += rowH + 4 * k
-		end
-		y += 8 * k
+	local campaign = if chosen then Campaigns.get(chosen.campaign) else nil
+	campaign = campaign or Campaigns.LIST[1]
+	local record = LobbyState.campaigns()
+	local his = (record or {})[campaign.id] or {}
+	local index = 1
+	for i, b in campaign.battles do
+		index = if chosen and chosen.battle == b.id then i else index
 	end
-	p.list.CanvasSize = UDim2.fromOffset(0, math.round(y))
-	local def = if pick then Campaigns.battle(pick.campaign, pick.battle) else nil
-	local text = if def and def.briefing then table.concat(def.briefing, "\n\n") else ""
-	if def and def.stars then
+	CampaignMap.draw(
+		p.map,
+		p.mapW,
+		p.mapH,
+		k,
+		campaign,
+		function(i: number): (string, number)
+			local entry = his[campaign.battles[i].id]
+			if entry and entry.won then
+				return "won", entry.stars
+			end
+			return if playable(campaign, i) then "open" else "locked", 0
+		end,
+		index,
+		function(i: number)
+			UiSound.play("click")
+			chosen = { campaign = campaign.id, battle = campaign.battles[i].id }
+			fillCard()
+		end
+	)
+	local got, most = CampaignRules.stars(campaign, record)
+	p.head.Text = campaign.name
+	p.sum.Text = Strings.format(L.StarCount, { n = got, all = most })
+	local def = campaign.battles[index]
+	local ready = playable(campaign, index)
+	p.battle.Text = `{index}. {def.name}`
+	local entry = his[def.id]
+	p.tag.Text = if entry and entry.won then "" else tagOf(campaign, index, ready)
+	local text = if def.briefing then table.concat(def.briefing, "\n\n") else campaign.blurb or ""
+	if def.stars then
 		text ..= "\n\n" .. L.StarsFor .. "\n" .. table.concat(starLines(def), "\n")
 	end
 	p.brief.Text = text
 	p.briefBox.CanvasPosition = Vector2.zero
-	p.play.Visible = def ~= nil
+	p.play.Visible = ready
+	local scenes = CampaignScenes.get(CampaignScenes.key(campaign.id, def.id))
+	p.letter.Visible = scenes ~= nil and scenes.letter ~= nil and entry ~= nil and entry.won
+	letterOf = scenes
 end
 
 local function openCard(on: boolean)
@@ -320,7 +305,7 @@ local function build(parent: Frame, w: number, h: number)
 	-- The card.
 	-- On touch it starts under Roblox's own buttons and the player list's.
 	local top = if touch() then CARD_TOP else 12 * k
-	local cw, ch = math.min(560 * k, w - 24 * k), math.min(360 * k, h - top - 12 * k)
+	local cw, ch = math.min(800 * k, w - 16 * k), math.min(470 * k, h - top - 10 * k)
 	local card = Instance.new("ImageLabel")
 	card.Name = "CampaignCard"
 	skin(card, "panelParchment", 16 * k, Color3.fromHex("E8DCB8"))
@@ -328,14 +313,33 @@ local function build(parent: Frame, w: number, h: number)
 	card.Visible = false
 	card.Parent = parent
 	local pad = 18 * k
-	local listW = cw * 0.46 - pad
-	local list = Instance.new("ScrollingFrame")
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = math.round(6 * k)
-	list.ScrollBarImageColor3 = INK
-	box(list, pad, pad, listW + 8 * k, ch - 2 * pad)
-	list.Parent = card
+	-- The map at the left; beside it what was picked on it.
+	local mapW, mapH = math.floor(cw * 0.54 - pad), math.floor(ch - 2 * pad)
+	local map = Instance.new("Frame")
+	map.Name = "Map"
+	map.BackgroundTransparency = 1
+	box(map, pad, pad, mapW, mapH)
+	map.Parent = card
+	local x, wide = pad * 2 + mapW, cw - mapW - 3 * pad
+	local tall = math.max(44, 46 * k)
+	local head = label(card, math.max(13, 20 * k), INK)
+	head.TextXAlignment = Enum.TextXAlignment.Left
+	box(head, x, pad - 4 * k, wide * 0.66, 28 * k)
+	local sum = label(card, math.max(11, 12 * k), INK, BODY)
+	sum.TextXAlignment = Enum.TextXAlignment.Right
+	box(sum, x + wide * 0.6, pad - 4 * k, wide * 0.4, 28 * k)
+	local rule = Instance.new("Frame")
+	rule.BorderSizePixel = 0
+	rule.BackgroundColor3 = INK
+	rule.BackgroundTransparency = 0.5
+	box(rule, x, pad + 28 * k, wide, math.max(1, k))
+	rule.Parent = card
+	local battle = label(card, math.max(13, 16 * k), INK)
+	battle.TextXAlignment = Enum.TextXAlignment.Left
+	box(battle, x, pad + 34 * k, wide * 0.68, 24 * k)
+	local tag = label(card, math.max(11, 12 * k), Color3.fromHex("97302B"))
+	tag.TextXAlignment = Enum.TextXAlignment.Right
+	box(tag, x + wide * 0.55, pad + 34 * k, wide * 0.45, 24 * k)
 	local briefBox = Instance.new("ScrollingFrame") -- (a long briefing scrolls on a small phone)
 	briefBox.BackgroundTransparency = 1
 	briefBox.BorderSizePixel = 0
@@ -343,24 +347,32 @@ local function build(parent: Frame, w: number, h: number)
 	briefBox.ScrollBarImageColor3 = INK
 	briefBox.CanvasSize = UDim2.new()
 	briefBox.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	box(briefBox, cw * 0.5, pad + 4 * k, cw * 0.5 - pad, ch - 2 * pad - 60 * k)
+	box(briefBox, x, pad + 64 * k, wide, ch - 2 * pad - 74 * k - tall)
 	briefBox.Parent = card
-	local brief = label(briefBox, 13 * k, INK, BODY)
+	local brief = label(briefBox, math.max(12, 13 * k), INK, BODY)
 	brief.TextXAlignment = Enum.TextXAlignment.Left
 	brief.TextYAlignment = Enum.TextYAlignment.Top
 	brief.AutomaticSize = Enum.AutomaticSize.Y
 	brief.Size = UDim2.new(1, -8 * k, 0, 0)
+	local gap = 8 * k
+	local each = (wide - 2 * gap) / 3
 	local play = button(card, "buttonRed", L.Play, 18 * k, function()
 		if chosen and remote then
 			remote:FireServer("start", chosen.campaign, chosen.battle)
 			openCard(false)
 		end
 	end)
-	box(play, cw * 0.5, ch - pad - 46 * k, cw * 0.3, math.max(44, 46 * k))
+	box(play, x, ch - pad - tall, each, tall)
+	local letter = button(card, "buttonNavy", L.Letter, 14 * k, function()
+		if letterOf and letterOf.letter then
+			readLetter(letterOf.letter, nil, true, nil)
+		end
+	end)
+	box(letter, x + each + gap, ch - pad - tall, each, tall)
 	local close = button(card, "buttonNavy", L.Close, 14 * k, function()
 		openCard(false)
 	end)
-	box(close, cw * 0.82, ch - pad - 46 * k, cw * 0.18 - pad, math.max(44, 46 * k))
+	box(close, x + 2 * (each + gap), ch - pad - tall, each, tall)
 
 	-- In battle: the plate at the top left, under Roblox's menu.
 	local plate = Instance.new("ImageLabel")
@@ -421,7 +433,7 @@ local function build(parent: Frame, w: number, h: number)
 	end
 	local pay = label(result, 14 * k, INK)
 	box(pay, 22 * k, 200 * k, rw - 44 * k, 22 * k)
-	local tall = math.max(44, 44 * k)
+	tall = math.max(44, 44 * k)
 	local go, goWords = button(result, "buttonRed", L.Again, 16 * k, function()
 		if onward and remote then
 			remote:FireServer("start", onward.campaign, onward.battle)
@@ -441,8 +453,14 @@ local function build(parent: Frame, w: number, h: number)
 		k = k,
 		open = open,
 		card = card,
-		list = list,
-		listW = listW,
+		map = map,
+		mapW = mapW,
+		mapH = mapH,
+		head = head,
+		sum = sum,
+		battle = battle,
+		tag = tag,
+		letter = letter,
 		brief = brief,
 		briefBox = briefBox,
 		play = play,
@@ -474,18 +492,22 @@ local function decode(raw: any): any?
 	return if ok and type(v) == "table" then v else nil
 end
 
--- The men of the regiment I command, now and when it is full.
-local function strength(): (number, number)
-	local id = mine()
-	local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
-	if pose == nil then
-		return 0, 0
+-- The men of the regiment I command, now and when it is full; all: of every regiment of mine.
+local function strength(all: boolean?): (number, number)
+	local ids: { number } = if all then Brigade.read(Players.LocalPlayer:GetAttribute("Brigade")) else {}
+	if #ids == 0 and type(mine()) == "number" then
+		ids = { mine() }
 	end
-	local full = 0
+	local poses = controllers.SnapshotController.poses()
+	local men, full = 0, 0
 	for _, r in (controllers.SnapshotController.info() or { regiments = {} }).regiments do
-		full = if r.id == id then (r.slots or 2) - 2 else full
+		if table.find(ids, r.id) then
+			local pose = poses[r.id]
+			men += if pose then pose.strength else 0
+			full += (r.slots or 2) - 2
+		end
 	end
-	return pose.strength, full
+	return men, full
 end
 
 -- ── Scenes and voices (Config/CampaignScenes, UI/Film) ───────────────────────────────────────
@@ -527,22 +549,23 @@ local function film(
 	go: () -> (),
 	facts: any?
 )
+	local function where(of: string): (number, number, number?, number?)
+		local x, z, facing, half = subject(of, place)
+		if x and z then
+			return x, z, facing, half
+		end
+		return Current.NODES[1].x, Current.NODES[1].z, nil, nil
+	end
 	local there: { CampaignScenes.Shot } = {}
 	for _, shot in shots do
 		if shot.of ~= "friend" or subject("friend") ~= nil then
-			table.insert(there, shot)
+			table.insert(there, Shots.fit(shot, Current, where))
 		end
 	end
 	Film.play(
 		there,
 		scenes.lines,
-		function(of: string): (number, number, number?, number?)
-			local x, z, facing, half = subject(of, place)
-			if x and z then
-				return x, z, facing, half
-			end
-			return Current.NODES[1].x, Current.NODES[1].z, nil, nil
-		end,
+		where,
 		controllers.CameraController.film,
 		function(t: number)
 			SceneCast.at(name, t)
@@ -626,7 +649,9 @@ local function speak(scenes: CampaignScenes.Scenes, attack: number?, left: numbe
 		if now.fallen and moment == `fell {now.fallen}` then
 			CampaignMood.fell(now.fallen)
 		elseif moment == "retaken" and was then
-			CampaignMood.retaken(was, controllers.BrigadeController.ids())
+			-- (with one regiment there is no list of them)
+			local ids = controllers.BrigadeController.ids()
+			CampaignMood.retaken(was, if #ids > 0 then ids else { mine() :: any })
 		elseif moment == "relieved" and friend and name then
 			CampaignMood.relieved(name, { friend.id })
 		end
@@ -692,10 +717,13 @@ local function update()
 			res.reason,
 			type(res.lines) == "table" and res.lines[2] ~= true
 		)
-		resultFor = RESULTS_SECONDS + CampaignScenes.seconds(ending)
+		local letterFor = CampaignScenes.letterSeconds(attr("CampaignBattle"), res.first == true)
+		resultFor = RESULTS_SECONDS + CampaignScenes.seconds(ending) + letterFor
+		-- (after the ending, before the result)
+		letterDue = if letterFor > 0 and scenes then { scenes = scenes, seconds = letterFor } else nil
 		Film.quiet()
 		CampaignMood.stop()
-		local men, full = strength()
+		local men, full = strength(true)
 		local facts = { men = men, full = full, lost = res.lost, place = attr("CampaignName") }
 		if scenes and #ending > 0 then
 			film(
@@ -714,7 +742,19 @@ local function update()
 	if Film.playing() then
 		return -- (every screen is hidden: what has changed is told after it)
 	end
-	p.result.Visible = res ~= nil
+	if letterDue and res then
+		local due = letterDue
+		letterDue = nil
+		readLetter(due.scenes.letter, due.seconds, false, due.scenes)
+	elseif res == nil then
+		letterDue = nil
+	end
+	local reading = Letter.open()
+	if inCampaign and res == nil and reading then
+		Letter.close()
+		reading = false
+	end
+	p.result.Visible = res ~= nil and not reading
 	p.plate.Visible = inCampaign and mine() ~= nil and res == nil
 	if not p.plate.Visible then
 		goal, wave = nil, nil
@@ -812,9 +852,9 @@ local function update()
 		end
 		local n = if type(res.stars) == "number" then res.stars else 0
 		-- They land one by one, each with its sound, once the card is up.
-		starsAt = starsAt or os.clock()
+		starsAt = if reading then nil else starsAt or os.clock()
 		for i, star in p.stars do
-			local got = i <= n and os.clock() - (starsAt :: number) >= STAR_FIRST + STAR_EACH * (i - 1)
+			local got = i <= n and starsAt ~= nil and os.clock() - starsAt >= STAR_FIRST + STAR_EACH * (i - 1)
 			star.ImageColor3 = if got then STAR else GREY
 			star.ImageTransparency = if got then 0 else 0.6
 			if got and landed < i then

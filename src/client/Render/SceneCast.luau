@@ -3,7 +3,7 @@
 	SceneCast: what a campaign battle has on its field besides its regiments (Config/SceneCasts): the army's
 	column on the road, the mist, its own light, and in a scene regiments on the march, men at some work, single
 	men and riders, birds. Drawn on this client alone. The Sim knows of none of it.
-	  begin(battle)   the battle is on (CampaignController); stop() when it is over
+	  begin(battle, gone)  the battle is on (CampaignController), `gone` seconds of it over; stop() at its end
 	  at(scene, t)    a scene has the view, t seconds in (UI/Film); at(nil) when it hasn't
 	  step(dt)        every frame
 	Everyone walks by the game's own bodies and clips (SoldierFactory, Horses), from its pools. A phone has one
@@ -35,7 +35,16 @@ local TORSO_Y = 3 * SoldierFactory.SCALE
 local RIDER_UP = CFrame.new(0, 1.05, 0) -- (RegimentView)
 local CART_WALK = 8 -- SoldierFactory.ANIM_SPEED.walk
 
-type Man = { rig: any, props: { Instance }, clip: string, seed: number, shown: boolean, bare: boolean }
+type Flame = { emitters: { ParticleEmitter }, light: PointLight?, bright: number, seed: number }
+type Man = {
+	rig: any,
+	props: { Instance },
+	clip: string,
+	seed: number,
+	shown: boolean,
+	bare: boolean,
+	torch: Flame?,
+}
 type Wagon = {
 	model: Model,
 	root: BasePart,
@@ -55,6 +64,7 @@ local sceneAt = 0
 local cast: { { spec: any, man: Man, horse: any?, path: Column.Path? } } = {}
 local flocks: { { spec: any, birds: { Bird } } } = {}
 local mists: { { e: ParticleEmitter, rate: number } } = {}
+local flames: { Flame } = {}
 local folder: Folder? = nil
 local acting: { [number]: boolean } = {}
 local lightAt = -math.huge
@@ -86,6 +96,103 @@ local function hang(on: BasePart, p: BasePart, at: CFrame): Weld
 	w.Part0, w.Part1, w.C0 = on, p, at
 	w.Parent = p
 	return w
+end
+
+-- ── Fire ─────────────────────────────────────────────────────────────────────────────────────
+
+-- Flames from a part, its smoke, and its light on what stands near; big = 1 for a watch fire.
+local function flame(on: BasePart, big: number, range: number): Flame
+	local fire = Instance.new("ParticleEmitter")
+	fire.Name = "Flame"
+	fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+	fire.Rate = 14 + 16 * big
+	fire.Lifetime = NumberRange.new(0.35 + 0.25 * big, 0.6 + 0.4 * big)
+	fire.Speed = NumberRange.new(2 + 2 * big, 3.5 + 3 * big)
+	fire.SpreadAngle = Vector2.new(9, 9)
+	fire.Rotation = NumberRange.new(0, 360)
+	fire.RotSpeed = NumberRange.new(-60, 60)
+	fire.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9 + 1.5 * big),
+		NumberSequenceKeypoint.new(1, 0.2 + 0.4 * big),
+	})
+	fire.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fire.Color = ColorSequence.new(Color3.fromRGB(255, 172, 74), Color3.fromRGB(232, 74, 24))
+	fire.LightEmission = 1
+	fire.LightInfluence = 0
+	fire.Parent = on
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "FireSmoke"
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Rate = 2 + 2 * big
+	smoke.Lifetime = NumberRange.new(2 + 2 * big, 3 + 4 * big)
+	smoke.Speed = NumberRange.new(2.5, 4)
+	smoke.SpreadAngle = Vector2.new(8, 8)
+	smoke.Acceleration = Vector3.new(0.5, 0.3, 0)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7 + big),
+		NumberSequenceKeypoint.new(1, 3 + 5 * big),
+	})
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, if big >= 1 then 0.82 else 0.92),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Color = ColorSequence.new(Color3.fromRGB(84, 78, 78))
+	smoke.Parent = on
+	local light: PointLight? = nil
+	if not phone() or big >= 1 then
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 158, 74)
+		l.Range = range
+		l.Brightness = 1.6 + big
+		l.Shadows = false
+		l.Parent = on
+		light = l
+	end
+	local f: Flame = { emitters = { fire, smoke }, light = light, bright = 1.6 + big, seed = #flames * 1.7 }
+	table.insert(flames, f)
+	return f
+end
+
+local function burn(f: Flame, on: boolean)
+	for _, e in f.emitters do
+		e.Enabled = on
+	end
+	if f.light then
+		f.light.Enabled = on
+	end
+end
+
+-- (the light of a fire is never still)
+local function flicker(now: number)
+	for _, f in flames do
+		if f.light then
+			local t = now * 7 + f.seed
+			f.light.Brightness = f.bright
+				* (0.86 + 0.09 * math.sin(t) + 0.07 * math.sin(t * 2.3 + 1) + 0.05 * math.sin(t * 4.1))
+		end
+	end
+end
+
+-- A watch fire: logs leaning together over embers.
+local function watchFire(spec: any)
+	local at = CFrame.new(spec[1], Current.height(spec[1], spec[2]), spec[2])
+	for i = 0, 5 do
+		local a = i * math.pi / 3
+		local log =
+			piece(folder :: any, "Log", Vector3.new(0.5, 0.5, 3), Color3.fromRGB(58, 42, 32), Enum.Material.Wood)
+		log.Anchored = true
+		log.CFrame = at * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.8, 0.95) * CFrame.Angles(0.62, 0, 0)
+	end
+	local embers =
+		piece(folder :: any, "Embers", Vector3.new(1.7, 0.5, 1.7), Color3.fromRGB(255, 118, 40), Enum.Material.Neon)
+	embers.Anchored = true
+	embers.CastShadow = false
+	embers.CFrame = at * CFrame.new(0, 0.45, 0)
+	flame(embers, 1, 34)
 end
 
 -- ── Men ──────────────────────────────────────────────────────────────────────────────────────
@@ -163,7 +270,7 @@ local function props(rig: any, look: any, bundle: number?): { Instance }
 end
 
 local count = 0
-local function man(who: string, clip: string?, bundle: number?, bare: boolean?): Man
+local function man(who: string, clip: string?, bundle: number?, bare: boolean?, torch: boolean?): Man
 	count += 1
 	local person = People.LIST[who]
 	local look = if person then { look = person.look } else SceneCasts.LOOKS[who]
@@ -183,9 +290,26 @@ local function man(who: string, clip: string?, bundle: number?, bare: boolean?):
 		SoldierFactory.disarm(rig, true)
 	end
 	rig.root.CFrame = HIDDEN
+	local made = props(rig, look, bundle or look.bundle)
+	local lit: Flame? = nil
+	local chest = rig.model:FindFirstChild("UpperTorso")
+	if torch and chest and chest:IsA("BasePart") then
+		-- (upright through his raised right hand: the clip "lead")
+		local stick =
+			piece(rig.model, "Cast", Vector3.new(0.26, 0.26, 3), Color3.fromRGB(88, 62, 40), Enum.Material.Wood)
+		hang(chest, stick, CFrame.new(1.38, 1.3, -1.3) * CFrame.Angles(math.pi / 2 - 0.14, 0, 0))
+		local head =
+			piece(rig.model, "Cast", Vector3.new(0.34, 0.34, 0.5), Color3.fromRGB(255, 190, 96), Enum.Material.Neon)
+		head.CastShadow = false
+		hang(stick, head, CFrame.new(0, 0, -1.65))
+		table.insert(made, stick)
+		table.insert(made, head)
+		lit = flame(head, 0.55, 24)
+	end
 	return {
 		rig = rig,
-		props = props(rig, look, bundle or look.bundle),
+		props = made,
+		torch = lit,
 		clip = clip or "",
 		seed = count * 0.618 % 1,
 		shown = false,
@@ -194,6 +318,10 @@ local function man(who: string, clip: string?, bundle: number?, bare: boolean?):
 end
 
 local function dismiss(m: Man)
+	local lit = table.find(flames, m.torch :: any)
+	if lit then
+		table.remove(flames, lit)
+	end
 	for _, p in m.props do
 		p:Destroy()
 	end
@@ -203,6 +331,9 @@ end
 local function park(m: Man)
 	if m.shown then
 		m.shown = false
+		if m.torch then
+			burn(m.torch, false)
+		end
 		SoldierFactory.gait(m.rig, "", 1)
 		SoldierFactory.clipOff(m.rig)
 		table.insert(parts, m.rig.root)
@@ -212,6 +343,9 @@ end
 
 -- One frame of him: his root there, his legs at `speed`, his clip over them.
 local function show(m: Man, root: CFrame, speed: number, now: number)
+	if m.torch and not m.shown then
+		burn(m.torch, true)
+	end
 	m.shown = true
 	local rig = m.rig
 	SoldierFactory.disarm(rig, m.bare)
@@ -415,7 +549,7 @@ local function raise(spec: any)
 			if u.kind == "wagon" then
 				unit.wagon = wagon(u)
 			else
-				unit.man = man(u.who, u.clip, u.bundle, u.bare)
+				unit.man = man(u.who, u.clip, u.bundle, u.bare, u.torch)
 				if u.kind == "led" then
 					unit.horse = Horses.acquire(97, stretch, Color3.fromRGB(96, 74, 50), Color3.fromRGB(60, 44, 30))
 				end
@@ -476,11 +610,9 @@ end
 -- ── Mist ─────────────────────────────────────────────────────────────────────────────────────
 
 local function layMist(spec: any)
+	local c = spec.colour or { 236, 222, 206 }
 	local k = if phone() then 0.5 else 1
-	for _, m in spec do
-		if type(m) ~= "table" then
-			continue
-		end
+	for _, m in ipairs(spec) do
 		local p = piece(folder :: any, "Mist", Vector3.new(m.w, 1, m.d), LINEN, CLOTH)
 		p.Anchored = true
 		p.Transparency = 1
@@ -502,7 +634,7 @@ local function layMist(spec: any)
 			NumberSequenceKeypoint.new(0.7, 0.82),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		e.Color = ColorSequence.new(Color3.fromRGB(236, 222, 206))
+		e.Color = ColorSequence.new(Color3.fromRGB(c[1], c[2], c[3]))
 		e.LightInfluence = 0.6
 		e.Parent = p
 		table.insert(mists, { e = e, rate = m.rate * k })
@@ -570,7 +702,7 @@ end
 
 local lastPoses: { [number]: any } = {}
 
--- Regiments on the march, wherever the Sim has them.
+-- Regiments on the march, wherever the Sim has them; and where everyone is, for those who go with a regiment.
 local function staged(poses: { [number]: any }, info: any): { [number]: any }
 	local spec = scene and battle.scenes[scene]
 	lastPoses = poses
@@ -623,7 +755,7 @@ end
 
 local function setScene(spec: any)
 	for _, c in spec.cast or {} do
-		local made: any = { spec = c, man = man(c.who, c.clip, c.bundle, c.bare), horse = nil, path = nil }
+		local made: any = { spec = c, man = man(c.who, c.clip, c.bundle, c.bare, c.torch), horse = nil, path = nil }
 		if c.path then
 			made.path = Column.path(c.path)
 		end
@@ -671,15 +803,14 @@ local function setScene(spec: any)
 			end
 		end
 	end
-	if spec.marches then
-		SoldierRenderer.staged = staged
-	end
+	SoldierRenderer.staged = staged
 end
 
 local function stepCast(dt: number, now: number)
 	for _, c in cast do
 		local s = c.spec
 		local x, z, yaw, speed = s.x or 0, s.z or 0, s.yaw or 0, 0
+		local lost = false -- he goes with a regiment that isn't there any more
 		if s.with then
 			local view = SoldierRenderer.view(s.with)
 			local pose = lastPoses[s.with]
@@ -688,6 +819,8 @@ local function stepCast(dt: number, now: number)
 				local fx, fz = math.sin(yaw), math.cos(yaw)
 				x = view.lastX + fx * s.ahead - fz * s.right
 				z = view.lastZ + fz * s.ahead + fx * s.right
+			else
+				lost = true
 			end
 		elseif c.path then
 			local d = math.max(0, (sceneAt - (s.at or 0)) * s.speed)
@@ -695,7 +828,7 @@ local function stepCast(dt: number, now: number)
 			speed = if d > 0 and d < c.path.long then s.speed else 0
 		end
 		local m = c.man
-		if (s.from and sceneAt < s.from) or (s.till and sceneAt > s.till) then
+		if lost or (s.from and sceneAt < s.from) or (s.till and sceneAt > s.till) then
 			park(m)
 			if c.horse then
 				table.insert(parts, c.horse.root)
@@ -720,13 +853,13 @@ end
 
 -- ── Out ──────────────────────────────────────────────────────────────────────────────────────
 
-function SceneCast.begin(key: string)
+function SceneCast.begin(key: string, gone: number?)
 	SceneCast.stop()
 	local spec = SceneCasts.get(key)
 	if spec == nil then
 		return
 	end
-	battle, since, lightAt = spec, 0, -math.huge
+	battle, since, lightAt = spec, gone or 0, -math.huge
 	local f = Instance.new("Folder")
 	f.Name = "SceneCast"
 	f.Parent = workspace
@@ -736,6 +869,9 @@ function SceneCast.begin(key: string)
 	end
 	if spec.mist then
 		layMist(spec.mist)
+	end
+	for _, at in spec.fires or {} do
+		watchFire(at)
 	end
 end
 
@@ -764,6 +900,7 @@ function SceneCast.stop()
 	end
 	column, battle = nil, nil
 	table.clear(mists)
+	table.clear(flames)
 	if folder then
 		folder:Destroy()
 		folder = nil
@@ -792,6 +929,17 @@ function SceneCast.light(): SceneLight.Light?
 	return SceneLight.between(l.from, l.to, math.clamp(since / (l.over or 480), 0, 1))
 end
 
+-- How high a scene has the colours on node `id`'s pole (0 to 1), when it raises them itself; nil: as the battle has it.
+function SceneCast.hoist(id: number): number?
+	local spec = if battle and scene then battle.scenes[scene] else nil
+	local h = if spec then spec.hoist else nil
+	if h == nil or h.node ~= id then
+		return nil
+	end
+	local u = math.clamp((sceneAt - h.from) / (h.to - h.from), 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
 function SceneCast.step(dt: number)
 	if battle == nil then
 		return
@@ -805,6 +953,7 @@ function SceneCast.step(dt: number)
 	for _, f in flocks do
 		stepFlock(f)
 	end
+	flicker(now)
 	if since - lightAt > 2 or since < lightAt then
 		lightAt = since
 		local l = SceneCast.light()

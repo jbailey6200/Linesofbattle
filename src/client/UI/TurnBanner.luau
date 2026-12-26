@@ -46,7 +46,9 @@ function TurnBanner.show(words: string, tone: string?, seconds: number?)
 	g.ScreenInsets = Enum.ScreenInsets.None
 	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	g.DisplayOrder = Theme.DisplayOrder.Toast
-	local wide, tall = math.round(math.min(view.X * 0.62, 760 * k)), math.round(58 * k)
+	-- Between the orders at the left and the minimap at the right, which leave less room on a phone.
+	local share = if view.Y < 500 then 0.33 else 0.47
+	local wide, tall = math.round(math.min(view.X * share, 760 * k)), math.round(58 * k)
 	local clip = Instance.new("Frame")
 	clip.Name = "Band"
 	clip.BackgroundTransparency = 1
@@ -67,8 +69,8 @@ function TurnBanner.show(words: string, tone: string?, seconds: number?)
 	local fade = Instance.new("UIGradient")
 	fade.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.16, 0),
-		NumberSequenceKeypoint.new(0.84, 0),
+		NumberSequenceKeypoint.new(0.12, 0),
+		NumberSequenceKeypoint.new(0.88, 0),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	fade.Parent = band
@@ -90,8 +92,8 @@ function TurnBanner.show(words: string, tone: string?, seconds: number?)
 	l.TextSize = math.round(25 * k)
 	l.TextScaled = true
 	l.Text = words
-	l.Position = UDim2.fromScale(0.12, 0.16)
-	l.Size = UDim2.fromScale(0.76, 0.68)
+	l.Position = UDim2.fromScale(0.08, 0.16)
+	l.Size = UDim2.fromScale(0.84, 0.68)
 	l.ZIndex = 2
 	local most = Instance.new("UITextSizeConstraint")
 	most.MaxTextSize = math.round(25 * k)

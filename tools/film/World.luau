@@ -152,11 +152,14 @@ function World.new(opts: { attributes: { [string]: any }, stands: { [string]: an
 	end
 
 	world.emitters = {} -- every ParticleEmitter there is (Particles)
+	world.lights = {} -- ... and every PointLight
 	world.emit = function() end
 	local function new(class: string): any
 		local o = setmetatable({ _class = class, _name = class, _p = {}, _kids = {}, _attributes = {} }, meta)
 		if class == "ParticleEmitter" then
 			world.emitters[o] = true
+		elseif class == "PointLight" then
+			world.lights[o] = true
 		end
 		return o
 	end
@@ -303,7 +306,7 @@ function World.new(opts: { attributes: { [string]: any }, stands: { [string]: an
 			end
 		end
 		setParent(o, nil)
-		world.emitters[o] = nil
+		world.emitters[o], world.lights[o] = nil, nil
 	end
 	function M.ClearAllChildren(o: any)
 		for _, c in table.clone(o._kids) do

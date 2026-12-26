@@ -22,7 +22,7 @@ const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(70,W/H,.3,2600
 const sun=new THREE.DirectionalLight(0xffffff,2.4), sky=new THREE.HemisphereLight(0xffffff,0x888888,1.6)
 sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); sun.shadow.bias=-.0006; sun.shadow.normalBias=.05
 scene.add(sun,sun.target,sky)
-const AIR={c:{value:new THREE.Color()},glow:{value:new THREE.Color()},d:{value:.001},low:{value:0},lowTop:{value:6},sun:{value:new THREE.Vector3(0,1,0)},time:{value:0}}
+const AIR={c:{value:new THREE.Color()},glow:{value:new THREE.Color()},d:{value:.001},low:{value:0},lowTop:{value:6},sun:{value:new THREE.Vector3(0,1,0)},time:{value:0},lampAt:{value:[...Array(16)].map(()=>new THREE.Vector4())},lampC:{value:[...Array(16)].map(()=>new THREE.Vector3())}}
 const DAY={sun:[-.5,.72,.42],light:[255,246,230],power:2.3,amb:[178,190,210],under:[112,108,92],ambPower:1.75,air:[196,202,210],glow:[226,224,214],density:.00115,mist:0,mistTop:7,top:[128,150,182],cloud:.75,reach:150}
 const mix=(a,b,u)=>Array.isArray(a)?a.map((x,i)=>x+(b[i]-x)*u):a+(b-a)*u
 const col=(c,rgb)=>c.setRGB(rgb[0]/255,rgb[1]/255,rgb[2]/255,THREE.SRGBColorSpace)
@@ -36,16 +36,18 @@ const FOG=`
  vec3 air=mix(uAir,uGlow,pow(max(dot(ray,uSun),0.),6.)*.85);
  float veil=1.-(1.-haze)*(1.-mist);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,air,veil);`
-const HEAD='varying vec3 vWorld; uniform vec3 uAir,uGlow,uSun; uniform float uD,uLow,uLowTop,uTime;'
+// PointLights (page.html's own sum: three's would be a lamp in every material).
+const LAMPS=`{vec3 lit=vec3(0.),wn=normalize((vec4(normal,0.)*viewMatrix).xyz);for(int i=0;i<16;i++){if(uLampAt[i].w<=0.)break;vec3 to=uLampAt[i].xyz-vWorld;float d=length(to),f=max(0.,1.-d/uLampAt[i].w);lit+=uLampC[i]*f*f*(.35+.65*max(0.,dot(wn,to/max(d,.01))));} gl_FragColor.rgb+=diffuseColor.rgb*lit;}`
+const HEAD='uniform vec4 uLampAt[16]; uniform vec3 uLampC[16]; varying vec3 vWorld; uniform vec3 uAir,uGlow,uSun; uniform float uD,uLow,uLowTop,uTime;'
 function airy(m,more){
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uAir:AIR.c,uGlow:AIR.glow,uD:AIR.d,uLow:AIR.low,uLowTop:AIR.lowTop,uSun:AIR.sun,uTime:AIR.time})
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uAir:AIR.c,uGlow:AIR.glow,uD:AIR.d,uLow:AIR.low,uLowTop:AIR.lowTop,uSun:AIR.sun,uTime:AIR.time,uLampAt:AIR.lampAt,uLampC:AIR.lampC})
   s.vertexShader='varying vec3 vWorld;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
    vec4 wp=vec4(transformed,1.);
    #ifdef USE_INSTANCING
    wp=instanceMatrix*wp;
    #endif
    vWorld=(modelMatrix*wp).xyz;`)
-  s.fragmentShader=HEAD+'\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+FOG)
+  s.fragmentShader=HEAD+'\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+LAMPS+FOG)
   more&&more(s)}
  m.customProgramCacheKey=()=>more?more.toString():'' // (else three takes one of these for another)
  return m}
@@ -233,7 +235,7 @@ function light(L){ L={...DAY,...L}; const v=AIR.sun.value.set(...L.sun).normaliz
  const r=L.reach; const c=sun.shadow.camera; c.left=c.bottom=-r;c.right=c.top=r;c.near=1;c.far=900;c.updateProjectionMatrix(); const f=P.copy(eye).addScaledVector(fwd,r*.72); f.y=heightAt(f.x,f.z); const g=r*2/4096*8; f.x=Math.round(f.x/g)*g;f.z=Math.round(f.z/g)*g; sun.target.position.copy(f); sun.position.copy(f).addScaledVector(v,420); sun.target.updateMatrixWorld() }
 
 // ── Smoke, flashes, dust ────────────────────────────────────────────────────
-const puffT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<46;i++){const a=i*2.4,r=26*Math.sqrt(i/46),X=64+Math.cos(a)*r,Y=64+Math.sin(a)*r,g=x.createRadialGradient(X,Y,0,X,Y,24+(i*7)%14);g.addColorStop(0,'rgba(255,255,255,.17)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}return new THREE.CanvasTexture(c)})()
+const puffT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<46;i++){const a=i*2.4,r=26*Math.sqrt(i/46),X=64+Math.cos(a)*r,Y=64+Math.sin(a)*r,g=x.createRadialGradient(X,Y,0,X,Y,20+(i*7)%14);g.addColorStop(0,'rgba(255,255,255,.17)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}return new THREE.CanvasTexture(c)})()
 const quad=new THREE.PlaneGeometry(1,1), puffs=(()=>{const g=quad.clone(),N=6000;for(const [k,s] of [['aAt',3],['aLook',4],['aCol',3]])g.setAttribute(k,new THREE.InstancedBufferAttribute(new Float32Array(N*s),s))
  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:puffT},uAir:AIR.c,uD:AIR.d},vertexShader:`attribute vec3 aAt,aCol;attribute vec4 aLook;varying vec2 u;varying vec4 l;varying vec3 c;varying float far;void main(){u=uv;l=aLook;c=aCol;float s=sin(aLook.y),k=cos(aLook.y);vec2 p=mat2(k,s,-s,k)*position.xy*aLook.x;vec4 e=viewMatrix*vec4(aAt,1.);far=length(e.xyz);e.xy+=p;gl_Position=projectionMatrix*e;}`,
  fragmentShader:`uniform sampler2D t;uniform vec3 uAir;uniform float uD;varying vec2 u;varying vec4 l;varying vec3 c;varying float far;void main(){vec4 a=texture2D(t,u);float soft=l.w>.5?1.:smoothstep(1.,7.,far);vec3 k=l.w>.5?c:c*(.8+.35*u.y);gl_FragColor=vec4(mix(k,uAir,l.w>.5?0.:1.-exp(-uD*far)),(l.w>.5?pow(1.-min(length(u-.5)*2.,1.),1.5):a.a)*l.z*soft);
@@ -247,7 +249,7 @@ function smoke(list){ const v=list.map(p=>[(p[0]-eye.x)*fwd.x+(p[1]-eye.y)*fwd.y
 for(const m of men){ m.counts=m.costumes.map((c,i)=>m.bones?m.bones[i]:c.bones) }
 window.film={total:take.starts.length,notes:take.notes,fps:take.fps,draw(i,over){ const n={...take.notes[i],...over}
  camera.fov=n.lens||70; camera.updateProjectionMatrix(); camera.position.set(...n.eye); camera.lookAt(...n.at); if(n.roll) camera.rotateZ(n.roll); camera.updateMatrixWorld(); eye.copy(camera.position); camera.getWorldDirection(fwd)
- AIR.time.value=n.t||i/30; dome.position.copy(eye); light(n.light||take.light||{}); const parts=place(i); grow(); smoke(Array.isArray(n.puffs)?n.puffs:[]); renderer.info.reset(); renderer.render(scene,camera); return {parts,calls:renderer.info.render.calls,tris:renderer.info.render.triangles} },
+ AIR.time.value=n.t||i/30; dome.position.copy(eye); light(n.light||take.light||{}); for(let j=0;j<16;j++){const l=(Array.isArray(n.lamps)?n.lamps:[])[j]; if(!l){AIR.lampAt.value[j].set(0,0,0,0);continue} AIR.lampAt.value[j].set(l[0],l[1],l[2],l[3]*1.25); const c=lin([l[5],l[6],l[7]]); AIR.lampC.value[j].set(c[0]*l[4]*1.1,c[1]*l[4]*1.1,c[2]*l[4]*1.1)} const parts=place(i); grow(); smoke(Array.isArray(n.puffs)?n.puffs:[]); renderer.info.reset(); renderer.render(scene,camera); return {parts,calls:renderer.info.render.calls,tris:renderer.info.render.triangles} },
  frame(i,quality=.92){ this.draw(i); return renderer.domElement.toDataURL('image/jpeg',quality) }}
 window.ready=true
 </script>

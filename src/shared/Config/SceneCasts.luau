@@ -4,7 +4,9 @@
 	drawn on the client by Render/SceneCast, never known to the Sim. Pure config.
 
 	column   the army getting away: Campaign/Column says who is where. Seen in the opening and all battle long
-	mist     where it lies: x, z, w, d; `rate` puffs a second; thins out over `lifts` seconds of battle
+	fires    watch fires: { x, z }, burning all battle long; a man of the column or a scene with torch = true carries one
+	mist     where it lies: x, z, w, d; `rate` puffs a second; thins out over `lifts` seconds of battle;
+	         colour: 0 to 255, as the light is
 	light    the battle's own light (Render/SceneLight): `from` at its start, `to` by its end
 	scenes   by name (opening, won, costly, lost):
 	  marches  a regiment drawn on the march while the scene has the view: at (x, z) at `at` s, `speed` studs/s,
@@ -14,6 +16,7 @@
 	           raise = true: its bearers have them on the ground from `down` s (a cut), and lift them
 	  cast     single men and riders: with = a regiment's id: they go with it, `right` and `ahead` studs from its
 	           front's middle; else at (x, z) facing `yaw`, or along `path` at `speed`
+	  hoist    the colours go up the pole of node `node` from `from` to `to` s; low on it before
 	  birds    a flock: from `at` s, off `from`, away along `to` (x, studs up, z)
 	who: a name in LOOKS below, or one of Config/People.
 	Nobody here can be shot, ordered or bumped into.
@@ -109,6 +112,22 @@ SceneCasts.LOOKS = {
 	},
 } :: { [string]: any }
 
+-- At dusk: men with torches before the front of each of ours (The Rearguard's regiments).
+local TORCHES = {}
+for _, id in { 1, 3 } do
+	for _, right in { -12, 9 } do
+		table.insert(TORCHES, {
+			kind = "man",
+			who = "soldier",
+			clip = "lead",
+			torch = true,
+			with = id,
+			right = right,
+			ahead = 3,
+		})
+	end
+end
+
 -- A stretch of the column, the first of them ahead. load: what a wagon carries; ride: who sits in its bed.
 local function people(): { any }
 	return {
@@ -135,7 +154,74 @@ local function people(): { any }
 	}
 end
 
+-- ... and as it gets dark: every so often somebody lights the way.
+local function byTorch(): { any }
+	local units = people()
+	for i, torch in { 9, 27, 45, 65, 88, 105, 129, 145, 167, 184, 197 } do
+		table.insert(units, {
+			kind = "man",
+			who = if i % 3 == 0 then "farmer" elseif i % 3 == 1 then "soldier" else "greatcoat",
+			clip = "lead",
+			torch = true,
+			bare = true,
+			back = torch,
+			side = if i % 2 == 0 then 5.4 else -5.2,
+		})
+	end
+	return units
+end
+
 SceneCasts.BATTLES = {
+	["valley_road/rearguard"] = {
+		-- Behind the woods and the camp, and away down the road.
+		column = {
+			path = { { -600, -505 }, { -300, -512 }, { -60, -506 }, { 0, -540 }, { 0, -600 } },
+			speed = 4.4,
+			start = 560,
+			every = 330,
+			till = 540,
+			units = byTorch(),
+		},
+		fires = { { -24, -262 }, { 26, -300 }, { -46, -70 }, { 44, 26 }, { -341, -17 } },
+		mist = {
+			lifts = 700,
+			{ x = 0, z = 150, w = 90, d = 260, rate = 5, up = 5 },
+			{ x = -330, z = 120, w = 90, d = 200, rate = 4, up = 5 },
+			{ x = 0, z = -190, w = 80, d = 130, rate = 3, up = 5 },
+			colour = { 176, 150, 146 },
+		},
+		light = { from = "evening", to = "dusk" },
+		scenes = {
+			opening = {
+				marches = {
+					{ id = 2, x = 0, z = 262, at = 36.6, speed = 8.6, from = 33, till = 45.2 },
+					{ id = 6, x = 0, z = 292, at = 36.6, speed = 8.6, from = 33, till = 45.2 },
+					{ id = 4, x = 0, z = 322, at = 36.6, speed = 8.6, from = 33, till = 45.2 },
+					{ id = 8, x = 0, z = 352, at = 36.6, speed = 8.6, from = 33, till = 45.2 },
+				},
+				cast = {
+					{ kind = "man", who = "drummer", with = 2, right = -6, ahead = 6, clip = "drum" },
+					{ kind = "man", who = "drummer", with = 2, right = 6, ahead = 6, clip = "drum" },
+					{ kind = "man", who = "drummer", with = 4, right = 0, ahead = 6, clip = "drum" },
+					-- (three who can't go on, at the lodge's fire)
+					{ kind = "man", who = "head", clip = "arm_hurt", x = -29.5, z = -266, yaw = 0.95 },
+					{ kind = "man", who = "greatcoat", clip = "", x = -20, z = -268.5, yaw = -0.55 },
+					{ kind = "man", who = "arm", clip = "arm_hurt", x = -30.5, z = -259, yaw = 2.0 },
+					{ kind = "rider", who = "colonel", with = 2, right = 13, ahead = 11 },
+				},
+				birds = {
+					{ at = 1.2, n = 14, from = { 40, 22, 95 }, to = { -90, 60, -60 }, seconds = 8 },
+				},
+			},
+			won = {
+				hoist = { node = 4, from = 17.6, to = 22 },
+				acts = { { id = 1, cheer = true, from = 18.2 } },
+				cast = TORCHES,
+			},
+			costly = { acts = { { id = 1, lower = true, from = 19.4, to = 21.6 } }, cast = TORCHES },
+			lost = { acts = { { id = 1, lower = true, from = 6.2, to = 9 } }, cast = TORCHES },
+		},
+	},
 	["valley_road/bridge"] = {
 		-- From the west, through the hamlet and away down the south road.
 		column = {
@@ -181,7 +267,10 @@ SceneCasts.BATTLES = {
 					{ at = 33.2, n = 12, from = { -150, 12, 70 }, to = { -290, 60, -40 }, seconds = 7 },
 				},
 			},
-			won = { acts = { { id = 1, cheer = true, from = 18.2 } } },
+			won = {
+				hoist = { node = 1, from = 17.6, to = 22 },
+				acts = { { id = 1, cheer = true, from = 18.2 } },
+			},
 			costly = { acts = { { id = 1, lower = true, from = 19.4, to = 21.6 } } },
 			lost = { acts = { { id = 1, lower = true, from = 6.2, to = 9 } } },
 		},

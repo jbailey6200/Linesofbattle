@@ -9,6 +9,9 @@
 	battle needs the one before it won. The rules are Campaign/CampaignRules, the battles
 	Campaign/Scenario.
 
+	road: where the army's road comes onto the campaign's map and leaves it. at, land: where on it a battle is,
+	and what is drawn there (0 to 1 across and down; UI/CampaignMap).
+
 	Battle fields:
 	  map            a Maps/<Name> module's NAME
 	  seconds        hold out this long and it is won
@@ -45,10 +48,13 @@ Campaigns.LIST = table.freeze({
 		name = "The Valley Road",
 		blurb = "An army in retreat, and the regiments that hold the road behind it.",
 		passId = 0, -- the game pass that opens battles 2 to 5 (not made yet)
+		road = { { 0.3, -0.06 }, { 0.62, 1.06 } },
 		battles = {
 			{
 				id = "bridge",
 				name = "The Crossings",
+				at = { 0.27, 0.19 },
+				land = "river",
 				free = true,
 				briefing = {
 					"The army is getting away down the south road. Hold the stone bridge and the broad ford for ten minutes.",
@@ -208,6 +214,8 @@ Campaigns.LIST = table.freeze({
 			{
 				id = "rearguard",
 				name = "The Rearguard",
+				at = { 0.68, 0.3 },
+				land = "woods",
 				briefing = {
 					"You command two regiments. Hold the crossroads and the sawmill for four minutes, then fall back to the lodge and hold it.",
 					"Tap a regiment or its button (keys 1 and 2) and your orders go to it. The other keeps its last order.",
@@ -338,9 +346,9 @@ Campaigns.LIST = table.freeze({
 				},
 			},
 			-- Battles 3 to 5 are planned, not built (the doc's outline). Listed so the board can show them.
-			{ id = "village", name = "The Village", planned = true },
-			{ id = "ridge", name = "The Ridge", planned = true },
-			{ id = "counter", name = "The Counter-attack", planned = true },
+			{ id = "village", name = "The Village", at = { 0.33, 0.47 }, land = "village", planned = true },
+			{ id = "ridge", name = "The Ridge", at = { 0.7, 0.6 }, land = "ridge", planned = true },
+			{ id = "counter", name = "The Counter-attack", at = { 0.36, 0.77 }, land = "field", planned = true },
 		},
 	},
 } :: { any })

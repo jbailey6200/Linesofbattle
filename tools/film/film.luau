@@ -55,6 +55,7 @@ local Current = world.load("shared/Maps/Current")
 local CampaignScenes = world.load("shared/Config/CampaignScenes")
 local Shots = world.load("shared/Campaign/Shots")
 local SceneCast = world.load("client/Render/SceneCast")
+local NodeBanners = world.load("client/Render/NodeBanners")
 
 -- The controllers a battle is drawn by; the others are not on a film.
 local filmed = CFrame.new(0, 40, 0)
@@ -94,6 +95,7 @@ for _, name in ours do
 	controllers[name].start()
 end
 
+NodeBanners.build()
 local particles = Particles.new(world)
 
 -- The battle, as CampaignService sets it up: SETTLE ticks, then it stands still for the opening.
@@ -135,10 +137,27 @@ end
 for _ = 1, tonumber(process.env.FILM_TICKS or "0") :: number do
 	Battle.step(s)
 end
+-- (an ending after a stage at another place: our line stands there, and the places given up are the enemy's)
+local last = if def.stages and sceneName ~= "opening" then def.stages[#def.stages] else nil
+if last and process.env.FILM_TICKS == nil then
+	for _, n in s.hold.nodes do
+		if table.find(last.nodes, n.id) then
+			local k = 0
+			for _, r in s.regiments do
+				if mine[r.id] then
+					r.x, r.z, r.facing = n.x + k * 70, n.z + 14, 0
+					k += 1
+				end
+			end
+		else
+			n.banner = 2
+		end
+	end
+end
 if worn > 0 then -- (as if a battle had been: so many of each of ours have fallen, and no enemy is left)
 	for _, r in s.regiments do
 		for slot = 1, #r.alive do
-			if if r.side == 2 then true else slot % math.max(2, math.floor(40 / worn)) == 0 and r.strength > 6 then
+			if if r.side == 2 then true else math.floor(slot * worn / 40) > math.floor((slot - 1) * worn / 40) then
 				if r.alive[slot] and slot <= #r.alive - (if r.side == 2 then 0 else 2) then
 					r.alive[slot] = false
 					r.strength -= 1
@@ -170,6 +189,9 @@ local function frame(dt: number)
 	world.step(dt, function()
 		world.run.RenderStepped:Fire(dt)
 		SceneCast.step(dt)
+		for _, n in s.hold.nodes do
+			NodeBanners.set(n.id, n.banner, SceneCast.hoist(n.id) or n.up, world.clock, filmed.Position)
+		end
 	end)
 	particles.step(dt)
 end
@@ -195,6 +217,10 @@ local function where(of: string): (number, number, number?, number?)
 		end
 	end
 	return 0, 0
+end
+shots = table.clone(shots)
+for i, shot in shots do
+	shots[i] = Shots.fit(shot, Current, where)
 end
 local look = Shots.view(shots[1], 0, Current.height, where)
 filmed = CFrame.lookAt(Vector3.new(table.unpack(look.eye)), Vector3.new(table.unpack(look.at)))
@@ -243,7 +269,8 @@ local take = Take.new(world)
 local long = Shots.seconds(shots)
 local dt = 1 / FPS / STEPS
 local short = string.match(sceneName, "^%a+")
-SceneCast.begin(`{campaign}/{battleId}`)
+-- (an ending has the light of the battle's end)
+SceneCast.begin(`{campaign}/{battleId}`, if short == "opening" then 0 else def.seconds)
 SceneCast.at(short, 0)
 for _ = 1, 30 do
 	frame(1 / 60)
@@ -276,6 +303,7 @@ for f = 0, math.floor(math.min(to, long + AFTER) * FPS) - 1 do
 			lens = look.lens,
 			light = pageLight(SceneCast.light()),
 			puffs = particles.puffs(filmed.Position),
+			lamps = particles.lights(filmed.Position, 16),
 		}, function(p: any): boolean
 			-- (nothing behind the camera but what may throw a shadow into the picture)
 			local d = p - filmed.Position

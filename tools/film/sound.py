@@ -107,14 +107,30 @@ def stand(long):  # brass and low strings on a march's beat
     return hall(x + y + d, 0.45)
 
 
+def triumph(long):  # the horns in the major, drums under them
+    b = 0.46
+    x = play([('D3 A3 D4 F#4', 4), ('G2 D3 B3 G4', 4), ('D3 A3 D4 F#4', 4), ('A2 E3 C#4 A4', 4), ('B2 F#3 D4 B4', 4), ('G2 D3 B3 G4', 4), ('A2 E3 C#4 A4', 4), ('D3 A3 D4 F#4', 6)], b, 'strings', 3000, 0.34)
+    y = play([('D4', 1), ('F#4', 1), ('A4', 1.5), ('A4', .5), ('B4', 1), ('A4', 1), ('G4', 2), ('F#4', 1), ('A4', 1), ('D5', 1.5), ('C#5', .5), ('A4', 4), ('B4', 1), ('C#5', 1), ('D5', 1.5), ('B4', .5), ('G4', 1), ('B4', 1), ('D5', 2), ('C#5', 1), ('B4', 1), ('A4', 1), ('C#5', 1), ('D5', 6)], b, 'horn', 3000, 0.42)
+    n = max(len(x), len(y))
+    x, y = np.pad(x, (0, n - len(x))), np.pad(y, (0, n - len(y)))
+    d = np.zeros(n)
+    for i in range(int(n / R / b)):
+        put(d, drum(72, 1), i * b, 0.7 if i % 2 == 0 else 0.35)
+        for k in range(4 if i % 4 == 3 else 2):
+            put(d, drum(205, 1), (i + k / (4 if i % 4 == 3 else 2)) * b, 0.26)
+    return hall(x + y + d, 0.45)
+
+
+PIECES = {'dawn': (dawn, 0.55), 'stand': (stand, 0.8), 'triumph': (triumph, 0.75), 'defeat': (dawn, 0.55)}
 music, drums, voice = np.zeros(total), np.zeros(total), np.zeros(total)
 turns = [c for c in cues if c.get('music')]
 for i, c in enumerate(turns):
-    if c['music'] in ('dawn', 'stand'):
+    if c['music'] in PIECES:
         end = turns[i + 1]['at'] if i + 1 < len(turns) else head['long']
-        x = {'dawn': dawn, 'stand': stand}[c['music']](end - c['at'])[:int((end - c['at'] + 1.2) * R)]
+        piece, loud = PIECES[c['music']]
+        x = piece(end - c['at'])[:int((end - c['at'] + 1.2) * R)]
         x *= np.minimum(1, (len(x) - np.arange(len(x))) / (1.2 * R))
-        put(music, x, c['at'] - start, {'dawn': 0.55, 'stand': 0.8}[c['music']])
+        put(music, x, c['at'] - start, loud)
 
 near, now = [(0, 0)], 0
 for c in cues:

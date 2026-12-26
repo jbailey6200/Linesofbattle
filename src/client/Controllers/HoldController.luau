@@ -27,6 +27,7 @@ local HoldHud = require(script.Parent.Parent.UI.HoldHud)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local HoldModel = require(script.Parent.Parent.UI.HoldModel)
 local NodeBanners = require(script.Parent.Parent.Render.NodeBanners)
+local SceneCast = require(script.Parent.Parent.Render.SceneCast)
 local PlaceLine = require(script.Parent.Parent.Render.PlaceLine)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -279,7 +280,8 @@ function HoldController.start()
 		end
 		local now, eye = os.clock(), camera.CFrame.Position
 		for id, n in nodes do
-			NodeBanners.set(id, n.banner, HoldModel.upAt(n, now - readAt[id]), now, eye)
+			local up = SceneCast.hoist(id) or HoldModel.upAt(n, now - readAt[id])
+			NodeBanners.set(id, n.banner, up, now, eye)
 		end
 	end)
 end

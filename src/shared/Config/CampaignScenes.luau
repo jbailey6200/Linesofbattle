@@ -7,6 +7,7 @@
 	           clip = "rbxassetid://<number>"; none yet: the subtitle alone
 	opening  shots before the fight; the battle waits until a shot with `go` begins, or he skips
 	won, lost  shots before the result card; lost by reason (Scenario.outcome), `other` for the rest
+	letter   what he is sent after his first win of it
 	battle   moment (Campaign/Moments) -> line
 
 	A shot goes from one view to another in `seconds`: from, to = where the camera is; at, toAt = what it
@@ -56,7 +57,9 @@ export type Scenes = {
 	costly: { Shot }, -- won, but with too many lost (the second star)
 	lost: { [string]: { Shot } },
 	battle: { [string]: string },
+	letter: Letter?, -- after its first win (UI/Letter), and on the campaign's map from then on
 }
+export type Letter = { to: string, words: { string }, from: string, button: string, line: string?, seconds: number }
 
 local WHO = People.LIST
 local HALE, PIKE, WARD = WHO.hale.name, WHO.pike.name, WHO.ward.name
@@ -110,8 +113,8 @@ local function ending(music: string, hale: Said, last: Said, ward: Said): { Shot
 			seconds = 6.6,
 			from = { 1.15, 5.4, 9.5 },
 			at = { 0.62, 4.6, 0 },
-			to = { -0.85, 5.4, 9.5 },
-			toAt = { -1.38, 4.6, 0 },
+			to = { -0.5, 5.4, 9.5 },
+			toAt = { -1.02, 4.6, 0 },
 			lens = 48,
 		},
 		{
@@ -233,12 +236,29 @@ local bridge: Scenes = {
 			2.9,
 			"rbxassetid://128358279904311"
 		),
+		letter = line(
+			HALE,
+			"Lieutenant. The last wagon was over the hill before noon. There are people on this road tonight because you stayed at the river, and most of them will never know your name. I do. I wrote to headquarters, and the answer came faster than my supper. You are a captain from this evening. A second regiment comes with the rank. I have given it to Mr. Ward, who asked to serve under nobody else. Rest your men while you can. We hold the woods next. Hale.",
+			25.2
+		),
 		lost2 = line(
 			HALE,
 			"They're in among the wagons. Get your men out, Lieutenant, and save what you can.",
 			5.7,
 			"rbxassetid://90976675069367"
 		),
+	},
+	letter = {
+		to = "Lieutenant,",
+		words = {
+			"The last wagon was over the hill before noon. There are people on this road tonight because you stayed at the river, and most of them will never know your name. I do.",
+			"I wrote to headquarters, and the answer came faster than my supper. You are a captain from this evening. A second regiment comes with the rank. I have given it to Mr. Ward, who asked to serve under nobody else.",
+			"Rest your men while you can. We hold the woods next.",
+		},
+		from = "Hale",
+		button = "Take command",
+		line = "letter",
+		seconds = 34,
 	},
 	opening = {
 		-- 0:00 The river at first light, into the sun; birds go up from the reeds.
@@ -451,52 +471,135 @@ local rearguard: Scenes = {
 		lost2 = line(HALE, "They have the road, and half the army is still on it. Get clear while you can.", 5.3),
 	},
 	opening = {
-		-- His own regiment, at the crossroads.
+		-- 0:00 The crossroads at the end of the day, into the sun.
+		{
+			title = { chapter = "Chapter Two", name = "The Rearguard" },
+			music = "dawn",
+			steady = true,
+			seconds = 6,
+			from = { 60, 6.2, 35 },
+			at = { -60, 10, 8 },
+			to = { 56.5, 9.5, 37 },
+			toAt = { -80, 13, 8 },
+			lens = 48,
+		},
+		-- 0:06 Along his front rank, a watch fire behind them.
 		{
 			line = "open1",
-			wait = 0.6,
-			seconds = 7.6,
-			from = { 30, 15, -92 },
-			at = { 0, 4, -20 },
-			to = { 18, 12, -74 },
-			toAt = { 0, 4, -14 },
+			wait = 0.5,
+			steady = true,
+			seconds = 3.6,
+			from = { 26, 5.4, -20 },
+			at = { 17, 4.8, -29 },
+			to = { 12, 5.4, -20 },
+			toAt = { 3, 4.8, -29 },
+			lens = 50,
 		},
-		-- Over the crossroads, up the lane the enemy will come by.
+		-- 0:09 The colours, and the lane they are to hold.
+		{
+			seconds = 3.6,
+			from = { -13, 8, -52 },
+			at = { -2, 8, -28 },
+			to = { -8, 17, -62 },
+			toAt = { 0, 5, 30 },
+			lens = 58,
+		},
+		-- 0:13 Behind the woods the army goes by, by torchlight.
 		{
 			line = "open2",
-			seconds = 8.1,
-			from = { 14, 52, -84 },
-			at = { 0, 2, 0 },
-			to = { 8, 40, -52 },
-			toAt = { 0, 3, 50 },
+			wait = 0.4,
+			steady = true,
+			seconds = 3.6,
+			from = { -128, 5.2, -488 },
+			at = { -142, 5, -506 },
+			to = { -126, 5.2, -489 },
+			toAt = { -134, 5, -506 },
+			lens = 52,
 		},
-		-- The second regiment, at the sawmill.
+		-- 0:16 Up over it: there is no end to it.
+		{
+			seconds = 4.6,
+			from = { -60, 12, -478 },
+			at = { -120, 4, -506 },
+			to = { -44, 34, -466 },
+			toAt = { -190, 0, -508 },
+			lens = 56,
+		},
+		-- 0:21 Lieutenant Ward at the sawmill, before his colours.
 		{
 			line = "open3",
+			wait = 0.4,
 			seconds = 5.4,
-			from = { -300, 16, -88 },
-			at = { -330, 4, -28 },
-			to = { -312, 13, -76 },
-			toAt = { -330, 4, -22 },
+			from = { -323, 5.6, -19 },
+			at = { -330, 5, -31 },
+			to = { -325, 5.4, -20.5 },
+			toAt = { -330, 5, -31 },
+			lens = 45,
 		},
-		-- The lodge.
+		-- 0:26 The lodge, its fires, and the torches going by beyond.
 		{
 			line = "open4",
+			wait = 0.3,
 			seconds = 6.4,
-			from = { 46, 38, -212 },
-			at = { 0, 4, -290 },
-			to = { 20, 30, -204 },
-			toAt = { 0, 4, -300 },
+			from = { -11, 5, -246 },
+			at = { -36, 5.5, -285 },
+			to = { -4, 11, -236 },
+			toAt = { -36, 6, -290 },
+			lens = 50,
 		},
-		-- The enemy sets out.
+		-- 0:33 Over their shoulders, up the lane. Nothing. Then drums.
+		{
+			music = "none",
+			drums = 0.12,
+			seconds = 3.4,
+			from = { -6, 9.5, -52 },
+			at = { 0, 5, 90 },
+			to = { -6, 9.5, -48 },
+			toAt = { 0, 5, 90 },
+			lens = 40,
+		},
+		-- 0:36 Between the pines: colours, hats, ranks.
 		{
 			line = "open5",
-			go = true,
-			seconds = 3.2,
-			from = { 24, 11, 314 },
-			at = { 0, 5, 384 },
-			to = { 16, 14, 288 },
-			toAt = { 0, 5, 362 },
+			wait = 2,
+			drums = 0.5,
+			steady = true,
+			seconds = 5,
+			from = { -4, 5.4, 122 },
+			at = { 0, 7, 260 },
+			to = { -4, 5.4, 126 },
+			toAt = { 0, 7, 260 },
+			lens = 22,
+		},
+		-- 0:41 All of them, from behind, and the crossroads at the lane's end.
+		{
+			drums = 1,
+			seconds = 3.6,
+			from = { 14, 26, 392 },
+			at = { 0, 4, 90 },
+			to = { 10, 48, 384 },
+			toAt = { 0, 4, 40 },
+			lens = 27,
+		},
+		-- 0:45 And who is in their way.
+		{
+			music = "stand",
+			drums = 0.12,
+			seconds = 3.4,
+			from = { 12, 5.2, -14 },
+			at = { -1, 6.5, -30 },
+			to = { 10, 5.2, -12.5 },
+			toAt = { -1, 6.5, -30 },
+			lens = 55,
+		},
+		-- 0:48 Who stands where.
+		{
+			order = true,
+			seconds = 5.8,
+			from = { -60, 120, -170 },
+			at = { -60, 0, 0 },
+			to = { -40, 126, -170 },
+			toAt = { -50, 0, 0 },
 		},
 	},
 	won = ending(
@@ -543,6 +646,12 @@ end
 
 function CampaignScenes.key(campaign: string, battle: string): string
 	return `{campaign}/{battle}`
+end
+
+-- Seconds the letter after a first win may lie open; 0: there is none.
+function CampaignScenes.letterSeconds(key: any, first: boolean): number
+	local s = CampaignScenes.get(key)
+	return if first and s and s.letter then s.letter.seconds else 0
 end
 
 -- The shots before a battle's result card; none after he left it himself.

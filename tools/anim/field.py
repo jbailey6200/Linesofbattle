@@ -9,8 +9,8 @@ fore=('m',F); D=kneel.DROP
 # butt on the ground by the right knee, the bayonet at a horse's chest
 def plant(y): return mk((.66,-2.93,.32),.02,(-.12,.78+y,-.61),(0,.6,.8))
 MP.update({'plant':plant(0),'plant2':plant(.015),
- 'up':  mk((1.25,2.35,-.35),1.95*MS,(-.22,1,-.05),(0,0,-1)),            # held up at the balance in his right fist
- 'up2': mk((1.40,1.35,-.70),1.95*MS,(-.10,1,-.18),(0,0,-1)),
+ 'up':  mk((1.12,2.5,-.12),1.95*MS,(-.22,1,-.05),(0,0,-1)),            # held up at the balance in his right fist
+ 'up2': mk((1.40,1.50,-.70),1.95*MS,(-.10,1,-.18),(0,0,-1)),
  'order':mk((-1.18,-2.95,-.75),.02,(.03,1,.02),(0,0,-1)),           # grounded at the left foot
  'maul_low': mk((.10,-.72,-1.30),.55,(-.05,.05,-1),(0,1,0)),
  'maul_top': mk((.30,1.72,-.35),.55,(-.06,.72,.62),(0,-.62,.72)),
@@ -20,9 +20,9 @@ MP.update({'plant':plant(0),'plant2':plant(.015),
 ST.update({
  'plant': kneel.v(root=(0,-D-.02,0),waist=(-13,-8,0),head=(8,2),poleR=(1,-.6,.4),poleL=(-1,-.5,.1)),
  'plant2':kneel.v(root=(0,-D-.02,0),waist=(-15,-8,0),head=(10,6),poleR=(1,-.6,.4),poleL=(-1,-.5,.1)),
- 'cheer': st(waist=(7,0,0),head=(12,0),poleR=(1,-.2,0),poleL=(-1,-.2,0)),
+ 'cheer': st(root=(0,.12,0),waist=(9,-6,0),head=(14,0),poleR=(1,-.2,0),poleL=(-1,-.2,0)),
  'cheer2':st(root=(0,-.12,0),waist=(2,0,0),head=(8,0),footR=(.55,-3,.1),footL=(-.55,-3,-.1),poleR=(1,-.3,0),poleL=(-1,-.3,0)),
- 'fist':  st(waist=(6,8,4),head=(12,4),poleR=(1,-.1,.2)),
+ 'fist':  st(root=(0,.12,0),waist=(8,-4,4),head=(14,4),poleR=(1,-.1,.2)),
  'fist2': st(waist=(1,2,0),head=(8,0),poleR=(1,-.5,.3)),
  'low':   st(root=(0,-.20,0),waist=(-24,0,0),head=(-4,0),footR=(.75,-3,.45),footL=(-.6,-3,-.55),footYawR=-20),
  'top':   st(root=(0,-.04,.05),waist=(10,-10,0),head=(-4,0),footR=(.75,-3,.45),footL=(-.6,-3,-.55),footYawR=-20),
@@ -32,7 +32,7 @@ ST.update({
 })
 H1,H2=('m',.95),('m',.25)                              # both hands on the maul's handle
 A1,A2=('w',(-1.75,-.55,-.35)),('m',1.95*MS)
-TOP=('w',(1.10,2.50,-.25)); MIDF=('w',(1.35,1.45,-.55)); LH=('m',2.35)
+TOP=('w',(1.02,2.6,-.12)); MIDF=('w',(1.35,1.50,-.60)); LH=('m',2.35)
 CL={
  'brace_down':[(0,'port','kport',g,fore),(.34,'port','half',g,fore),(.80,'plant','plant',('m',1.95),('m',2.85))],
  'brace':     [(0,'plant','plant',('m',1.95),('m',2.85)),(1.5,'plant2','plant2',('m',1.95),('m',2.85)),(3.0,'plant','plant',('m',1.95),('m',2.85))],

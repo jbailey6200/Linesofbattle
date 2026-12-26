@@ -83,6 +83,10 @@ return function(t: TestKit.Kit)
 					t.expect(s.lines[id] ~= nil).toBe(true)
 					used[id] = true
 				end
+				if s.letter and s.letter.line then
+					t.expect(s.lines[s.letter.line].seconds < s.letter.seconds).toBe(true)
+					used[s.letter.line] = true
+				end
 				for id in s.lines do
 					t.expect(used[id] == true).toBe(true)
 				end
@@ -222,6 +226,56 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	t.describe("Shots.fit", function()
+		local shot = {
+			seconds = 1,
+			of = "regiment",
+			along = true,
+			from = { 0.5, 5, 13 },
+			to = { 0.4, 5, 12 },
+			at = { 0, 5, 0 },
+			toAt = { 0, 5, 0 },
+		}
+		local function at(x: number, z: number): any
+			return function(): (number, number, number?, number?)
+				return x, z, 0, 20
+			end
+		end
+		local function map(trees: any): any
+			return {
+				height = function(): number
+					return 0
+				end,
+				TREES = trees,
+				BUILDINGS = {},
+			}
+		end
+		t.it("stays as written in the open, and goes to the other side of a tree", function()
+			t.expect(Shots.fit(shot, map({}), at(0, 0)).from[1]).toBe(0.5)
+			local turned = Shots.fit(shot, map({ { x = 12, z = 14, s = 1 } }), at(0, 0))
+			t.expect(turned.from[1]).toBe(-0.5)
+			t.expect(shot.from[1]).toBe(0.5)
+		end)
+		t.it("a shot of the map stays where it is written", function()
+			local fixed = table.clone(shot) :: any
+			fixed.of = nil
+			t.expect(Shots.fit(fixed, map({ { x = 0, z = 13, s = 1 } }), at(0, 0))).toBe(fixed)
+		end)
+		t.it("the endings have a clear view at nearly every place men may stand on the two maps", function()
+			for key, m in { ["valley_road/bridge"] = Rivercross, ["valley_road/rearguard"] = Pinewood } do
+				for _, n in m.NODES :: { any } do
+					for _, s in CampaignScenes.LIST[key].won do
+						local fitted = Shots.fit(s, m, at(n.x, n.z + 14))
+						local v = Shots.view(fitted, 0, m.height, at(n.x, n.z + 14))
+						for _, tree in m.TREES :: { any } do
+							t.expect((v.eye[1] - tree.x) ^ 2 + (v.eye[3] - tree.z) ^ 2 > 16).toBe(true)
+						end
+					end
+				end
+			end
+		end)
+	end)
+
 	t.describe("Shots along a front", function()
 		t.it("x runs to its left and z ahead of it, whichever way it looks; x in halves of its front", function()
 			local shot = {
@@ -308,7 +362,7 @@ return function(t: TestKit.Kit)
 					end
 					for _, c in scene.cast or {} do
 						t.expect(known(c.who)).toBe(true)
-						t.expect(c.clip == nil or clips[c.clip] == true).toBe(true)
+						t.expect(c.clip == nil or c.clip == "" or clips[c.clip] == true).toBe(true)
 					end
 				end
 			end

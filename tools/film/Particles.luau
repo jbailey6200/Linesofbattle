@@ -125,7 +125,11 @@ function Particles.new(world: any): any
 				local e, u = q.e._p, q.t / q.life
 				local seen = 1 - along(e.Transparency, u, 0)
 				if seen > 0.004 then
-					local c = if e.Color then e.Color.Keypoints[1].Value else roblox.Color3.new(1, 1, 1)
+					local c = roblox.Color3.new(1, 1, 1)
+					if e.Color then
+						local keys = e.Color.Keypoints
+						c = keys[1].Value:Lerp(keys[#keys].Value, u)
+					end
 					table.insert(out, {
 						math.round(q.p.X * 100) / 100,
 						math.round(q.p.Y * 100) / 100,
@@ -143,6 +147,45 @@ function Particles.new(world: any): any
 		end
 		return out
 	end
+	-- The lamps near `eye`, the nearest first: [x, y, z, range, brightness, r, g, b].
+	function self.lights(eye: any, most: number): { { number } }
+		local out: { any } = {}
+		for l in world.lights do
+			local on = l._parent
+			if on and l._p.Enabled ~= false and (l._p.Brightness or 1) > 0.01 and l:IsDescendantOf(world.workspace) then
+				local at = world.placed(on).Position
+				local far = (at - eye).Magnitude
+				if at.Y > -100 and far < 700 then
+					local c = l._p.Color or roblox.Color3.new(1, 1, 1)
+					table.insert(out, {
+						far = far,
+						l = {
+							at.X,
+							at.Y,
+							at.Z,
+							l._p.Range or 8,
+							l._p.Brightness or 1,
+							c.R * 255,
+							c.G * 255,
+							c.B * 255,
+						},
+					})
+				end
+			end
+		end
+		table.sort(out, function(a, b)
+			return a.far < b.far
+		end)
+		local near = {}
+		for i = 1, math.min(most, #out) do
+			for k, v in out[i].l do
+				out[i].l[k] = math.round(v * 100) / 100
+			end
+			near[i] = out[i].l
+		end
+		return near
+	end
+
 	-- Runs them ahead: a mist that has hung there all night.
 	function self.warm(seconds: number)
 		for _ = 1, math.ceil(seconds * 5) do

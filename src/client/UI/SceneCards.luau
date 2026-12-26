@@ -118,30 +118,30 @@ end
 export type Facts = { men: number, full: number, lost: number?, place: string? }
 
 function SceneCards.count(gui: Instance, facts: Facts, seconds: number): Card
-	local w, h, k = screen()
+	local w, h = screen()
+	-- (in the black bar below the picture, so that it covers nobody; sizes and heights are shares of that bar)
+	local bar = h * 0.16
 	local left = if facts.men <= 0 then L.CountNone elseif facts.men == 1 then L.CountOne else L.CountLeft
 	local said: { { any } } = {
-		{ Strings.format(L.CountOut, { full = facts.full }), 21, CREAM, 0.7, 0 },
-		{ Strings.format(left, { men = facts.men }), 38, Color3.fromHex("F0CB6B"), 2.0, 32 },
+		{ Strings.format(L.CountOut, { full = facts.full }), 0.19, CREAM, 0.7, 0.05 },
+		{ Strings.format(left, { men = facts.men }), 0.33, Color3.fromHex("F0CB6B"), 2.0, 0.27 },
 	}
 	if facts.lost and facts.place then
 		table.insert(
 			said,
-			{ Strings.format(L.CountLost, { lost = facts.lost, place = facts.place }), 17, CREAM, 3.4, 86 }
+			{ Strings.format(L.CountLost, { lost = facts.lost, place = facts.place }), 0.18, CREAM, 3.4, 0.7 }
 		)
 	end
 	local all = frame(gui, CREAM)
 	all.Name = "Count"
 	all.BackgroundTransparency = 1
-	all.Position = UDim2.fromOffset(0, math.round(h * 0.84 + 12 * k))
-	all.Size = UDim2.fromOffset(w, math.round(h * 0.16))
-	-- (in the black bar below the picture, so that it covers nobody)
-	local fit = math.min(1, h * 0.16 / (112 * k))
+	all.Position = UDim2.fromOffset(0, math.round(h * 0.84))
+	all.Size = UDim2.fromOffset(w, math.round(bar))
 	local labels: { TextLabel } = {}
 	for i, s in said do
-		local l = words(all, s[1], s[2] * k * fit, s[3])
-		l.Position = UDim2.fromOffset(0, math.round(s[5] * k * fit - 4 * k))
-		l.Size = UDim2.new(1, 0, 0, math.round(s[2] * k * fit * 1.35))
+		local l = words(all, s[1], math.max(11, s[2] * bar), s[3])
+		l.Position = UDim2.fromOffset(0, math.round(s[5] * bar))
+		l.Size = UDim2.new(1, 0, 0, math.round(s[2] * bar * 1.35))
 		labels[i] = l
 	end
 	local function step(t: number)
@@ -177,10 +177,19 @@ local function stroke(parent: Instance, a: Vector2, b: Vector2, thick: number, c
 	end
 end
 
-local function land(map: Frame, w: number, h: number, on: (x: number, z: number) -> Vector2, s: number)
+local function land(
+	map: Frame,
+	w: number,
+	h: number,
+	on: (x: number, z: number) -> Vector2,
+	s: number,
+	cx: number,
+	mid: number
+)
 	-- The water and the roads, in runs across: few frames, whatever the map.
 	local cell = 7
-	local half = math.min(Current.HALF, w / s / 2)
+	local first = math.floor(math.max(-Current.HALF, cx - w / s / 2) / cell)
+	local last = math.floor(math.min(Current.HALF, cx + w / s / 2) / cell)
 	local function run(x1: number, x2: number, z: number, colour: Color3, order: number)
 		local a = on(x1, z + cell / 2)
 		local f = frame(map, colour, order)
@@ -200,15 +209,15 @@ local function land(map: Frame, w: number, h: number, on: (x: number, z: number)
 	if river then
 		table.insert(kinds, { is = river, colour = RIVER, order = 2 })
 	end
-	local rows = math.floor(h / s / 2 / cell)
+	local low, high = math.floor((mid - h / s / 2) / cell), math.floor((mid + h / s / 2) / cell)
 	for _, kind in kinds do
-		for r = -rows, rows - 1 do
+		for r = low, high do
 			local z = (r + 0.5) * cell
 			local from: number? = nil
-			for c = -math.floor(half / cell), math.floor(half / cell) do
+			for c = first, last do
 				-- (x to the left: the enemy's end is up, as he sees it)
 				local x = c * cell
-				local is = kind.is(-x, z) and x < half - cell
+				local is = kind.is(-x, z) and c < last
 				if is and from == nil then
 					from = x
 				elseif not is and from then
@@ -293,13 +302,24 @@ function SceneCards.order(gui: Instance, seconds: number): Card
 		edge.Color = INK
 		edge.Thickness = math.max(1, 1.4 * k)
 		edge.Parent = map
-		local s = mh / LAND
-		-- Up the paper is toward the enemy (+z), so its right is -x, as the player stands. on() takes that x.
-		local mid = -20
-		local function on(x: number, z: number): Vector2
-			return Vector2.new(mw / 2 + x * s, mh / 2 - (z - mid) * s)
+		-- The paper shows every place to be held and all of yours: moved to their middle, longer if it must be.
+		local west: number = math.huge
+		local east: number = -math.huge
+		local low: number = -LAND / 2 - 20
+		for _, id in def.nodes do
+			local node: any = Current.NODES[id]
+			west = math.min(west, -node.x) :: number
+			east = math.max(east, -node.x) :: number
+			low = math.min(low, node.z - 45) :: number
 		end
-		land(map, mw, mh, on, s)
+		local high = LAND / 2 - 20
+		local s = mh / (high - low)
+		local cx, mid = (west + east) / 2, (low + high) / 2
+		-- Up the paper is toward the enemy (+z), so its right is -x, as the player stands. on() takes that x.
+		local function on(x: number, z: number): Vector2
+			return Vector2.new(mw / 2 + (x - cx) * s, mh / 2 - (z - mid) * s)
+		end
+		land(map, mw, mh, on, s, cx, mid)
 
 		local yours, friends, against = {}, {}, 0
 		local labels: { { number } } = {}
@@ -363,15 +383,23 @@ function SceneCards.order(gui: Instance, seconds: number): Card
 			end
 			n += 1
 			local thick = math.max(3, math.round((3 + 1.6 * #attacks[node.id]) * k * 0.8))
-			local tip = on(-node.x, node.z + 34)
-			local from = on(-node.x * 1.06, mid + LAND / 2 - 12)
+			-- (a way past one of the others goes beside it)
+			local aside, passed = 0, false
+			for _, other in Current.NODES do
+				if math.abs(other.x - node.x) < 40 and attacks[other.id] then
+					aside = if other.z > node.z + 60 then 70 else aside
+					passed = passed or other.z < node.z - 60
+				end
+			end
+			local tip = on(-node.x + aside * 0.35, node.z + 34)
+			local from = on(-node.x + (if aside > 0 then aside else -node.x * 0.06), high - 12)
 			local wing = math.round(13 * k)
 			local shaft = stroke(map, from, tip, thick, ENEMY)
 			local left = stroke(map, tip + Vector2.new(0, thick / 3), tip + Vector2.new(-wing, -wing), thick, ENEMY)
 			local right = stroke(map, tip + Vector2.new(0, thick / 3), tip + Vector2.new(wing, -wing), thick, ENEMY)
 			local place = words(map, node.name, tiny, ENEMY)
 			place.ZIndex = 7
-			local inward = if tip.X > mw / 2 then 1 else 0 -- (its name on the side with room)
+			local inward = if tip.X > mw / 2 or passed then 1 else 0 -- (its name on the side with room)
 			place.TextXAlignment = if inward == 1 then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
 			place.AnchorPoint = Vector2.new(inward, 0)
 			place.Position =
@@ -421,7 +449,9 @@ function SceneCards.order(gui: Instance, seconds: number): Card
 			y += 10 * k
 		end
 		side(L.OrderYours, Color3.fromHex("8A5F12"), yours, 0.4)
-		side(L.OrderFriends, FRIEND, friends, 0.7)
+		if #friends > 0 then
+			side(L.OrderFriends, FRIEND, friends, 0.7)
+		end
 		row(L.OrderEnemy, nil, big, ENEMY, 2 * k, 1.5)
 		local waves = Waves.list(def, {})
 		row(

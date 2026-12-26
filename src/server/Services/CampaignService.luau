@@ -190,6 +190,7 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 	r.over = true
 	services.BattleService.setRunning(false)
 	local left = reason == "left"
+	local first = false
 	services.TelemetryService.custom(
 		r.player,
 		"Campaign ended",
@@ -200,6 +201,7 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 		local got = if left
 			then nil
 			else services.ProgressionService.campaignEnded(r.player, won, stars, r.campaignId, r.battleId)
+		first = got ~= nil and got.first
 		r.player:SetAttribute(
 			"CampaignResult",
 			HttpService:JSONEncode({
@@ -214,12 +216,16 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 				gold = if got then got.gold else nil,
 				xp = if got then got.xp else nil,
 				best = if got then got.best else nil,
+				first = first, -- (his first win of it: its letter comes, if it has one)
 			})
 		)
 	end
 	-- (He left it himself: back to camp almost at once.)
-	local ending = CampaignScenes.ending(CampaignScenes.key(r.campaignId, r.battleId), won, reason, lines[2] ~= true)
-	local seconds = CampaignService.RESULTS_SECONDS + CampaignScenes.seconds(ending)
+	local key = CampaignScenes.key(r.campaignId, r.battleId)
+	local ending = CampaignScenes.ending(key, won, reason, lines[2] ~= true)
+	local seconds = CampaignService.RESULTS_SECONDS
+		+ CampaignScenes.seconds(ending)
+		+ CampaignScenes.letterSeconds(key, first)
 	task.delay(if left then 3 else seconds, leave, r, false)
 end
 

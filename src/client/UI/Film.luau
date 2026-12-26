@@ -384,6 +384,12 @@ function Film.say(line: CampaignScenes.Line)
 	end
 end
 
+-- His voice alone, for words that are on the screen already (UI/Letter).
+function Film.voice(line: CampaignScenes.Line)
+	hush()
+	speak(line)
+end
+
 -- No campaign battle any more: the speakers' bodies go back to the ranks.
 function Film.unload()
 	Speaker.drop()
@@ -397,8 +403,8 @@ function Film.quiet()
 		Speaker.clear()
 		strip:Destroy()
 		strip = nil
-		hush()
 	end
+	hush()
 end
 
 -- (Before each frame is drawn: a screen that another controller turns on again never shows.)
