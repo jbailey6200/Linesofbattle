@@ -64,7 +64,7 @@ function CampLayout.new(w: number, h: number, touch: boolean, cards: number, pan
 	local uw = math.min(440 * k, 2 * half)
 	out.under = { x = cx - uw / 2, y = top + 46 * k, w = uw, h = 22 * k }
 	local cw = math.min(204 * k, (2 * half - (cards - 1) * gap) / math.max(cards, 1))
-	local ch = math.max(58 * k, MIN)
+	local ch = 74 * k -- map, mode and its rule
 	local x0 = cx - (cards * cw + (cards - 1) * gap) / 2
 	for i = 1, cards do
 		table.insert(out.cards, { x = x0 + (i - 1) * (cw + gap), y = top + 72 * k, w = cw, h = ch })

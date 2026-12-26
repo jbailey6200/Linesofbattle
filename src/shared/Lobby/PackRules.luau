@@ -84,6 +84,9 @@ function PackRules.open(data: any, id: any, int: (number, number) -> number): ({
 			local tier = rollTier(if sure and not good and k == pack.cards then Packs.GUARANTEE_TIER else 1, int)
 			good = good or tier >= Packs.GUARANTEE_TIER
 			Armoury.add(data.armoury, item, tier, 1)
+			if data.fresh then
+				data.fresh[item] = true -- (Lobby/Seen: a "!" on it until he looks)
+			end
 			table.insert(cards, { id = item, tier = tier })
 		end
 		data.pity[pack.id] = if good then 0 else (data.pity[pack.id] or 0) + 1

@@ -76,7 +76,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		ph = math.max(pw * 58 / 64, BrassLayout.TOUCH_MIN)
 		u = pw / PLATE_W
 	else
-		u = math.clamp(h / 1080 * 1.62, 0.95, 2.6)
+		u = math.clamp(h / 1080 * 1.62, 1.4, 2.6) -- (a laptop's 768 rows: at 1.15 its words were 9 px)
 		u = math.min(u, (w * 0.7) / (n * PLATE_W + (n - 1) * PLATE_GAP))
 		left, right = 0, w
 		gap, bottom = PLATE_GAP * u, 9 * u
@@ -137,7 +137,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 	}
 	-- The stamina bar (Jeremy Dec 22: "a stamina bar underneath the main red health bar"): under the
 	-- ribbon's outer end, below its count plate and clear of Take and Hold's badges in the middle.
-	local sh = math.max(12 * v, 12)
+	local sh = if touch then math.max(12 * v, 12) else 14 * v
 	local sw = 78 * v
 	out.stamina = {
 		{ x = cx - 186 * v, y = ty + 49 * v, w = sw, h = sh },
@@ -149,7 +149,7 @@ function BrassLayout.new(w: number, h: number, touch: boolean, plates: number): 
 		then { x = cx - 60, y = ty + 48 * v, w = 120, h = 16 }
 		else { x = 11 * u, y = h - 35 * u, w = 117 * u, h = 26 * u }
 	-- The line about my pair (Take and Hold, "With the 3rd: Even, firing on the 4th"): small, under
-	-- the stamina bar, clear of the men count on a phone; 10 px or more.
+	-- the stamina bar, clear of the men count on a phone; 10 px or more (13 on a computer).
 	local pairH = math.max(14 * v, 13)
 	local py = ty + 49 * v + sh + 2
 	if touch then

@@ -8,8 +8,11 @@
 	- The record keeps, per battle, whether it was ever won and its best stars.
 	- The first win of a battle pays as an ordinary battle; a replay pays REPLAY_RATE of that (the doc:
 	  half, as a private server, so campaigns don't become the best gold farm).
-	The record is { [campaignId]: { [battleId]: { won: boolean, stars: number } } }. Not saved yet: the
-	profile's campaigns key and the pass check come with the server hook-up.
+	- While a campaign has no pass to buy (passId 0), nobody needs one: its built battles open one after
+	  the other as they are won.
+	- Leaving a battle is no result: it changes nothing and pays nothing.
+	The record is { [campaignId]: { [battleId]: { won: boolean, stars: number } } }, in the profile
+	(Lobby/Profile campaigns). The check that he owns the pass comes with the pass.
 ]]
 
 local CampaignRules = {}
@@ -45,10 +48,10 @@ function CampaignRules.canPlay(campaign: any, index: number, record: Record?, ow
 	return true, "ok"
 end
 
--- As canPlay, but every built battle is open to a tester (Economy.TESTER_FREE, server Util/Tester: anyone in
--- Studio, the place's owner live). Nothing is sold yet, so everyone else gets only the free ones.
-function CampaignRules.open(campaign: any, index: number, tester: boolean): (boolean, Why)
-	local ok, why = CampaignRules.canPlay(campaign, index, nil, false)
+-- As canPlay, with no pass needed while there is none; and every built battle is open to a tester
+-- (Economy.TESTER_FREE, server Util/Tester: anyone in Studio, the place's owner live).
+function CampaignRules.open(campaign: any, index: number, tester: boolean, record: Record?): (boolean, Why)
+	local ok, why = CampaignRules.canPlay(campaign, index, record, campaign ~= nil and campaign.passId == 0)
 	if tester and (why == "pass" or why == "previous") then
 		return true, "ok"
 	end
@@ -78,6 +81,23 @@ function CampaignRules.record(
 	}
 	local rate = if not won then 1 elseif first then 1 else CampaignRules.REPLAY_RATE
 	return out, first, rate
+end
+
+-- What was saved, with anything broken or no longer in the game left out.
+function CampaignRules.repair(raw: any, campaigns: { any }): Record
+	local out: Record = {}
+	for _, c in campaigns do
+		local mine = if type(raw) == "table" then raw[c.id] else nil
+		for _, b in if type(mine) == "table" then c.battles else {} do
+			local e = mine[b.id]
+			if type(e) == "table" then
+				local stars = if type(e.stars) == "number" and e.stars == e.stars then e.stars else 0
+				out[c.id] = out[c.id] or {}
+				out[c.id][b.id] = { won = e.won == true, stars = math.clamp(math.floor(stars), 0, 3) }
+			end
+		end
+	end
+	return out
 end
 
 -- Stars won in a campaign, of the most there are (3 a built battle).

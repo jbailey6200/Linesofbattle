@@ -39,11 +39,15 @@ local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local Sheet = require(script.Parent.Parent.Sheet)
 local ShopModel = require(script.Parent.ShopModel)
+local GuideCard = require(script.Parent.GuideCard)
+local Seen = require(ReplicatedStorage.Shared.Lobby.Seen)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Products = require(script.Parent.Products)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
 
 local DesignerPanel = {}
+
+local W: any = (Strings :: any).Designer
 
 DesignerPanel.WINDOW = table.freeze({ minHeight = 440, maxHeight = 510, minWidth = 880, maxWidth = 1060 })
 
@@ -203,7 +207,6 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local colours = false -- (on a phone) the dyes' turn
 	local armsOpen: string? = nil -- the arms slot whose list is open
 	local asking: string? = nil -- Combine or Sell tapped once
-	local seenArms: { [string]: boolean } = {} -- earned finishes that have been looked at
 
 	local refresh: () -> () = function() end
 
@@ -229,7 +232,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local weaponIn = box(weapon, "Inner")
 
 	-- Header: name, unit types, gold, close.
-	local title = Kit.label(header, "Your regiment", 24, Kit.TEXT, true)
+	local title = Kit.label(header, W.Title, 24, Kit.TEXT, true)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	local unitButtons: { [string]: TextButton } = {}
 	for _, u in Catalog.UNIT_TYPES do
@@ -252,10 +255,10 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	local chips = box(left, "Parts")
 	local dyes = box(left, "Dyes")
 	local arms = box(left, "Arms")
-	local undo = Kit.button(left, "Undo", "navy", UDim2.fromOffset(90, 44))
-	local randomise = Kit.button(left, "Randomise", "navy", UDim2.fromOffset(130, 44))
-	local piecesTab = Kit.button(left, "Pieces", "red", UDim2.fromOffset(72, 50)) -- (phone)
-	local coloursTab = Kit.button(left, "Colours", "navy", UDim2.fromOffset(72, 50))
+	local undo = Kit.button(left, W.Undo, "navy", UDim2.fromOffset(90, 44))
+	local randomise = Kit.button(left, W.Randomise, "navy", UDim2.fromOffset(130, 44))
+	local piecesTab = Kit.button(left, W.Pieces, "red", UDim2.fromOffset(72, 50)) -- (phone)
+	local coloursTab = Kit.button(left, W.Colours, "navy", UDim2.fromOffset(72, 50))
 
 	-- ── Middle: the soldier ─────────────────────────────────────────────────────────────────
 	local stage = box(root, "Stage")
@@ -265,14 +268,16 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	overWorld(name)
 	local under = Kit.label(stage, "", 18, Kit.TEXT)
 	overWorld(under)
-	local hint = Kit.label(stage, "Drag to turn", 17, Kit.TEXT)
+	local hint = Kit.label(stage, W.Turn, 17, Kit.TEXT)
 	overWorld(hint)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
 	local turned = false -- he has been dragged round once: the hint has done its work
+	local howto = Kit.button(stage, "?", "navy", UDim2.fromOffset(42, 42)) -- (Arms)
+	howto.Name = "HowTo"
 	local foot = box(stage, "Foot", DARK)
 	foot.BackgroundTransparency = 0.2
 	local caption = Kit.label(foot, "", Kit.SMALL, Kit.TEXT)
-	local action = Kit.button(foot, "Save", "red", UDim2.fromOffset(100, 50))
+	local action = Kit.button(foot, W.Save, "red", UDim2.fromOffset(100, 50))
 	local robux = Kit.button(foot, "", "red", UDim2.fromOffset(100, 50)) -- beside the gold, once there is a product
 	robux.Name = "Robux"
 	robux.Visible = false
@@ -366,8 +371,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	detail.TextXAlignment = Enum.TextXAlignment.Left
 	detail.TextYAlignment = Enum.TextYAlignment.Top
 	local placeStar = Kit.button(right, "", "red", UDim2.fromOffset(100, 44))
-	local earn = Kit.label(right, "Battles earn stars.", Kit.SMALL, Kit.INK)
-	local test = Kit.button(right, "Test: +1,000", "navy", UDim2.fromOffset(100, 30))
+	local earn = Kit.label(right, W.Earn, Kit.SMALL, Kit.INK)
+	local test = Kit.button(right, W.Test, "navy", UDim2.fromOffset(100, 30))
 
 	-- ── The question before changes are lost (over everything) ───────────────────────────────
 	local leaving: (() -> ())? = nil -- what he was about to do
@@ -390,9 +395,9 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	place(askBack, 3, 3, 434, 184)
 	local askWords = Kit.label(ask, "", 21, Kit.TEXT, true)
 	place(askWords, 24, 18, 392, 84)
-	local askSave = Kit.button(ask, "Save", "red", UDim2.fromOffset(100, 52))
-	local askDrop = Kit.button(ask, "Don't save", "navy", UDim2.fromOffset(100, 52))
-	local askStay = Kit.button(ask, "Go back", "navy", UDim2.fromOffset(100, 52))
+	local askSave = Kit.button(ask, W.Save, "red", UDim2.fromOffset(100, 52))
+	local askDrop = Kit.button(ask, W.DontSave, "navy", UDim2.fromOffset(100, 52))
+	local askStay = Kit.button(ask, W.GoBack, "navy", UDim2.fromOffset(100, 52))
 	local undoX, undoY = 0, 0
 
 	-- ── What is worn ────────────────────────────────────────────────────────────────────────
@@ -712,7 +717,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		if big and not colours then
 			if group == "flag" then -- the pieces' turn: patterns or emblems
 				local emblems = slot.flag == "emblem"
-				for i, words in { "Patterns", "Emblems" } do
+				for i, words in { W.Patterns, W.Emblems } do
 					local on = (i == 2) == emblems
 					local cw = (w - 6) / 2
 					local at = UDim2.fromOffset((i - 1) * (cw + 6), 0)
@@ -727,7 +732,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		local list = parts()
 		if #list == 0 then
-			local l = Kit.label(chips, "Put some kit on to colour it.", Kit.SMALL, Kit.DIM)
+			local l = Kit.label(chips, W.NoKit, Kit.SMALL, Kit.DIM)
 			l.Size = UDim2.new(1, 0, 0, 40)
 			return
 		end
@@ -758,7 +763,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				refresh()
 			end)
 		end
-		local gap = 4
+		local gap = if big then 2 else 4 -- (a phone: every pixel goes to the finger)
 		local across = if big then 6 else 8
 		local down = math.ceil(Palette.COUNT / across)
 		local dw = math.floor((w - 4 - (across - 1) * gap) / across)
@@ -820,17 +825,21 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			fresh = LobbyState.fresh(),
 			stars = earnedStars(),
 			owned = LobbyState.owned(),
-			seen = seenArms,
+			seen = LobbyState.seen(),
 			tap = if big then tap else nil,
 			pickSlot = function(s: string?)
 				-- Leaving a list: everything in it has been seen.
 				if armsOpen then
+					local ids: { string } = {}
 					for _, item in Arms.list(unit, armsOpen) do
-						LobbyState.fresh()[item.id] = nil
-						if item.slot == "finish" and Arms.hasFinish(item, earnedStars(), LobbyState.owned()) then
-							seenArms[item.id] = true
+						if
+							LobbyState.fresh()[item.id]
+							or item.slot == "finish" and Arms.hasFinish(item, earnedStars(), LobbyState.owned())
+						then
+							table.insert(ids, item.id)
 						end
 					end
+					LobbyState.look(ids)
 				end
 				armsOpen = s
 				note, armed, asking = nil, nil, nil
@@ -843,9 +852,11 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				if at == nil then
 					return
 				end
-				LobbyState.fresh()[id] = nil
-				if item and at == "finish" and Arms.hasFinish(item, earnedStars(), LobbyState.owned()) then
-					seenArms[id] = true
+				if
+					LobbyState.fresh()[id]
+					or item and at == "finish" and Arms.hasFinish(item, earnedStars(), LobbyState.owned())
+				then
+					LobbyState.look({ id })
 				end
 				local want = if item then id else nil
 				if working.arms[at] ~= want then
@@ -991,9 +1002,11 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local earned, into, cost = Experience.earned(reg.xp, unit)
 		local free = Experience.free(reg, unit)
 		rank.Text = Experience.title(reg.xp, unit)
-		count.Text = `{earned} of {Experience.maxStars(unit)} stars`
+		count.Text = Strings.format(W.Stars, { n = earned, all = Experience.maxStars(unit) })
 		fill.Size = UDim2.fromScale(if cost then into / cost else 1, 1)
-		progress.Text = if cost then `{Kit.comma(into)} of {Kit.comma(cost)} to the next star` else "Every star earned"
+		progress.Text = if cost
+			then Strings.format(W.ToNext, { n = Kit.comma(into), all = Kit.comma(cost) })
+			else W.AllEarned
 		local stats = skills(unit)
 		local picked = skill[unit] or stats[1]
 		for i, row in rows do
@@ -1025,11 +1038,8 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		detail.Text = `{does}\n{now}{if next_ then "\n" .. next_ else ""}`
 		local canPlace = free > 0 and reg.stars[picked] < Experience.MAX_TIER
 		placeStar.Visible = canPlace
-		placeStar.Text = if free > 1 then `Add a star ({free} left)` else "Add a star"
-		earn.Text = if free > 0
-			then "This skill is full. Pick another."
-			elseif cost == nil then "Every star is placed."
-			else "Fight battles to earn stars."
+		placeStar.Text = if free > 1 then Strings.format(W.AddLeft, { n = free }) else W.Add
+		earn.Text = if free > 0 then W.SkillFull elseif cost == nil then W.AllPlaced else W.FightOn
 		local view = LobbyState.view()
 		test.Visible = view ~= nil and view.testTools == true and not canPlace
 		earn.Visible = not canPlace and not test.Visible
@@ -1040,26 +1050,28 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local def = Catalog.UNITS[unit]
 		local item, n = missing()
 		name.Text = def.name
-		under.Text = `{def.men} men, {string.lower(Experience.title(regiment().xp, unit))}`
+		under.Text = Strings.format(W.Men, { n = def.men, rank = string.lower(Experience.title(regiment().xp, unit)) })
 		local tries = trial(unit)
 		if tries then
 			under.Text ..= `, {string.lower(tries)}`
 		end
 		undo.Visible = #history > 0 and (group ~= "arms" or armsOpen ~= nil)
-		local text, press, kind = "", "Save", "red"
+		local text, press, kind = "", W.Save, "red"
 		local sold: any? = nil -- the item the button sells
 		if LobbyState.view() == nil then
 			text = LobbyState.REASONS.loading
 		elseif not unitOpen() then
-			text = `{def.name} is locked.`
+			text = Strings.format(W.Locked, { name = def.name })
 			sold = Catalog.get(def.item or "")
-			press = if sold then `Unlock for {Kit.comma(sold.price)}` else "Locked"
+			press = if sold then Strings.format(W.UnlockFor, { n = Kit.comma(sold.price) }) else W.LockedButton
 		elseif item and item.stars then
-			text = "Earned in battle, never sold."
-			press, kind = `Yours at {ArmsView.rankName(item.stars)} ({item.stars} stars)`, "navy"
+			text = W.Earned
+			press, kind = Strings.format(W.YoursAt, { rank = ArmsView.rankName(item.stars), n = item.stars }), "navy"
 		elseif item then
-			text = if n > 1 then `Trying on {n} pieces you don't own yet.` else `Trying on: {item.name}. Not yours yet.`
-			press = `Buy {item.name} for {Kit.comma(item.price)}`
+			text = if n > 1
+				then Strings.format(W.TryingMany, { n = n })
+				else Strings.format(W.TryingOne, { name = item.name })
+			press = Strings.format(W.BuyFor, { name = item.name, n = Kit.comma(item.price) })
 			sold = item
 		elseif #missingArms() > 0 then
 			local at = missingArms()[1]
@@ -1068,34 +1080,34 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			local tier = working.tiers[at] or WeaponStats.STANDARD
 			local what = if card then `{WeaponStats.tierName(tier)} {string.lower(card.name)}` else ""
 			text = if card and card.user
-				then `{card.user} has your {what}. You need another.`
-				else `Trying a {what}. Not yours yet.`
+				then Strings.format(W.Taken, { unit = card.user, what = what })
+				else Strings.format(W.TryingArm, { what = what })
 			local cost = Packs.DIRECT[tier]
 			if cost == nil then
-				text = `{what} is made, never found: combine two Fine ones.`
-				press = if LobbyState.restricted() then "Combine two Fine ones" else "See the packs"
+				text = Strings.format(W.MadeOnly, { what = what })
+				press = if LobbyState.restricted() then W.CombineTwo else W.SeePacks
 				kind = if LobbyState.restricted() then "navy" else kind
 			elseif LobbyState.restricted() then
-				press = `Buy it for {Kit.comma(cost)}`
+				press = Strings.format(W.BuyIt, { n = Kit.comma(cost) })
 				if armed == "arms" then
-					text = `Spend {Kit.comma(cost)} gold? Tap again to buy.`
-					press = `Yes, pay {Kit.comma(cost)} gold`
+					text = Strings.format(W.Spend, { n = Kit.comma(cost) })
+					press = Strings.format(W.Pay, { n = Kit.comma(cost) })
 				end
 			else
-				press = "See the packs"
+				press = W.SeePacks
 			end
 		elseif FlagRules.blocked(working.flag) then
-			text = "That flag isn't allowed. Change a colour or a piece."
+			text = W.BadFlag
 			kind = "navy"
 		elseif sameLook(working, saved) then
-			text = if group == "arms" then "Your regiment carries this." else "Your regiment wears this."
-			press, kind = "Saved", "navy"
+			text = if group == "arms" then W.Carries else W.Wears
+			press, kind = W.SavedButton, "navy"
 		else
-			text = "Not saved yet."
+			text = W.NotSavedYet
 		end
 		if sold and armed == sold.id then
-			text = `Spend {Kit.comma(sold.price)} gold? Tap again to buy.`
-			press = `Yes, pay {Kit.comma(sold.price)} gold`
+			text = Strings.format(W.Spend, { n = Kit.comma(sold.price) })
+			press = Strings.format(W.Pay, { n = Kit.comma(sold.price) })
 		end
 		-- For sale: the gold, and Robux beside it once there is a product for it.
 		local view = LobbyState.view()
@@ -1107,7 +1119,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(robux, 18 + (fw - 30) / 2, tall - press_h - 6, (fw - 30) / 2, press_h)
 		robux.Visible = price ~= nil
 		if price then
-			robux.Text = `R$ {Kit.comma(price)}`
+			robux.Text = Strings.format(W.Robux, { n = Kit.comma(price) })
 		end
 		hint.Visible = not turned
 		caption.Text = if armed and asking == nil then text else note or text
@@ -1115,6 +1127,19 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		Kit.skin(action, kind :: any)
 		gold.Text = Kit.comma(LobbyState.gold())
 	end
+
+	-- How weapons work: by itself the first time he opens Arms, then from the "?" by the man.
+	local closeGuide: (() -> ())? = nil
+	local function guide()
+		if closeGuide then
+			closeGuide()
+		end
+		closeGuide = GuideCard.show(root, function()
+			closeGuide = nil
+		end)
+		LobbyState.look({ Seen.GUIDES.arms })
+	end
+	howto.Activated:Connect(guide)
 
 	refresh = function()
 		local w = left.Size.X.Offset - RAIL - 34
@@ -1126,6 +1151,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		pieces.Visible = shapes and not isFlag
 		flags.Visible = shapes and isFlag
 		arms.Visible = isArms
+		howto.Visible = isArms
 		dyes.Visible = not isArms and (colours or not big)
 		chips.Visible = dyes.Visible or (big and shapes and isFlag)
 		randomise.Visible = not isArms
@@ -1158,6 +1184,9 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		paintDyes(w)
 		paintExperience()
 		paintAction()
+		if isArms and closeGuide == nil and LobbyState.view() ~= nil and not LobbyState.seen()[Seen.GUIDES.arms] then
+			guide()
+		end
 	end
 
 	-- Where the "battle starts" strip goes: over his name, clear of the buttons along the top (LobbyPanels).
@@ -1212,7 +1241,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		local px, pw = 12 + RAIL + 10, lw - RAIL - 34
 		place(rail, 12, 14, RAIL, body - 28)
 		place(arms, px, 12, pw, body - 24)
-		randomise.Text = if big then "Random" else "Randomise"
+		randomise.Text = if big then W.Random else W.Randomise
 		if big then
 			-- Pieces, Colours, Undo and Random along the top; under them whichever of the two has its turn.
 			local tw = math.floor((pw - 18) / 4)
@@ -1240,6 +1269,13 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		place(opening, 6, 64, sw - 12, body - 64 - fh - 8) -- his feet stay above the buttons
 		place(drag, 0, 0, sw, body - fh - 2)
 		place(hint, 8, body - fh - 28, 96, 22) -- in the corner, clear of his feet
+		place(
+			howto,
+			sw - 8 - (if big then tap else 42),
+			body - fh - 8 - (if big then tap else 42),
+			if big then tap else 42,
+			if big then tap else 42
+		)
 		place(foot, 2, body - fh - 2, sw - 4, fh)
 		place(caption, 8, 4, sw - 20, 26)
 		place(action, 12, 32, sw - 28, if big then tap else 48)
@@ -1299,10 +1335,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		end
 		leaving = go
 		local savable = unitOpen() and missing() == nil and #missingArms() == 0 and not FlagRules.blocked(working.flag)
-		askWords.Text = if savable
-			then "You have changes that aren't saved."
-			elseif FlagRules.blocked(working.flag) then "This flag isn't allowed, so your changes can't be saved."
-			else "You are trying on pieces you don't own, so your changes can't be saved."
+		askWords.Text = if savable then W.AskSave elseif FlagRules.blocked(working.flag) then W.AskFlag else W.AskTrying
 		askSave.Visible = savable
 		local n = if savable then 3 else 2
 		local bw = (440 - 36 - (n - 1) * 8) / n
@@ -1334,7 +1367,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 		goOn()
 	end)
 	askSave.Activated:Connect(function()
-		askWords.Text = "Saving..."
+		askWords.Text = W.Saving
 		save() -- (goes on when the server says yes: LobbyState.replied)
 	end)
 
@@ -1438,7 +1471,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			end
 		elseif missing() == nil and not FlagRules.blocked(working.flag) and not sameLook(working, saved) then
 			save()
-			caption.Text = "Saving..."
+			caption.Text = W.Saving
 		end
 	end)
 	-- Two were combined: show him what he got, and keep what is saved in step with the server's.
@@ -1458,7 +1491,7 @@ function DesignerPanel.build(root: Frame, panels: any): any
 	robux.Activated:Connect(function()
 		local item = forSale()
 		if item and not Products.prompt(item.id) then
-			note = "Try that again in a minute."
+			note = W.RobuxWait
 			refresh()
 		end
 	end)
@@ -1503,14 +1536,14 @@ function DesignerPanel.build(root: Frame, panels: any): any
 				end
 				if sameLook(working, saved) then
 					table.clear(history)
-					note = "Saved for your next battle."
+					note = W.SavedNext
 				end
 				if leaving then
 					goOn()
 					return
 				end
 			else
-				note = why or "Not saved."
+				note = why or W.NotSaved
 				stay()
 			end
 		elseif what == "armoury" then
@@ -1518,27 +1551,27 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			local item = Arms.get(e.id)
 			local tier = if WeaponStats.isTier(e.tier) then e.tier else WeaponStats.STANDARD
 			if not ok then
-				note = why or "That didn't work."
+				note = why or W.Failed
 			elseif e.action == "combine" then
-				note = `You have a {WeaponStats.tierName(tier + 1)} one now.`
+				note = Strings.format(W.Combined, { tier = WeaponStats.tierName(tier + 1) })
 				showTier(e.id, tier + 1)
 			elseif e.action == "sell" then
-				note = `Sold for {Kit.comma(e.gold or 0)} gold.`
+				note = Strings.format(W.Sold, { n = Kit.comma(e.gold or 0) })
 			elseif item then
-				note = `Bought {item.name}.`
+				note = Strings.format(W.Bought, { name = item.name })
 			end
 		elseif what == "buy" then
 			local item = Catalog.get(extra)
 			if not ok then
-				note = why or "Not bought."
+				note = why or W.NotBought
 			elseif item then
-				note = `Bought {item.name}.`
+				note = Strings.format(W.Bought, { name = item.name })
 				if item.kind == "unit" then
 					LobbyState.setUnit(unit)
 				end
 			end
 		elseif what == "star" and not ok then
-			note = why or "No star placed."
+			note = why or W.NoStar
 		else
 			return
 		end
@@ -1563,6 +1596,10 @@ function DesignerPanel.build(root: Frame, panels: any): any
 			open = false
 			dragging = nil
 			stay()
+			if closeGuide then
+				closeGuide()
+				closeGuide = nil
+			end
 			clearCards()
 			DesignerStage.close()
 		end,

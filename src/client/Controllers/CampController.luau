@@ -77,7 +77,16 @@ type Parts = {
 	clockBack: GuiObject,
 	bars: { { frame: Frame, fill: Frame, words: TextLabel } },
 	under: TextLabel,
-	cards: { { button: ImageButton, title: TextLabel, sub: TextLabel, count: TextLabel, stroke: UIStroke } },
+	cards: {
+		{
+			button: ImageButton,
+			title: TextLabel,
+			sub: TextLabel,
+			rule: TextLabel,
+			count: TextLabel,
+			stroke: UIStroke,
+		}
+	},
 	play: ImageButton,
 	playWords: TextLabel,
 	march: ImageButton,
@@ -370,10 +379,12 @@ local function build(root: Frame, w: number, h: number)
 		stroke.Parent = b
 		local textW = r.w - 44 * k -- the votes have the rest
 		local title = label(b, 15 * k)
-		box(title, 11 * k, r.h / 2 - 20 * k, textW, 20 * k)
+		box(title, 11 * k, 8 * k, textW, 20 * k)
 		local sub = label(b, math.max(12 * k, 12), Color3.fromHex("CFC7B5"))
-		box(sub, 11 * k, r.h / 2, textW, 18 * k)
-		for _, l in { title, sub } do
+		box(sub, 11 * k, 28 * k, textW, 18 * k)
+		local rule = label(b, math.max(12 * k, 12), CREAM) -- how this battle is won
+		box(rule, 11 * k, r.h - 27 * k, r.w - 20 * k, 18 * k)
+		for _, l in { title, sub, rule } do
 			l.TextXAlignment = Enum.TextXAlignment.Left
 			local most = Instance.new("UITextSizeConstraint") -- a narrow card's words get smaller, never cut
 			most.MaxTextSize = math.round(l.TextSize)
@@ -382,7 +393,7 @@ local function build(root: Frame, w: number, h: number)
 			l.TextWrapped = false
 		end
 		local count = label(b, 22 * k)
-		box(count, r.w - 34 * k, 0, 26 * k, r.h)
+		box(count, r.w - 34 * k, 6 * k, 26 * k, r.h - 34 * k)
 		b.Activated:Connect(function()
 			local c = offered(i)
 			if c then
@@ -390,7 +401,7 @@ local function build(root: Frame, w: number, h: number)
 				send("vote", c.id)
 			end
 		end)
-		table.insert(cards, { button = b, title = title, sub = sub, count = count, stroke = stroke })
+		table.insert(cards, { button = b, title = title, sub = sub, rule = rule, count = count, stroke = stroke })
 	end
 	-- Play.
 	local play, playWords = wordButton(root, "Play", "buttonRed", at.play, 30 * k, L.Play, function()
@@ -742,6 +753,7 @@ local function update()
 		if offer then
 			c.title.Text = L.Maps[offer.map] or offer.map
 			c.sub.Text = L.Modes[offer.mode] or offer.mode
+			c.rule.Text = L.Rules[offer.mode] or ""
 			c.count.Text = tostring(num(`Vote{offer.id}`))
 			c.stroke.Enabled = mine == offer.id
 		end

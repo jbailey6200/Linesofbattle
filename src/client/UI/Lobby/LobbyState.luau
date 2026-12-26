@@ -28,6 +28,8 @@ local boardHooks: { (any) -> () } = {}
 local payHooks: { (any) -> () } = {}
 local packHooks: { (string, { any }) -> () } = {}
 local fresh: { [string]: boolean } = {} -- weapons out of a pack not looked at yet: a red "!" in the Arms tab
+local seen: { [string]: boolean } = {} -- earned finishes looked at, guides shown (Lobby/Seen; the server keeps both)
+local looked: { [string]: boolean } = {} -- told the server this visit: an older view on its way doesn't bring it back
 local started = false
 
 function LobbyState.view(): { [string]: any }?
@@ -87,6 +89,29 @@ end
 
 function LobbyState.fresh(): { [string]: boolean }
 	return fresh
+end
+
+function LobbyState.seen(): { [string]: boolean }
+	return seen
+end
+
+-- He has looked at these: kept in his profile, so no "!" or guide comes back for them.
+function LobbyState.look(ids: { string })
+	local new: { string } = {}
+	for _, id in ids do
+		if fresh[id] or not seen[id] then
+			table.insert(new, id)
+		end
+		fresh[id], seen[id], looked[id] = nil, true, true
+	end
+	if #new > 0 then
+		Remotes.event("Seen"):FireServer(new)
+	end
+end
+
+-- His campaign record (Campaign/CampaignRules).
+function LobbyState.campaigns(): any
+	return if current then current.campaigns else nil
 end
 
 function LobbyState.opened(fn: (packId: string, cards: { any }) -> ())
@@ -175,6 +200,14 @@ function LobbyState.start()
 		for _, id in if type(view.owned) == "table" then view.owned else {} do
 			ownedSet[id] = true
 		end
+		for id in if type(view.fresh) == "table" then view.fresh else {} do
+			if not looked[id] then
+				fresh[id] = true
+			end
+		end
+		for id in if type(view.seen) == "table" then view.seen else {} do
+			seen[id] = true
+		end
 		for _, fn in changedHooks do
 			task.spawn(fn, view)
 		end
@@ -190,7 +223,7 @@ function LobbyState.start()
 		end
 		for _, c in cards do
 			if c.tier then
-				fresh[c.id] = true
+				fresh[c.id], looked[c.id] = true, nil
 			end
 		end
 		for _, fn in packHooks do

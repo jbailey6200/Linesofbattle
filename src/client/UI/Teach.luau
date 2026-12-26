@@ -108,6 +108,20 @@ function Teach.choose(s: State, v: Now, words: any, input: Input): Step?
 	return nil
 end
 
+-- The goal in Take and Hold: this map's main places by name. words: Strings.Teach; format: Strings.format.
+function Teach.holdGoal(nodes: { any }, side: string, words: any, format: (string, any) -> string): string
+	local names: { string } = {}
+	for _, n in nodes do
+		if n.primary then
+			table.insert(names, format(words.Place, { name = string.lower(n.name) }))
+		end
+	end
+	return format(
+		words.GoalHold,
+		{ side = side, places = table.concat(names, words.And), it = if #names == 1 then words.It else words.Them }
+	)
+end
+
 -- What the prompt line says now ("" hides it) and whether it is the "Good." after a step. goal: the
 -- words for his side and the mode. words: Strings.Teach.
 function Teach.line(s: State, v: Now?, goal: string, words: any, input: Input, now: number): (string, boolean)

@@ -38,6 +38,26 @@ ShopModel.LAYOUT = table.freeze({
 	odds = { w = 58 }, -- the Odds button of a pack's card, its price beside it
 })
 
+export type Cell = { w: number, h: number, picture: number, name: number, small: number, button: number }
+
+-- A card of a tab with n things: three or fewer share the whole width and height, so their pictures are
+-- large and the tab isn't half empty.
+function ShopModel.cell(n: number): Cell
+	local l = ShopModel.LAYOUT
+	if n > 3 then
+		return { w = l.card.w, h = l.card.h, picture = 106, name = 116, small = 139, button = l.button.y }
+	end
+	local across = math.max(n, 2)
+	return {
+		w = math.floor((l.body.w - 8 - (across - 1) * 11) / across),
+		h = 258,
+		picture = 142,
+		name = 152,
+		small = 175,
+		button = 198,
+	}
+end
+
 function ShopModel.comma(n: number): string
 	local out = tostring(math.floor(n))
 	local k

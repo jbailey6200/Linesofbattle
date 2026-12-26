@@ -29,16 +29,20 @@ local PackRules = require(ReplicatedStorage.Shared.Lobby.PackRules)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
 local RobuxPrices = require(script.Parent.RobuxPrices)
 local Shop = require(ReplicatedStorage.Shared.Lobby.Shop)
+local Seen = require(ReplicatedStorage.Shared.Lobby.Seen)
 local ShopModel = require(script.Parent.ShopModel)
 local SoldierFactory = require(script.Parent.Parent.Parent.Controllers.SoldierFactory)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local UiSound = require(script.Parent.Parent.Parent.Sound.UiSound)
+local GuideCard = require(script.Parent.GuideCard)
 local Horses = require(script.Parent.Parent.Parent.Render.Horses)
 
 local ShopPanel = {}
 
 local S: any = (Strings :: any).Shop
 local L = ShopModel.LAYOUT
+
+local KINDS: { [string]: string } = { units = "unit", dyes = "dye", coats = "coat", hats = "hat", kit = "extra" }
 
 local lastPrompt = -math.huge
 local declinedAt: { [number]: number } = {} -- product id -> when its prompt was turned down (bible 11.6)
@@ -75,6 +79,8 @@ function ShopPanel.build(root: Frame, panels: any): any
 	local refresh: () -> () = function() end
 	local setTab: (string) -> () = function(_n: string) end
 	local shown: { string } = {}
+	local cell = ShopModel.cell(4) -- the cards of the tab that is open
+	local redo: { [string]: () -> () } = {} -- draws an item's price button again
 
 	local function who(): ShopModel.Who
 		local tester, readOnly = LobbyState.tester(), LobbyState.readOnly()
@@ -96,19 +102,19 @@ function ShopPanel.build(root: Frame, panels: any): any
 	end
 
 	local function card(order: number, title: string): Frame
-		local c = Kit.panel(body, "panelParchment", UDim2.fromOffset(L.card.w, L.card.h))
+		local c = Kit.panel(body, "panelParchment", UDim2.fromOffset(cell.w, cell.h))
 		c.LayoutOrder = order
 		local t = Kit.label(c, title, Kit.SMALL, Kit.INK, true)
 		t.Name = "Title"
 		t.Size = UDim2.new(1, -16, 0, 24)
-		t.Position = UDim2.fromOffset(8, 116)
+		t.Position = UDim2.fromOffset(8, cell.name)
 		return c
 	end
 
 	local function picture(c: Frame): Frame
 		local p = Instance.new("Frame")
 		p.Name = "Picture"
-		p.Size = UDim2.new(1, -16, 0, 106)
+		p.Size = UDim2.new(1, -16, 0, cell.picture)
 		p.Position = UDim2.fromOffset(8, 8)
 		p.BackgroundColor3 = Kit.NAVY_DARK
 		p.BorderSizePixel = 0
@@ -120,7 +126,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 	local function small(c: Frame, words: string)
 		local l = Kit.label(c, words, 15, Kit.INK)
 		l.Size = UDim2.new(1, -16, 0, 20)
-		l.Position = UDim2.fromOffset(8, 139)
+		l.Position = UDim2.fromOffset(8, cell.small)
 		l.TextTransparency = 0.2
 	end
 
@@ -179,7 +185,18 @@ function ShopPanel.build(root: Frame, panels: any): any
 	end
 
 	-- The gold button of an item or a set (and Robux beside it if it has a product), at x, w wide.
-	local function priceButton(c: Frame, item: { id: string, name: string }, x: number, w: number, productId: number)
+	local drawAgain: (Frame, any, number, number, number) -> () = function() end
+	local function priceButton(c: Frame, item: { id: string, name: string }, x: number, wide: number, productId: number)
+		local w = wide
+		redo[item.id] = function()
+			for _, name in { "Buy", "Robux" } do
+				local old = c:FindFirstChild(name)
+				if old then
+					old:Destroy()
+				end
+			end
+			drawAgain(c, item, x, wide, productId)
+		end
 		local data = { owned = LobbyState.owned(), gold = LobbyState.gold() }
 		local price: number, why: string? = 0, nil
 		local pack = Packs.get(item.id)
@@ -197,7 +214,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 			he.tester = false -- (a pack isn't a thing to have: a tester opens them for gold too)
 		end
 		local say = ShopModel.button(price, why, armed == item.id, he, Strings)
-		local y, h = L.button.y, L.button.h
+		local y, h = if Shop.bundle(item.id) then L.button.y else cell.button, L.button.h
 		local forSale = say.act ~= "none"
 		local half = (w - 6) / 2
 		if forSale and robuxButton(c, productId, UDim2.fromOffset(half, h), UDim2.fromOffset(x + half + 6, y)) then
@@ -231,6 +248,8 @@ function ShopPanel.build(root: Frame, panels: any): any
 			elseif say.act == "gold" then
 				armed, tab = nil, "gold"
 				rest()
+				refresh()
+				return
 			elseif say.act == "buy" then
 				armed = nil
 				status.Text = S.Working
@@ -243,12 +262,16 @@ function ShopPanel.build(root: Frame, panels: any): any
 				armed = item.id
 				status.Text = Strings.format(S.TapAgain, { name = item.name, n = Kit.comma(price) })
 			end
-			refresh()
+			for _, again in redo do -- (only the buttons: the soldiers in the pictures stay)
+				again()
+			end
 		end)
 	end
 
+	drawAgain = priceButton
+
 	local function itemButton(c: Frame, item: any)
-		priceButton(c, item, 8, L.card.w - 16, Lobby.ITEM_PRODUCTS[item.id] or 0)
+		priceButton(c, item, 8, cell.w - 16, Lobby.ITEM_PRODUCTS[item.id] or 0)
 	end
 
 	-- A man in a card's picture, dressed in a look (a unit's default, or with this hat): a pooled
@@ -447,27 +470,30 @@ function ShopPanel.build(root: Frame, panels: any): any
 		priceButton(c, b, 8, L.set.w - 16, b.productId)
 	end
 
+	local function items(kind: string): { any }
+		local out = {}
+		for _, item in Catalog.ofKind(kind) do
+			if item.shop then
+				table.insert(out, item)
+			end
+		end
+		return out
+	end
+
 	local function fill()
 		putBack()
+		table.clear(redo)
 		local shut = tab == "packs" and LobbyState.restricted()
+		cell = ShopModel.cell(if KINDS[tab] then #items(KINDS[tab]) else 4)
 		grid.CellSize = if tab == "sets" or shut
 			then UDim2.fromOffset(L.set.w, L.set.h)
-			else UDim2.fromOffset(L.card.w, L.card.h)
+			else UDim2.fromOffset(cell.w, cell.h)
 		for _, c in body:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
 		local order = 0
-		local function items(kind: string): { any }
-			local out = {}
-			for _, item in Catalog.ofKind(kind) do
-				if item.shop then
-					table.insert(out, item)
-				end
-			end
-			return out
-		end
 		if shut then
 			PacksView.restricted(body, 1, function()
 				panels.open("Regiment", "arms")
@@ -571,8 +597,8 @@ function ShopPanel.build(root: Frame, panels: any): any
 					robuxButton(
 						c,
 						pack.productId,
-						UDim2.fromOffset(L.card.w - 16, L.button.h),
-						UDim2.fromOffset(8, L.button.y)
+						UDim2.fromOffset(cell.w - 16, L.button.h),
+						UDim2.fromOffset(8, cell.button)
 					)
 				end
 			end
@@ -603,6 +629,19 @@ function ShopPanel.build(root: Frame, panels: any): any
 		end, true)
 	end
 
+	-- How weapons work: by itself the first time he opens the Packs tab, then from its button.
+	local howto =
+		Kit.button(frame, (Strings :: any).Guide.Open, "navy", UDim2.fromOffset(160, 52), UDim2.fromOffset(320, 8))
+	howto.Name = "HowTo"
+	local function guide()
+		uncover()
+		over = GuideCard.show(frame, function()
+			over = nil
+		end)
+		LobbyState.look({ Seen.GUIDES.packs })
+	end
+	howto.Activated:Connect(guide)
+
 	refresh = function()
 		makeTabs()
 		if table.find(shown, tab) == nil then
@@ -610,6 +649,10 @@ function ShopPanel.build(root: Frame, panels: any): any
 		end
 		setTab(tab)
 		fill()
+		howto.Visible = tab == "packs" and not LobbyState.restricted()
+		if howto.Visible and over == nil and LobbyState.view() ~= nil and not LobbyState.seen()[Seen.GUIDES.packs] then
+			guide()
+		end
 	end
 
 	LobbyState.changed(function()

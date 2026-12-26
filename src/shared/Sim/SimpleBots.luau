@@ -76,7 +76,16 @@ export type Bots = {
 }
 
 function SimpleBots.new(isHuman: (number) -> boolean, leads: ((number) -> boolean)?): Bots
-	return { leads = leads or isHuman, mates = {}, squared = {}, isHuman = isHuman, goals = {}, seen = {}, resting = {}, charged = {} }
+	return {
+		leads = leads or isHuman,
+		mates = {},
+		squared = {},
+		isHuman = isHuman,
+		goals = {},
+		seen = {},
+		resting = {},
+		charged = {},
+	}
 end
 
 -- The camp's unit types: each player's own pick (roles, by regiment id), and on each side one bot, the

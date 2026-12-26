@@ -217,6 +217,7 @@ Lobby.LIMITS = table.freeze({
 	star = { maxRequests = 4, windowSeconds = 2 },
 	test = { maxRequests = 4, windowSeconds = 2 },
 	setting = { maxRequests = 5, windowSeconds = 2 },
+	seen = { maxRequests = 6, windowSeconds = 3 },
 })
 
 -- Test builds only: "+10,000 gold" and "next login day" in the Reward panel. The server allows them

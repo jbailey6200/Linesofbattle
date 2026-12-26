@@ -284,7 +284,10 @@ return function(t: TestKit.Kit)
 		t.it("only a tester opens a battle that isn't free, and never one that isn't built", function()
 			t.expect(select(1, CampaignRules.open(campaign, 1, false))).toBe(true)
 			t.expect(select(1, CampaignRules.open(campaign, 2, false))).toBe(false)
-			t.expect(select(2, CampaignRules.open(campaign, 2, false))).toBe("pass")
+			t.expect(select(2, CampaignRules.open(campaign, 2, false))).toBe("previous")
+			local sold = table.clone(campaign)
+			sold.passId = 7
+			t.expect(select(2, CampaignRules.open(sold, 2, false))).toBe("pass")
 			t.expect(select(1, CampaignRules.open(campaign, 2, true))).toBe(true)
 			t.expect(select(1, CampaignRules.open(campaign, 3, true))).toBe(false)
 			t.expect(select(1, CampaignRules.open(campaign, 99, true))).toBe(false)
@@ -302,6 +305,30 @@ return function(t: TestKit.Kit)
 			t.expect(again.valley_road.bridge.stars).toBe(2)
 			t.expect(rec.valley_road.bridge.stars).toBe(2) -- the old record untouched
 			t.expect(select(1, CampaignRules.stars(campaign, again))).toBe(2)
+		end)
+	end)
+
+	t.describe("The campaign record", function()
+		t.it("while there is no pass to buy, winning a battle opens the next one", function()
+			local rec = CampaignRules.record(nil, campaign.id, "bridge", true, 1)
+			t.expect((CampaignRules.open(campaign, 2, false, rec))).toBe(true)
+			t.expect((CampaignRules.open(campaign, 3, false, rec))).toBe(false) -- (not built)
+		end)
+		t.it("comes back from a save whole, without what is broken or gone", function()
+			local rec = CampaignRules.repair({
+				valley_road = {
+					bridge = { won = true, stars = 9 },
+					rearguard = { won = "yes", stars = 0 / 0 },
+					gone = { won = true, stars = 3 },
+				},
+				gone = { bridge = { won = true, stars = 3 } },
+			}, Campaigns.LIST)
+			t.expect(rec.valley_road.bridge.stars).toBe(3)
+			t.expect(rec.valley_road.rearguard.won).toBe(false)
+			t.expect(rec.valley_road.rearguard.stars).toBe(0)
+			t.expect(rec.valley_road.gone).toBe(nil)
+			t.expect(rec.gone).toBe(nil)
+			t.expect(next(CampaignRules.repair(nil, Campaigns.LIST))).toBe(nil)
 		end)
 	end)
 

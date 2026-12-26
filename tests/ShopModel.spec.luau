@@ -77,6 +77,18 @@ return function(t: TestKit.Kit)
 			t.expect(ShopModel.cooldown(nil, 118, 60)).toBe(0)
 		end)
 
+		t.it("a tab with three things or fewer fills its width and height, none over another", function()
+			local l = ShopModel.LAYOUT
+			for n = 1, 8 do
+				local c = ShopModel.cell(n)
+				local across = if n > 3 then 4 else math.max(n, 2)
+				t.expect(c.w * across + 11 * (across - 1) <= l.body.w).toBe(true)
+				t.expect(c.h <= l.body.h and c.button + l.button.h <= c.h).toBe(true)
+				t.expect(c.name >= 8 + c.picture and c.small >= c.name + 20 and c.button >= c.small + 20).toBe(true)
+			end
+			t.expect(ShopModel.cell(2).picture > ShopModel.cell(8).picture).toBe(true)
+		end)
+
 		t.it("keeps its buttons and tabs a thumb's size on the smallest phone", function()
 			local k = (375 - 8) / 420 -- LobbyPanels on a 667 x 375 screen
 			local l = ShopModel.LAYOUT

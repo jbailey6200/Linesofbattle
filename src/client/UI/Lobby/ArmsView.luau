@@ -42,7 +42,7 @@ local LENS = 10 -- degrees: long and narrow, so a weapon looks flat like a drawi
 local NEW = Color3.fromRGB(200, 38, 34)
 -- A tile's edge by the weapon's tier. Always with the tier's name in words beside it.
 local EDGE = {
-	Color3.fromRGB(118, 104, 92), -- Cracked: dull iron
+	Color3.fromRGB(176, 158, 142), -- Cracked: dull iron, light enough to read on navy
 	Kit.BRASS,
 	Color3.fromRGB(196, 214, 236), -- Fine: bright steel
 	Color3.fromRGB(255, 206, 74), -- Masterwork: polished gold

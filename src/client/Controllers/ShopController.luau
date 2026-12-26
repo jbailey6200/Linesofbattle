@@ -82,6 +82,8 @@ local function showResults(playerGui: Instance, pay: any)
 	LobbyPanels.close()
 	ResultsCard.show(playerGui, v, function()
 		LobbyPanels.open("Regiment")
+	end, function()
+		LobbyPanels.open("Shop", "packs")
 	end)
 end
 

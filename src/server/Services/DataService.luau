@@ -30,6 +30,7 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Lobby = require(ReplicatedStorage.Shared.Config.Economy)
 local Profile = require(ReplicatedStorage.Shared.Lobby.Profile)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Seen = require(ReplicatedStorage.Shared.Lobby.Seen)
 local Settings = require(ReplicatedStorage.Shared.Config.Settings)
 local Wardrobe = require(ReplicatedStorage.Shared.Lobby.Wardrobe)
 local LobbyRequests = require(ServerScriptService.Server.Util.LobbyRequests)
@@ -198,6 +199,9 @@ function DataService.view(player: Player): { [string]: any }?
 		looks = Wardrobe.all(data.looks, has, data.regiments, DataService.stock(player)),
 		armoury = data.armoury,
 		pity = data.pity,
+		fresh = data.fresh,
+		seen = data.seen,
+		campaigns = data.campaigns,
 		restricted = services.ArmouryService.restricted(player),
 		regiments = data.regiments,
 		calendar = {
@@ -253,6 +257,15 @@ local function setSetting(player: Player, key: any, value: any)
 	end)
 	publishSettings(player)
 	LobbyRequests.reply(player, "setting", ok, if ok then nil else "loading", key)
+end
+
+-- He has looked at these (Lobby/Seen): no "!" on them next time. Nothing to tell him: his screen knows.
+local function look(player: Player, ids: any)
+	if LobbyRequests.allow(player, "seen") then
+		DataService.note(player, function(data: any)
+			Seen.look(data, ids)
+		end)
+	end
 end
 
 -- The test panel's buttons work in Studio, or with Config/Economy TEST_TOOLS.
@@ -436,6 +449,7 @@ end
 
 function DataService.start()
 	Remotes.event("SetSetting").OnServerEvent:Connect(setSetting)
+	Remotes.event("Seen").OnServerEvent:Connect(look)
 	if RunService:IsStudio() then
 		workspace:GetAttributeChangedSignal("DevOrdinary"):Connect(function()
 			for player in sessions do

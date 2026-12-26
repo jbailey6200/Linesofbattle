@@ -187,7 +187,7 @@ export type Layout = {
 	xpBar: Rect,
 	xpNote: Rect,
 	star: Rect?,
-	packs: Rect?,
+	packs: Rect?, -- the way to the shop's packs (with the gold for one, and no star or rank to show)
 	place: Rect?, -- the way to the Regiment window (only with a star earned)
 	close: Rect,
 }
@@ -224,9 +224,13 @@ function ResultsModel.layout(v: View): Layout
 		xpBar = { x = left, y = xy + 24, w = col, h = 12 },
 		xpNote = { x = left, y = xy + 38, w = col, h = 20 },
 		star = if star or v.promoted then { x = right, y = xy + 26, w = col, h = 32 } else nil,
-		packs = if v.packs and not star and not v.promoted then { x = right, y = xy + 34, w = col, h = 24 } else nil,
+		packs = if v.packs
+				and not star
+				and not v.promoted
+			then { x = right + 4, y = buttonY, w = 220, h = 54 }
+			else nil,
 		place = if star then { x = right + 4, y = buttonY, w = 220, h = 54 } else nil,
-		close = if star
+		close = if star or (v.packs and not v.promoted)
 			then { x = left + col - 224, y = buttonY, w = 220, h = 54 }
 			else { x = W / 2 - 120, y = buttonY, w = 240, h = 54 },
 	}

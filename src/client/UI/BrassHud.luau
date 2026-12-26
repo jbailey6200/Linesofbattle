@@ -507,8 +507,12 @@ local function buildTop(h: Handles, l: BrassLayout.Layout)
 		fill.ZIndex = 3
 		place(fill, inner)
 		fill.Parent = frame
-		local words =
-			text(frame, (Strings.Hud :: any).Stamina, { x = 0, y = 0, w = r.w, h = r.h }, math.max(r.h * 0.62, 10))
+		local words = text(
+			frame,
+			(Strings.Hud :: any).Stamina,
+			{ x = 0, y = 0, w = r.w, h = r.h },
+			math.max(r.h * (if l.touch then 0.62 else 0.74), 10)
+		)
 		-- Cream with a dark edge: it reads over the pale fill and the empty navy alike.
 		outline(words)
 		words.ZIndex = 4

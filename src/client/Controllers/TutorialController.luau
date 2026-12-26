@@ -17,6 +17,7 @@ ReplicatedStorage:WaitForChild("Shared", 10)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
 local PromptLine = require(script.Parent.Parent.UI.PromptLine)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SideColors = require(script.Parent.Parent.UI.SideColors)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Teach = require(script.Parent.Parent.UI.Teach)
@@ -55,10 +56,11 @@ local function goal(): string
 	if mode == "Campaign" and type(campaign) == "string" then
 		return campaign
 	end
-	return Strings.format(
-		if mode == "TakeAndHold" then t.GoalHold else t.GoalDeathmatch,
-		{ side = SideColors.name(mySide(), Strings) }
-	)
+	local side = SideColors.name(mySide(), Strings)
+	if mode == "TakeAndHold" then
+		return Teach.holdGoal(Current.NODES or {}, side, t, Strings.format)
+	end
+	return Strings.format(t.GoalDeathmatch, { side = side })
 end
 
 local function now(): Teach.Now?

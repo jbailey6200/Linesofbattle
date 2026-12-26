@@ -3,9 +3,9 @@
 	Profile (docs/schema.md): the saved data of one player, its version and its migrations. Pure
 	(Lune and Roblox). DataService stores it; only the server's services change it.
 
-	Version 6 (Dec 25, weapons from packs): as version 5, with armoury and pity, and looks with tiers:
+	Version 7 (Dec 26): as version 6, with campaigns, fresh and seen:
 	{
-		dataVersion = 6,
+		dataVersion = 7,
 		gold = 0,                               -- whole number, never negative (EconomyService)
 		owned = { [itemId] = true },            -- bought or earned items (Config/Catalog ids)
 		armoury = { [weaponId] = { n, n, n, n } }, -- copies by tier, Cracked to Masterwork (Lobby/Armoury)
@@ -21,20 +21,26 @@
 		firstWin = -1,                          -- UTC day of the last first-win-of-the-day bonus
 		settings = { [key] = value },           -- Config/Settings, only what he changed
 		onboarding = 0,                         -- last step of the first-session funnel logged (Util/Funnel)
+		campaigns = { [campaignId] = { [battleId] = { won = true, stars = 2 } } }, -- best result of each (Campaign/CampaignRules)
+		fresh = { [weaponId] = true },          -- weapons out of a pack he hasn't looked at yet
+		seen = { [id] = true },                 -- earned finishes looked at, and guides shown (Lobby/Seen)
 		createdAt = 0, lastSeen = 0,
 	}
-	Version 5 (Dec 24) gave trials, firstWin, settings and onboarding; weapons were in `owned`, looks only. Version 4 (Dec 24) gave each unit type its experience and stars. Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
+	Version 6 (Dec 25, weapons from packs) gave armoury and pity, and looks with tiers. Version 5 (Dec 24) gave trials, firstWin, settings and onboarding; weapons were in `owned`, looks only. Version 4 (Dec 24) gave each unit type its experience and stars. Version 3 (Dec 24) gave foot looks a coat cut, worn kit and dyes for the new pieces. Version 2
 	(Dec 23, the lobby) had foot looks of a hat and five dyes only. Version 1 was the plan's draft (bible 5.2): gold, owned, activeRole, calendar = { day, lastClaim
 	= "YYYY-MM-DD" }, stats = { kills }, purchases.
 ]]
 
 local Armoury = require("./Armoury")
 local Arms = require("../Config/Arms")
+local CampaignRules = require("../Campaign/CampaignRules")
+local Campaigns = require("../Config/Campaigns")
 local Catalog = require("../Config/Catalog")
 local Experience = require("./Experience")
 local Lobby = require("../Config/Economy")
 local LookRules = require("../Looks/LookRules")
 local Packs = require("../Config/Packs")
+local Seen = require("./Seen")
 local Settings = require("../Config/Settings")
 
 export type Data = {
@@ -54,13 +60,16 @@ export type Data = {
 	firstWin: number,
 	settings: { [string]: number | boolean },
 	onboarding: number,
+	campaigns: CampaignRules.Record,
+	fresh: Seen.Set,
+	seen: Seen.Set,
 	createdAt: number,
 	lastSeen: number,
 }
 
 local Profile = {}
 
-Profile.VERSION = 6
+Profile.VERSION = 7
 Profile.ONBOARDING_DONE = 7 -- Util/Funnel's last step
 
 -- The unit types that must be unlocked, by item id.
@@ -109,6 +118,9 @@ function Profile.default(now: number?): Data
 		firstWin = -1,
 		settings = {},
 		onboarding = 0,
+		campaigns = {},
+		fresh = {},
+		seen = {},
 		createdAt = now or 0,
 		lastSeen = now or 0,
 	}
@@ -232,6 +244,11 @@ local migrations: { [number]: (any) -> any } = {
 		old.dataVersion = 6
 		return old
 	end,
+	-- 6 -> 7: the campaign record and what he has looked at start empty (the repair below).
+	[6] = function(old: any): any
+		old.dataVersion = 7
+		return old
+	end,
 }
 
 local function whole(v: any, fallback: number): number
@@ -328,6 +345,8 @@ function Profile.migrate(raw: any, now: number?): (Data, boolean)
 		end
 	end
 	out.onboarding = math.min(Profile.ONBOARDING_DONE, whole(data.onboarding, 0))
+	out.campaigns = CampaignRules.repair(data.campaigns, Campaigns.LIST)
+	out.fresh, out.seen = Seen.repair(data.fresh, data.seen)
 	out.createdAt = whole(data.createdAt, now or 0)
 	out.lastSeen = whole(data.lastSeen, now or 0)
 	out.dataVersion = Profile.VERSION

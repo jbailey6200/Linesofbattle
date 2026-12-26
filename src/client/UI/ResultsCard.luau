@@ -3,7 +3,8 @@
 	ResultsCard: the card at the end of a battle, drawn from UI/ResultsModel: who won and why, my
 	regiment's share, the pay lines, the experience bar and a star earned with the way to place it.
 	It dims the camp behind it, closes on its button, a gamepad's B or after ResultsModel.SECONDS, and
-	at once when a new battle takes the player. Nothing is sold on it.
+	at once when a new battle takes the player. Nothing is sold on it: with the gold for a weapon pack
+	(earned gold, no Robux) and no star to place, a button leads to the shop's packs.
 	ResultsCard.draw only builds the parts (also used to draw it outside the game).
 ]]
 
@@ -33,7 +34,14 @@ local CLOSE = "ResultsCardClose"
 local S: any = (Strings :: any).Results
 
 type Rect = ResultsModel.Rect
-export type Parts = { frame: Frame, close: TextButton, place: TextButton?, fill: Frame?, share: number }
+export type Parts = {
+	frame: Frame,
+	close: TextButton,
+	place: TextButton?,
+	packs: TextButton?,
+	fill: Frame?,
+	share: number,
+}
 
 local gui: ScreenGui? = nil
 local hooks: { () -> () } = {}
@@ -157,8 +165,11 @@ function ResultsCard.draw(parent: Instance, v: ResultsModel.View): Parts
 		end
 		words(frame, v.starWords, { x = r.x + 40, y = r.y, w = r.w - 40, h = r.h }, 20, LOST, true)
 	end
+	local packs: TextButton? = nil
 	if l.packs then
-		words(frame, S.Packs, l.packs, 16, WON, true)
+		packs = Kit.button(frame, S.Packs, "red", UDim2.new());
+		(packs :: TextButton).Name = "Packs"
+		place(packs :: TextButton, l.packs)
 	end
 	local placeStar: TextButton? = nil
 	if l.place then
@@ -166,10 +177,10 @@ function ResultsCard.draw(parent: Instance, v: ResultsModel.View): Parts
 		place(placeStar :: TextButton, l.place);
 		(placeStar :: TextButton):SetAttribute("First", true)
 	end
-	local close = Kit.button(frame, S.ToCamp, if placeStar then "navy" else "red", UDim2.new())
+	local close = Kit.button(frame, S.ToCamp, if placeStar or packs then "navy" else "red", UDim2.new())
 	close.Name = "ToCamp"
 	place(close, l.close)
-	return { frame = frame, close = close, place = placeStar, fill = fill, share = share }
+	return { frame = frame, close = close, place = placeStar, packs = packs, fill = fill, share = share }
 end
 
 function ResultsCard.isOpen(): boolean
@@ -200,8 +211,8 @@ function ResultsCard.close()
 	changed()
 end
 
--- onPlace: to the Regiment window (the star).
-function ResultsCard.show(playerGui: Instance, v: ResultsModel.View, onPlace: () -> ())
+-- onPlace: to the Regiment window (the star). onPacks: to the shop's packs.
+function ResultsCard.show(playerGui: Instance, v: ResultsModel.View, onPlace: () -> (), onPacks: () -> ())
 	ResultsCard.close()
 	local g = Instance.new("ScreenGui")
 	g.Name = "BattleResults"
@@ -247,14 +258,18 @@ function ResultsCard.show(playerGui: Instance, v: ResultsModel.View, onPlace: ()
 		end)
 	end
 	parts.close.Activated:Connect(ResultsCard.close)
-	if parts.place then
-		parts.place.Activated:Connect(function()
-			ResultsCard.close()
-			onPlace()
-		end)
+	local function leads(button: TextButton?, go: () -> ())
+		if button then
+			button.Activated:Connect(function()
+				ResultsCard.close()
+				go()
+			end)
+		end
 	end
+	leads(parts.place, onPlace)
+	leads(parts.packs, onPacks)
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = parts.place or parts.close
+		GuiService.SelectedObject = parts.place or parts.packs or parts.close
 	end
 	ContextActionService:BindActionAtPriority(
 		CLOSE,
