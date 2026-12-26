@@ -7,7 +7,8 @@
 	  fell <place>      the enemy has taken it, each time
 	  retaken           ... and lost it again, each time
 	  worn, filled      his regiment fell under half; it was filled up. Once each
-	  twoMinutes        two minutes are left. Once
+	  stage2 ...        the battle's next stage has begun. A place that stopped counting then isn't retaken
+	  twoMinutes        two minutes are left. Once; in a later stage "twoMinutes stage2"
 ]]
 
 local Moments = {}
@@ -22,11 +23,12 @@ export type Now = {
 	men: number,
 	full: number,
 	left: number, -- seconds on the clock
+	goal: string?, -- another one: the battle's next stage has begun
 }
-export type Memory = { last: Now?, said: { [string]: boolean } }
+export type Memory = { last: Now?, said: { [string]: boolean }, stage: number }
 
 function Moments.new(): Memory
-	return { last = nil, said = {} }
+	return { last = nil, said = {}, stage = 1 }
 end
 
 function Moments.step(m: Memory, now: Now): { string }
@@ -42,10 +44,15 @@ function Moments.step(m: Memory, now: Now): { string }
 			table.insert(out, name)
 		end
 	end
+	local turned = now.goal ~= was.goal
+	if turned then
+		m.stage += 1
+		once(`stage{m.stage}`)
+	end
 	if now.wave and now.wave >= 2 and now.wave ~= was.wave then
 		once(`wave{now.wave}`)
 	end
-	if now.fallen ~= was.fallen then
+	if now.fallen ~= was.fallen and not (turned and now.fallen == nil) then
 		table.insert(out, if now.fallen then `fell {now.fallen}` else "retaken")
 	end
 	if now.regiment == was.regiment and now.full > 0 and was.men > 0 and now.men > 0 then
@@ -57,7 +64,7 @@ function Moments.step(m: Memory, now: Now): { string }
 		end
 	end
 	if was.left > Moments.LAST and now.left <= Moments.LAST then
-		once("twoMinutes")
+		once(if m.stage == 1 then "twoMinutes" else `twoMinutes stage{m.stage}`)
 	end
 	return out
 end

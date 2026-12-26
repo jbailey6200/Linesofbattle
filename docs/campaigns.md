@@ -36,6 +36,7 @@ Reserve 200. Enemy lines of 27 at each front place at once and again at 1:15; th
 At a new stage, the places no later stage needs go to the enemy (`giveUp`): his regiments march on instead of standing there, and none of yours comes back to life there.
 How hard (Dec 25 evening, 12 seeds each): `idle` won 2, `one` (the script with only the first regiment) won 9, 1.4 stars; `fight` (both) won 10, 1.8 stars. So using both mostly earns stars, not the win; it was 6 against 11 before worn regiments could be filled up. With fresh men a few at a time and spawn protection (Dec 25, 12 seeds each): `fight` won 9 at the bridge and 11 here, `idle` none.
 Dec 26, with the new bots and lines of 30 at the lodge, 12 seeds each: `fight` won 12, 1.7 stars; `one` won 5; `idle` won 1. Now the second regiment earns the win.
+Dec 26, later: the advance guard sets out at once (for the opening scene), from 30 studs farther back. 24 seeds each: `fight` won 18, `one` 14, `idle` 2.
 
 ## Fresh men and spawn protection (campaign battles)
 
@@ -52,7 +53,7 @@ Studio look, Dec 25: a whole battle at 60 fps, no errors; buttons, keys, the off
 
 ## Scenes and voices (Dec 25)
 
-Jeremy: "We should probably do cutscenes and voices and stuff for the campaign." Only The Crossings has them yet. The script for people: the Claude Doc "The Crossings: script and scenes".
+Jeremy: "We should probably do cutscenes and voices and stuff for the campaign." The Crossings and The Rearguard have them. The scripts for people: the Claude Docs "The Crossings: script and scenes" and "The Rearguard: script and scenes". The Rearguard's clips are made (`voices/rearguard/`) but not uploaded: subtitles alone until Jeremy says yes. There the player is "Captain" and Ward a lieutenant.
 
 - `Config/CampaignScenes`: the lines (who, words, seconds, clip), the shots of the opening and the endings, and which line belongs to which moment. A line with no `clip` is a subtitle alone.
 - `Campaign/Moments` (pure): what just happened that somebody speaks of. `UI/Film`: plays a scene, or one line in battle.
@@ -60,7 +61,7 @@ Jeremy: "We should probably do cutscenes and voices and stuff for the campaign."
 - The endings play before the result card, by the reason it ended; none when the player left. The card's time is 20 s and the ending's.
 - Skip: the button, Space, Enter, or B on a gamepad. It skips the whole scene.
 - In battle one line plays at a time; a newer one waits up to 5 s. While somebody speaks the music is at 30%.
-- The voices are made with Kokoro (Apache 2.0). Clips, script and maker: the project folder `war-game/campaign/voices/`. All 18 were uploaded privately on Dec 25 with Jeremy's yes: never again. A new or changed line needs a new clip and a new yes; its number goes in `clip`, its row in docs/licenses.md.
+- The voices are made with Kokoro (Apache 2.0). Clips, script and maker: the project folder `war-game/campaign/voices/`. The Crossings' 18 were uploaded privately on Dec 25 with Jeremy's yes: never again. A new or changed line needs a new clip and a new yes; its number goes in `clip`, its row in docs/licenses.md.
 
 ## Playing it
 

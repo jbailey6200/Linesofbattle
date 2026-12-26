@@ -511,6 +511,7 @@ local function speak(scenes: CampaignScenes.Scenes, attack: number?, left: numbe
 		men = men,
 		full = full,
 		left = left,
+		goal = attr("CampaignGoal") :: any,
 	}
 	for _, moment in Moments.step(moments, now) do
 		local line = scenes.lines[scenes.battle[moment] or ""]

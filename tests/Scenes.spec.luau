@@ -4,11 +4,12 @@ local CampaignScenes = require("../src/shared/Config/CampaignScenes")
 local Campaigns = require("../src/shared/Config/Campaigns")
 local Interpolation = require("../src/shared/Net/Interpolation")
 local Moments = require("../src/shared/Campaign/Moments")
+local Pinewood = require("../src/shared/Maps/Pinewood")
 local Rivercross = require("../src/shared/Maps/Rivercross")
 local Waves = require("../src/shared/Campaign/Waves")
 local TestKit = require("./lib/TestKit")
 
-local MAPS: { [string]: any } = { Rivercross = Rivercross }
+local MAPS: { [string]: any } = { Rivercross = Rivercross, Pinewood = Pinewood }
 
 local function each(f: (key: string, s: any, def: any) -> ())
 	for key, s in CampaignScenes.LIST do
@@ -76,6 +77,10 @@ return function(t: TestKit.Kit)
 					if wave then
 						t.expect(tonumber(wave) :: number <= waves).toBe(true)
 					end
+					local stage = string.match(moment, "stage(%d+)$")
+					if stage then
+						t.expect(tonumber(stage) :: number <= #(def.stages or {})).toBe(true)
+					end
 					local place = string.match(moment, "^fell (.+)$")
 					if place then
 						t.expect(names[place] == true).toBe(true)
@@ -138,6 +143,14 @@ return function(t: TestKit.Kit)
 			t.expect(Moments.step(m, now({ wave = 2 }))[1]).toBe("retaken")
 			t.expect(Moments.step(m, now({ wave = 2, left = 119 }))[1]).toBe("twoMinutes")
 			t.expect(#Moments.step(m, now({ wave = 2, left = 118 }))).toBe(0)
+		end)
+		t.it("a new stage: said once, a place given up isn't retaken, two minutes are the new stage's", function()
+			local m = Moments.new()
+			Moments.step(m, now({ goal = "a", fallen = "Sawmill", left = 1 }))
+			local said = Moments.step(m, now({ goal = "b" }))
+			t.expect(#said).toBe(1)
+			t.expect(said[1]).toBe("stage2")
+			t.expect(Moments.step(m, now({ goal = "b", left = 119 }))[1]).toBe("twoMinutes stage2")
 		end)
 		t.it("worn and filled once each; coming back whole, or another regiment, is neither", function()
 			local m = Moments.new()
