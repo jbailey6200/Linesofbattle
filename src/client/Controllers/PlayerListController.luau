@@ -64,7 +64,14 @@ local function draw()
 	end
 	local me = Players.LocalPlayer
 	local xp = me:GetAttribute("OfficerXp")
-	local view = Model.view(lines(), people, me.UserId, if type(xp) == "number" then xp else 0, Strings)
+	local view = Model.view(
+		lines(),
+		people,
+		me.UserId,
+		if type(xp) == "number" then xp else 0,
+		Strings,
+		workspace:GetAttribute("CampaignBattle")
+	)
 	local old = drawn
 	local f = PlayerList.draw(g, view)
 	f.AnchorPoint = Vector2.new(0.5, 0.5)

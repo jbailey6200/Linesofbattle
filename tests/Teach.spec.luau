@@ -93,6 +93,20 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		t.it("gives my own, my friends' and the enemy's plates colours of their own, either way", function()
+			for _, orange in { true, false } do
+				for side = 1, 2 do
+					local own, friend = SideColors.plate(orange, "own", side), SideColors.plate(orange, "friend", side)
+					t.expect(own ~= friend).toBe(true)
+					for foe = 1, 2 do
+						local his = SideColors.plate(orange, "foe", foe)
+						t.expect(his ~= own and his ~= friend).toBe(true)
+						t.expect(his).toBe(SideColors.pick(orange, "text", foe))
+					end
+				end
+			end
+		end)
+
 		t.it("says a wait in its two biggest parts", function()
 			t.expect(TimeWords.span(2 * 86400 + 4 * 3600 + 50, Strings.Time)).toBe("2 days 4 hours")
 			t.expect(TimeWords.span(86400, Strings.Time)).toBe("1 day")

@@ -33,6 +33,21 @@ function SideColors.pick(orange: boolean, kind: Kind, side: number): string
 	return (if orange then ORANGE else RED)[kind][side] or ""
 end
 
+--[[
+	A regiment's name plate, by whose it is to me (Lobby/RegimentNames.whose; Jeremy, Dec 26: "a different color
+	for your troop's nameplate to make it super easy"): my own gold, my friends' green, or white with the
+	colour-blind setting on, the enemy's and everybody's while I only watch in their side's.
+	My own also stand on a plaque, so it isn't the colour alone.
+]]
+function SideColors.plate(orange: boolean, whose: string, side: number): string
+	if whose == "own" then
+		return "FFD45E"
+	elseif whose == "friend" then
+		return if orange then "F7F3E8" else "86E07E"
+	end
+	return SideColors.pick(orange, "text", side)
+end
+
 local ATTRIBUTE = "SettingSideColors"
 
 local function me(): any

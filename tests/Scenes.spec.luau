@@ -7,6 +7,8 @@ local Moments = require("../src/shared/Campaign/Moments")
 local Pinewood = require("../src/shared/Maps/Pinewood")
 local Rivercross = require("../src/shared/Maps/Rivercross")
 local Waves = require("../src/shared/Campaign/Waves")
+local LookRules = require("../src/shared/Looks/LookRules")
+local People = require("../src/shared/Config/People")
 local TestKit = require("./lib/TestKit")
 
 local MAPS: { [string]: any } = { Rivercross = Rivercross, Pinewood = Pinewood }
@@ -27,6 +29,28 @@ local function now(over: { [string]: any }): any
 end
 
 return function(t: TestKit.Kit)
+	t.describe("Speakers", function()
+		t.it("each has a look the soldiers can wear, and his own name", function()
+			local names: { [string]: boolean } = {}
+			for _, p in People.LIST do
+				local clean, why = LookRules.clean(p.look, "Line")
+				t.expect(why).toBe(nil)
+				t.expect(clean ~= nil and clean.hat == p.look.hat and #clean.extras == #p.look.extras).toBe(true)
+				t.expect(names[p.name]).toBe(nil)
+				names[p.name] = true
+				t.expect(People.named(p.name)).toBe(p)
+			end
+		end)
+
+		t.it("every line is said by one of them, so everybody has his picture", function()
+			for _, scenes in CampaignScenes.LIST do
+				for _, line in scenes.lines do
+					t.expect(People.named(line.who) ~= nil).toBe(true)
+				end
+			end
+		end)
+	end)
+
 	t.describe("CampaignScenes", function()
 		t.it("every shot has a line, time to say it, and every line is used", function()
 			each(function(_, s, def)

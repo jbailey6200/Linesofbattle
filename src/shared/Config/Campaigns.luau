@@ -70,8 +70,26 @@ Campaigns.LIST = table.freeze({
 				},
 				regiments = {
 					{ id = 1, side = 1, role = "Line", player = true, x = -190, z = -45, facing = N, post = 1 },
-					{ id = 3, side = 1, role = "Line", x = 190, z = -45, facing = N, post = 2 },
-					{ id = 5, side = 1, role = "Light", x = -105, z = -40, facing = N, post = 1 },
+					{
+						id = 3,
+						side = 1,
+						role = "Line",
+						name = "Ward's Regiment",
+						x = 190,
+						z = -45,
+						facing = N,
+						post = 2,
+					},
+					{
+						id = 5,
+						side = 1,
+						role = "Light",
+						name = "Hale's Regiment",
+						x = -105,
+						z = -40,
+						facing = N,
+						post = 1,
+					},
 					-- Your side's battery, on the rise that looks down on the bridge.
 					{
 						id = 7,
@@ -219,7 +237,16 @@ Campaigns.LIST = table.freeze({
 				},
 				regiments = {
 					{ id = 1, side = 1, role = "Line", player = true, x = 0, z = -30, facing = N },
-					{ id = 3, side = 1, role = "Line", player = true, x = -330, z = -35, facing = N },
+					{
+						id = 3,
+						side = 1,
+						role = "Line",
+						name = "Ward's Regiment",
+						player = true,
+						x = -330,
+						z = -35,
+						facing = N,
+					},
 					-- The advance guard, one at each.
 					{
 						id = 2,
@@ -318,6 +345,18 @@ function Campaigns.get(id: string): any?
 	for _, c in Campaigns.LIST do
 		if c.id == id then
 			return c
+		end
+	end
+	return nil
+end
+
+-- The name a battle gives one of its regiments, by "campaign/battle" and id; nil: it goes by its number.
+function Campaigns.regimentName(key: any, id: number): string?
+	local campaign, battle = string.match(if type(key) == "string" then key else "", "^(.-)/(.+)$")
+	local def = if campaign and battle then Campaigns.battle(campaign, battle) else nil
+	for _, r in if def then def.regiments or {} else {} do
+		if r.id == id then
+			return r.name
 		end
 	end
 	return nil

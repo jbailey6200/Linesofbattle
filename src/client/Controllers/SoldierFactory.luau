@@ -21,6 +21,7 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local LookRules = require(ReplicatedStorage.Shared.Looks.LookRules)
 local FlagEmblems = require(ReplicatedStorage.Shared.Config.FlagEmblems)
 local Palette = require(ReplicatedStorage.Shared.Config.Palette)
+local People = require(ReplicatedStorage.Shared.Config.People)
 local HandClips = require(script.Parent.Parent.Render.Anim.HandClips)
 local KeyClips = require(script.Parent.Parent.Render.Anim.KeyClips)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
@@ -99,6 +100,7 @@ export type Custom = {
 	kit: { string },
 	colours: { [string]: Color3 },
 	arms: ArmsKit.Carried?, -- what his regiment carries (Config/Arms ids); nil: his unit's first of each
+	face: People.Face?, -- a character's own (Config/People); nil: the slot's
 }
 export type Rig = {
 	model: Model,
@@ -1345,7 +1347,16 @@ local MOUSTACHES: { Style } = {
 	{ pieces = {}, mesh = MESH_FANCY },
 }
 
-local function attachMoustache(rig: Rig, slot: number)
+-- A character's hair at the sides and the back of his head: x, y, z from its middle, and the size.
+local HAIR_AT = {
+	{ Vector3.new(0.6, 0.17, 0.12), Vector3.new(0.09, 0.62, 0.86) },
+	{ Vector3.new(-0.6, 0.17, 0.12), Vector3.new(0.09, 0.62, 0.86) },
+	{ Vector3.new(0.605, -0.12, -0.3), Vector3.new(0.09, 0.42, 0.2) },
+	{ Vector3.new(-0.605, -0.12, -0.3), Vector3.new(0.09, 0.42, 0.2) },
+	{ Vector3.new(0, 0.12, 0.6), Vector3.new(1.2, 0.72, 0.1) },
+}
+
+local function attachMoustache(rig: Rig, slot: number, face: People.Face?)
 	local holder = rig.model:FindFirstChild("Detail")
 	local head = rig.model:FindFirstChild("Head") :: BasePart?
 	if holder == nil or head == nil then
@@ -1353,6 +1364,24 @@ local function attachMoustache(rig: Rig, slot: number)
 	end
 	local style = MOUSTACHES[(slot * 5 + 3) % #MOUSTACHES + 1]
 	local hair = HAIR[(slot * 7 + 2) % #HAIR + 1]
+	if face then
+		hair = Color3.fromRGB(face.hair[1], face.hair[2], face.hair[3])
+		style = {
+			pieces = {},
+			mesh = if face.moustache == "large"
+				then MESH_LARGE
+				elseif face.moustache == "curled" then MESH_FANCY
+				else nil,
+		}
+		for _, h in if face.hairy then HAIR_AT else {} do
+			local p = newPart("Hair", h[2])
+			p.Color = hair
+			p.CastShadow = false
+			p.Material = Enum.Material.Fabric
+			p.Parent = holder
+			weld(head, p, CFrame.new(h[1]), CFrame.identity)
+		end
+	end
 	-- R15 (Jeremy Dec 21): the standard Roblox face stays, with the moustache over it. The R6
 	-- fallback keeps the drawn steady face: two eyes and a straight mouth on the clean-shaven.
 	local r15 = rig.r15
@@ -2091,7 +2120,10 @@ function SoldierFactory.dress(
 	if oldPants then
 		oldPants.PantsTemplate, oldPants.Color3 = "", Color3.new(1, 1, 1)
 	end
-	local skin = SKINS[(slot - 1) % #SKINS + 1]
+	local face = if custom then custom.face else nil
+	local skin = if face
+		then Color3.fromRGB(face.skin[1], face.skin[2], face.skin[3])
+		else SKINS[(slot - 1) % #SKINS + 1]
 	for _, p in rig.parts do
 		local name = p.Name
 		if name == "Head" then
@@ -2188,7 +2220,7 @@ function SoldierFactory.dress(
 	else
 		table.clear(rig.flagJoints)
 	end
-	attachMoustache(rig, slot)
+	attachMoustache(rig, slot, face)
 	attachHandsAndShoes(rig, skin, look)
 	if kitCustom then
 		wearKit(rig, kitCustom, bot and SoldierFactory.BOTS_LIGHTER)

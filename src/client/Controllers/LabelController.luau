@@ -6,8 +6,10 @@
 	  follows the regiment's center each frame, and a word fades out with a Quad tween.
 	- SnapshotController feeds it Charge and MoraleState records and each snapshot's flags, and
 	  calls update() from the one RenderStepped loop.
-	- Name plates (bible 1.1, 8.5, Jeremy Dec 21): over every regiment its name in the side's colour
-	  ("Jeremy's Regiment" for a player's, a plain name for the AI's) with a small strength bar.
+	- Name plates (bible 1.1, 8.5, Jeremy Dec 21): over every regiment its name ("Jeremy's Regiment" for a
+	  player's, a plain name for the AI's) with a small strength bar. Its colour says whose it is to me
+	  (SideColors.plate); my own also stand on a navy plaque with a brass edge, and of several the one my
+	  orders go to is all brass.
 ]]
 
 local Players = game:GetService("Players")
@@ -21,6 +23,7 @@ local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ranks = require(ReplicatedStorage.Shared.Lobby.Ranks)
+local RegimentNames = require(ReplicatedStorage.Shared.Lobby.RegimentNames)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local SideColors = require(script.Parent.Parent.UI.SideColors)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -40,13 +43,17 @@ type Plate = {
 	fill: Frame,
 	full: number,
 	name: TextLabel,
+	plaque: Frame,
+	edge: UIStroke,
+	outline: UIStroke,
 	side: number,
 	role: string?,
 	owner: Player?, -- whose it is, as last heard
 }
 local plates: { [number]: Plate } = {}
 local PLATE_W, PLATE_H = 220, 34
-local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th" }
+local INK = Color3.fromHex("15171A")
+local NAVY, BRASS = Color3.fromHex("1C2433"), Color3.fromHex("E2B84E")
 
 -- "Capt. Jeremy's Regiment", or "3rd Line" or "7th Battery" for a bot's.
 local function title(player: Player?, id: number, role: string?): string
@@ -56,20 +63,52 @@ local function title(player: Player?, id: number, role: string?): string
 			s.Owned,
 			{ name = player.DisplayName, rank = Ranks.get(player:GetAttribute("OfficerRank")).short }
 		)
-		else Strings.format(s.Ai[role or "Line"] or s.Ai.Line, { n = ORDINALS[id] or tostring(id) })
+		else RegimentNames.plain(id, role, Workspace:GetAttribute("CampaignBattle"), Strings)
+end
+
+local mySide: number? = nil -- in this battle; kept while my regiment is on its way back
+
+-- The regiments I command, and the one my orders go to.
+local function commanded(): ({ number }, number?)
+	local me = Players.LocalPlayer
+	local ids = Brigade.read(me:GetAttribute("Brigade"))
+	local active = me:GetAttribute("RegimentId")
+	if #ids == 0 and type(active) == "number" then
+		ids = { active }
+	end
+	return ids, if type(active) == "number" then active else nil
 end
 
 -- With several regiments of my own (Campaign/Brigade) "Capt. Jeremy's Regiment" stood over each of them:
--- they are named as on their buttons, and the one my orders go to is gold.
-local COMMANDED = Color3.fromHex("E2B84E")
+-- they are named as on their buttons.
 local function dress(p: Plate, id: number)
-	local me = Players.LocalPlayer
-	local ids = Brigade.read(me:GetAttribute("Brigade"))
-	local at = table.find(ids, id)
-	p.name.Text = if at then `{at} · {title(nil, id, p.role)}` else title(p.owner, id, p.role)
-	p.name.TextColor3 = if at and me:GetAttribute("RegimentId") == id
-		then COMMANDED
-		else SideColors.get("text", p.side, Theme.Colors.Text)
+	local ids, active = commanded()
+	local several = #ids > 1 and table.find(ids, id) or nil
+	local whose = RegimentNames.whose(id, p.side, ids, mySide)
+	local chosen = several ~= nil and active == id
+	p.name.Text = if several then `{several} · {title(nil, id, p.role)}` else title(p.owner, id, p.role)
+	local hex = SideColors.plate(SideColors.orange(), whose, p.side)
+	local colour = if hex == "" then Theme.Colors.Text else Color3.fromHex(hex)
+	p.name.TextColor3 = if chosen then INK else colour
+	p.outline.Enabled = not chosen
+	p.plaque.Visible = whose == "own"
+	p.plaque.BackgroundColor3 = if chosen then BRASS else NAVY
+	p.edge.Color = if chosen then INK else BRASS
+	p.fill.BackgroundColor3 = if whose == "own" or whose == "friend"
+		then colour
+		else SideColors.get("bar", p.side, Theme.Colors.Text)
+end
+
+-- Whose side I am on, and every plate after it.
+local function dressAll()
+	local ids = commanded()
+	local first = if ids[1] then plates[ids[1]] else nil
+	if first then
+		mySide = first.side
+	end
+	for id, p in plates do
+		dress(p, id)
+	end
 end
 
 local throttle: Words.Throttle = {}
@@ -101,12 +140,33 @@ local function plate(r: any, owners: { any }?): Plate
 	name.Size = UDim2.new(1, 0, 0, 22)
 	name.Font = Enum.Font.Bodoni
 	name.TextSize = 18
-	name.TextColor3 = SideColors.get("text", r.side, Theme.Colors.Text)
 	name.TextStrokeTransparency = 1
 	local outline = Instance.new("UIStroke")
 	outline.Thickness = 1.6
-	outline.Color = Color3.fromHex("15171A")
+	outline.Color = INK
 	outline.Parent = name
+	-- Behind my own regiment's name, as wide as the name.
+	local plaque = Instance.new("Frame")
+	plaque.Name = "Plaque"
+	plaque.BorderSizePixel = 0
+	plaque.BackgroundTransparency = 0.1
+	plaque.AnchorPoint = Vector2.new(0.5, 0)
+	plaque.Position = UDim2.fromScale(0.5, 0)
+	plaque.Size = UDim2.fromOffset(PLATE_W, 22)
+	plaque.Visible = false
+	plaque.ZIndex = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = plaque
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 1.5
+	edge.Color = BRASS
+	edge.Parent = plaque
+	plaque.Parent = gui
+	local function fit()
+		plaque.Size = UDim2.fromOffset(math.min(PLATE_W - 4, name.TextBounds.X + 18), 22)
+	end
+	name:GetPropertyChangedSignal("TextBounds"):Connect(fit)
 	local who: Player? = nil
 	for _, o in owners or {} do
 		if o.regiment == r.id then
@@ -120,11 +180,10 @@ local function plate(r: any, owners: { any }?): Plate
 		local player = Players:GetPlayerByUserId(now)
 		who = player or who
 	end
-	name.Text = title(who, r.id, r.role)
 	name.Parent = gui
 	local back = Instance.new("Frame")
 	back.BorderSizePixel = 0
-	back.BackgroundColor3 = Color3.fromHex("15171A")
+	back.BackgroundColor3 = INK
 	back.BackgroundTransparency = 0.3
 	back.AnchorPoint = Vector2.new(0.5, 0)
 	back.Position = UDim2.new(0.5, 0, 0, 24)
@@ -132,7 +191,6 @@ local function plate(r: any, owners: { any }?): Plate
 	back.Parent = gui
 	local fill = Instance.new("Frame")
 	fill.BorderSizePixel = 0
-	fill.BackgroundColor3 = SideColors.get("bar", r.side, Theme.Colors.Text)
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.Parent = back
 	gui.Parent = container()
@@ -142,6 +200,9 @@ local function plate(r: any, owners: { any }?): Plate
 		fill = fill,
 		full = math.max(1, (r.slots or 82) - 2),
 		name = name,
+		plaque = plaque,
+		edge = edge,
+		outline = outline,
 		side = r.side,
 		role = r.role,
 		owner = who,
@@ -214,12 +275,10 @@ function LabelController.battleStarted(regiments: { any }, owners: { any }?)
 	table.clear(status)
 	for _, r in regiments do
 		labels[r.id] = make(r.id)
-		local p = plate(r, owners)
-		plates[r.id] = p
-		if table.find(Brigade.read(Players.LocalPlayer:GetAttribute("Brigade")), r.id) then
-			dress(p, r.id)
-		end
+		plates[r.id] = plate(r, owners)
 	end
+	mySide = nil
+	dressAll()
 end
 
 -- Keeps name plates from covering each other when one regiment stands behind another: the nearer
@@ -374,19 +433,11 @@ function LabelController.start()
 		dress(p, id)
 	end
 	-- The names and strength bars take the side colours setting at once.
-	SideColors.changed(function()
-		for id, p in plates do
-			dress(p, id)
-			p.fill.BackgroundColor3 = SideColors.get("bar", p.side, Theme.Colors.Text)
-		end
-	end)
+	SideColors.changed(dressAll)
 	for _, name in { "Brigade", "RegimentId" } do
-		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
-			for id, p in plates do
-				dress(p, id)
-			end
-		end)
+		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(dressAll)
 	end
+	Workspace:GetAttributeChangedSignal("CampaignBattle"):Connect(dressAll) -- (it names regiments)
 	Workspace.AttributeChanged:Connect(function(key: string)
 		rename(tonumber(string.match(key, "^Owner(%d+)$")))
 	end)

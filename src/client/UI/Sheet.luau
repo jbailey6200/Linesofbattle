@@ -54,6 +54,9 @@ local FORGE: { [string]: { number } } = {
 	panelNavy = { 702, 180, 120, 104 },
 	buttonNavy = { 828, 180, 130, 50 },
 	buttonRed = { 828, 236, 130, 50 },
+	-- A ribbon of any length: its tail, and a piece of the band to stretch (from ribbonRed).
+	ribbonTail = { 292, 293, 60, 67 },
+	ribbonBand = { 400, 293, 200, 67 },
 }
 -- Corner of each stretching frame, in the sheet's pixels.
 local CORNER: { [string]: number } = { panelParchment = 28, panelNavy = 28, buttonNavy = 20, buttonRed = 20 }

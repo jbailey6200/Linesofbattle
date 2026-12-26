@@ -7,6 +7,7 @@
 ]]
 
 local Ranks = require("./Ranks")
+local RegimentNames = require("./RegimentNames")
 local Roll = require("./Roll")
 
 local PlayerListModel = {}
@@ -22,8 +23,6 @@ PlayerListModel.ROW = 36
 PlayerListModel.HEAD = 62 -- the side's name and the headings
 PlayerListModel.FOOT = 72 -- the totals and my own rank
 local MARGIN, GAP = 20, 16
-
-local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th" }
 
 local function comma(n: number): string
 	return (string.gsub(string.reverse((string.gsub(string.reverse(tostring(n)), "(%d%d%d)", "%1,"))), "^,", ""))
@@ -42,13 +41,14 @@ function PlayerListModel.own(xp: number, strings: any): string
 	)
 end
 
--- lines: regiment id -> its Roll line, empty in camp. xp: my own experience.
+-- lines: regiment id -> its Roll line, empty in camp. xp: my own experience. battle: Workspace CampaignBattle.
 function PlayerListModel.view(
 	lines: { [number]: Roll.Line },
 	people: { Person },
 	me: number,
 	xp: number,
-	strings: any
+	strings: any,
+	battle: any
 ): View
 	local byId: { [number]: Person } = {}
 	for _, p in people do
@@ -106,12 +106,7 @@ function PlayerListModel.view(
 		c.kills += l.kills
 		c.lost += l.lost
 		table.insert(c.rows, {
-			name = if p
-				then p.name
-				else strings.format(
-					strings.Labels.Ai[l.unit] or strings.Labels.Ai.Line,
-					{ n = ORDINALS[id] or tostring(id) }
-				),
+			name = if p then p.name else RegimentNames.plain(id, l.unit, battle, strings),
 			rank = if p then Ranks.get(p.rank).name else strings.PlayerList.Bot,
 			unit = strings.PlayerList.Units[l.unit] or l.unit,
 			kills = l.kills,

@@ -541,9 +541,14 @@ local function update()
 	end
 	marchTold = soon
 	local scenes = if inCampaign then CampaignScenes.get(attr("CampaignBattle")) else nil
-	if scenes and loaded ~= scenes then
+	if loaded ~= scenes then
+		if loaded then
+			Film.unload()
+		end
 		loaded = scenes
-		Film.load(scenes.lines)
+		if scenes then
+			Film.load(scenes.lines)
+		end
 	end
 	if attr("CampaignScene") ~= "opening" then
 		opened = false

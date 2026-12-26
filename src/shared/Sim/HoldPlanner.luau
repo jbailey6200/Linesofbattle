@@ -29,6 +29,7 @@ local Formations = require("./Formations")
 local Grid = require("./Grid")
 local Objectives = require("./Objectives")
 local Odds = require("./Odds")
+local Ordinal = require("./Ordinal")
 local Path = require("./Path")
 local RegimentSim = require("./RegimentSim")
 local Rng = require("./Rng")
@@ -762,16 +763,7 @@ local function standOff(state: BattleState, band: Band): number
 end
 
 -- "the 4th": what a regiment is called in the pair's words (regiments have no other names yet).
-function HoldPlanner.ordinal(id: number): string
-	local tens, ones = id % 100, id % 10
-	local suffix = if tens >= 11 and tens <= 13
-		then "th"
-		elseif ones == 1 then "st"
-		elseif ones == 2 then "nd"
-		elseif ones == 3 then "rd"
-		else "th"
-	return `{id}{suffix}`
-end
+HoldPlanner.ordinal = Ordinal.of
 
 -- What a pair is doing, in plain words (p.brigades[].why, and the player's HUD line through
 -- Strings.Hold.Doing, which has the same keys).

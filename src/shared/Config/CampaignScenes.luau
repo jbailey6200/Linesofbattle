@@ -16,6 +16,8 @@
 	"Captain" in The Rearguard, with two regiments to command.
 ]]
 
+local People = require("./People")
+
 export type Line = { who: string, words: string, seconds: number, clip: string? }
 export type Spot = { number } -- x, studs up, z
 export type Shot = {
@@ -37,8 +39,9 @@ export type Scenes = {
 	battle: { [string]: string },
 }
 
-local HALE, PIKE, WARD = "General Hale", "Sergeant Pike", "Ensign Ward"
-local WARD2 = "Lieutenant Ward" -- one battle later
+local WHO = People.LIST
+local HALE, PIKE, WARD = WHO.hale.name, WHO.pike.name, WHO.ward.name
+local WARD2 = WHO.ward2.name -- one battle later
 
 local function line(who: string, words: string, seconds: number, clip: string?): Line
 	return { who = who, words = words, seconds = seconds, clip = clip }

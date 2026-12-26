@@ -1,9 +1,9 @@
 --!strict
 --[[
 	Film: the campaign's scenes and spoken lines (Config/CampaignScenes).
-	- play: a scene. Black bars above and below, the subtitle in the lower one, a Skip button (or Space,
+	- play: a scene. Black bars above and below, whoever speaks and his words in the lower one (UI/Speaker), a Skip button (or Space,
 	  Enter, B on a gamepad), the camera on its shots, and every other screen of ours hidden till the end.
-	- say: one line in the middle of a battle, its subtitle over the order plates. A line doesn't cut
+	- say: one line in the middle of a battle, he and his words over the order plates. A line doesn't cut
 	  another off: it waits for its turn, and is dropped if that comes too late.
 	The voice is the line's clip, at the Sound setting's volume; with no clip there is the subtitle alone.
 	The music goes down while somebody speaks.
@@ -21,17 +21,18 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local MusicPlayer = require(script.Parent.Parent.Sound.MusicPlayer)
 local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 local Sheet = require(script.Parent.Sheet)
+local Speaker = require(script.Parent.Speaker)
 local Theme = require(script.Parent.Theme)
 
 local Film = {}
 
-local FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Regular)
 local BOLD = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local CREAM = Color3.fromHex("EFE6D0")
-local GOLD = "E8C36A"
+local BRASS = Color3.fromHex("C99A3B")
 local VOICE = 1.1 -- the clips are all recorded at -16 LUFS
 local LINGER = 0.5 -- seconds a subtitle stays after the voice
 local LATE = 5 -- seconds a line in battle may wait for its turn
+local BESIDE = 0.375 -- how far across the screen the regiments' buttons reach (BrigadeController)
 local SAY_AT = 0.6 -- how far down the screen its foot is: where the campaign's notes come up (Toast)
 
 type Scene = {
@@ -46,7 +47,8 @@ type Scene = {
 	done: () -> (),
 	camera: (frame: CFrame?) -> (),
 	gui: ScreenGui,
-	words: TextLabel,
+	words: Frame, -- where he and his words go
+	k: number,
 	hidden: { [ScreenGui]: boolean },
 }
 
@@ -63,8 +65,9 @@ local function hush()
 	end
 end
 
--- Fetches a battle's clips ahead, so that nobody starts late.
+-- Fetches a battle's clips ahead and dresses its speakers, so that nobody starts late.
 function Film.load(lines: { [string]: CampaignScenes.Line })
+	Speaker.load(lines)
 	local clips: { Instance } = {}
 	for _, line in lines do
 		if line.clip then
@@ -97,24 +100,6 @@ local function speak(line: CampaignScenes.Line)
 	voice = s
 end
 
-local function subtitle(parent: Instance, size: number): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Name = "Subtitle"
-	t.BackgroundTransparency = 1
-	t.FontFace = FONT
-	t.TextColor3 = CREAM
-	t.TextSize = size
-	t.TextWrapped = true
-	t.RichText = true
-	t.Text = ""
-	t.Parent = parent
-	return t
-end
-
-local function words(line: CampaignScenes.Line): string
-	return `<font color="#{GOLD}"><b>{line.who}:</b></font> {line.words}`
-end
-
 local function screen(name: string, order: number): ScreenGui
 	local g = Instance.new("ScreenGui")
 	g.Name = name
@@ -136,6 +121,7 @@ local function finish(s: Scene)
 	end
 	scene = nil
 	hush()
+	Speaker.clear()
 	MusicPlayer.speech(0)
 	s.gui:Destroy()
 	for g in s.hidden do
@@ -157,7 +143,7 @@ function Film.skip()
 	end
 end
 
-local function build(): (ScreenGui, TextLabel)
+local function build(): (ScreenGui, Frame, number)
 	local g = screen("Film", Theme.DisplayOrder.Modal + 20)
 	g.ScreenInsets = Enum.ScreenInsets.None -- the bars reach the glass's edges
 	local view = workspace.CurrentCamera.ViewportSize
@@ -181,11 +167,22 @@ local function build(): (ScreenGui, TextLabel)
 		bar.Position = UDim2.fromScale(0, b[1])
 		bar.Size = UDim2.new(1, 0, 0, b[2])
 		bar.Parent = g
+		local edge = Instance.new("Frame") -- a thin brass line along the picture
+		edge.Name = "Edge"
+		edge.BorderSizePixel = 0
+		edge.BackgroundColor3 = BRASS
+		edge.AnchorPoint = Vector2.new(0, 1 - b[1])
+		edge.Position = UDim2.fromScale(0, 1 - b[1])
+		edge.Size = UDim2.new(1, 0, 0, math.max(1, math.round(1.5 * k)))
+		edge.Parent = bar
 	end
-	local t = subtitle(g, math.round(15 * k))
-	t.AnchorPoint = Vector2.new(0.5, 1)
-	t.Position = UDim2.new(0.5, 0, 1, -4)
-	t.Size = UDim2.new(0.6, 0, 0, low - 8)
+	local t = Instance.new("Frame")
+	t.Name = "Words"
+	t.BackgroundTransparency = 1
+	t.AnchorPoint = Vector2.new(0, 1)
+	t.Position = UDim2.new(0.11, 0, 1, -4)
+	t.Size = UDim2.fromOffset(math.round(view.X * 0.81 - math.max(76, 84 * k) - 12), math.round(low - 4))
+	t.Parent = g
 	local skip = Instance.new("ImageButton")
 	skip.Name = "Skip"
 	skip.BorderSizePixel = 0
@@ -208,7 +205,7 @@ local function build(): (ScreenGui, TextLabel)
 	skip.Activated:Connect(Film.skip)
 	skip.Parent = g
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
-	return g, t
+	return g, t, k
 end
 
 --[[
@@ -231,10 +228,11 @@ function Film.play(
 	end
 	waiting = nil
 	if strip then
+		Speaker.clear()
 		strip:Destroy()
 		strip = nil
 	end
-	local g, t = build()
+	local g, t, k = build()
 	scene = {
 		shots = shots,
 		lines = lines,
@@ -248,6 +246,7 @@ function Film.play(
 		camera = camera,
 		gui = g,
 		words = t,
+		k = k,
 		hidden = {},
 	}
 end
@@ -267,7 +266,8 @@ local function stepScene(s: Scene, now: number)
 		s.index += 1
 		s.from = now
 		s.spoken = false
-		s.words.Text = ""
+		Speaker.clear()
+		s.words:ClearAllChildren()
 		shot = s.shots[s.index]
 		if shot == nil then
 			finish(s)
@@ -282,7 +282,7 @@ local function stepScene(s: Scene, now: number)
 	local line = s.lines[shot.line]
 	if line and not s.spoken and t >= (shot.wait or 0) then
 		s.spoken = true
-		s.words.Text = words(line)
+		Speaker.put(s.words, line, s.k, s.words.Size.X.Offset, s.words.Size.Y.Offset, false)
 		speak(line)
 	end
 	-- (Heights are taken at the ends of the move only: the ground in between doesn't shake the camera.)
@@ -304,25 +304,28 @@ end
 
 local function show(line: CampaignScenes.Line)
 	if strip then
+		Speaker.clear()
 		strip:Destroy()
 	end
 	local g = screen("Speech", Theme.DisplayOrder.Toast)
-	g.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	g.ScreenInsets = Enum.ScreenInsets.None
 	local k = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 600, 0.85, 1.6)
-	local t = subtitle(g, math.round(14 * k))
-	t.BackgroundTransparency = 0.35
-	t.BackgroundColor3 = Color3.new(0, 0, 0)
-	t.BorderSizePixel = 0
-	t.AnchorPoint = Vector2.new(0.5, 1)
-	t.Position = UDim2.fromScale(0.5, SAY_AT)
-	t.Size = UDim2.fromOffset(420 * k, 48 * k)
-	t.Text = words(line)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = t
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
-	pad.Parent = t
+	local t = Instance.new("Frame")
+	t.Name = "Words"
+	t.BackgroundTransparency = 1
+	-- In the middle; on a phone with several regiments to command, right of their buttons.
+	local wide = workspace.CurrentCamera.ViewportSize.X
+	local w = math.min(440 * k, wide * 0.9)
+	local left = (wide - w) / 2
+	if type(Players.LocalPlayer:GetAttribute("Brigade")) == "string" and k < 1 then
+		left = math.max(left, wide * BESIDE)
+		w = math.min(w, wide * 0.86 - left)
+	end
+	t.AnchorPoint = Vector2.new(0, 1)
+	t.Position = UDim2.new(0, math.round(left), SAY_AT, 0)
+	t.Size = UDim2.fromOffset(math.round(w), math.round(98 * k))
+	t.Parent = g
+	Speaker.put(t, line, k, t.Size.X.Offset, t.Size.Y.Offset, true)
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10)
 	strip = g
 	speak(line)
@@ -340,11 +343,17 @@ function Film.say(line: CampaignScenes.Line)
 	end
 end
 
+-- No campaign battle any more: the speakers' bodies go back to the ranks.
+function Film.unload()
+	Speaker.drop()
+end
+
 -- The battle is over: nobody finishes his sentence.
 function Film.quiet()
 	waiting = nil
 	quietAt = -math.huge
 	if strip then
+		Speaker.clear()
 		strip:Destroy()
 		strip = nil
 		hush()
@@ -354,9 +363,11 @@ end
 -- (Before each frame is drawn: a screen that another controller turns on again never shows.)
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
+	Speaker.step()
 	if scene then
 		stepScene(scene, now)
 	elseif strip and now >= quietAt then
+		Speaker.clear()
 		strip:Destroy()
 		strip = nil
 		hush()

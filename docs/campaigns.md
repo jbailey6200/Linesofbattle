@@ -53,6 +53,19 @@ Code: `OrderService.brigade` and the `SelectRegiment` remote (server), `BrigadeC
 
 Studio look, Dec 25: a whole battle at 60 fps, no errors; buttons, keys, the officer, the change of stage and the way back to camp all worked. Not tried: a click on the other regiment's men, a win, a phone.
 
+## Characters
+
+`Config/People`: Hale, Pike, Ward (and Ward as a lieutenant), each with a name, a look made of pieces already in the
+game, and a face of his own. Whoever speaks appears beside his words in an ornate frame (`UI/Speaker`), in the scenes and
+in battle: the game's own soldier, live in a ViewportFrame, so nothing is uploaded. At most one is drawn at a time.
+Ward is the only man without a moustache.
+
+A battle can name its regiments (`name` in `Config/Campaigns`): Hale's Regiment is the light infantry beside the stone
+bridge, Ward's the line at the ford, and the second regiment in The Rearguard. The others go by their number
+(`Lobby/RegimentNames`, the one place that makes those words). Plates over regiments, in every battle: yours gold on a
+navy plaque, the one your orders go to on brass, your friends' green (white with the colour-blind setting), the enemy's
+in his side's colour.
+
 ## Scenes and voices (Dec 25)
 
 Jeremy: "We should probably do cutscenes and voices and stuff for the campaign." The Crossings and The Rearguard have them. The scripts for people: the Claude Docs "The Crossings: script and scenes" and "The Rearguard: script and scenes". The Rearguard's clips are made (`voices/rearguard/`) but not uploaded: subtitles alone until Jeremy says yes. There the player is "Captain" and Ward a lieutenant.
