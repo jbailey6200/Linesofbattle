@@ -703,8 +703,8 @@ local Strings = {
 
 	FreshMen = { -- a worn regiment filled up at its camp (UI/FreshMen)
 		GoBack = "Few men left. Fall back to your camp, where you started, and fresh men join.",
-		Wait = "Fresh men join in {n} s. Stand still and hold your fire.",
-		Broken = "No fresh men yet. Stand still at your camp, with no enemy near.",
+		Wait = "Fresh men join in {n} s. Stand still.",
+		Broken = "No fresh men yet. Stand still until they join.",
 		Whole = "Your regiment is back to full strength.",
 	},
 
@@ -730,7 +730,7 @@ local Strings = {
 		WaveCount = "Attack {n} of {all}",
 		And = " and ",
 		Skip = "Skip",
-		Refit = "Few men left. Stand them at {place}, away from the enemy, and fresh men join.",
+		Refit = "Few men left. Stand them still at {place}, and fresh men join.",
 		Again = "Play again",
 		Next = "Next battle",
 		ToCamp = "To camp",

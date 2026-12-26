@@ -19,8 +19,9 @@
 	    an ally worn under PULL_BACK of its men: it walks back to the nearest camp and is filled up
 	    there (Respawn.fresh, as the camp's Play).
 	- refit: a player does the same himself. One of his regiments under REFIT of its men, standing at a
-	  camp of his (or at a place of a later stage: the lodge) with no enemy near, is filled up there. In the
-	  field camp's battles nobody is (Jeremy, Dec 22); here he can't leave and join again.
+	  camp of his (or at a place of a later stage: the lodge) is filled up there once it has stood still
+	  for REFIT.seconds, whatever enemies are near (Jeremy, Dec 25). The camp's battles do the same
+	  (Respawn.REFILL).
 	- stage: a battle may be fought in stages (def.stages: "hold the front, then fall back to the
 	  lodge"). Only the nodes of the stage it is in can lose it. The ones given up are the
 	  enemy's from then on: his regiments don't turn back for them (one stood at the sawmill to the end),
@@ -52,9 +53,8 @@ Scenario.BANK = 15 -- studs past the node's centre (the river's middle): on the 
 Scenario.HOME = 30 -- studs: an ally this near where it started is home
 Scenario.PULL_BACK = 0.25 -- share of its men: an ally this worn walks back to a camp and is filled up there
 Scenario.AT_CAMP = 40 -- studs from the camp: it is there
-Scenario.REFIT = 0.5 -- share of its men: a player's regiment under this can be filled up
-Scenario.REFIT_NEAR = 60 -- studs from the camp or the place
-Scenario.REFIT_CLEAR = 160 -- studs: no enemy within this
+Scenario.REFIT = Respawn.REFILL.under -- share of its men: a player's regiment under this can be filled up
+Scenario.REFIT_WAIT = { near = Respawn.REFILL.near, seconds = Respawn.REFILL.seconds } -- studs from the camp or the place
 Scenario.RESEND = 10 -- seconds before a march that stalled is ordered again
 Scenario.ENEMY_TICKETS = 1e9 -- the enemy has no loss limit: his waves are the limit
 
@@ -265,26 +265,9 @@ local function refit(ctx: Ctx, state: BattleState)
 		end
 	end
 	for _, r in state.regiments do
-		if
-			r.side == 1
-			and ctx.isHuman(r.id)
-			and r.role ~= "Artillery"
-			and able(r)
-			and r.strength < Scenario.REFIT * r.startingStrength
-			and r.move == nil
-			and r.charge == nil
-			and r.brawl == nil
-		then
-			local cx, cz = RegimentSim.center(r)
-			for _, spot in spots do
-				if
-					RegimentSim.distance(cx, cz, spot.x, spot.z) <= Scenario.REFIT_NEAR
-					and nearest(state, 2, cx, cz) > Scenario.REFIT_CLEAR
-				then
-					Respawn.fill(state, r)
-					break
-				end
-			end
+		if r.side == 1 and ctx.isHuman(r.id) and r.role ~= "Artillery" then
+			local worn = able(r) and r.strength < Scenario.REFIT * r.startingStrength
+			Respawn.wait(state, r, worn, spots, Scenario.REFIT_WAIT)
 		end
 	end
 end

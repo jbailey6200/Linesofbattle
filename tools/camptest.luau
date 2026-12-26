@@ -6,10 +6,12 @@
 	  CAMP_MAP=Ridge (or another) for another map than Millfield.
 	  CAMP_HORSE=1 for a horse regiment a side (bots ride it as they do one its player left).
 	  CAMP_GUNS=twelve (or another of Config/GunNames): that gun for the batteries, which come back with it.
-	  CAMP_REFILL=off: worn regiments aren't filled up at camp; "clear=160,seconds=20": other numbers (Respawn.REFILL).
+	  CAMP_REFILL=off: worn regiments aren't filled up at camp; "seconds=20": other numbers (Respawn.REFILL).
 	  CAMP_ONE=Cavalry (or another unit type): regiment 1 is a player's of that type, who never goes back for men, or
 	  with CAMP_YOYO=1 does under half every time; the line ends with its kills and losses.
 	  CAMP_BACK=1 (or 2): only that side's bots go back to be filled up; 0: neither.
+	  CAMP_SIT=siege: side 1's first two line regiments do nothing but stand 130 studs before the enemy's middle camp
+	  and shoot; home: its three line regiments stand at their own three camps.
 	  CAMP_TUNE="tick=3,melee.brawlHorse=2" tries numbers without editing them (tick: the scoring tick).
 	Split the seeds over two processes: a match takes 10 to 20 s of real time.
 	A line a match, then the average: how it ended and when, men lost, first shot, charges by foot and
@@ -76,6 +78,7 @@ local GUNS = process.env.CAMP_GUNS
 local BACK = tonumber(process.env.CAMP_BACK)
 local ONE = process.env.CAMP_ONE
 local YOYO = process.env.CAMP_YOYO == "1"
+local SIT = process.env.CAMP_SIT
 local ROLES = { "Line", "Light", "Cavalry", "Artillery" }
 
 local function nobody(_: number): boolean
@@ -139,7 +142,18 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			config.refill[k] = tonumber(v)
 		end
 	end
-	if BACK or ONE then -- groups of bots on their own: some fall back to be filled up, some don't
+	-- Where regiment `id` stands all battle long (CAMP_SIT), or nil.
+	local function post(id: number): any
+		local k = if id % 2 == 1 then (id + 1) // 2 else 0
+		if SIT == "siege" and (k == 1 or k == 2) then
+			local c = Map.CAMPS[2][1]
+			return { x = c.x + (k * 2 - 3) * 45, z = c.z - 130 * math.sign(c.z), facing = c.facing + math.pi }
+		elseif SIT == "home" and k >= 1 and k <= 3 then
+			return Map.CAMPS[1][k]
+		end
+		return nil
+	end
+	if BACK or ONE or SIT then -- groups of bots on their own: some fall back to be filled up, some don't
 		local groups: { { bots: any, own: number, away: number } } = {}
 		local function group(has: (number) -> boolean, own: number, away: number)
 			table.insert(groups, {
@@ -153,7 +167,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		local usual = B.bots.refill
 		for side = 1, 2 do
 			group(function(id: number): boolean
-				return (id - 1) % 2 + 1 == side and not (ONE and id == 1)
+				return (id - 1) % 2 + 1 == side and not (ONE and id == 1) and post(id) == nil
 			end, if BACK and side ~= BACK then 0 else usual.own, usual.away)
 		end
 		if ONE then
@@ -168,7 +182,14 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			end
 			B.bots.refill = usual
 			for _, r in state.regiments do
-				r.cautiousFire = true
+				local at = post(r.id)
+				r.cautiousFire = if at then nil else true
+				if at and state.tick % 10 == 0 and r.strength > 0 and r.charge == nil and r.brawl == nil then
+					local home = RegimentSim.distance(r.x, r.z, at.x, at.z) <= 15
+					if not home and r.move == nil then
+						Battle.order(state, r.id, { kind = "Move", x = at.x, z = at.z, facing = at.facing })
+					end
+				end
 			end
 		end
 	end

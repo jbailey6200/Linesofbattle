@@ -485,6 +485,9 @@ local function goBack(bots: Bots, state: BattleState, r: Regiment): boolean
 	if not Respawn.worn(state, r) or r.strength >= b.own * r.startingStrength or Battery.fixed(r) then
 		return false
 	end
+	if r.refillAt then
+		return true -- fresh men are on their way: it stands there and fires at whoever comes
+	end
 	local enemy, d = nearestEnemy(state, r, b.away)
 	if enemy and d <= b.away then
 		return false

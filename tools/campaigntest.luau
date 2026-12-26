@@ -9,6 +9,8 @@
 	CAMPAIGN_PLAYER=fight: a simple person: goes to the crossing that needs him most, stands behind it to
 	fire, charges an enemy on it and goes back to be filled up when worn; with several regiments he does it with each in turn. Idle should
 	lose, fight should mostly win.
+	CAMPAIGN_BRAVE=1: he goes back to be filled up with an enemy on him too, and stays there while he waits.
+	CAMPAIGN_REFIT=0: seconds a worn regiment waits to be filled up (Scenario.REFIT_WAIT).
 	CAMPAIGN_PLAYER=one: as fight, but only ever with his first regiment (is switching worth it?).
 ]]
 
@@ -29,6 +31,8 @@ local SEEDS = tonumber(process.args[3]) or 8
 local FIRST = tonumber(process.args[4]) or 1
 
 local PLAYER = process.env.CAMPAIGN_PLAYER
+local BRAVE = process.env.CAMPAIGN_BRAVE == "1"
+Scenario.REFIT_WAIT.seconds = tonumber(process.env.CAMPAIGN_REFIT) or Scenario.REFIT_WAIT.seconds
 
 local def = Campaigns.battle(CAMPAIGN, BATTLE)
 assert(def and not def.planned, `no playable battle {CAMPAIGN}/{BATTLE}`)
@@ -97,11 +101,14 @@ local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
 	end
 	local n = f.node
 	local cx, cz = RegimentSim.center(r)
-	-- Worn, and nobody near: back to be filled up (Scenario.REFIT).
+	-- Worn, and nobody near: back to be filled up (Scenario.REFIT; `fight` only with nobody near).
 	if r.strength < Scenario.REFIT * r.startingStrength then
+		if r.refillAt then
+			return -- fresh men are on their way
+		end
 		local far = true
 		for _, e in s.regiments do
-			far = far and not (e.side == 2 and able(e) and gap(e, cx, cz) < 200)
+			far = far and (BRAVE or not (e.side == 2 and able(e) and gap(e, cx, cz) < 200))
 		end
 		local spot, best = nil :: any, math.huge
 		for _, c in s.camps[1] do

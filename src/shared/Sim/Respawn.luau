@@ -6,7 +6,9 @@
 	Standard mode's loss limit), and fresh men never give any back.
 	Filling up (Jeremy Dec 25, of the campaign's: "Might should implement that in multiplayer matches"): with
 	state.refill, a regiment under half its men that stands quiet at its own camp is whole again after
-	REFILL.seconds. Marching, firing, being hit or an enemy near starts the wait again.
+	REFILL.seconds. Marching, charging, hand to hand or a change of formation starts the wait again. Enemies
+	near don't matter, nor being shot at (Jeremy Dec 25: "It should have nothing to do with enemies close.
+	Obviously they'll just get shot"): the men lost meanwhile are the price.
 	In Take and Hold it may also come back at a node its side holds with no enemy near (Objectives).
 	Off unless the battle is given camps (tests, the tutorial and the tools fight to the end).
 ]]
@@ -38,8 +40,6 @@ Respawn.CAMP_ROOM = 70 -- studs: a camp with one of its own standing this near i
 Respawn.REFILL = table.freeze({
 	under = 0.5, -- share of its men: under this it can be filled up
 	near = 60, -- studs from the camp
-	clear = 200, -- studs: no enemy within this
-	quiet = 10, -- seconds since it was last hit
 	seconds = 15, -- it stands there this long
 })
 
@@ -171,36 +171,37 @@ function Respawn.worn(state: BattleState, r: Regiment): boolean
 	return rules ~= nil and state.camps ~= nil and r.strength > 0 and r.strength < rules.under * r.startingStrength
 end
 
--- May this worn regiment stand here and wait for fresh men?
-local function mayFill(state: BattleState, r: Regiment, rules: any): boolean
-	if
-		r.move ~= nil
-		or r.charge ~= nil
-		or r.brawl ~= nil
-		or r.formingTo ~= nil
-		or r.moraleState == "Broken"
-		or r.moraleState == "Spent"
-		or state.time - r.lastUnderFireAt < rules.quiet
-	then
-		return false
-	end
+-- Is it standing still, in no fight hand to hand: so that fresh men can join it?
+local function still(r: Regiment): boolean
+	return r.move == nil
+		and r.charge == nil
+		and r.brawl == nil
+		and r.formingTo == nil
+		and r.moraleState ~= "Broken"
+		and r.moraleState ~= "Spent"
+end
+
+-- Is its middle within `near` studs of one of these places?
+local function isAt(r: Regiment, spots: { { x: number, z: number } }, near: number): boolean
 	local cx, cz = RegimentSim.center(r)
-	local home = false
-	for _, camp in (state.camps :: any)[r.side] or {} do
-		home = home or RegimentSim.distance(cx, cz, camp.x, camp.z) <= rules.near
-	end
-	if not home then
-		return false
-	end
-	for _, o in state.regiments do
-		if o.side ~= r.side and RegimentSim.isAlive(o) then
-			local ox, oz = RegimentSim.center(o)
-			if RegimentSim.distance(cx, cz, ox, oz) <= rules.clear then
-				return false
-			end
+	for _, spot in spots do
+		if RegimentSim.distance(cx, cz, spot.x, spot.z) <= near then
+			return true
 		end
 	end
-	return true
+	return false
+end
+
+-- Once a second for a regiment that may be filled up, `worn` or not: it waits while it stands still at one
+-- of the spots (r.refillAt), and is whole after rules.seconds. (Campaign/Scenario has its own spots.)
+function Respawn.wait(state: BattleState, r: Regiment, worn: boolean, spots: { { x: number, z: number } }, rules: any)
+	if not (worn and still(r) and isAt(r, spots, rules.near)) then
+		r.refillAt = nil
+	elseif r.refillAt == nil then
+		r.refillAt = state.time + rules.seconds
+	elseif state.time >= r.refillAt then
+		Respawn.fill(state, r)
+	end
 end
 
 -- Once a second: the worn regiments waiting at their camps.
@@ -210,13 +211,7 @@ local function refill(state: BattleState)
 		return
 	end
 	for _, r in state.regiments do
-		if not (Respawn.worn(state, r) and mayFill(state, r, rules)) then
-			r.refillAt = nil
-		elseif r.refillAt == nil then
-			r.refillAt = state.time + rules.seconds
-		elseif state.time >= r.refillAt then
-			Respawn.fill(state, r)
-		end
+		Respawn.wait(state, r, Respawn.worn(state, r), (state.camps :: any)[r.side] or {}, rules)
 	end
 end
 

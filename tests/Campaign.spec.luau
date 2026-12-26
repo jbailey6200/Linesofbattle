@@ -216,40 +216,39 @@ return function(t: TestKit.Kit)
 			t.expect(ctx.fell).toBe(false)
 			t.expect(Objectives.canRespawn(s, cross, 1)).toBe(false)
 		end)
-		t.it(
-			"a worn regiment is filled up at its camp, or at the lodge once it is time, never near an enemy",
-			function()
-				local s, ctx = begin()
-				local a, foe = Battle.regiment(s, mine[1]) :: any, Battle.regiment(s, 2) :: any
-				local function wear()
-					for slot = 1, 30 do
-						RegimentSim.kill(a, slot)
-					end
+		t.it("a worn regiment is filled up at its camp, or at the lodge once it is time, whatever is near", function()
+			local s, ctx = begin()
+			local a, foe = Battle.regiment(s, mine[1]) :: any, Battle.regiment(s, 2) :: any
+			local function wear()
+				for slot = 1, 30 do
+					RegimentSim.kill(a, slot)
 				end
-				wear()
-				local few = a.strength
-				t.expect(few).toBeLessThan(a.startingStrength / 2)
-				local function at(x: number, z: number, time: number)
-					a.x, a.z, s.time = x, z, time
-					s.tick = 0
-					Scenario.step(ctx, s)
-				end
-				at(0, -30, 1) -- at the crossroads: no
-				t.expect(a.strength).toBe(few)
-				at(0, -285, 1) -- the lodge, too early
-				t.expect(a.strength).toBe(few)
-				at(-60, -450, 1) -- a camp
-				t.expect(a.strength).toBe(a.startingStrength)
-				t.expect(a.x).toBeNear(-60, 1)
-				wear()
-				foe.x, foe.z = 0, -200
-				at(0, -285, rear.stages[1].till) -- the lodge, an enemy at hand
-				t.expect(a.strength).toBe(few)
-				foe.z = 300
-				at(0, -285, rear.stages[1].till)
-				t.expect(a.strength).toBe(a.startingStrength)
 			end
-		)
+			wear()
+			local few = a.strength
+			t.expect(few).toBeLessThan(a.startingStrength / 2)
+			local function at(x: number, z: number, time: number)
+				a.x, a.z, s.time = x, z, time
+				s.tick = 0
+				Scenario.step(ctx, s)
+			end
+			local wait = Scenario.REFIT_WAIT.seconds
+			at(0, -30, 1) -- at the crossroads: no
+			t.expect(a.strength).toBe(few)
+			at(0, -285, 1) -- the lodge, too early
+			t.expect(a.strength).toBe(few)
+			at(-60, -450, 1) -- a camp
+			t.expect(a.strength).toBe(few)
+			at(-60, -450, 1 + wait)
+			t.expect(a.strength).toBe(a.startingStrength)
+			t.expect(a.x).toBeNear(-60, 1)
+			wear()
+			foe.x, foe.z = 0, -200
+			at(0, -285, rear.stages[1].till) -- the lodge, an enemy at hand
+			t.expect(a.strength).toBe(few)
+			at(0, -285, rear.stages[1].till + wait)
+			t.expect(a.strength).toBe(a.startingStrength)
+		end)
 		t.it("names each attack and where it is going", function()
 			local names = { [1] = "Crossroads", [2] = "Sawmill", [4] = "South lodge" }
 			local waves = Waves.list(rear, names)

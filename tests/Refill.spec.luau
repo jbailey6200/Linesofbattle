@@ -92,7 +92,7 @@ return function(t: TestKit.Kit)
 			t.expect(r.strength).toBe(10)
 		end)
 
-		t.it("waits again after a march, a hit or an enemy near", function()
+		t.it("waits again after a march", function()
 			local s, r = battle()
 			leave(r, 10)
 			run(s, WAIT - 3)
@@ -100,18 +100,25 @@ return function(t: TestKit.Kit)
 			Battle.order(s, 1, { kind = "Move", x = CAMP.x + 20, z = CAMP.z, facing = 0 })
 			run(s, 2)
 			t.expect(r.refillAt).toBe(nil)
-			run(s, WAIT)
+			run(s, WAIT - 3)
 			t.expect(r.strength).toBe(10)
-			r.lastUnderFireAt = s.time
-			run(s, Respawn.REFILL.quiet - 1)
-			t.expect(r.refillAt).toBe(nil)
-			run(s, 5)
-			t.expect(r.refillAt ~= nil).toBe(true)
-			local enemy = Battle.regiment(s, 2) :: any
-			enemy.x, enemy.z, enemy.men = CAMP.x, CAMP.z + Respawn.REFILL.clear - 30, nil
+			run(s, WAIT)
+			t.expect(r.strength).toBe(40)
+		end)
+
+		-- Jeremy: "It should have nothing to do with enemies close. Obviously they'll just get shot."
+		t.it("doesn't mind an enemy near, nor being shot at: the men lost meanwhile are the price", function()
+			local s, r = battle()
+			leave(r, 19)
 			r.holdFire = true
-			run(s, 1)
-			t.expect(r.refillAt).toBe(nil)
+			local enemy = Battle.regiment(s, 2) :: any
+			enemy.x, enemy.z, enemy.men, enemy.holdFire = CAMP.x, CAMP.z + 90, nil, false
+			run(s, WAIT - 2)
+			t.expect(r.strength).toBeLessThan(19)
+			t.expect(r.strength).toBeGreaterThan(0)
+			t.expect(s.lost[1]).toBeGreaterThan(0)
+			run(s, 4)
+			t.expect(r.strength).toBeGreaterThan(25)
 		end)
 
 		t.it("fills up every unit type, with its own arms, formation of the guns and hold fire", function()

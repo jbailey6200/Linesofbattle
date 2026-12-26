@@ -429,10 +429,12 @@ local function buildBanner(screen: ScreenGui)
 	}
 end
 
--- My worn regiment and its camp (UI/FreshMen). A campaign battle has its own rule and words.
+-- My worn regiment and its camp (UI/FreshMen). In a campaign battle CampaignController says
+-- where to go back to.
 local fresh = FreshMen.new()
 local function freshMen(info: any, own: any)
-	if Workspace:GetAttribute("MatchState") ~= "Battle" or Workspace:GetAttribute("MatchMode") == "Campaign" then
+	local campaign = Workspace:GetAttribute("MatchMode") == "Campaign"
+	if Workspace:GetAttribute("MatchState") ~= "Battle" then
 		fresh = FreshMen.new()
 		return
 	end
@@ -453,9 +455,9 @@ local function freshMen(info: any, own: any)
 				left = left,
 				fixed = gun ~= nil and GunNames.isMortar(gun) and not GunNames.isCarried(gun),
 			})
-			if key then
+			if key and not (campaign and key == "GoBack") then
 				local words = Strings.format((Strings.FreshMen :: any)[key], { n = math.ceil(left or 0) })
-				Toast.show(words, if key == "GoBack" then 7 else 4)
+				Toast.show(words, if key == "GoBack" then 7 else 4, if campaign then 0.6 else nil)
 			end
 		end
 	end

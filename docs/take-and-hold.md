@@ -142,13 +142,13 @@ Jeremy approved the sketches (`docs/pics/maps`) on Dec 24. The Ridge is line inf
 
 ## Filling up at camp
 
-Jeremy, Dec 25, of the campaign's rule: "Yeah that makes sense. Might should implement that in multiplayer matches." In both modes a regiment under half its men that stands at one of its own camps is whole again after 15 s (`Respawn.REFILL`: within 60 studs of the camp, no enemy within 200, not hit for 10 s). Marching, firing at an enemy that near, being hit or changing formation starts the wait again. It is for every unit type; the two fixed mortars can't walk back, the small one can.
+Jeremy, Dec 25, of the campaign's rule: "Yeah that makes sense. Might should implement that in multiplayer matches." In both modes a regiment under half its men that stands at one of its own camps is whole again after 15 s (`Respawn.REFILL`: within 60 studs of the camp). Marching, charging, hand to hand or changing formation starts the wait again. Enemies near and being shot at don't: "It should have nothing to do with enemies close. Obviously they'll just get shot" (Jeremy, Dec 25; until then none within 200 studs and no hit for 10 s). It is for every unit type; the two fixed mortars can't walk back, the small one can.
 
 - The men lost stay lost: each death has already come off the side's limit in a deathmatch, and nothing is given back.
 - The way back is what it costs: a camp is 200 to 300 studs behind a side's own places, and a wiped-out regiment is back in 20 s, in Take and Hold often at a place nearer the fight.
-- Bots under 30% of their men with no enemy within 130 studs go back for it (`Balance.bots.refill`). Under 25% a regiment can't move a banner anyway.
+- Bots under 30% of their men with no enemy within 130 studs go back for it (`Balance.bots.refill`), and stand there until they are whole. Under 25% a regiment can't move a banner anyway.
 - The player is told (UI/FreshMen) when he falls under half, when the wait begins, when it is broken off and when he is whole. `RegimentFresh<id>` on the Workspace is the server time he is whole.
-- Campaign battles keep their own rule (docs/campaigns.md).
+- Campaign battles do the same at a camp or a later stage's place (docs/campaigns.md).
 
 Measured, whole bot battles over the five maps (`tools/camptest`, Dec 25; `CAMP_REFILL`, `CAMP_BACK`, `CAMP_ONE`, `CAMP_YOYO`):
 
@@ -158,3 +158,5 @@ Measured, whole bot battles over the five maps (`tools/camptest`, Dec 25; `CAMP_
 | Deathmatch, 15 battles | 14.8 min, 231 lost | 14.9 min, 217 lost |
 
 About 2 regiments a battle are filled up. A side whose bots do it, against one whose bots don't, won 41 of 90. One regiment that falls back under half every time against one that never does (kills/losses, 10 battles each): line 65/66 against 72/80, light 32/13 against 26/16, horse 193/94 against 200/98, guns 99/14 against 107/11. So it saves men and earns no more.
+
+With enemies near allowed (Dec 25, `CAMP_SIT`; 15 battles each unless said): two regiments that only stand 130 studs before the enemy's middle camp and shoot lose it for their side, 4-11 in Take and Hold and 1-14 in deathmatch (without filling up 2-8 and 0-10). Three that only stand at their own camps lose too, 0-10 of 10 and 2-13. Ordinary battles come out as before (14.2 min, 9-6). So no safe zone was built (Jeremy: "maybe there's a safe zone or some shit idk"). Bots don't gang up on a camp as players might: watch for it.
