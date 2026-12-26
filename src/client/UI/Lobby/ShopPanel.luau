@@ -185,7 +185,7 @@ function ShopPanel.build(root: Frame, panels: any): any
 	end
 
 	-- The gold button of an item or a set (and Robux beside it if it has a product), at x, w wide.
-	local drawAgain: (Frame, any, number, number, number) -> () = function() end
+	local drawAgain: (Frame, any, number, number, number) -> () = function(_f, _item, _x, _w, _p) end
 	local function priceButton(c: Frame, item: { id: string, name: string }, x: number, wide: number, productId: number)
 		local w = wide
 		redo[item.id] = function()
