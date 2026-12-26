@@ -612,7 +612,7 @@ end
 local function layMist(spec: any)
 	local c = spec.colour or { 236, 222, 206 }
 	local k = if phone() then 0.5 else 1
-	for _, m in ipairs(spec) do
+	for _, m in spec.areas do
 		local p = piece(folder :: any, "Mist", Vector3.new(m.w, 1, m.d), LINEN, CLOTH)
 		p.Anchored = true
 		p.Transparency = 1

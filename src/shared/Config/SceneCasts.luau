@@ -5,7 +5,7 @@
 
 	column   the army getting away: Campaign/Column says who is where. Seen in the opening and all battle long
 	fires    watch fires: { x, z }, burning all battle long; a man of the column or a scene with torch = true carries one
-	mist     where it lies: x, z, w, d; `rate` puffs a second; thins out over `lifts` seconds of battle;
+	mist     areas: where it lies: x, z, w, d; `rate` puffs a second; thins out over `lifts` seconds of battle;
 	         colour: 0 to 255, as the light is
 	light    the battle's own light (Render/SceneLight): `from` at its start, `to` by its end
 	scenes   by name (opening, won, costly, lost):
@@ -185,9 +185,11 @@ SceneCasts.BATTLES = {
 		fires = { { -24, -262 }, { 26, -300 }, { -46, -70 }, { 44, 26 }, { -341, -17 } },
 		mist = {
 			lifts = 700,
-			{ x = 0, z = 150, w = 90, d = 260, rate = 5, up = 5 },
-			{ x = -330, z = 120, w = 90, d = 200, rate = 4, up = 5 },
-			{ x = 0, z = -190, w = 80, d = 130, rate = 3, up = 5 },
+			areas = {
+				{ x = 0, z = 150, w = 90, d = 260, rate = 5, up = 5 },
+				{ x = -330, z = 120, w = 90, d = 200, rate = 4, up = 5 },
+				{ x = 0, z = -190, w = 80, d = 130, rate = 3, up = 5 },
+			},
 			colour = { 176, 150, 146 },
 		},
 		light = { from = "evening", to = "dusk" },
@@ -234,10 +236,12 @@ SceneCasts.BATTLES = {
 		},
 		mist = {
 			lifts = 150,
-			{ x = -190, z = 0, w = 420, d = 70, rate = 7, up = 2.5 },
-			{ x = 190, z = 0, w = 420, d = 70, rate = 7, up = 2.5 },
-			{ x = -190, z = 95, w = 300, d = 90, rate = 6, up = 4 },
-			{ x = 150, z = 100, w = 300, d = 90, rate = 6, up = 4 },
+			areas = {
+				{ x = -190, z = 0, w = 420, d = 70, rate = 7, up = 2.5 },
+				{ x = 190, z = 0, w = 420, d = 70, rate = 7, up = 2.5 },
+				{ x = -190, z = 95, w = 300, d = 90, rate = 6, up = 4 },
+				{ x = 150, z = 100, w = 300, d = 90, rate = 6, up = 4 },
+			},
 		},
 		light = { from = "dawn", to = "morning" },
 		scenes = {
