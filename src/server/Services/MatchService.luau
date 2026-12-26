@@ -741,6 +741,8 @@ function MatchService.start()
 				end
 				-- Fresh men are joining it at its camp.
 				Workspace:SetAttribute(`RegimentFresh{r.id}`, if r.refillAt then true else nil)
+				-- It has sat whole in its camp too long: no spawn protection until it leaves (a deathmatch).
+				Workspace:SetAttribute(`RegimentLapsed{r.id}`, r.lapsed)
 			end
 			local l = loop
 			if l and matchState == "Battle" and outcome == nil and not campaignOn then

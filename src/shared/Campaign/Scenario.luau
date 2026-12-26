@@ -175,7 +175,7 @@ function Scenario.build(
 	}
 	ctx.bots = SimpleBots.new(function(id: number): boolean
 		return isHuman(id) or ctx.held[id] == true
-	end)
+	end, isHuman)
 	local config = {
 		seed = opts.seed,
 		balance = opts.balance,

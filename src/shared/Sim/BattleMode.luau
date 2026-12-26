@@ -27,6 +27,8 @@ function BattleMode.apply(config: any, map: any, rules: any, hold: boolean)
 	config.spawnZone = SpawnZone.RADIUS
 	if hold then
 		config.hold = Objectives.new(map.NODES, rules)
+	else
+		config.shelterSeconds = SpawnZone.LINGER
 	end
 end
 

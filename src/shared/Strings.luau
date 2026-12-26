@@ -710,6 +710,7 @@ local Strings = {
 		Joining = "Fresh men are joining.",
 		JoiningSafe = "Spawn protection: nobody can hit you here. Fresh men are joining.",
 		Whole = "Your regiment is back to full strength.",
+		Lapsed = "Spawn protection is over: you've been in camp too long. March out to get it back.",
 	},
 
 	Brigade = { -- several regiments of your own (a campaign battle; BrigadeController)

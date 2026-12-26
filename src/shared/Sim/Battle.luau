@@ -56,6 +56,7 @@ export type Config = {
 	tickets: number?, -- each side's tickets (default: Balance.tickets)
 	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
 	refill: boolean?, -- regiments get fresh men at their camps (Respawn.REFILL)
+	shelterSeconds: number?, -- how long it shelters a whole regiment (SpawnZone.LINGER); nil: always
 	spawnZone: number?, -- studs round each camp no enemy enters or shoots into (SpawnZone.RADIUS)
 	respawnAs: ((state: BattleState, r: Regiment) -> { role: string, strength: number, stats: any? }?)?, -- (Respawn)
 	hold: SimTypes.Hold?, -- Take and Hold: Objectives.new(map.NODES, Config/TakeAndHold)
@@ -85,6 +86,7 @@ function Battle.new(config: Config): BattleState
 		camps = config.camps,
 		refill = config.refill,
 		spawnZone = config.spawnZone,
+		shelterSeconds = config.shelterSeconds,
 		hold = config.hold,
 		orders = {},
 		events = {},

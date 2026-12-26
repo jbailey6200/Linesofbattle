@@ -14,9 +14,13 @@
 	  then charges an opening close by (opening): foot caught loading, worn down or from the flank.
 	- Light infantry keeps its distance (light): shoots from its own longer range, steps back from foot
 	  that comes near and runs from horse, toward its friends.
+	- Dec 25 (Jeremy, Dec 22: "you and the AI didn't work together"): every player's regiment has one line bot of its
+	  side as its mate (mates): it stands and marches beside him and goes for the enemy he goes for.
+	- Dec 25: line foot forms square for horse that charges it or rides at it (square, AIPolicy.cavalryThreat).
 	The numbers are Balance.bots. No pairs. Morale is the Sim's own (a broken bot runs as anyone's does).
 ]]
 
+local AIPolicy = require("./AIPolicy")
 local Arcs = require("./Arcs")
 local Artillery = require("./Artillery")
 local Battery = require("./Battery")
@@ -53,16 +57,26 @@ SimpleBots.GUNS_REACH = 0.8 -- of the guns' range: an enemy in sight this near, 
 SimpleBots.GUNS_BEHIND = 80 -- studs a battery on the road keeps behind the foremost foot
 SimpleBots.GUNS_WAIT = 12 -- seconds with nobody in range and sight before they limber up and go on
 
+SimpleBots.MATE_WITHIN = 420 -- studs: a line bot this near a player's regiment may become its mate
+SimpleBots.MATE_LEAVES = 650 -- ... and stays it until he is this far off
+SimpleBots.MATE_GAP = 62 -- studs between their middles, side by side
+SimpleBots.MATE_NEAR = 45 -- studs from its place beside him: near enough
+SimpleBots.HORSE_NEAR = 230 -- studs: horse riding straight at it from this near is feared (a square takes 6 s to form)
+SimpleBots.SQUARE_FOR = 5 -- seconds without a threat before a square opens again
+
 export type Bots = {
-	isHuman: (number) -> boolean,
+	mates: { [number]: number }, -- by a player's regiment: the bot that goes with it
+	squared: { [number]: number }, -- when each bot in square last had horse to fear
+	isHuman: (number) -> boolean, -- not the bots' (a player's, or one a campaign battle keeps)
+	leads: (number) -> boolean, -- a person commands it, so a bot goes with it
 	goals: { [number]: { x: number, z: number, at: number, back: boolean? } }, -- last move sent, by regiment (back: falling back)
 	seen: { [number]: number }, -- when each battery last had an enemy to fire on
 	resting: { [number]: boolean }, -- worn, and gone back to camp for fresh men (goBack)
 	charged: { [number]: number }, -- when each regiment last charged an opening (it outlives a wipe-out)
 }
 
-function SimpleBots.new(isHuman: (number) -> boolean): Bots
-	return { isHuman = isHuman, goals = {}, seen = {}, resting = {}, charged = {} }
+function SimpleBots.new(isHuman: (number) -> boolean, leads: ((number) -> boolean)?): Bots
+	return { leads = leads or isHuman, mates = {}, squared = {}, isHuman = isHuman, goals = {}, seen = {}, resting = {}, charged = {} }
 end
 
 -- The camp's unit types: each player's own pick (roles, by regiment id), and on each side one bot, the
@@ -531,23 +545,164 @@ end
 
 -- What a player left it with that a bot never uses: hold fire, Square, Follow, a kept facing
 -- (Dec 24: a regiment left holding its fire stood silent for the rest of the battle).
-local function takeOver(state: BattleState, r: Regiment)
+local function takeOver(bots: Bots, state: BattleState, r: Regiment)
 	r.following = false
 	r.holdFacing = false
 	r.shot = nil -- (bots' guns choose their load)
 	if r.holdFire then
 		Battle.order(state, r.id, { kind = "FireMode", holdFire = false })
 	end
-	if (r.formingTo or r.formation) == "Square" then
+	if (r.formingTo or r.formation) == "Square" and bots.squared[r.id] == nil then
 		Battle.order(state, r.id, { kind = "Formation", formation = Formations.openFor(r.role) })
 	end
+end
+
+-- Is this horse riding straight at r, near enough that a square has to begin now?
+local function ridesAt(e: Regiment, r: Regiment): boolean
+	local move = e.move
+	if move == nil or e.brawl ~= nil then
+		return false
+	end
+	local cx, cz = RegimentSim.center(r)
+	local going = RegimentSim.headingTo(e.x, e.z, move.x, move.z)
+	local at = RegimentSim.headingTo(e.x, e.z, cx, cz)
+	return RegimentSim.distance(e.x, e.z, cx, cz) <= SimpleBots.HORSE_NEAR
+		and math.abs(RegimentSim.angleDiff(going, at)) <= math.rad(20)
+end
+
+-- Line foot with horse coming at it: into square, and out of it when none has for a while. Returns whether it stays
+-- in (or goes into) one. Not with enemy foot close by, unless the horse is charging already: a square is a big mark.
+local function square(bots: Bots, state: BattleState, r: Regiment): boolean
+	if r.role ~= "Line" then
+		return false
+	end
+	local inSquare = (r.formingTo or r.formation) == "Square"
+	local threat, charging = false, false
+	for _, e in state.regiments do
+		if e.side ~= r.side and e.role == "Cavalry" and able(e) and not e.sheltered then
+			if AIPolicy.cavalryThreat(r, e, state.balance) or ridesAt(e, r) then
+				threat = true
+				charging = charging or e.charge ~= nil
+			end
+		end
+	end
+	if inSquare then
+		if threat then
+			bots.squared[r.id] = state.time
+		elseif state.time - (bots.squared[r.id] or -math.huge) >= SimpleBots.SQUARE_FOR then
+			bots.squared[r.id] = nil
+			Battle.order(state, r.id, { kind = "Formation", formation = "Line" })
+			return false
+		end
+		return true
+	end
+	if not threat or r.sheltered then
+		return false
+	end
+	if not charging then
+		local foot, d = nearestEnemy(state, r, SimpleBots.CLOSE, function(e)
+			return e.role ~= "Cavalry"
+		end)
+		if foot and d <= SimpleBots.CLOSE then
+			return false
+		end
+	end
+	bots.goals[r.id] = nil
+	bots.squared[r.id] = state.time
+	Battle.order(state, r.id, { kind = "Formation", formation = "Square" })
+	return true
+end
+
+-- Who goes with whom: each player's regiment of this side keeps its line bot, or gets the nearest free one.
+-- Returns bot id -> the player's regiment.
+local function mates(bots: Bots, state: BattleState, side: number, list: { Regiment }): { [number]: Regiment }
+	local out: { [number]: Regiment } = {}
+	local leaders: { Regiment } = {}
+	for _, h in state.regiments do
+		if h.side == side and bots.leads(h.id) and able(h) and not h.sheltered then
+			table.insert(leaders, h)
+		elseif h.side == side then
+			bots.mates[h.id] = nil
+		end
+	end
+	local function free(b: Regiment): boolean
+		return b.role == "Line" and out[b.id] == nil and not bots.resting[b.id]
+	end
+	for _, h in leaders do
+		for _, b in list do
+			if b.id == bots.mates[h.id] then
+				if free(b) and RegimentSim.distance(b.x, b.z, h.x, h.z) <= SimpleBots.MATE_LEAVES then
+					out[b.id] = h
+				else
+					bots.mates[h.id] = nil
+				end
+			end
+		end
+	end
+	for _, h in leaders do
+		local id = bots.mates[h.id]
+		if id == nil or out[id] ~= h then
+			local best: Regiment?, bestD = nil, SimpleBots.MATE_WITHIN
+			for _, b in list do
+				local d = RegimentSim.distance(b.x, b.z, h.x, h.z)
+				if free(b) and not b.sheltered and d < bestD then
+					best, bestD = b, d
+				end
+			end
+			bots.mates[h.id] = if best then best.id else nil
+			if best then
+				out[best.id] = h
+			end
+		end
+	end
+	return out
+end
+
+-- The mate's place: beside where he stands, or where he is marching to, on the side it is on already, facing his way.
+local function beside(bots: Bots, state: BattleState, r: Regiment, h: Regiment)
+	local hx, hz, facing = h.x, h.z, h.facing
+	if h.move then
+		hx, hz = h.move.x, h.move.z
+		facing = h.move.facing or RegimentSim.headingTo(h.x, h.z, hx, hz)
+	end
+	local rx, rz = RegimentSim.right(facing)
+	local on = if (r.x - hx) * rx + (r.z - hz) * rz >= 0 then 1 else -1
+	local gap = SimpleBots.MATE_GAP * (if h.role == "Line" then 1 else 1.3)
+	local bestX, bestZ: number? = nil, nil
+	for _, s in { on, -on } do
+		local x, z = hx + rx * gap * s, hz + rz * gap * s
+		local grid = state.grid
+		local ground = if grid then Grid.terrainAt(grid, x, z) else "open"
+		if ground ~= "river" and ground ~= "building" then
+			bestX, bestZ = x, z
+			break
+		end
+	end
+	if bestX == nil or bestZ == nil then
+		return
+	end
+	local goal = bots.goals[r.id]
+	local far = RegimentSim.distance(r.x, r.z, bestX, bestZ)
+	if r.move == nil and far <= SimpleBots.MATE_NEAR then
+		return -- beside him
+	elseif goal and r.move ~= nil and RegimentSim.distance(goal.x, goal.z, bestX, bestZ) <= SimpleBots.AGAIN then
+		return -- on its way
+	elseif goal and r.move == nil and state.time - goal.at < 3 then
+		return -- just told
+	end
+	bots.goals[r.id] = { x = bestX, z = bestZ, at = state.time }
+	Battle.order(state, r.id, { kind = "Move", x = bestX, z = bestZ, facing = facing })
 end
 
 -- One side's bots: who goes to which point.
 local function plan(bots: Bots, state: BattleState, side: number, list: { Regiment })
 	local hold = state.hold
 	local sent: { [number]: number } = {} -- node id -> bots sent there this look
+	local with = mates(bots, state, side, list)
 	for _, r in list do
+		if square(bots, state, r) then
+			continue
+		end
 		if goBack(bots, state, r) then
 			continue
 		end
@@ -559,6 +714,23 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 		end
 		local enemy, d = nearestEnemy(state, r, SimpleBots.ENGAGE)
 		enemy, d = keepTarget(state, r, enemy, d)
+		local leader = with[r.id]
+		if leader then
+			-- The one he shoots at or charges, if it is near enough: two regiments on one.
+			local id = leader.assignedTargetId or leader.chargeTargetId or leader.targetId
+			local his = if id then Battle.regiment(state, id) else nil
+			if his and his.side ~= side and able(his) and Targeting.canBeTargeted(his) then
+				local hd = Targeting.reach(r, his)
+				if
+					hd <= SimpleBots.ENGAGE
+					and (enemy == nil or d > Fire.CLOSE_ANYWAY)
+					and not Targeting.inFriendlyMelee(state, side, his)
+					and Targeting.sight(state, r, his) ~= "blocked"
+				then
+					enemy, d = his, hd
+				end
+			end
+		end
 		if enemy and d <= SimpleBots.ENGAGE and r.role ~= "Artillery" then
 			if SimpleBots.opening(bots, state, r, enemy, d) then
 				bots.goals[r.id] = nil
@@ -592,6 +764,10 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 			end
 			continue
 		end
+		if leader then
+			beside(bots, state, r, leader)
+			continue
+		end
 		local best, bestCost = nil :: any, math.huge
 		for _, n in if hold then hold.nodes else {} do
 			if Objectives.holder(n) ~= side then
@@ -622,11 +798,12 @@ function SimpleBots.step(bots: Bots, state: BattleState)
 		local list = sides[r.side]
 		r.cautiousFire = not bots.isHuman(r.id) or nil
 		if list and not bots.isHuman(r.id) and able(r) and r.charge == nil and r.brawl == nil then
-			takeOver(state, r)
+			takeOver(bots, state, r)
 			table.insert(list, r)
 		elseif not able(r) or bots.isHuman(r.id) then
 			bots.goals[r.id] = nil -- a player has it, or it is down: forget its march
 			bots.resting[r.id] = nil
+			bots.squared[r.id] = nil
 		end
 	end
 	for side = 1, 2 do

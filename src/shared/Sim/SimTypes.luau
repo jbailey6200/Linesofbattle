@@ -108,6 +108,8 @@ export type Regiment = {
 	goneAt: number?, -- wiped out at (battle time), waiting to come back (Respawn)
 	refillAt: number?, -- at its camp with men missing: the next ones join it at (battle time; Respawn.REFILL)
 	sheltered: boolean?, -- inside its own camp's circle: it can't be shot at or charged, nor shoot (SpawnZone)
+	wholeSince: number?, -- in a deathmatch: whole and in its circle since (battle time) ...
+	lapsed: boolean?, -- ... for so long that nothing shelters it until it has left the circle (SpawnZone.LINGER)
 	respawnNode: number?, -- Take and Hold: the node its player wants to come back at (0: a camp)
 	braced: boolean, -- for the label ("BRACED")
 	autoCountercharge: boolean,
@@ -239,6 +241,7 @@ export type BattleState = {
 	kills: { [number]: number }?, -- men each regiment has killed so far, by its id (the camp's result)
 	camps: { { Camp } }?, -- per side; nil: a wiped-out regiment stays gone
 	refill: boolean?, -- regiments get fresh men at their camps (Respawn.REFILL)
+	shelterSeconds: number?, -- how long a whole regiment is sheltered in its circle (SpawnZone.LINGER); nil: always
 	spawnZone: number?, -- studs round each camp that no enemy enters or shoots into (SpawnZone); nil: none
 	sideGrids: { [number]: any }?, -- the grid as each side may walk it (SpawnZone.grid)
 	hold: Hold?, -- Take and Hold; nil: every other mode

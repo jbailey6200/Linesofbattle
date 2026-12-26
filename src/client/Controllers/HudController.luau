@@ -435,16 +435,23 @@ end
 -- Fresh men at my regiment's camp (UI/FreshMen). In a campaign battle CampaignController says
 -- where to go back to.
 local fresh = FreshMen.new()
+local lapsed = false -- (spawn protection run out: said once)
 local function freshMen(info: any, own: any)
 	local campaign = Workspace:GetAttribute("MatchMode") == "Campaign"
 	if Workspace:GetAttribute("MatchState") ~= "Battle" then
 		fresh = FreshMen.new()
+		lapsed = false
 		return
 	end
 	local pose = if type(own) == "number" then controllers.SnapshotController.poses()[own] else nil
 	if info == nil or pose == nil then
 		return
 	end
+	local lapsedNow = Workspace:GetAttribute(`RegimentLapsed{own}`) == true
+	if lapsedNow and not lapsed then
+		Toast.show(Strings.FreshMen.Lapsed, 6)
+	end
+	lapsed = lapsedNow
 	for _, r in info.regiments do
 		if r.id == own then
 			local gun = if r.arms then r.arms.gun else nil

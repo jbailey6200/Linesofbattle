@@ -562,7 +562,7 @@ end
 local function protected(id: number?): boolean
 	local z, info, entry = zones(), battleInfo(), rosterEntry(id)
 	local pose = if id then controllers.SnapshotController.poses()[id] else nil
-	if z == nil or info == nil or entry == nil or pose == nil then
+	if z == nil or info == nil or entry == nil or pose == nil or Workspace:GetAttribute(`RegimentLapsed{id}`) then
 		return false
 	elseif
 		bit32.btest(pose.flags, SnapshotCodec.FLAGS.charging) or bit32.btest(pose.flags, SnapshotCodec.FLAGS.inMelee)

@@ -7,6 +7,9 @@
 	- A regiment whose middle is inside one of its own circles is sheltered: nobody can shoot, bomb or charge it, and it
 	  can't shoot out either. It gets its fresh men there (Respawn.REFILL). Charging out ends the shelter at once.
 	- No aimed fire crosses a circle (Visibility); bombs and shells fly over it and hurt nobody sheltered inside.
+	- In a deathmatch (state.shelterSeconds) the shelter lapses for a regiment that has stood whole in its circles that
+	  long, until it has been outside them: the side ahead could sit there until the clock ran out (Dec 25). Enemies
+	  still can't walk in, but they may shoot it from the edge, and it may shoot back.
 	Every match has them (BattleMode), and every campaign battle (Scenario).
 	Pure: the clients draw the circles and say "spawn protection" from the same functions (say, read).
 ]]
@@ -22,6 +25,7 @@ local SpawnZone = {}
 
 SpawnZone.RADIUS = 110 -- studs: every point's own circle, on every map and in every campaign battle, stays clear of it
 SpawnZone.EDGE = 15 -- studs outside the circle where a march into it ends
+SpawnZone.LINGER = 45 -- seconds a whole regiment stays sheltered in a deathmatch
 SpawnZone.NEAR = 45 -- studs from the end of its march: a regiment held off the circle this near it halts there
 
 -- The camp in this list whose circle (x, z) is in, or nil.
@@ -129,7 +133,19 @@ function SpawnZone.mark(state: BattleState)
 	end
 	for _, r in state.regiments do
 		local x, z = RegimentSim.center(r)
-		local safe = r.charge == nil and r.brawl == nil and SpawnZone.at(state.camps[r.side], radius, x, z) ~= nil
+		local inside = SpawnZone.at(state.camps[r.side], radius, x, z) ~= nil
+		local limit = state.shelterSeconds
+		if not inside or r.goneAt ~= nil then
+			r.wholeSince, r.lapsed = nil, nil
+		elseif limit then
+			if r.strength < r.startingStrength and not r.lapsed then
+				r.wholeSince = nil -- (still filling up)
+			else
+				r.wholeSince = r.wholeSince or state.time
+				r.lapsed = r.lapsed or state.time - (r.wholeSince :: number) >= limit or nil
+			end
+		end
+		local safe = inside and r.charge == nil and r.brawl == nil and not r.lapsed
 		r.sheltered = safe or nil
 	end
 end
@@ -185,7 +201,7 @@ function SpawnZone.exposed(state: BattleState, target: Regiment, victims: { numb
 		return victims
 	elseif target.sheltered then
 		return {}
-	elseif target.men == nil or target.brawl ~= nil or target.charge ~= nil then
+	elseif target.lapsed or target.men == nil or target.brawl ~= nil or target.charge ~= nil then
 		return victims
 	end
 	local out: { number } = {}

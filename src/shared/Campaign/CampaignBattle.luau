@@ -93,7 +93,7 @@ function CampaignBattle.leftovers(def: any): { [string]: string | boolean }
 		out[name] = false
 	end
 	for _, line in def.regiments do
-		for _, name in { "RegimentBack", "RegimentFresh", "Stakes", "Staking" } do
+		for _, name in { "RegimentBack", "RegimentFresh", "RegimentLapsed", "Stakes", "Staking" } do
 			out[`{name}{line.id}`] = false
 		end
 	end
