@@ -90,6 +90,20 @@ Jeremy: "We should probably do cutscenes and voices and stuff for the campaign."
 - In battle one line plays at a time; a newer one waits up to 5 s. While somebody speaks the music is at 30%.
 - The voices are made with Kokoro (Apache 2.0). Clips, script and maker: the project folder `war-game/campaign/voices/`. The Crossings' 18 were uploaded privately on Dec 25 with Jeremy's yes: never again. A new or changed line needs a new clip and a new yes; its number goes in `clip`, its row in docs/licenses.md.
 
+## How the scenes are built (Dec 26)
+
+Jeremy: "It needs to feel truly epic", "Do all of them", "Make the animations elsewhere if you have to wait on me for so much". All of this only draws: the Sim knows none of it.
+
+- **The cast** (`Config/SceneCasts`, `Render/SceneCast`): the army's column on the road (wagons, wounded, townspeople) through the opening and the battle; mist that lifts; watch fires and torches; birds; enemy regiments on the march with drummers and a colonel; the battle's own light from its start to its end (`Render/SceneLight`): dawn to morning at the river, evening to dusk in the woods. On a phone: a shorter column, half the mist, no light from the torches.
+- **Shots** (`Campaign/Shots`, pure): `along` sets a shot out by a regiment's front, `count` counts his men, `order` shows the order of battle, `title` the title card, `drums` how loud the drums are. An ending's shot is of a regiment, wherever it stands: `Shots.fit` films it from the other side or from nearer when a tree or a house is in the way.
+- **In battle** (`Campaign/FirstVolley`, `Campaign/Moments`, `UI/TurnBanner`): the music stops as the enemy comes near and starts again with the first volley; a banner, a horn and a slow moment when a place falls; a cheer when it is retaken; lines when Ward's men are nearly overrun, and at the lodge's last stand.
+- **Endings**: won, costly (the second star missed) and lost. The camera goes past the men who are left while the card counts them (all his regiments together). Won: the colours go up the pole (`hoist`) and they cheer. Costly and lost: the colours are lowered.
+- **The letter** (`UI/Letter`): after the first win of The Crossings, General Hale's promotion; again from the campaign card ("Read the letter").
+- **The campaign card** is a map (`UI/CampaignMap`): the road red as far as he has won, a seal and stars on each battle. `road`, `at` and `land` in `Config/Campaigns` say where things lie. No real place or date.
+- **Films outside Studio** (`tools/film`): `lune run tools/film/film <campaign> <battle> <scene> <folder> [from] [to] [fps]` plays the scene with the game's own code and data; `shoot.js` draws the frames, `sound.py` makes the sound. Light and smoke are its own reading of Roblox's, and music, drums and guns are stand-ins: Roblox's library clips can't be had outside it.
+
+Not uploaded, so subtitles alone: The Rearguard's clips and ten new ones (pressed, relieved, won3, costly1, costly2, letter; the Rearguard's won3, costly1, costly2, lastStand), in `voices/`. Nothing here has been seen in Studio yet.
+
 ## Playing it
 
 In camp, also while others fight, the "Campaign" button at the left edge opens the campaign card: the battles, the briefing and Play. In battle the left ribbon is your reserve, and a plate shows the goal and the time to hold. At the end a card shows the result, why, and what each star was for, with two buttons: "Next battle" (after a win, if he may play it) or "Play again", and "To camp". After 20 s it goes to camp by itself (3 s if he left). Leaving the battle loses it.

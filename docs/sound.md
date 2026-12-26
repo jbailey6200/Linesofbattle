@@ -27,6 +27,7 @@ Take new clips from APM Music and Pro Sound Effects (search the store by those c
 | muster | deploying | fife and drum |
 | battle | you have a regiment on the field | quiet marches and tension, from 12 s in, 20 to 45 s apart |
 | closing | the last minute | two urgent pieces |
+| dawn, none, stand, triumph | a campaign scene (`music` of a shot) | quiet before the battle; silence; the few in their way; a win. `sceneDrums` runs under a scene as loud as the shot's `drums` |
 | victory, defeat | after the fanfare or the sting, for 50 s, on into camp | British Grenadiers or Rule Britannia; a slow piece with a bugle |
 
 A change of mood fades the old tune out. While a marching regiment's drum is heard close by, the music drops to a third. With the setting at 0, no music is loaded.

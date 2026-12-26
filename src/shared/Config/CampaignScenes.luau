@@ -71,25 +71,40 @@ end
 
 -- The ending for a crossing kept too long, or his regiment when there is nobody left: the camera draws back.
 local function lost(of: string, first: string, long: number, last: number): { Shot }
+	local men = of == "regiment"
 	return {
-		{
-			line = first,
-			of = of,
-			wait = 1.5,
-			music = "defeat",
-			seconds = long,
-			from = { 18, 11, -44 },
-			at = { 0, 3, 0 },
-			to = { 22, 16, -56 },
-			toAt = { 0, 3, 0 },
-			lens = 55,
-		},
+		if men
+			then {
+				line = first,
+				of = of,
+				along = true,
+				wait = 1.5,
+				music = "defeat",
+				seconds = long,
+				from = { 0.75, 4.6, 15 },
+				at = { 0.1, 6, 0 },
+				to = { 0.45, 5.4, 17.5 },
+				toAt = { 0.05, 5.4, 0 },
+				lens = 42,
+			}
+			else {
+				line = first,
+				of = of,
+				wait = 1.5,
+				music = "defeat",
+				seconds = long,
+				from = { 18, 11, -44 },
+				at = { 0, 3, 0 },
+				to = { 22, 16, -56 },
+				toAt = { 0, 3, 0 },
+				lens = 55,
+			},
 		{
 			line = "lost2",
 			of = of,
 			steady = true,
 			seconds = last,
-			from = { 22, 16, -56 },
+			from = if men then { 14, 9, -30 } else { 22, 16, -56 },
 			at = { 0, 3, 0 },
 			to = { 10, 52, -104 },
 			toAt = { 0, 3, 0 },

@@ -219,7 +219,7 @@ SceneCasts.BATTLES = {
 				cast = TORCHES,
 			},
 			costly = { acts = { { id = 1, lower = true, from = 19.4, to = 21.6 } }, cast = TORCHES },
-			lost = { acts = { { id = 1, lower = true, from = 6.2, to = 9 } }, cast = TORCHES },
+			lost = { acts = { { id = 1, lower = true, from = 2, to = 4.6 } }, cast = TORCHES },
 		},
 	},
 	["valley_road/bridge"] = {
@@ -272,7 +272,7 @@ SceneCasts.BATTLES = {
 				acts = { { id = 1, cheer = true, from = 18.2 } },
 			},
 			costly = { acts = { { id = 1, lower = true, from = 19.4, to = 21.6 } } },
-			lost = { acts = { { id = 1, lower = true, from = 6.2, to = 9 } } },
+			lost = { acts = { { id = 1, lower = true, from = 2, to = 4.6 } } },
 		},
 	},
 } :: { [string]: any }
