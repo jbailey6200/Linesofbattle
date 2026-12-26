@@ -171,4 +171,4 @@ In a deathmatch a side in the lead could sit in its circles until the clock ran 
 
 Only Rivercross has deep water. Marches go by path and never enter it. Since Dec 26 nothing else does either (Sim/Water): a charge with the river in between is refused ("The river is in the way"), a charge or a pursuit that comes to the bank pulls up, a rout runs for the nearest crossing, men fighting hand to hand stay on the bank (in the Sim and as drawn), and a line whose spots lie in the water stands along the bank. Bots with the river between them and an enemy march round by a crossing.
 
-`lune run tools/wet [bridge | rearguard | hold | standard] [battles] [first seed]` plays whole battles on Rivercross and counts anybody in the water. It should print no kinds (once in 17 battles: one gunner, for one tick).
+`lune run tools/wet [bridge | hold | standard] [battles] [first seed]` plays whole battles on Rivercross and counts anybody in the water. It should print no kinds (once in 16 battles: one gunner, for one tick).

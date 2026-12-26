@@ -2,7 +2,7 @@
 --[[
 	wet: does anybody get into the river? Whole battles with bots on both sides on Rivercross; counts, tick by
 	tick, regiments whose middle is in deep water and living men who are, by what the regiment was doing.
-	  lune run tools/wet [bridge | rearguard | hold | standard] [battles = 2] [first seed = 1]
+	  lune run tools/wet [bridge | hold | standard] [battles = 2] [first seed = 1]
 ]]
 local process = require("@lune/process")
 
