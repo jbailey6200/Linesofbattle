@@ -84,6 +84,11 @@ function BattleSound.march(at: Vector3?)
 	SoundPlayer.loop("marchFeet", at ~= nil, at)
 end
 
+-- The enemy's drums in a campaign's scene (UI/Film): how near, 0 (none) to 1.
+function BattleSound.drums(near: number)
+	SoundPlayer.loop("sceneDrums", near > 0, nil, near)
+end
+
 -- The nearest moving horse and its speed (nil: none near): its gait's loop, and beats round it.
 function BattleSound.horse(at: Vector3?, speed: number)
 	local gait = if at then SoundRules.hoof(speed) else nil

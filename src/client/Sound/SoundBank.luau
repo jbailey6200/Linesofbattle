@@ -264,6 +264,12 @@ local SOUNDS: { [string]: Def } = {
 		reach = { 10, 220 },
 		loop = true,
 	}),
+	-- The same, everywhere: the enemy's drums in a campaign's scene, coming nearer (BattleSound.drums)
+	sceneDrums = sound({
+		ids = { "rbxassetid://1842279455" },
+		loud = 150,
+		loop = true,
+	}),
 	-- "Footsteps on the grass" (tempgz)
 	marchFeet = sound({
 		ids = { "rbxassetid://86035037107172" },

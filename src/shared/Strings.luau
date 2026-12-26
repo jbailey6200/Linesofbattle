@@ -817,6 +817,15 @@ local Strings = {
 	},
 
 	Campaign = { -- campaign battles (Config/Campaigns, CampaignController)
+		OrderOfBattle = "Order of Battle", -- UI/SceneCards
+		OrderYours = "Yours",
+		OrderFriends = "Beside you",
+		OrderEnemy = "Against you",
+		OrderYour = "Your regiment",
+		OrderMen = "{men} men",
+		OrderKinds = { Line = "foot", Light = "light", Cavalry = "horse", Artillery = "guns" },
+		OrderBattery = "The battery",
+		OrderAttacks = "In {n} attacks",
 		Button = "Campaign",
 		Free = "Free",
 		Open = "Open",

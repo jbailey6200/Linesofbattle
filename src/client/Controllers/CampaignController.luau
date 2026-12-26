@@ -43,6 +43,7 @@ local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TimeWords = require(script.Parent.Parent.UI.TimeWords)
 local Toast = require(script.Parent.Parent.UI.Toast)
+local SceneCast = require(script.Parent.Parent.Render.SceneCast)
 local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 local UiSound = require(script.Parent.Parent.Sound.UiSound)
 
@@ -482,22 +483,40 @@ end
 
 -- ── Scenes and voices (Config/CampaignScenes, UI/Film) ───────────────────────────────────────
 
-local function film(scenes: CampaignScenes.Scenes, shots: { CampaignScenes.Shot }, place: string?, go: () -> ())
-	Film.play(shots, scenes.lines, function(of: string): (number, number)
-		if of == "place" then
-			for _, n in Current.NODES do
-				if n.name == place then
-					return n.x, n.z
+local function film(
+	name: string,
+	scenes: CampaignScenes.Scenes,
+	shots: { CampaignScenes.Shot },
+	place: string?,
+	go: () -> ()
+)
+	Film.play(
+		shots,
+		scenes.lines,
+		function(of: string): (number, number)
+			if of == "place" then
+				for _, n in Current.NODES do
+					if n.name == place then
+						return n.x, n.z
+					end
 				end
 			end
+			local id = mine()
+			local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
+			if pose then
+				return pose.x, pose.z
+			end
+			return Current.NODES[1].x, Current.NODES[1].z
+		end,
+		controllers.CameraController.film,
+		function(t: number)
+			SceneCast.at(name, t)
+		end,
+		go,
+		function()
+			SceneCast.at(nil, 0)
 		end
-		local id = mine()
-		local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
-		if pose then
-			return pose.x, pose.z
-		end
-		return Current.NODES[1].x, Current.NODES[1].z
-	end, controllers.CameraController.film, go, function() end)
+	)
 end
 
 -- What somebody says of the battle, as it happens.
@@ -544,17 +563,19 @@ local function update()
 	if loaded ~= scenes then
 		if loaded then
 			Film.unload()
+			SceneCast.stop()
 		end
 		loaded = scenes
 		if scenes then
 			Film.load(scenes.lines)
+			SceneCast.begin(attr("CampaignBattle"))
 		end
 	end
 	if attr("CampaignScene") ~= "opening" then
 		opened = false
 	elseif scenes and not opened then
 		opened = true
-		film(scenes, scenes.opening, nil, function()
+		film("opening", scenes, scenes.opening, nil, function()
 			if remote then
 				remote:FireServer("ready")
 			end
@@ -572,7 +593,7 @@ local function update()
 		resultFor = RESULTS_SECONDS + CampaignScenes.seconds(ending)
 		Film.quiet()
 		if scenes and #ending > 0 then
-			film(scenes, ending, res.place, function() end)
+			film(if res.won then "won" else "lost", scenes, ending, res.place, function() end)
 		end
 	elseif res == nil then
 		shownResult = nil -- (the next one may read the same)
@@ -773,6 +794,7 @@ function CampaignController.start()
 		frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
 		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(again)
 		again()
+		RunService.RenderStepped:Connect(SceneCast.step)
 		local elapsed = 0
 		RunService.Heartbeat:Connect(function(dt: number)
 			elapsed += dt

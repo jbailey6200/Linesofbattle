@@ -12,6 +12,11 @@
 	A shot goes from one view to another in `seconds`: from, to = where the camera is; at, toAt = what it
 	looks at. x and z are the map's, or studs from `of` ("regiment": his; "place": the one that fell);
 	the second number is studs above the ground there. wait: seconds before the line is spoken.
+	A line may run on over a cut: a shot without one leaves him speaking. title: the chapter's card over the
+	picture; order: the order of battle, drawn on parchment (UI/OrderCard). lens, toLens: degrees up and down
+	(70 is the game's); steady: no easing in and out; shake: studs it trembles.
+	music: a mood of Sound/MusicBank from this shot on ("none": silence); drums: how near the enemy's drums are,
+	0 to 1, from here on; sound: a slot of SoundBank, once, at its beginning.
 	The player is "Lieutenant" in The Crossings (Jeremy, Dec 25), so nobody else is one;
 	"Captain" in The Rearguard, with two regiments to command.
 ]]
@@ -21,7 +26,7 @@ local People = require("./People")
 export type Line = { who: string, words: string, seconds: number, clip: string? }
 export type Spot = { number } -- x, studs up, z
 export type Shot = {
-	line: string,
+	line: string?,
 	seconds: number,
 	from: Spot,
 	at: Spot,
@@ -30,6 +35,15 @@ export type Shot = {
 	of: string?,
 	wait: number?,
 	go: boolean?,
+	lens: number?,
+	toLens: number?,
+	steady: boolean?,
+	shake: number?,
+	title: { chapter: string, name: string }?,
+	order: boolean?,
+	music: string?,
+	drums: number?,
+	sound: string?,
 }
 export type Scenes = {
 	lines: { [string]: Line },
@@ -154,43 +168,133 @@ local bridge: Scenes = {
 		),
 	},
 	opening = {
-		-- High over the south road and the hamlet.
+		-- 0:00 The river at first light, into the sun; birds go up from the reeds.
+		{
+			title = { chapter = "Chapter One", name = "The Crossings" },
+			music = "dawn",
+			steady = true,
+			seconds = 6,
+			from = { -300, 14, 6 },
+			at = { -190, 3, 2 },
+			to = { -262, 10, 4 },
+			toAt = { -150, 14, 2 },
+			lens = 48,
+		},
+		-- 0:06 Low beside the army's column, as it passes.
 		{
 			line = "open1",
-			wait = 0.6,
-			seconds = 8.6,
-			from = { 60, 70, -480 },
-			at = { 0, 0, -330 },
-			to = { 25, 52, -400 },
-			toAt = { 0, 5, -245 },
+			wait = 0.7,
+			steady = true,
+			seconds = 4.6,
+			from = { 13, 5.2, -347 },
+			at = { -2, 4.5, -300 },
+			to = { 12.5, 5.4, -343 },
+			toAt = { -2, 4.5, -297 },
+			lens = 52,
 		},
-		-- Along the river, from the stone bridge to the broad ford.
+		-- 0:10 Up over it: how long it is.
+		{
+			seconds = 4.4,
+			from = { -26, 10, -262 },
+			at = { -4, 3, -300 },
+			to = { -34, 30, -250 },
+			toAt = { -8, 0, -345 },
+			lens = 60,
+		},
+		-- 0:15 The stone bridge and his regiment.
 		{
 			line = "open2",
-			seconds = 9.4,
-			from = { -290, 34, -14 },
+			wait = 0.3,
+			seconds = 4.3,
+			from = { -232, 12, -70 },
 			at = { -190, 4, 0 },
-			to = { 60, 38, -18 },
-			toAt = { 190, 2, 0 },
+			to = { -222, 10, -62 },
+			toAt = { -190, 4, 0 },
+			lens = 55,
 		},
-		-- Behind his regiment, over the bridge.
+		-- 0:19 Ensign Ward at the ford, before his colours.
+		{
+			seconds = 4.9,
+			from = { 197, 5.6, -30 },
+			at = { 190, 5, -42 },
+			to = { 195, 5.4, -31.5 },
+			toAt = { 190, 5, -42 },
+			lens = 45,
+		},
+		-- 0:24 Along the front rank: bayonets go on.
 		{
 			line = "open3",
-			seconds = 6.2,
-			from = { -176, 18, -108 },
-			at = { -190, 5, 20 },
-			to = { -184, 15, -90 },
-			toAt = { -190, 6, 60 },
+			wait = 0.7,
+			steady = true,
+			seconds = 3.6,
+			from = { -212, 5.4, -38.5 },
+			at = { -204, 4.8, -46 },
+			to = { -200, 5.4, -38.5 },
+			toAt = { -192, 4.8, -46 },
+			lens = 50,
 		},
-		-- The enemy sets out.
+		-- 0:28 The colours go up, and the camera with them: that is all there are.
+		{
+			seconds = 4.2,
+			from = { -190, 6, -33 },
+			at = { -190, 8, -46 },
+			to = { -190, 31, -2 },
+			toAt = { -190, 2, -56 },
+			lens = 60,
+		},
+		-- 0:32 Over their shoulders into the mist. Nothing. Then drums.
+		{
+			music = "none",
+			drums = 0.12,
+			seconds = 3.4,
+			from = { -196, 9.5, -69 },
+			at = { -190, 9, 60 },
+			to = { -196, 9.5, -65 },
+			toAt = { -190, 9, 60 },
+			lens = 40,
+		},
+		-- 0:35 The rise beyond the river: colours, then hats, then ranks.
 		{
 			line = "open4",
-			go = true,
-			seconds = 4.2,
-			from = { -172, 10, 252 },
-			at = { -200, 5, 326 },
-			to = { -178, 14, 226 },
-			toAt = { -200, 5, 306 },
+			wait = 1.9,
+			drums = 0.5,
+			steady = true,
+			seconds = 5.6,
+			from = { -203, 5.2, 334 },
+			at = { -200, 6, 440 },
+			to = { -203, 5.2, 338 },
+			toAt = { -200, 6, 440 },
+			lens = 20,
+		},
+		-- 0:41 The whole of them, from behind: the river, and that thin red line beyond it.
+		{
+			drums = 1,
+			seconds = 3.6,
+			from = { -166, 20, 592 },
+			at = { -168, 4, 160 },
+			to = { -164, 38, 588 },
+			toAt = { -168, 4, 120 },
+			lens = 38,
+		},
+		-- 0:45 And the few in their way.
+		{
+			music = "stand",
+			drums = 0.12,
+			seconds = 3.4,
+			from = { -178, 5.2, -30 },
+			at = { -191, 6.5, -46 },
+			to = { -180, 5.2, -28.5 },
+			toAt = { -191, 6.5, -46 },
+			lens = 55,
+		},
+		-- 0:48 Who stands where.
+		{
+			order = true,
+			seconds = 5.6,
+			from = { -60, 120, -150 },
+			at = { -10, 0, 20 },
+			to = { -40, 126, -150 },
+			toAt = { 0, 0, 20 },
 		},
 	},
 	won = {

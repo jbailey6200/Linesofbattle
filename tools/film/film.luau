@@ -154,6 +154,7 @@ local function frame(dt: number)
 	end
 	world.step(dt, function()
 		world.run.RenderStepped:Fire(dt)
+		SceneCast.step(dt)
 	end)
 	particles.step(dt)
 end
@@ -180,10 +181,46 @@ for _ = 1, 60 do
 	frame(1 / 60)
 end
 
+--[[
+	The battle's light (Render/SceneLight, in Lighting's and Atmosphere's terms) in page.html's: my reading of
+	how Roblox's looks, not its own sums. The sun rises at +x (east by Roblox's clock), a little to the south.
+]]
+local function pageLight(l: any): any
+	if l == nil then
+		return nil
+	end
+	local a = (l.clock - 6) / 12 * math.pi
+	local up = math.sin(a)
+	local function mix(p: { number }, q: { number }, u: number): { number }
+		return { p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u, p[3] + (q[3] - p[3]) * u }
+	end
+	local low = 1 - math.clamp(up / 0.6, 0, 1)
+	return {
+		sun = { math.cos(a), math.max(0.12, up), -0.18 },
+		light = mix({ 255, 250, 240 }, l.top, 0.75),
+		power = l.bright * (1.15 + 0.6 * low),
+		amb = l.outdoor,
+		under = mix(l.ambient, { 112, 104, 84 }, 0.5),
+		ambPower = 2.1,
+		air = l.color,
+		glow = mix(l.color, mix(l.decay, { 255, 226, 176 }, 0.6), 0.5 + 0.5 * low),
+		density = 0.0005 + 0.0005 * math.max(0, l.density - 0.2) / 0.2,
+		mist = 0,
+		mistTop = 7,
+		top = mix({ 118, 146, 186 }, l.color, 0.25 + 0.25 * low),
+		cloud = l.clouds,
+	}
+end
+
 local take = Take.new(world)
 local long = Shots.seconds(shots)
 local dt = 1 / FPS / STEPS
-SceneCast.play(scenes, sceneName)
+local short = string.match(sceneName, "^%a+")
+SceneCast.begin(`{campaign}/{battleId}`)
+SceneCast.at(short, 0)
+for _ = 1, 30 do
+	frame(1 / 60)
+end
 particles.warm(10)
 local first = 0
 for f = 0, math.floor(math.min(to, long + AFTER) * FPS) - 1 do
@@ -198,7 +235,7 @@ for f = 0, math.floor(math.min(to, long + AFTER) * FPS) - 1 do
 	look = Shots.view(shots[i], into, Current.height, where)
 	filmed = CFrame.lookAt(Vector3.new(table.unpack(look.eye)), Vector3.new(table.unpack(look.at)))
 	lens = look.lens
-	SceneCast.at(t)
+	SceneCast.at(if t < long then short else nil, t)
 	for _ = 1, STEPS do
 		frame(dt)
 	end
@@ -210,7 +247,7 @@ for f = 0, math.floor(math.min(to, long + AFTER) * FPS) - 1 do
 			eye = look.eye,
 			at = look.at,
 			lens = look.lens,
-			light = SceneCast.light(),
+			light = pageLight(SceneCast.light()),
 			puffs = particles.puffs(filmed.Position),
 		}, function(p: any): boolean
 			-- (nothing behind the camera but what may throw a shadow into the picture)
@@ -219,5 +256,21 @@ for f = 0, math.floor(math.min(to, long + AFTER) * FPS) - 1 do
 		end)
 	end
 end
-local frames, bytes = take.save(out, { fps = FPS, from = from, scene = sceneName })
+-- What is heard and when, for the soundtrack (sound.py).
+local cues = {}
+local at = 0
+for _, shot in shots do
+	local line = scenes.lines[shot.line or ""]
+	table.insert(cues, {
+		at = at,
+		seconds = shot.seconds,
+		music = shot.music,
+		drums = shot.drums,
+		line = if line then shot.line else nil,
+		said = if line then at + (shot.wait or 0) else nil,
+		speaks = if line then line.seconds else nil,
+	})
+	at += shot.seconds
+end
+local frames, bytes = take.save(out, { fps = FPS, from = from, scene = sceneName, cues = cues, long = long })
 print(`{frames} frames, {bytes // 1024} KB, scene {long} s, {s.time} s of battle`)

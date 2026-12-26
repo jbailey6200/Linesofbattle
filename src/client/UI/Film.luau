@@ -17,9 +17,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local CampaignScenes = require(ReplicatedStorage.Shared.Config.CampaignScenes)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local Shots = require(ReplicatedStorage.Shared.Campaign.Shots)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local BattleSound = require(script.Parent.Parent.Sound.BattleSound)
 local MusicPlayer = require(script.Parent.Parent.Sound.MusicPlayer)
 local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
+local SceneCards = require(script.Parent.SceneCards)
 local Sheet = require(script.Parent.Sheet)
 local Speaker = require(script.Parent.Speaker)
 local Theme = require(script.Parent.Theme)
@@ -35,21 +38,26 @@ local LATE = 5 -- seconds a line in battle may wait for its turn
 local BESIDE = 0.375 -- how far across the screen the regiments' buttons reach (BrigadeController)
 local SAY_AT = 0.6 -- how far down the screen its foot is: where the campaign's notes come up (Toast)
 
+export type Camera = (frame: CFrame?, lens: number?) -> ()
+
 type Scene = {
 	shots: { CampaignScenes.Shot },
 	lines: { [string]: CampaignScenes.Line },
 	where: (of: string) -> (number, number),
 	index: number,
-	from: number,
+	begun: number,
 	spoken: boolean,
+	speaks: number, -- until when whoever speaks does
 	gone: boolean,
 	go: () -> (),
 	done: () -> (),
-	camera: (frame: CFrame?) -> (),
+	camera: Camera,
+	at: (t: number) -> (),
 	gui: ScreenGui,
 	words: Frame, -- where he and his words go
 	k: number,
 	hidden: { [ScreenGui]: boolean },
+	card: SceneCards.Card?,
 }
 
 local scene: Scene? = nil
@@ -123,6 +131,8 @@ local function finish(s: Scene)
 	hush()
 	Speaker.clear()
 	MusicPlayer.speech(0)
+	MusicPlayer.scene(nil)
+	BattleSound.drums(0)
 	s.gui:Destroy()
 	for g in s.hidden do
 		if g.Parent then
@@ -210,13 +220,14 @@ end
 
 --[[
 	where: the map place of a shot's `of`. camera: takes the view (CameraController.film), nil gives it
-	back. go: a shot marked `go` begins, or it was skipped before one did. done: over, or skipped.
+	back. at: told how far into the scene it is (Render/SceneCast). go: a shot marked `go` begins, or it was skipped before one did. done: over, or skipped.
 ]]
 function Film.play(
 	shots: { CampaignScenes.Shot },
 	lines: { [string]: CampaignScenes.Line },
 	where: (of: string) -> (number, number),
-	camera: (frame: CFrame?) -> (),
+	camera: Camera,
+	at: (t: number) -> (),
 	go: () -> (),
 	done: () -> ()
 )
@@ -238,59 +249,84 @@ function Film.play(
 		lines = lines,
 		where = where,
 		index = 0,
-		from = -math.huge,
+		begun = os.clock(),
 		spoken = false,
+		speaks = 0,
 		gone = false,
 		go = go,
 		done = done,
 		camera = camera,
+		at = at,
 		gui = g,
 		words = t,
 		k = k,
 		hidden = {},
+		card = nil,
 	}
 end
 
-local function spot(s: Scene, shot: CampaignScenes.Shot, p: CampaignScenes.Spot): Vector3
-	local ox, oz = 0, 0
-	if shot.of then
-		ox, oz = s.where(shot.of)
+local function cut(s: Scene, shot: CampaignScenes.Shot)
+	if shot.go and not s.gone then
+		s.gone = true
+		s.go()
 	end
-	local x, z = ox + p[1], oz + p[3]
-	return Vector3.new(x, Current.height(x, z) + p[2], z)
+	if shot.music then
+		MusicPlayer.scene(shot.music)
+	end
+	if shot.drums then
+		BattleSound.drums(shot.drums)
+	end
+	if shot.sound then
+		SoundPlayer.play(shot.sound)
+	end
+	if s.card then
+		s.card.away()
+		s.card = nil
+	end
+	if shot.title then
+		s.card = SceneCards.title(s.gui, shot.title, shot.seconds)
+	elseif shot.order then
+		s.card = SceneCards.order(s.gui, shot.seconds)
+	end
+end
+
+local function hushed(s: Scene)
+	s.speaks = 0
+	Speaker.clear()
+	s.words:ClearAllChildren()
+end
+
+local function vector(p: { number }): Vector3
+	return Vector3.new(p[1], p[2], p[3])
 end
 
 local function stepScene(s: Scene, now: number)
-	local shot = s.shots[s.index]
-	if shot == nil or now - s.from >= shot.seconds then
-		s.index += 1
-		s.from = now
-		s.spoken = false
-		Speaker.clear()
-		s.words:ClearAllChildren()
-		shot = s.shots[s.index]
-		if shot == nil then
-			finish(s)
-			return
-		end
-		if shot.go and not s.gone then
-			s.gone = true
-			s.go()
-		end
+	local index, t = Shots.at(s.shots, now - s.begun)
+	if index == nil then
+		finish(s)
+		return
 	end
-	local t = now - s.from
-	local line = s.lines[shot.line]
+	local shot = s.shots[index]
+	while s.index < index do -- (each of them, after a slow frame: one may be the battle's word to go)
+		s.index += 1
+		s.spoken = false
+		cut(s, s.shots[s.index])
+	end
+	local line = s.lines[shot.line or ""]
 	if line and not s.spoken and t >= (shot.wait or 0) then
 		s.spoken = true
 		Speaker.put(s.words, line, s.k, s.words.Size.X.Offset, s.words.Size.Y.Offset, false)
 		speak(line)
+		s.speaks = now + line.seconds + LINGER
+	elseif s.speaks > 0 and now > s.speaks then
+		hushed(s)
 	end
-	-- (Heights are taken at the ends of the move only: the ground in between doesn't shake the camera.)
-	local u = math.clamp(t / shot.seconds, 0, 1)
-	u = u * u * (3 - 2 * u)
-	local eye = spot(s, shot, shot.from):Lerp(spot(s, shot, shot.to), u)
-	local at = spot(s, shot, shot.at):Lerp(spot(s, shot, shot.toAt), u)
-	s.camera(CFrame.lookAt(eye, at))
+	s.at(now - s.begun)
+	if s.card then
+		s.card.step(t)
+	end
+	local view = Shots.view(shot, t, Current.height, s.where)
+	s.camera(CFrame.lookAt(vector(view.eye), vector(view.at)), view.lens)
 	-- Our own screens, and any that comes up meanwhile.
 	for _, g in s.gui.Parent and s.gui.Parent:GetChildren() or {} do
 		if g ~= s.gui and g:IsA("ScreenGui") and g.Enabled then

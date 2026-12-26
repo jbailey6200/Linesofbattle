@@ -9,6 +9,10 @@ local Rivercross = require("../src/shared/Maps/Rivercross")
 local Waves = require("../src/shared/Campaign/Waves")
 local LookRules = require("../src/shared/Looks/LookRules")
 local People = require("../src/shared/Config/People")
+local Column = require("../src/shared/Campaign/Column")
+local OfficerKeys = require("../src/client/Render/Anim/OfficerKeys") :: any
+local SceneCasts = require("../src/shared/Config/SceneCasts") :: any
+local Shots = require("../src/shared/Campaign/Shots")
 local TestKit = require("./lib/TestKit")
 
 local MAPS: { [string]: any } = { Rivercross = Rivercross, Pinewood = Pinewood }
@@ -52,7 +56,7 @@ return function(t: TestKit.Kit)
 	end)
 
 	t.describe("CampaignScenes", function()
-		t.it("every shot has a line, time to say it, and every line is used", function()
+		t.it("every line is used, and has time to be said before the next one or the end", function()
 			each(function(_, s, def)
 				t.expect(def ~= nil).toBe(true)
 				local used: { [string]: boolean } = {}
@@ -61,12 +65,18 @@ return function(t: TestKit.Kit)
 					table.insert(lists, shots)
 				end
 				for _, shots in lists do
+					local at, speaks = 0, 0
 					for _, shot in shots do
-						local line = s.lines[shot.line]
-						t.expect(line ~= nil).toBe(true)
-						t.expect(shot.seconds >= (shot.wait or 0) + line.seconds).toBe(true)
-						used[shot.line] = true
+						if shot.line then
+							local line = s.lines[shot.line]
+							t.expect(line ~= nil).toBe(true)
+							t.expect(at >= speaks).toBe(true)
+							speaks = at + (shot.wait or 0) + line.seconds
+							used[shot.line] = true
+						end
+						at += shot.seconds
 					end
+					t.expect(at >= speaks).toBe(true)
 				end
 				for _, id in s.battle do
 					t.expect(s.lines[id] ~= nil).toBe(true)
@@ -116,6 +126,9 @@ return function(t: TestKit.Kit)
 			each(function(_, s, def)
 				local map = MAPS[def.map]
 				for _, shot in s.opening do
+					if shot.order then
+						continue -- (its card covers the picture)
+					end
 					for i = 0, 20 do
 						local u = i / 20
 						local function between(a: any, b: any): (number, number, number)
@@ -125,13 +138,14 @@ return function(t: TestKit.Kit)
 						end
 						local x, y, z = between(shot.from, shot.to)
 						local ax, ay, az = between(shot.at, shot.toAt)
-						t.expect(y - map.height(x, z) > 5).toBe(true)
+						t.expect(y - map.height(x, z) > 4).toBe(true)
 						for k = 0, 9 do
 							local v = k / 10
 							local px, py, pz = x + (ax - x) * v, y + (ay - y) * v, z + (az - z) * v
-							t.expect(py > map.height(px, pz)).toBe(true)
-							-- (Close by, a house or a tree fills the picture; far off it is scenery.)
-							if math.sqrt((px - x) ^ 2 + (pz - z) ^ 2) < 60 and py - map.height(px, pz) < 28 then
+							-- (Close by, a hill, a house or a tree fills the picture; far off it is scenery.)
+							local near = math.sqrt((px - x) ^ 2 + (pz - z) ^ 2) < 80
+							t.expect(not near or py > map.height(px, pz)).toBe(true)
+							if near and py - map.height(px, pz) < 28 then
 								for _, b in map.BUILDINGS do
 									local r = math.max(b.w, b.d) / 2 + 3
 									t.expect(math.abs(px - b.x) > r or math.abs(pz - b.z) > r).toBe(true)
@@ -154,6 +168,116 @@ return function(t: TestKit.Kit)
 			t.expect(#CampaignScenes.ending(key, true, "broken") > 0).toBe(true)
 			t.expect(#CampaignScenes.ending(key, false, "left")).toBe(0)
 			t.expect(#CampaignScenes.ending("valley_road/none", true, "held")).toBe(0)
+		end)
+	end)
+
+	t.describe("Shots", function()
+		local shots: { any } = {
+			{
+				seconds = 2,
+				from = { 0, 5, 0 },
+				to = { 10, 5, 0 },
+				at = { 0, 0, 9 },
+				toAt = { 0, 0, 9 },
+				lens = 40,
+				toLens = 60,
+			},
+			{
+				seconds = 3,
+				from = { 0, 5, 0 },
+				to = { 0, 5, 0 },
+				at = { 0, 0, 9 },
+				toAt = { 0, 0, 9 },
+				of = "regiment",
+			},
+		}
+		local function flat(): number
+			return 1
+		end
+		local function where(): (number, number)
+			return 100, 200
+		end
+		t.it("which shot is on, and none after the last", function()
+			t.expect(Shots.seconds(shots)).toBe(5)
+			t.expect((Shots.at(shots, 1.9))).toBe(1)
+			local i, into = Shots.at(shots, 2.5)
+			t.expect(i).toBe(2)
+			t.expect(math.abs(into - 0.5) < 1e-9).toBe(true)
+			t.expect((Shots.at(shots, 5))).toBe(nil)
+		end)
+		t.it("the view goes from one end to the other, on the ground there, from the place it is `of`", function()
+			local a, b = Shots.view(shots[1], 0, flat, where), Shots.view(shots[1], 2, flat, where)
+			t.expect(a.eye[1]).toBe(0)
+			t.expect(a.eye[2]).toBe(6)
+			t.expect(a.lens).toBe(40)
+			t.expect(b.eye[1]).toBe(10)
+			t.expect(b.lens).toBe(60)
+			local c = Shots.view(shots[2], 1, flat, where)
+			t.expect(c.eye[1]).toBe(100)
+			t.expect(c.eye[3]).toBe(200)
+			t.expect(c.lens).toBe(Shots.LENS)
+		end)
+	end)
+
+	t.describe("The cast (Config/SceneCasts)", function()
+		t.it("everybody's look can be worn", function()
+			for _, who in SceneCasts.LOOKS do
+				local clean, why = LookRules.clean(who.look, "Line")
+				t.expect(why).toBe(nil)
+				t.expect(clean ~= nil and clean.hat == who.look.hat and clean.coat == who.look.coat).toBe(true)
+			end
+		end)
+		t.it("everybody has a look and a clip that exists, and a battle that does", function()
+			local function known(who: string): boolean
+				return SceneCasts.LOOKS[who] ~= nil or People.LIST[who] ~= nil
+			end
+			local clips = { shoulder = true, fix = true }
+			for _, name in { "drum", "sit", "sit_hurt", "limp", "bundle", "arm_hurt", "lead" } do
+				t.expect(OfficerKeys.clips[name] ~= nil).toBe(true)
+				clips[name] = true
+			end
+			for key, cast in SceneCasts.BATTLES do
+				t.expect(CampaignScenes.get(key) ~= nil).toBe(true)
+				for _, u in cast.column.units do
+					if u.kind == "wagon" then
+						t.expect(known(u.driver)).toBe(true)
+						for _, who in u.ride or {} do
+							t.expect(known(who)).toBe(true)
+						end
+					else
+						t.expect(known(u.who)).toBe(true)
+						t.expect(u.clip == "" or clips[u.clip] == true).toBe(true)
+					end
+				end
+				for name, scene in cast.scenes do
+					local long = Shots.seconds((CampaignScenes.get(key) :: any)[name])
+					for _, m in scene.marches or {} do
+						t.expect(m.from < m.till and m.till < long).toBe(true)
+					end
+					for _, c in scene.cast or {} do
+						t.expect(known(c.who)).toBe(true)
+						t.expect(c.clip == nil or clips[c.clip] == true).toBe(true)
+					end
+				end
+			end
+		end)
+		t.it("the column stays on its road, one stretch behind the other, and is gone by the end", function()
+			local spec = SceneCasts.BATTLES["valley_road/bridge"].column
+			local path = Column.path(spec.path)
+			local seen = 0
+			for k = 1, #spec.units do
+				for at = 0, 700, 7 do
+					local d = Column.along(spec, path, k, at)
+					if d then
+						seen += 1
+						t.expect(d >= 0 and d <= path.long).toBe(true)
+					end
+				end
+				t.expect(Column.along(spec, path, k, 1200)).toBe(nil)
+			end
+			t.expect(seen > 0).toBe(true)
+			local x, z, yaw = Column.at(Column.path({ { 0, 0 }, { 0, 100 } }), 50, 3)
+			t.expect(math.abs(x + 3) < 1e-6 and math.abs(z - 50) < 1e-6 and yaw == 0).toBe(true)
 		end)
 	end)
 

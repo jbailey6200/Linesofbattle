@@ -15,7 +15,7 @@ local serde = require("@lune/serde")
 local Take = {}
 
 local HIDDEN = -400 -- studs up: parked, not seen
-local MOVING = { Sling = true, RamrodWeld = true } -- welds that something moves
+local MOVING = { Sling = true, RamrodWeld = true, Wheel = true } -- welds that something moves
 
 local function quaternion(m: { number }): (number, number, number, number)
 	local r00, r01, r02, r10, r11, r12, r20, r21, r22 = m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12]

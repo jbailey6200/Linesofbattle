@@ -240,8 +240,8 @@ function SoundPlayer.looping(name: string): boolean
 end
 
 -- Turns a loop on (at `at`, or everywhere) or off; it fades there by itself. Call it as often as you
--- like. False when it has no clip yet.
-function SoundPlayer.loop(name: string, on: boolean, at: Vector3?): boolean
+-- like. gain: a share of its volume. False when it has no clip yet.
+function SoundPlayer.loop(name: string, on: boolean, at: Vector3?, gain: number?): boolean
 	local def = SoundBank.get(name)
 	if def == nil or #def.ids == 0 or not def.loop then
 		return false
@@ -265,7 +265,7 @@ function SoundPlayer.loop(name: string, on: boolean, at: Vector3?): boolean
 		loops[name] = l
 	end
 	local made = l :: Loop
-	made.want = if on then made.volume else 0
+	made.want = if on then made.volume * (gain or 1) else 0
 	if at and made.part then
 		made.part.CFrame = CFrame.new(at)
 	end

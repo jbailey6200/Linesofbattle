@@ -138,6 +138,9 @@ export type View = {
 	lastNow: number,
 	loco: { Locomotion.State? }, -- each man's walk to his spot (position, velocity, facing)
 	closingAt: number, -- when men last fell: the others close the gap at their own moments
+	-- A campaign scene (Render/SceneCast): what a man who stands idle does, and how far a bearer's pole is down.
+	act: ((slot: number, now: number) -> (string?, number))?,
+	dip: ((slot: number, now: number) -> number)?,
 	offSpotShots: number, -- shots not drawn because the man was still walking to his spot
 	walledShots: number, -- shots held: a building between the man and the target (Dec 24)
 }
@@ -1018,6 +1021,8 @@ function RegimentView.update(
 						end
 						if free and view.cheerAt then
 							field, fieldU = FieldClips.cheer(now - view.cheerAt, i)
+						elseif free and view.act and manPose == "stand" then
+							field, fieldU = view.act(i, now)
 						elseif free and view.staking and atStakes and Locomotion.offSpot(st) < 1.5 then
 							field, fieldU = FieldClips.stakes(view.staking, now, i)
 						elseif free and square then
@@ -1059,6 +1064,9 @@ function RegimentView.update(
 								elseif g ~= "idle" then "march"
 								else nil
 							local tip = FieldClips.colours(mode, now, i)
+							if view.dip then
+								tip += view.dip(i, now)
+							end
 							SoldierFactory.pose(rig, SoldierFactory.BEARER_ARM - tip, 0, 0, false)
 						else
 							SoldierFactory.pose(rig, a.rs, a.ls, a.m, busy or manPose == "reload")

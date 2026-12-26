@@ -598,6 +598,7 @@ function World.new(opts: { attributes: { [string]: any }, stands: { [string]: an
 	camera._p.FieldOfView = 70
 	setParent(camera, workspace)
 	workspace._p.CurrentCamera = camera
+	workspace._p.Terrain = new("Terrain")
 	world.workspace, world.camera = workspace, camera
 	world.tracks = {}
 

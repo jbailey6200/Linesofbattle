@@ -63,6 +63,14 @@ MusicBank.MOODS = table.freeze({
 		track("9046458014", "A Desperate Venture"),
 	}),
 	-- After the fanfare or the sting.
+	-- A campaign's scenes (UI/Film): the river at dawn; silence before the drums; the few in their way.
+	dawn = mood(80, 0, { 60, 60 }, {
+		track("9046457389", "Military Pantheon"),
+	}),
+	none = mood(0, 0, { 60, 60 }, {}),
+	stand = mood(130, 0, { 60, 60 }, {
+		track("9046458489", "The Revolutionary Army"),
+	}),
 	victory = mood(110, 7, { 60, 60 }, {
 		track("1842367914", "British Grenadiers, piccolos and drums"),
 		track("1840172722", "Rule Britannia"),

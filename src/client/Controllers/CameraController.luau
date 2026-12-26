@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Pinch = require(script.Parent.Parent.Input.Pinch)
+local Shots = require(ReplicatedStorage.Shared.Campaign.Shots)
 local OfficerTurn = require(script.Parent.Parent.Render.OfficerTurn)
 local TwoFingers = require(script.Parent.Parent.Input.TwoFingers)
 local ZoomRule = require(script.Parent.Parent.Input.ZoomRule)
@@ -372,13 +373,22 @@ local function ownFollow(dt: number)
 	camera.CFrame = CFrame.lookAt(at - back + Vector3.new(0, 5, 0), at)
 end
 
--- A campaign scene has the view (UI/Film): its frame now; nil gives the view back.
+-- A campaign scene has the view (UI/Film): its frame now, and its lens (degrees); nil gives the view back.
 local filmed: CFrame? = nil
-function CameraController.film(frame: CFrame?)
+local filmedLens: number? = nil
+function CameraController.film(frame: CFrame?, lens: number?)
+	if frame == nil and filmedLens then
+		workspace.CurrentCamera.FieldOfView = Shots.LENS
+	end
+	filmedLens = if frame then lens else nil
 	if frame == nil and filmed ~= nil and following then
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom -- Roblox's own follow camera goes on
 	end
 	filmed = frame
+end
+
+function CameraController.filming(): boolean
+	return filmed ~= nil
 end
 
 function CameraController.update(dt: number)
@@ -387,6 +397,7 @@ function CameraController.update(dt: number)
 		local camera = workspace.CurrentCamera
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = filmed
+		camera.FieldOfView = filmedLens or Shots.LENS
 		return
 	end
 	if chase() then

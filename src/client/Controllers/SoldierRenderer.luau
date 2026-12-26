@@ -741,6 +741,14 @@ function SoldierRenderer.battleStarted(roster: {
 	end
 end
 
+-- A campaign scene draws a regiment elsewhere than the Sim has it (Render/SceneCast): takes the frame's poses and
+-- gives the ones to draw.
+SoldierRenderer.staged = nil :: ((poses: { [number]: any }, info: any) -> { [number]: any })?
+
+function SoldierRenderer.view(regimentId: number): RegimentView.View?
+	return byId[regimentId]
+end
+
 function SoldierRenderer.stats(): { moved: number, regiments: number }
 	return stats
 end
@@ -818,6 +826,9 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	clock += dt
 	table.clear(partsList)
 	table.clear(cframeList)
+	if SoldierRenderer.staged then
+		poses = SoldierRenderer.staged(poses, info)
+	end
 	-- Item 21: the officers are circles the drawn men step aside from as he walks through them.
 	local movers = {}
 	for _, player in game:GetService("Players"):GetPlayers() do
@@ -884,7 +895,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				onScreen = leftOn or rightOn
 			end
 			local camera0 = controllers.CameraController
-			local near = if camera0 and (camera0.isOverhead() or controllers.SpyglassController.isUp())
+			local near = if camera0
+					and (camera0.isOverhead() or camera0.filming() or controllers.SpyglassController.isUp())
 				then NEAR_EAGLE
 				else NEAR
 			if not onScreen and dist >= near and dist < MID then
@@ -988,7 +1000,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 					-- Dec 24: through the spyglass the men it shows play the real clips (beyond 120
 					-- studs they had the old far poses: an arm thrown up while reloading).
 					-- The overhead view on a PC: further out than on the ground (AnimConfig.OVERHEAD).
-					if controllers.SpyglassController.isUp()
+					if controllers.SpyglassController.isUp() or (camera0 and camera0.filming())
 						then near
 						elseif
 							camera0

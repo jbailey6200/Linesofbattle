@@ -29,7 +29,28 @@ local result: string? = nil
 local resultAt = -math.huge
 local duck = 1
 local speechTill = -math.huge
+local staged: string? = nil -- a scene's mood
 local bad: { [string]: boolean } = {}
+
+local function change(name: string, wait: number)
+	mood = name
+	nextAt = os.clock() + wait
+	if tune then
+		table.insert(leaving, tune)
+		tune = nil
+	end
+end
+
+-- A campaign's scene has its own music (UI/Film), at once: a mood of MusicBank's; nil: the battle's again.
+function MusicPlayer.scene(name: string?)
+	if name == staged then
+		return
+	end
+	staged = name
+	if name then
+		change(name, 0)
+	end
+end
 
 -- "victory" or "defeat" has just been played as a sting: its music comes after it.
 function MusicPlayer.result(what: string)
@@ -47,13 +68,8 @@ function MusicPlayer.look(secondsLeft: number?)
 		result = result,
 		since = now - resultAt,
 	})
-	if want ~= mood then
-		mood = want
-		nextAt = now + MusicBank.MOODS[want].wait
-		if tune then
-			table.insert(leaving, tune)
-			tune = nil
-		end
+	if want ~= mood and staged == nil then
+		change(want, MusicBank.MOODS[want].wait)
 	end
 end
 
