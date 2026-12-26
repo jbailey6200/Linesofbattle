@@ -8,6 +8,10 @@
 	  retaken           ... and lost it again, each time
 	  worn, filled      his regiment fell under half; it was filled up. Once each
 	  stage2 ...        the battle's next stage has begun. A place that stopped counting then isn't retaken
+	  pressed           his friends' regiment (a named man's, Config/Campaigns) is under half with the enemy at
+	                    them, and he is far off. Once
+	  relieved          he has come to them after that, and they still stand. Once
+	  lastStand         a later stage's last minute and a bit: everybody is where he will stay. Once
 	  twoMinutes        two minutes are left. Once; in a later stage "twoMinutes stage2"
 ]]
 
@@ -15,6 +19,8 @@ local Moments = {}
 
 Moments.HALF = 0.5 -- of his regiment's men (Scenario.REFIT)
 Moments.LAST = 120 -- seconds
+Moments.STAND = 80 -- seconds
+Moments.AT_THEM, Moments.FAR, Moments.THERE = 95, 220, 110 -- studs
 
 export type Now = {
 	wave: number?,
@@ -23,6 +29,7 @@ export type Now = {
 	men: number,
 	full: number,
 	left: number, -- seconds on the clock
+	friend: { men: number, full: number, foe: number, me: number }?, -- studs to its nearest enemy, and to him
 	goal: string?, -- another one: the battle's next stage has begun
 }
 export type Memory = { last: Now?, said: { [string]: boolean }, stage: number }
@@ -62,6 +69,17 @@ function Moments.step(m: Memory, now: Now): { string }
 		elseif was.men < half and now.men >= half then
 			once("filled")
 		end
+	end
+	local f = now.friend
+	if f and f.men > 0 and f.foe < Moments.AT_THEM then
+		if f.men < f.full * Moments.HALF and f.me > Moments.FAR then
+			once("pressed")
+		elseif m.said.pressed and f.me < Moments.THERE and now.men > 0 then
+			once("relieved")
+		end
+	end
+	if m.stage > 1 and was.left > Moments.STAND and now.left <= Moments.STAND and not turned then
+		once("lastStand")
 	end
 	if was.left > Moments.LAST and now.left <= Moments.LAST then
 		once(if m.stage == 1 then "twoMinutes" else `twoMinutes stage{m.stage}`)

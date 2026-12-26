@@ -32,6 +32,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local BrigadeLayout = require(script.Parent.Parent.UI.BrigadeLayout)
 local Current = require(ReplicatedStorage.Shared.Maps.Current)
+local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local Film = require(script.Parent.Parent.UI.Film)
 local Moments = require(ReplicatedStorage.Shared.Campaign.Moments)
 local Scenario = require(ReplicatedStorage.Shared.Campaign.Scenario)
@@ -39,6 +40,7 @@ local Waves = require(ReplicatedStorage.Shared.Campaign.Waves)
 local LobbyIcons = require(script.Parent.Parent.UI.Lobby.LobbyIcons)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local LobbyState = require(script.Parent.Parent.UI.Lobby.LobbyState)
+local Motion = require(script.Parent.Parent.UI.Motion)
 local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TimeWords = require(script.Parent.Parent.UI.TimeWords)
@@ -46,6 +48,8 @@ local Toast = require(script.Parent.Parent.UI.Toast)
 local SceneCast = require(script.Parent.Parent.Render.SceneCast)
 local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 local UiSound = require(script.Parent.Parent.Sound.UiSound)
+
+local CampaignMood = require(script.Parent.Parent.UI.CampaignMood)
 
 local CampaignController = {}
 
@@ -80,6 +84,9 @@ local moments = Moments.new()
 local worn: { [number]: boolean } = {} -- my regiments he has been told are worn
 local onward: { campaign: string, battle: string }? = nil -- what the result card's red button starts
 local marchTold = false -- ... and that the camp marches out
+local starsAt: number? = nil -- when the result card came up
+local landed = 0 -- how many of its stars have
+local STAR_FIRST, STAR_EACH = 0.5, 0.55 -- seconds
 local warned: string? = nil -- the fallen crossing he has been told of
 
 local function touch(): boolean
@@ -483,30 +490,58 @@ end
 
 -- ── Scenes and voices (Config/CampaignScenes, UI/Film) ───────────────────────────────────────
 
+-- What a shot is `of` (Config/CampaignScenes): where it is, the way it faces and half its front. nil: not there.
+local function subject(of: string, place: string?): (number?, number?, number?, number?)
+	if of == "place" then
+		for _, n in Current.NODES do
+			if n.name == place then
+				return n.x, n.z, nil, nil
+			end
+		end
+	end
+	local id = mine()
+	if of == "friend" then
+		id = nil
+		local campaign, battle = string.match(tostring(attr("CampaignBattle")), "^(.-)/(.+)$")
+		local def = if campaign and battle then Campaigns.battle(campaign, battle) else nil
+		for _, r in if def then def.regiments else {} do
+			id = if r.man then r.id else id
+		end
+	end
+	local info = controllers.SnapshotController.info()
+	local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
+	if pose == nil or info == nil or (of == "friend" and pose.strength <= 0) then
+		return nil, nil, nil, nil
+	end
+	local files = if pose.files and pose.files > 0 then pose.files else math.ceil(pose.strength / 2)
+	files = math.min(files, math.ceil(pose.strength / 2))
+	local half = files * Formations.FILE_SPACING * (pose.spacing or 1) * Formations.DRAW_SPREAD / 2
+	return pose.x + info.originX, pose.z + info.originZ, pose.facing, math.max(half, 5)
+end
+
 local function film(
 	name: string,
 	scenes: CampaignScenes.Scenes,
 	shots: { CampaignScenes.Shot },
 	place: string?,
-	go: () -> ()
+	go: () -> (),
+	facts: any?
 )
+	local there: { CampaignScenes.Shot } = {}
+	for _, shot in shots do
+		if shot.of ~= "friend" or subject("friend") ~= nil then
+			table.insert(there, shot)
+		end
+	end
 	Film.play(
-		shots,
+		there,
 		scenes.lines,
-		function(of: string): (number, number)
-			if of == "place" then
-				for _, n in Current.NODES do
-					if n.name == place then
-						return n.x, n.z
-					end
-				end
+		function(of: string): (number, number, number?, number?)
+			local x, z, facing, half = subject(of, place)
+			if x and z then
+				return x, z, facing, half
 			end
-			local id = mine()
-			local pose = if type(id) == "number" then controllers.SnapshotController.poses()[id] else nil
-			if pose then
-				return pose.x, pose.z
-			end
-			return Current.NODES[1].x, Current.NODES[1].z
+			return Current.NODES[1].x, Current.NODES[1].z, nil, nil
 		end,
 		controllers.CameraController.film,
 		function(t: number)
@@ -515,13 +550,66 @@ local function film(
 		go,
 		function()
 			SceneCast.at(nil, 0)
-		end
+		end,
+		facts
 	)
 end
 
--- What somebody says of the battle, as it happens.
+-- How far my regiments are from the nearest enemy, and how my friends' named regiment does (Campaign/Moments).
+local function around(): (number?, any?, string?)
+	local info = controllers.SnapshotController.info()
+	local poses = controllers.SnapshotController.poses()
+	local key = attr("CampaignBattle")
+	local campaign, battle = string.match(tostring(key), "^(.-)/(.+)$")
+	local def = if campaign and battle then Campaigns.battle(campaign, battle) else nil
+	if info == nil or def == nil then
+		return nil, nil, nil
+	end
+	local side: { [number]: number } = {}
+	for _, r in info.regiments do
+		side[r.id] = r.side
+	end
+	local function foe(pose: any, mySide: number): number
+		local best = math.huge
+		for id, p in poses do
+			if side[id] ~= nil and side[id] ~= mySide and p.strength > 0 then
+				best = math.min(best, math.sqrt((p.x - pose.x) ^ 2 + (p.z - pose.z) ^ 2))
+			end
+		end
+		return best
+	end
+	local near: number, friend: any, name: string? = math.huge, nil, nil
+	for _, line in def.regiments do
+		local pose = poses[line.id]
+		if pose and pose.strength > 0 and line.player then
+			near = math.min(near, foe(pose, line.side))
+		end
+	end
+	for _, line in def.regiments do
+		local pose, me = poses[line.id], poses[mine() :: any]
+		if line.man and not line.player and pose and me then
+			local full = 0
+			for _, r in info.regiments do
+				full = if r.id == line.id then (r.slots or 2) - 2 else full
+			end
+			name = line.name
+			friend = {
+				men = pose.strength,
+				full = full,
+				foe = foe(pose, line.side),
+				me = math.sqrt((pose.x - me.x) ^ 2 + (pose.z - me.z) ^ 2),
+				id = line.id,
+			}
+		end
+	end
+	return if near < math.huge then near else nil, friend, name
+end
+
+-- What somebody says of the battle, as it happens, and its great turns (UI/CampaignMood).
 local function speak(scenes: CampaignScenes.Scenes, attack: number?, left: number)
 	local men, full = strength()
+	local near, friend, name = around()
+	CampaignMood.step(near)
 	local fallen = attr("CampaignFallen")
 	local now: Moments.Now = {
 		wave = attack,
@@ -531,8 +619,17 @@ local function speak(scenes: CampaignScenes.Scenes, attack: number?, left: numbe
 		full = full,
 		left = left,
 		goal = attr("CampaignGoal") :: any,
+		friend = friend,
 	}
+	local was = moments.last and moments.last.fallen
 	for _, moment in Moments.step(moments, now) do
+		if now.fallen and moment == `fell {now.fallen}` then
+			CampaignMood.fell(now.fallen)
+		elseif moment == "retaken" and was then
+			CampaignMood.retaken(was, controllers.BrigadeController.ids())
+		elseif moment == "relieved" and friend and name then
+			CampaignMood.relieved(name, { friend.id })
+		end
 		local line = scenes.lines[scenes.battle[moment] or ""]
 		if line then
 			Film.say(line)
@@ -589,13 +686,29 @@ local function update()
 	if res and raw ~= shownResult then
 		shownResult = raw :: any
 		resultAt = os.clock()
-		local ending = CampaignScenes.ending(attr("CampaignBattle"), res.won == true, res.reason)
+		local ending = CampaignScenes.ending(
+			attr("CampaignBattle"),
+			res.won == true,
+			res.reason,
+			type(res.lines) == "table" and res.lines[2] ~= true
+		)
 		resultFor = RESULTS_SECONDS + CampaignScenes.seconds(ending)
 		Film.quiet()
+		CampaignMood.stop()
+		local men, full = strength()
+		local facts = { men = men, full = full, lost = res.lost, place = attr("CampaignName") }
 		if scenes and #ending > 0 then
-			film(if res.won then "won" else "lost", scenes, ending, res.place, function() end)
+			film(
+				if not res.won then "lost" elseif ending == scenes.costly then "costly" else "won",
+				scenes,
+				ending,
+				res.place,
+				function() end,
+				facts
+			)
 		end
 	elseif res == nil then
+		starsAt, landed = nil, 0
 		shownResult = nil -- (the next one may read the same)
 	end
 	if Film.playing() then
@@ -607,6 +720,7 @@ local function update()
 		goal, wave = nil, nil
 		table.clear(worn)
 		moments = Moments.new()
+		CampaignMood.stop()
 		if not inCampaign then
 			Film.quiet()
 		end
@@ -618,7 +732,7 @@ local function update()
 		p.plateGoal.Text = now
 		if goal ~= nil and goal ~= "" and now ~= goal then -- the next stage: what to do changed
 			UiSound.play("confirm")
-			Toast.show(now, 6)
+			CampaignMood.stage(now)
 		end
 		goal = now
 		-- The attack that has just set out: where it is going, while there is time to be there.
@@ -697,9 +811,21 @@ local function update()
 			p.goWords.Text = L.Next
 		end
 		local n = if type(res.stars) == "number" then res.stars else 0
+		-- They land one by one, each with its sound, once the card is up.
+		starsAt = starsAt or os.clock()
 		for i, star in p.stars do
-			star.ImageColor3 = if i <= n then STAR else GREY
-			star.ImageTransparency = if i <= n then 0 else 0.6
+			local got = i <= n and os.clock() - (starsAt :: number) >= STAR_FIRST + STAR_EACH * (i - 1)
+			star.ImageColor3 = if got then STAR else GREY
+			star.ImageTransparency = if got then 0 else 0.6
+			if got and landed < i then
+				landed = i
+				UiSound.play("star")
+				local at, size = star.Position, star.Size
+				local more = math.round(size.X.Offset * 0.7)
+				star.Position = at - UDim2.fromOffset(more, more)
+				star.Size = size + UDim2.fromOffset(2 * more, 2 * more)
+				Motion.to(star, 0.28, { Position = at, Size = size })
+			end
 		end
 		for i, text in if def then starLines(def) else {} do
 			local got = type(res.lines) == "table" and res.lines[i] == true
@@ -720,6 +846,7 @@ end
 
 function CampaignController.init(c: { [string]: any })
 	controllers = c
+	CampaignMood.init(c)
 end
 
 function CampaignController.start()

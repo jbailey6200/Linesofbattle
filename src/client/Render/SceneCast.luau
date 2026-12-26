@@ -21,6 +21,7 @@ local People = require(ReplicatedStorage.Shared.Config.People)
 local SceneCasts = require(ReplicatedStorage.Shared.Config.SceneCasts)
 local SoldierFactory = require(script.Parent.Parent.Controllers.SoldierFactory)
 local SoldierRenderer = require(script.Parent.Parent.Controllers.SoldierRenderer)
+local FieldClips = require(script.Parent.Anim.FieldClips)
 local Horses = require(script.Parent.Horses)
 local KeyClips = require(script.Parent.Anim.KeyClips)
 local SceneLight = require(script.Parent.SceneLight)
@@ -642,10 +643,19 @@ local function setScene(spec: any)
 			continue
 		end
 		acting[a.id] = true
-		if a.raise then
+		if a.cheer then
+			view.act = function(slot: number): (string?, number)
+				return FieldClips.cheer(sceneAt - a.from, slot)
+			end
+		elseif a.lower then
+			view.dip = function(slot: number): number
+				local u = math.clamp((sceneAt - a.from - slot % 2 * 0.4) / (a.to - a.from), 0, 1)
+				return 0.95 * u * u * (3 - 2 * u) -- (radians: a salute; 1.25 is the ground)
+			end
+		elseif a.raise then
 			view.dip = function(slot: number): number
 				local u = math.clamp((sceneAt - a.from - slot % 2 * 0.35) / (a.to - a.from), 0, 1)
-				if sceneAt < a.from - 1.5 then
+				if sceneAt < a.down then
 					return 0
 				end
 				return 1.25 * (1 - u) ^ 2 * (1 + 0.12 * math.sin(u * 9))

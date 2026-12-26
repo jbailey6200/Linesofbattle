@@ -31,7 +31,8 @@ local SnapshotOrder = require(ReplicatedStorage.Shared.Net.SnapshotOrder)
 
 local SnapshotController = {}
 
-local KEEP = 3
+local KEEP = 14 -- (the newest few, and what a slow beat still has to show)
+local SLOW, BACK = 0.4, 0.2 -- a slow beat's speed; how much faster it is caught up after it
 
 local info: { [string]: any }? = nil
 local history: { SnapshotCodec.Snapshot } = {}
@@ -40,6 +41,7 @@ local masks: { [number]: { boolean } } = {}
 local diedAt: { [number]: { [number]: number } } = {} -- regiment -> slot -> the tick of his Death record
 local stats = { snapshots = 0, rejected = 0, deaths = 0, events = 0 }
 local controllers: { [string]: any } = {}
+local lag, slowTill = 0, 0 -- seconds the drawing is behind for a slow beat (slow)
 local lastPoses: { [number]: Interpolation.Pose } = {}
 
 function SnapshotController.info(): { [string]: any }?
@@ -61,6 +63,12 @@ end
 
 function SnapshotController.alive(regimentId: number): { boolean }?
 	return masks[regimentId]
+end
+
+-- Draws the battle slower for so many seconds, then a little faster until it has caught up (a great moment of a
+-- campaign battle). For this player only: the battle itself goes on.
+function SnapshotController.slow(seconds: number)
+	slowTill = os.clock() + seconds
 end
 
 -- A regiment's officer, if a player is one, gives the order it is seen to carry out (OfficerPose). My own does it
@@ -417,7 +425,7 @@ function SnapshotController.start()
 		table.clear(history)
 		table.clear(doing)
 		GunState.reset()
-		clockOffset = nil
+		clockOffset, lag = nil, 0
 		table.clear(masks)
 		table.clear(diedAt)
 		mirror(nil)
@@ -468,7 +476,12 @@ function SnapshotController.start()
 		controllers.CameraController.update(dt)
 		local offset = clockOffset
 		if info ~= nil and #history > 0 and offset ~= nil then
-			local renderTime = os.clock() - offset - Interpolation.DELAY
+			if os.clock() < slowTill then
+				lag = math.min(lag + dt * (1 - SLOW), 1)
+			else
+				lag = math.max(0, lag - dt * BACK)
+			end
+			local renderTime = os.clock() - offset - Interpolation.DELAY - lag
 			local poses = Interpolation.sample(history, renderTime)
 			if poses then
 				lastPoses = poses

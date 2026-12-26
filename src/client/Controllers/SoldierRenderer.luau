@@ -749,6 +749,12 @@ function SoldierRenderer.view(regimentId: number): RegimentView.View?
 	return byId[regimentId]
 end
 
+-- A regiment cheers for so many seconds (a place taken back: UI/CampaignMood).
+local cheering: { [number]: number } = {}
+function SoldierRenderer.cheer(regimentId: number, seconds: number)
+	cheering[regimentId] = os.clock() + seconds
+end
+
 function SoldierRenderer.stats(): { moved: number, regiments: number }
 	return stats
 end
@@ -863,7 +869,8 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 				end
 			end
 			local mask = masks[v.id]
-			v.cheerAt = if workspace:GetAttribute("MatchWinner") == v.side then v.cheerAt or clock else nil
+			local glad = workspace:GetAttribute("MatchWinner") == v.side or clock < (cheering[v.id] or 0)
+			v.cheerAt = if glad then v.cheerAt or clock else nil
 			local formation = SnapshotCodec.FORMATIONS[pose.formation] or "Line"
 			-- (Rebuilt as another unit type, its men stand whole until the new list of who is alive comes.)
 			if mask and #mask == v.slots then

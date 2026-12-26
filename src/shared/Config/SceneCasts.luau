@@ -6,11 +6,12 @@
 	column   the army getting away: Campaign/Column says who is where. Seen in the opening and all battle long
 	mist     where it lies: x, z, w, d; `rate` puffs a second; thins out over `lifts` seconds of battle
 	light    the battle's own light (Render/SceneLight): `from` at its start, `to` by its end
-	scenes   by name (opening, won):
+	scenes   by name (opening, won, costly, lost):
 	  marches  a regiment drawn on the march while the scene has the view: at (x, z) at `at` s, `speed` studs/s,
 	           between `from` and `till`. The Sim's own stands where it stood
 	  acts     a regiment's men do `clip` once, each beginning at some moment from `from` to `to`;
-	           raise = true: its bearers lift their colours, from the ground up
+	           cheer = true: they cheer from `from` on; lower = true: the colours are lowered to the dead;
+	           raise = true: its bearers have them on the ground from `down` s (a cut), and lift them
 	  cast     single men and riders: with = a regiment's id: they go with it, `right` and `ahead` studs from its
 	           front's middle; else at (x, z) facing `yaw`, or along `path` at `speed`
 	  birds    a flock: from `at` s, off `from`, away along `to` (x, studs up, z)
@@ -167,7 +168,7 @@ SceneCasts.BATTLES = {
 				},
 				acts = {
 					{ id = 1, clip = "fix", from = 22.6, to = 27 },
-					{ id = 1, raise = true, from = 27.9, to = 29.6 },
+					{ id = 1, raise = true, down = 27.79, from = 28, to = 29.7 },
 				},
 				cast = {
 					{ kind = "man", who = "drummer", with = 2, right = -6, ahead = 6, clip = "drum" },
@@ -180,6 +181,9 @@ SceneCasts.BATTLES = {
 					{ at = 33.2, n = 12, from = { -150, 12, 70 }, to = { -290, 60, -40 }, seconds = 7 },
 				},
 			},
+			won = { acts = { { id = 1, cheer = true, from = 18.2 } } },
+			costly = { acts = { { id = 1, lower = true, from = 19.4, to = 21.6 } } },
+			lost = { acts = { { id = 1, lower = true, from = 6.2, to = 9 } } },
 		},
 	},
 } :: { [string]: any }

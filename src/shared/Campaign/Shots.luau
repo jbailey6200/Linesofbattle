@@ -2,7 +2,9 @@
 --[[
 	Shots: where a campaign scene's camera is at a moment (Config/CampaignScenes), in plain numbers: UI/Film
 	plays it in the game and tools/film films the same outside it. Pure.
-	height: the ground's at a place; where: the map place of a shot's `of`.
+	height: the ground's at a place; where: the map place of a shot's `of`, the way it faces, and half its width.
+	A shot `along` something is set out as if that faced north: x to its left, z ahead of it; x is in halves of its
+	front, so that the camera walks past the men who are there, however few.
 ]]
 
 local Shots = {}
@@ -44,16 +46,23 @@ function Shots.view(
 	shot: any,
 	t: number,
 	height: (x: number, z: number) -> number,
-	where: (of: string) -> (number, number)
+	where: (of: string) -> (number, number, number?, number?)
 ): View
-	local ox, oz = 0, 0
+	local ox, oz, facing, half = 0, 0, nil :: number?, nil :: number?
 	if shot.of then
-		ox, oz = where(shot.of)
+		ox, oz, facing, half = where(shot.of)
+	end
+	local yaw = if shot.along then facing or 0 else 0
+	local cos, sin = math.cos(yaw), math.sin(yaw)
+	local function spot(p: Spot): (number, number)
+		local x = if shot.along then p[1] * (half or 20) else p[1]
+		return ox + x * cos + p[3] * sin, oz - x * sin + p[3] * cos
 	end
 	local u = math.clamp(t / shot.seconds, 0, 1)
 	u = if shot.steady then u else smooth(u)
 	local function between(a: Spot, b: Spot): { number }
-		local ax, az, bx, bz = ox + a[1], oz + a[3], ox + b[1], oz + b[3]
+		local ax, az = spot(a)
+		local bx, bz = spot(b)
 		local ay, by = height(ax, az) + a[2], height(bx, bz) + b[2]
 		return { ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u }
 	end

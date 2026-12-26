@@ -43,7 +43,7 @@ export type Camera = (frame: CFrame?, lens: number?) -> ()
 type Scene = {
 	shots: { CampaignScenes.Shot },
 	lines: { [string]: CampaignScenes.Line },
-	where: (of: string) -> (number, number),
+	where: (of: string) -> (number, number, number?, number?),
 	index: number,
 	begun: number,
 	spoken: boolean,
@@ -58,6 +58,7 @@ type Scene = {
 	k: number,
 	hidden: { [ScreenGui]: boolean },
 	card: SceneCards.Card?,
+	facts: SceneCards.Facts?,
 }
 
 local scene: Scene? = nil
@@ -220,16 +221,17 @@ end
 
 --[[
 	where: the map place of a shot's `of`. camera: takes the view (CameraController.film), nil gives it
-	back. at: told how far into the scene it is (Render/SceneCast). go: a shot marked `go` begins, or it was skipped before one did. done: over, or skipped.
+	back. at: told how far into the scene it is (Render/SceneCast). go: a shot marked `go` begins, or it was skipped before one did. done: over, or skipped. facts: for a shot that counts the men who are left.
 ]]
 function Film.play(
 	shots: { CampaignScenes.Shot },
 	lines: { [string]: CampaignScenes.Line },
-	where: (of: string) -> (number, number),
+	where: (of: string) -> (number, number, number?, number?),
 	camera: Camera,
 	at: (t: number) -> (),
 	go: () -> (),
-	done: () -> ()
+	done: () -> (),
+	facts: SceneCards.Facts?
 )
 	Film.skip()
 	if #shots == 0 then
@@ -262,6 +264,7 @@ function Film.play(
 		k = k,
 		hidden = {},
 		card = nil,
+		facts = facts,
 	}
 end
 
@@ -285,6 +288,8 @@ local function cut(s: Scene, shot: CampaignScenes.Shot)
 	end
 	if shot.title then
 		s.card = SceneCards.title(s.gui, shot.title, shot.seconds)
+	elseif shot.count and s.facts then
+		s.card = SceneCards.count(s.gui, s.facts, shot.seconds)
 	elseif shot.order then
 		s.card = SceneCards.order(s.gui, shot.seconds)
 	end

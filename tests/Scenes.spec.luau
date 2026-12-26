@@ -2,6 +2,7 @@
 -- The campaign's scenes and spoken lines (Dec 25): Config/CampaignScenes and Campaign/Moments.
 local CampaignScenes = require("../src/shared/Config/CampaignScenes")
 local Campaigns = require("../src/shared/Config/Campaigns")
+local FirstVolley = require("../src/shared/Campaign/FirstVolley")
 local Interpolation = require("../src/shared/Net/Interpolation")
 local Moments = require("../src/shared/Campaign/Moments")
 local Pinewood = require("../src/shared/Maps/Pinewood")
@@ -60,7 +61,7 @@ return function(t: TestKit.Kit)
 			each(function(_, s, def)
 				t.expect(def ~= nil).toBe(true)
 				local used: { [string]: boolean } = {}
-				local lists = { s.opening, s.won }
+				local lists = { s.opening, s.won, s.costly }
 				for _, shots in s.lost do
 					table.insert(lists, shots)
 				end
@@ -166,6 +167,8 @@ return function(t: TestKit.Kit)
 			end
 			t.expect(#CampaignScenes.ending(key, true, "held") > 0).toBe(true)
 			t.expect(#CampaignScenes.ending(key, true, "broken") > 0).toBe(true)
+			t.expect(CampaignScenes.ending(key, true, "held", true) ~= CampaignScenes.ending(key, true, "held"))
+				.toBe(true)
 			t.expect(#CampaignScenes.ending(key, false, "left")).toBe(0)
 			t.expect(#CampaignScenes.ending("valley_road/none", true, "held")).toBe(0)
 		end)
@@ -219,6 +222,51 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	t.describe("Shots along a front", function()
+		t.it("x runs to its left and z ahead of it, whichever way it looks; x in halves of its front", function()
+			local shot = {
+				seconds = 1,
+				of = "regiment",
+				along = true,
+				from = { 1, 5, 10 },
+				to = { 1, 5, 10 },
+				at = { 0, 0, 0 },
+				toAt = { 0, 0, 0 },
+			}
+			local function flat(): number
+				return 0
+			end
+			local function eye(facing: number): { number }
+				return Shots.view(shot, 0, flat, function(): (number, number, number?, number?)
+					return 100, 200, facing, 15
+				end).eye
+			end
+			local north, west = eye(0), eye(math.pi / 2)
+			t.expect(math.abs(north[1] - 115) < 1e-6 and math.abs(north[3] - 210) < 1e-6).toBe(true)
+			t.expect(math.abs(west[1] - 110) < 1e-6 and math.abs(west[3] - 185) < 1e-6).toBe(true)
+		end)
+	end)
+
+	t.describe("FirstVolley", function()
+		t.it("hushed as the enemy comes near, and the music a second after the first muskets", function()
+			local m = FirstVolley.new()
+			t.expect(FirstVolley.step(m, 0, nil, 0)).toBe(nil)
+			t.expect(FirstVolley.step(m, 1, 400, 2)).toBe(nil)
+			t.expect(FirstVolley.step(m, 2, 200, 2)).toBe("hush")
+			t.expect(FirstVolley.step(m, 5, 180, 2)).toBe(nil)
+			t.expect(FirstVolley.step(m, 6, 160, 3)).toBe(nil)
+			t.expect(FirstVolley.step(m, 6.5, 160, 4)).toBe(nil)
+			t.expect(FirstVolley.step(m, 7.1, 160, 4)).toBe("crash")
+			t.expect(FirstVolley.step(m, 9, 100, 9)).toBe(nil)
+		end)
+		t.it("nobody fires: the music doesn't wait for ever", function()
+			local m = FirstVolley.new()
+			FirstVolley.step(m, 0, 100, 0)
+			t.expect(FirstVolley.step(m, 31, 300, 0)).toBe(nil)
+			t.expect(FirstVolley.step(m, 33, 300, 0)).toBe("crash")
+		end)
+	end)
+
 	t.describe("The cast (Config/SceneCasts)", function()
 		t.it("everybody's look can be worn", function()
 			for _, who in SceneCasts.LOOKS do
@@ -250,7 +298,11 @@ return function(t: TestKit.Kit)
 					end
 				end
 				for name, scene in cast.scenes do
-					local long = Shots.seconds((CampaignScenes.get(key) :: any)[name])
+					local long = Shots.seconds(
+						if name == "lost"
+							then CampaignScenes.ending(key, false, "fallen")
+							else (CampaignScenes.get(key) :: any)[name]
+					)
 					for _, m in scene.marches or {} do
 						t.expect(m.from < m.till and m.till < long).toBe(true)
 					end
@@ -291,6 +343,29 @@ return function(t: TestKit.Kit)
 			t.expect(Moments.step(m, now({ wave = 2 }))[1]).toBe("retaken")
 			t.expect(Moments.step(m, now({ wave = 2, left = 119 }))[1]).toBe("twoMinutes")
 			t.expect(#Moments.step(m, now({ wave = 2, left = 118 }))).toBe(0)
+		end)
+		t.it("friends nearly overrun, and he comes in time: only if he was far off, and each once", function()
+			local m = Moments.new()
+			local function with(men: number, foe: number, me: number): { string }
+				return Moments.step(m, now({ friend = { men = men, full = 40, foe = foe, me = me } }))
+			end
+			with(40, 300, 380)
+			t.expect(#with(15, 200, 380)).toBe(0)
+			t.expect(with(15, 60, 380)[1]).toBe("pressed")
+			t.expect(#with(12, 60, 200)).toBe(0)
+			t.expect(with(11, 60, 90)[1]).toBe("relieved")
+			t.expect(#with(10, 60, 380)).toBe(0)
+			m = Moments.new()
+			with(40, 60, 90)
+			t.expect(#with(15, 60, 90)).toBe(0)
+		end)
+		t.it("the last stand is a later stage's", function()
+			local m = Moments.new()
+			Moments.step(m, now({ goal = "a", left = 130 }))
+			t.expect(#Moments.step(m, now({ goal = "a", left = 70 }))).toBe(1) -- (two minutes)
+			Moments.step(m, now({ goal = "b", left = 300 }))
+			Moments.step(m, now({ goal = "b", left = 81 }))
+			t.expect(Moments.step(m, now({ goal = "b", left = 79 }))[1]).toBe("lastStand")
 		end)
 		t.it("a new stage: said once, a place given up isn't retaken, two minutes are the new stage's", function()
 			local m = Moments.new()

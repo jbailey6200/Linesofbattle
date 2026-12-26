@@ -229,8 +229,12 @@ function Speaker.put(
 	t.BackgroundTransparency = 1
 	t.FontFace = FONT
 	t.TextColor3 = CREAM
-	t.TextSize = math.round((if boxed then 14 else 15) * k)
+	t.TextSize = math.round((if boxed then 15 else 20) * k)
 	t.TextWrapped = true
+	t.TextScaled = true -- (smaller where two lines won't do)
+	local most = Instance.new("UITextSizeConstraint")
+	most.MaxTextSize = t.TextSize
+	most.Parent = t
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.TextYAlignment = Enum.TextYAlignment.Center
 	t.Text = line.words

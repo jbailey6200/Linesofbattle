@@ -6,6 +6,7 @@
 	    lune run tools/film/film <campaign> <battle> <scene> <out folder> [from] [to] [fps]
 	scene: opening, won, or lost.<reason>. from, to: seconds of it. Then shoot.js draws the frames.
 	    FILM_AFTER=<s>  battle filmed after the scene (its last shot's camera stays)
+	    FILM_WORN=<n>   about so many men of each of ours gone before the scene, and no enemy
 	    FILM_TICKS=<n>  ticks fought before a won or lost scene, with bots on both sides
 ]]
 
@@ -19,6 +20,7 @@ local World = require("./World")
 local Balance = require("../../src/server-storage/Balance") :: any
 local Battle = require("../../src/shared/Sim/Battle") :: any
 local Campaigns = require("../../src/shared/Config/Campaigns") :: any
+local Formations = require("../../src/shared/Sim/Formations") :: any
 local EventCodec = require("../../src/shared/Net/EventCodec") :: any
 local Scenario = require("../../src/shared/Campaign/Scenario") :: any
 local SnapshotBuilder = require("../../src/shared/Net/SnapshotBuilder") :: any
@@ -100,6 +102,7 @@ for _, line in def.regiments do
 	mine[line.id] = line.player == true
 end
 local human = process.env.FILM_TICKS == nil
+local worn = tonumber(process.env.FILM_WORN or "0") :: number
 local s = Scenario.start(def, {
 	seed = 7919,
 	balance = Balance,
@@ -132,6 +135,18 @@ end
 for _ = 1, tonumber(process.env.FILM_TICKS or "0") :: number do
 	Battle.step(s)
 end
+if worn > 0 then -- (as if a battle had been: so many of each of ours have fallen, and no enemy is left)
+	for _, r in s.regiments do
+		for slot = 1, #r.alive do
+			if if r.side == 2 then true else slot % math.max(2, math.floor(40 / worn)) == 0 and r.strength > 6 then
+				if r.alive[slot] and slot <= #r.alive - (if r.side == 2 then 0 else 2) then
+					r.alive[slot] = false
+					r.strength -= 1
+				end
+			end
+		end
+	end
+end
 world.clock = 100
 remotes.fire("BattleStart", { battleId = 1, startedAt = 0, originX = ORIGIN, originZ = ORIGIN, regiments = roster })
 local whole = { battleId = 1, originX = ORIGIN, originZ = ORIGIN, full = true }
@@ -163,23 +178,35 @@ local scenes = CampaignScenes.get(`{campaign}/{battleId}`)
 local shots = if sceneName == "opening"
 	then scenes.opening
 	elseif sceneName == "won" then scenes.won
+	elseif sceneName == "costly" then scenes.costly
 	else scenes.lost[string.match(sceneName, "%.(.*)$") or "other"]
-local function where(of: string): (number, number)
+local friendly: number? = nil
+for _, line in def.regiments do
+	friendly = if line.man then line.id else friendly
+end
+local function where(of: string): (number, number, number?, number?)
 	if of == "place" then
 		return Current.NODES[1].x, Current.NODES[1].z
 	end
 	for _, r in s.regiments do
-		if mine[r.id] then
-			return r.x, r.z
+		if if of == "friend" then r.id == friendly else mine[r.id] then
+			local files = math.ceil(r.strength / 2)
+			return r.x, r.z, r.facing, math.max(5, files * Formations.FILE_SPACING * Formations.DRAW_SPREAD / 2)
 		end
 	end
 	return 0, 0
 end
 local look = Shots.view(shots[1], 0, Current.height, where)
 filmed = CFrame.lookAt(Vector3.new(table.unpack(look.eye)), Vector3.new(table.unpack(look.at)))
-for _ = 1, 60 do
+-- (The fallen fall while nobody looks: a ragdoll needs Roblox's physics.)
+local first0 = filmed
+if worn > 0 then
+	filmed = CFrame.new(0, 900, 0)
+end
+for _ = 1, if worn > 0 then 240 else 60 do
 	frame(1 / 60)
 end
+filmed = first0
 
 --[[
 	The battle's light (Render/SceneLight, in Lighting's and Atmosphere's terms) in page.html's: my reading of

@@ -71,6 +71,10 @@ MusicBank.MOODS = table.freeze({
 	stand = mood(130, 0, { 60, 60 }, {
 		track("9046458489", "The Revolutionary Army"),
 	}),
+	-- ... and a great turn of the battle for you (UI/CampaignMood).
+	triumph = mood(130, 0, { 60, 60 }, {
+		track("1842367914", "British Grenadiers, piccolos and drums"),
+	}),
 	victory = mood(110, 7, { 60, 60 }, {
 		track("1842367914", "British Grenadiers, piccolos and drums"),
 		track("1840172722", "Rule Britannia"),

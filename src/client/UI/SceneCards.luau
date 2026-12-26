@@ -112,6 +112,53 @@ function SceneCards.title(gui: Instance, title: { chapter: string, name: string 
 	}
 end
 
+-- ── The men who are left ─────────────────────────────────────────────────────────────────────
+
+-- facts.men of facts.full stand; facts.lost of his whole side; facts.place: the battle, in words.
+export type Facts = { men: number, full: number, lost: number?, place: string? }
+
+function SceneCards.count(gui: Instance, facts: Facts, seconds: number): Card
+	local w, h, k = screen()
+	local left = if facts.men <= 0 then L.CountNone elseif facts.men == 1 then L.CountOne else L.CountLeft
+	local said: { { any } } = {
+		{ Strings.format(L.CountOut, { full = facts.full }), 21, CREAM, 0.7, 0 },
+		{ Strings.format(left, { men = facts.men }), 38, Color3.fromHex("F0CB6B"), 2.0, 32 },
+	}
+	if facts.lost and facts.place then
+		table.insert(
+			said,
+			{ Strings.format(L.CountLost, { lost = facts.lost, place = facts.place }), 17, CREAM, 3.4, 86 }
+		)
+	end
+	local all = frame(gui, CREAM)
+	all.Name = "Count"
+	all.BackgroundTransparency = 1
+	all.Position = UDim2.fromOffset(0, math.round(h * 0.84 + 12 * k))
+	all.Size = UDim2.fromOffset(w, math.round(h * 0.16))
+	-- (in the black bar below the picture, so that it covers nobody)
+	local fit = math.min(1, h * 0.16 / (112 * k))
+	local labels: { TextLabel } = {}
+	for i, s in said do
+		local l = words(all, s[1], s[2] * k * fit, s[3])
+		l.Position = UDim2.fromOffset(0, math.round(s[5] * k * fit - 4 * k))
+		l.Size = UDim2.new(1, 0, 0, math.round(s[2] * k * fit * 1.35))
+		labels[i] = l
+	end
+	local function step(t: number)
+		local out = 1 - math.clamp((t - seconds + 0.6) / 0.5, 0, 1)
+		for i, l in labels do
+			l.TextTransparency = 1 - ease((t - said[i][4]) / 0.9) * out
+		end
+	end
+	step(0)
+	return {
+		step = step,
+		away = function()
+			all:Destroy()
+		end,
+	}
+end
+
 -- ── The order of battle ──────────────────────────────────────────────────────────────────────
 
 type Ink = { at: number, long: number, put: (u: number) -> () }

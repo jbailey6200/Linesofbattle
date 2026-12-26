@@ -12,6 +12,8 @@
 	A shot goes from one view to another in `seconds`: from, to = where the camera is; at, toAt = what it
 	looks at. x and z are the map's, or studs from `of` ("regiment": his; "place": the one that fell);
 	the second number is studs above the ground there. wait: seconds before the line is spoken.
+	`of` "friend" is the named man's regiment beside him (left out if nobody of it stands). along: set out along
+	that regiment's front, wherever it looks (Campaign/Shots). count: how many marched out, and how many stand.
 	A line may run on over a cut: a shot without one leaves him speaking. title: the chapter's card over the
 	picture; order: the order of battle, drawn on parchment (UI/OrderCard). lens, toLens: degrees up and down
 	(70 is the game's); steady: no easing in and out; shake: studs it trembles.
@@ -39,6 +41,8 @@ export type Shot = {
 	toLens: number?,
 	steady: boolean?,
 	shake: number?,
+	along: boolean?,
+	count: boolean?,
 	title: { chapter: string, name: string }?,
 	order: boolean?,
 	music: string?,
@@ -49,6 +53,7 @@ export type Scenes = {
 	lines: { [string]: Line },
 	opening: { Shot },
 	won: { Shot },
+	costly: { Shot }, -- won, but with too many lost (the second star)
 	lost: { [string]: { Shot } },
 	battle: { [string]: string },
 }
@@ -61,27 +66,90 @@ local function line(who: string, words: string, seconds: number, clip: string?):
 	return { who = who, words = words, seconds = seconds, clip = clip }
 end
 
--- The ending for a crossing kept too long, or his regiment when there is nobody left.
+-- The ending for a crossing kept too long, or his regiment when there is nobody left: the camera draws back.
 local function lost(of: string, first: string, long: number, last: number): { Shot }
 	return {
 		{
 			line = first,
 			of = of,
 			wait = 1.5,
+			music = "defeat",
 			seconds = long,
-			from = { 30, 26, -70 },
+			from = { 18, 11, -44 },
 			at = { 0, 3, 0 },
-			to = { 24, 28, -76 },
+			to = { 22, 16, -56 },
 			toAt = { 0, 3, 0 },
+			lens = 55,
 		},
 		{
 			line = "lost2",
 			of = of,
+			steady = true,
 			seconds = last,
-			from = { 24, 28, -76 },
+			from = { 22, 16, -56 },
 			at = { 0, 3, 0 },
-			to = { 10, 44, -96 },
+			to = { 10, 52, -104 },
 			toAt = { 0, 3, 0 },
+			lens = 55,
+			toLens = 62,
+		},
+	}
+end
+
+-- Past the men who are left, at their height, from one end of their front to the other; then what is said to him,
+-- the colours over them, and the friend beside him.
+type Said = { line: string, seconds: number, wait: number? }
+local function ending(music: string, hale: Said, last: Said, ward: Said): { Shot }
+	return {
+		{
+			of = "regiment",
+			along = true,
+			count = true,
+			music = music,
+			steady = true,
+			seconds = 6.6,
+			from = { 1.15, 5.4, 9.5 },
+			at = { 0.62, 4.6, 0 },
+			to = { -0.85, 5.4, 9.5 },
+			toAt = { -1.38, 4.6, 0 },
+			lens = 48,
+		},
+		{
+			line = hale.line,
+			wait = hale.wait,
+			of = "regiment",
+			along = true,
+			seconds = hale.seconds,
+			from = { 0.35, 5.2, 13 },
+			at = { 0, 8.5, -2 },
+			to = { 0.15, 17, 26 },
+			toAt = { 0, 6, -4 },
+			lens = 52,
+		},
+		{
+			line = ward.line,
+			wait = ward.wait,
+			of = "friend",
+			along = true,
+			seconds = ward.seconds,
+			from = { 0.36, 5.5, 13 },
+			at = { 0, 5, 1 },
+			to = { 0.24, 5.4, 11.5 },
+			toAt = { 0, 5, 1 },
+			lens = 42,
+		},
+		{
+			line = last.line,
+			wait = last.wait,
+			of = "regiment",
+			along = true,
+			steady = true,
+			seconds = last.seconds,
+			from = { -0.2, 9, -20 },
+			at = { 0, 7, 30 },
+			to = { -0.4, 36, -60 },
+			toAt = { 0, 2, 40 },
+			lens = 58,
 		},
 	}
 end
@@ -148,6 +216,11 @@ local bridge: Scenes = {
 			"rbxassetid://86008571058734"
 		),
 		won2 = line(PIKE, "They'll be back by dark. We'd best be gone.", 2.8, "rbxassetid://99231723674786"),
+		won3 = line(WARD, "I was frightened the whole time, Lieutenant. Does that ever stop?", 4),
+		costly1 = line(HALE, "The wagons are clear, Lieutenant. I counted your men on my way here. I'm sorry.", 5.9),
+		costly2 = line(WARD, "I wrote down their names, Lieutenant. All of them. Somebody should.", 4),
+		pressed = line(WARD, "We can't hold the ford! Lieutenant, they are breaking through!", 4),
+		relieved = line(WARD, "You came! Stand fast, lads, we're not alone!", 3.3),
 		lostReserve = line(
 			PIKE,
 			"There's nobody left to send, Lieutenant. We have to go.",
@@ -237,7 +310,7 @@ local bridge: Scenes = {
 		{
 			seconds = 4.2,
 			from = { -190, 6, -33 },
-			at = { -190, 8, -46 },
+			at = { -190, 4, -46 },
 			to = { -190, 31, -2 },
 			toAt = { -190, 2, -56 },
 			lens = 60,
@@ -248,9 +321,9 @@ local bridge: Scenes = {
 			drums = 0.12,
 			seconds = 3.4,
 			from = { -196, 9.5, -69 },
-			at = { -190, 9, 60 },
+			at = { -190, 4.5, 60 },
 			to = { -196, 9.5, -65 },
-			toAt = { -190, 9, 60 },
+			toAt = { -190, 4.5, 60 },
 			lens = 40,
 		},
 		-- 0:35 The rise beyond the river: colours, then hats, then ranks.
@@ -297,27 +370,18 @@ local bridge: Scenes = {
 			toAt = { 0, 0, 20 },
 		},
 	},
-	won = {
-		{
-			line = "won1",
-			of = "regiment",
-			wait = 1.5,
-			seconds = 7.4,
-			from = { 22, 10, 40 },
-			at = { 0, 3, 0 },
-			to = { 16, 24, 52 },
-			toAt = { 0, 3, -20 },
-		},
-		{
-			line = "won2",
-			of = "regiment",
-			seconds = 3.6,
-			from = { 16, 24, 52 },
-			at = { 0, 3, -20 },
-			to = { 10, 40, 62 },
-			toAt = { 0, 3, -60 },
-		},
-	},
+	won = ending(
+		"triumph",
+		{ line = "won1", seconds = 6.4, wait = 0.4 },
+		{ line = "won2", seconds = 4.6, wait = 0.6 },
+		{ line = "won3", seconds = 5.4, wait = 0.5 }
+	),
+	costly = ending(
+		"dawn",
+		{ line = "costly1", seconds = 7, wait = 0.6 },
+		{ line = "won2", seconds = 4.6, wait = 0.6 },
+		{ line = "costly2", seconds = 5.6, wait = 0.5 }
+	),
 	lost = {
 		fallen = lost("place", "lostCrossing", 5.8, 6.4),
 		crossings = lost("regiment", "lostCrossing", 5.8, 6.4),
@@ -333,6 +397,8 @@ local bridge: Scenes = {
 		worn = "worn",
 		filled = "filled",
 		twoMinutes = "twoMinutes",
+		pressed = "pressed",
+		relieved = "relieved",
 	},
 }
 
@@ -372,6 +438,14 @@ local rearguard: Scenes = {
 		twoMinutes = line(PIKE, "Two more minutes, Captain. The road behind us is nearly clear.", 4.2),
 		won1 = line(HALE, "That's the army out of the woods, Captain, and your two regiments with it.", 4.9),
 		won2 = line(WARD2, "There's a village ahead with good stone walls. I'd like to be behind them.", 4.5),
+		won3 = line(
+			WARD2,
+			"At the river I asked you if the fear ever stops. It doesn't, Captain. You just stop listening to it.",
+			6
+		),
+		costly1 = line(HALE, "The army is out of the woods, Captain. Too many of yours are not.", 4.5),
+		costly2 = line(WARD2, "At the river I would have run. Not one of them ran today, Captain. Not one.", 4.6),
+		lastStand = line(WARD2, "If this is where we stand, Captain, I'm glad it's with you.", 3.8),
 		lostReserve = line(PIKE, "There's no one left to call up, Captain. It's over.", 3.3),
 		lostPlace = line(WARD2, "We can't shift them, Captain. There are too many.", 3.2),
 		lost2 = line(HALE, "They have the road, and half the army is still on it. Get clear while you can.", 5.3),
@@ -425,27 +499,18 @@ local rearguard: Scenes = {
 			toAt = { 0, 5, 362 },
 		},
 	},
-	won = {
-		{
-			line = "won1",
-			of = "regiment",
-			wait = 1.5,
-			seconds = 7.1,
-			from = { 22, 10, 40 },
-			at = { 0, 3, 0 },
-			to = { 16, 24, 52 },
-			toAt = { 0, 3, -20 },
-		},
-		{
-			line = "won2",
-			of = "regiment",
-			seconds = 5.2,
-			from = { 16, 24, 52 },
-			at = { 0, 3, -20 },
-			to = { 10, 40, 62 },
-			toAt = { 0, 3, -60 },
-		},
-	},
+	won = ending(
+		"triumph",
+		{ line = "won1", seconds = 6.2, wait = 0.4 },
+		{ line = "won2", seconds = 6.2, wait = 0.6 },
+		{ line = "won3", seconds = 7, wait = 0.5 }
+	),
+	costly = ending(
+		"dawn",
+		{ line = "costly1", seconds = 6.4, wait = 0.6 },
+		{ line = "won2", seconds = 6.2, wait = 0.6 },
+		{ line = "costly2", seconds = 6.4, wait = 0.5 }
+	),
 	lost = {
 		fallen = lost("place", "lostPlace", 5.3, 6.0),
 		crossings = lost("regiment", "lostPlace", 5.3, 6.0),
@@ -463,6 +528,7 @@ local rearguard: Scenes = {
 		worn = "worn",
 		filled = "filled",
 		["twoMinutes stage2"] = "twoMinutes",
+		lastStand = "lastStand",
 	},
 }
 
@@ -480,12 +546,12 @@ function CampaignScenes.key(campaign: string, battle: string): string
 end
 
 -- The shots before a battle's result card; none after he left it himself.
-function CampaignScenes.ending(key: any, won: boolean, reason: string): { Shot }
+function CampaignScenes.ending(key: any, won: boolean, reason: string, costly: boolean?): { Shot }
 	local s = CampaignScenes.get(key)
 	if s == nil or reason == "left" then
 		return {}
 	end
-	return if won then s.won else s.lost[reason] or {}
+	return if won and costly then s.costly elseif won then s.won else s.lost[reason] or {}
 end
 
 function CampaignScenes.seconds(shots: { Shot }): number

@@ -25,6 +25,8 @@ local UiSound = require(script.Parent.UiSound)
 
 local BattleSound = {}
 
+BattleSound.volleys = 0 -- all of them so far (UI/CampaignMood listens for the first)
+
 local BLOW_HEARD = 170 -- studs from the player's ears
 local FALL_CHANCE = 0.35 -- of the men who fall, the share that is heard
 local CRY_CHANCE = 0.15 -- and that cries out
@@ -52,6 +54,7 @@ end
 
 -- A volley's cracks: how many (SoundRules.cracks) and when, for VfxController to place along the line.
 function BattleSound.cracks(men: number): { number }
+	BattleSound.volleys += 1
 	local n = SoundRules.cracks(men, SoundPlayer.phone())
 	local out = {}
 	for k = 1, n do

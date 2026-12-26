@@ -210,6 +210,7 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 				stars = stars,
 				lines = lines,
 				place = place,
+				lost = if r.ctx and r.ctx.state then r.ctx.state.lost[1] else nil,
 				gold = if got then got.gold else nil,
 				xp = if got then got.xp else nil,
 				best = if got then got.best else nil,
@@ -217,7 +218,7 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 		)
 	end
 	-- (He left it himself: back to camp almost at once.)
-	local ending = CampaignScenes.ending(CampaignScenes.key(r.campaignId, r.battleId), won, reason)
+	local ending = CampaignScenes.ending(CampaignScenes.key(r.campaignId, r.battleId), won, reason, lines[2] ~= true)
 	local seconds = CampaignService.RESULTS_SECONDS + CampaignScenes.seconds(ending)
 	task.delay(if left then 3 else seconds, leave, r, false)
 end

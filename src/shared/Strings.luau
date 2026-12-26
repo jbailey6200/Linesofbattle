@@ -817,6 +817,14 @@ local Strings = {
 	},
 
 	Campaign = { -- campaign battles (Config/Campaigns, CampaignController)
+		BannerFell = "{place} has fallen", -- UI/TurnBanner
+		BannerRetaken = "{place} is yours again",
+		BannerRelieved = "{name} holds",
+		CountOut = "You marched out with {full}.", -- UI/SceneCards.count, before the result
+		CountLeft = "{men} are standing.",
+		CountOne = "One is standing.",
+		CountNone = "None are standing.",
+		CountLost = "{lost} men were lost holding {place}.",
 		OrderOfBattle = "Order of Battle", -- UI/SceneCards
 		OrderYours = "Yours",
 		OrderFriends = "Beside you",
