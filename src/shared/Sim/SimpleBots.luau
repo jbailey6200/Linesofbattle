@@ -40,6 +40,8 @@ local SimpleBots = {}
 SimpleBots.EVERY = 10 -- ticks between looks (1 s at 10 Hz)
 SimpleBots.ENGAGE = 170 -- studs by man: an enemy this near, the bot goes for it
 SimpleBots.CLOSE = 100 -- studs by man: it closes to about this
+SimpleBots.REMNANT = 12 -- men: two regiments of which one has no more than this finish it from REMNANT_CLOSE studs ...
+SimpleBots.REMNANT_CLOSE = 55 -- ... (Dec 25: a dozen men a side stared at 99 studs for minutes, hitting nobody)
 SimpleBots.STEP = 35 -- studs: the least it steps in when it can't yet reach (so it turns and moves)
 SimpleBots.SPREAD = 400 -- studs a point already sent a bot costs the next one
 SimpleBots.KEEP = 15 -- studs: it keeps the enemy it shoots at unless another is this much nearer
@@ -237,6 +239,13 @@ local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regi
 	end
 	bots.goals[r.id] = { x = x, z = z, at = state.time }
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
+	if r.move == nil then
+		-- The step ends in a river or a building, so the order was dropped (Dec 25: at Rivercross both sides stood on
+		-- their own bank for a whole deathmatch). By the way round to where the enemy stands: over a crossing.
+		local cx, cz = RegimentSim.center(enemy)
+		bots.goals[r.id] = { x = cx, z = cz, at = state.time }
+		Battle.order(state, r.id, { kind = "Move", x = cx, z = cz, facing = facing })
+	end
 end
 
 --[[
@@ -568,14 +577,18 @@ local function plan(bots: Bots, state: BattleState, side: number, list: { Regime
 				Battle.order(state, r.id, { kind = "Charge", targetId = enemy.id })
 				continue
 			end
+			local close = SimpleBots.CLOSE
+			if math.min(r.strength, enemy.strength) <= SimpleBots.REMNANT then
+				close = SimpleBots.REMNANT_CLOSE
+			end
 			local near = d <= Fire.CLOSE_ANYWAY -- this close it fires anyway; no closer (no walking into them)
-			if d <= SimpleBots.CLOSE and (near or Fire.reachShare(state, r, enemy) >= 0.5) then
+			if d <= close and (near or Fire.reachShare(state, r, enemy) >= 0.5) then
 				if r.move ~= nil then
 					Battle.order(state, r.id, { kind = "Halt" })
 				end
 				bots.goals[r.id] = nil
 			else
-				approach(bots, state, r, enemy, d)
+				approach(bots, state, r, enemy, d, close)
 			end
 			continue
 		end

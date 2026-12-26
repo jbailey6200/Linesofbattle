@@ -5,12 +5,13 @@
 	enemies are in melee (Melee.luau, 7B.11) and hold each other there. Boxes are the footprints from Targeting;
 	overlap uses the separating-axis test on the two boxes' four axes and pushes along the shallowest.
 	A battery in action (a mortar always) never moves: whoever walks into it takes the whole push
-	(two of them share it).
+	(two of them share it), and one on the march slides along the guns and so round them (goRound).
 	Pairs are handled in id order, so the result is deterministic.
 ]]
 
 local Battery = require("./Battery")
 local LineOfSight = require("./LineOfSight")
+local Path = require("./Path")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 local Targeting = require("./Targeting")
@@ -64,6 +65,33 @@ local function planted(r: Regiment): boolean
 	return r.role == "Artillery" and r.formation ~= Battery.LIMBERED
 end
 
+--[[
+	A marching regiment that walks into its own side's guns goes round them: along their front or flank, toward the
+	end it is nearer (dead behind the middle: its left, always the same). Without this it was set back as fast as it
+	walked, and stood behind them for the rest of the battle (Dec 25, the Ridge deathmatch). (nx, nz) points
+	from the guns to it.
+]]
+local function goRound(state: BattleState, r: Regiment, guns: Regiment, nx: number, nz: number, dt: number)
+	local move = r.move
+	if move == nil or move.wait ~= nil then
+		return
+	end
+	local hx, hz = move.x - r.x, move.z - r.z
+	if hx * nx + hz * nz >= 0 then
+		return -- walking away from them already
+	end
+	local tx, tz = -nz, nx
+	local box = Targeting.footprint(guns)
+	if (r.x - box.cx) * tx + (r.z - box.cz) * tz < 0 then
+		tx, tz = -tx, -tz
+	end
+	local step = math.max(r.pace or 0, 4) * dt
+	local x, z = r.x + tx * step, r.z + tz * step
+	if state.grid == nil or Path.passableAt(state.grid, x, z, state.balance) then
+		r.x, r.z = x, z
+	end
+end
+
 function Collisions.resolve(state: BattleState, dt: number)
 	local balance = state.balance
 	local regiments = state.regiments
@@ -87,6 +115,11 @@ function Collisions.resolve(state: BattleState, dt: number)
 						a.z -= nz * push * mine
 						b.x += nx * push * (1 - mine)
 						b.z += nz * push * (1 - mine)
+						if aStays and not bStays then
+							goRound(state, b, a, nx, nz, dt)
+						elseif bStays and not aStays then
+							goRound(state, a, b, -nx, -nz, dt)
+						end
 					end
 				end
 			end
