@@ -157,4 +157,4 @@ Measured, whole bot battles over the five maps (`tools/camptest`, Dec 25; `CAMP_
 | Take and Hold, 30 battles, the same seeds | 16.3 min, 293 lost a side, 3 to the clock | 14.9 min, 276 lost, 2 to the clock (25 more, other seeds: 16.8 min) |
 | Deathmatch, 15 battles | 14.8 min, 231 lost | 14.9 min, 217 lost |
 
-About 2 regiments a battle are filled up. A side whose bots do it, against one whose bots don't, won 42 of 90. One regiment that falls back under half every time against one that never does (kills/losses, 10 battles each): line 65/66 against 72/80, light 32/13 against 26/16, horse 193/94 against 200/98, guns 99/14 against 107/11. So it saves men and earns no more.
+About 2 regiments a battle are filled up. A side whose bots do it, against one whose bots don't, won 41 of 90. One regiment that falls back under half every time against one that never does (kills/losses, 10 battles each): line 65/66 against 72/80, light 32/13 against 26/16, horse 193/94 against 200/98, guns 99/14 against 107/11. So it saves men and earns no more.
