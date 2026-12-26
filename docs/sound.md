@@ -6,7 +6,9 @@ Every sound is a named slot in `src/client/Sound/SoundBank.luau`, every tune a l
 
 **Volume:** a slot says how loud it plays (`loud`; a volley near by is 250, a gun 450, a click 80), `src/client/Sound/Loudness.luau` how loud each clip was recorded, and the player works out the rest, so a slot's clips come out even. For a new clip, run the check and add its line.
 
-Take new clips from APM Music and Pro Sound Effects (search the store by those creators): Roblox licenses them for every game. A clip from another player needs his permission for "lines", or Studio refuses to save the place. Only the two musket shots and the marching feet are such clips.
+Take new clips from APM Music and Pro Sound Effects (search the store by those creators): Roblox licenses them for every game. A clip from another player needs his permission for "lines", or Studio refuses to save the place. Only the two musket shots and the marching feet are such clips: free in the Creator Store for every game, but nothing says who recorded them.
+
+**To take their place, once somebody can listen** (Pro Sound Effects, found 2026-12-26; not heard, not measured): "Pistol Single Shots" 4 to 17, single shots of about 3 s each (9117400413, 9117400597, 9117400666, 9117400892, 9117400889, 9117400967, 9117401200, 9117401411, 9117401258, 9117401421), slowed to about 0.75 for a musket and as they are for a pistol; "12 Gauge Shotgun" 101 and 102 (9112912936, 9112912379); "Gun Retort, Distant" 1 to 3 (9114725082, 9114725318, 9114725314) for musketMid and musketFar. `tools/soundcheck.luau` measures them with the rest. Neither library has marching feet: if that clip has to go, empty its `ids` and the drum plays alone.
 
 ## How it works
 
@@ -52,6 +54,7 @@ A change of mood fades the old tune out. While a marching regiment's drum is hea
 | impact | a charge strikes home (with dust, and a shake when near) |
 | callDrum, callBugle | your order to halt, follow, change formation or set stakes: drum for foot and guns, bugle for cavalry and light infantry |
 | killTick | with each kill skull |
+| attack, fallen | a campaign battle: an attack has set out (a drum roll); the enemy holds one of your places (a quick bugle) |
 | countdown | each of the last 5 seconds: before the march out, of deployment, of the battle |
 | battleStart, respawn | the battle begins; your regiment is back on the field |
 | victory (with cheer), defeat | the result, for a player who fought, and of a campaign battle |

@@ -48,11 +48,17 @@ end
 
 local SOUNDS: { [string]: Def } = {
 	-- ── Muskets and guns. Near: within 150 studs of the camera; mid: 400; far: beyond ──
-	-- "Musket Single Shot Close" (ruqyv)
+	-- "Musket Single Shot Close" (ruqyv); one in four is the distant one, as if from further down the line, and
+	-- the pitch goes further either way, so a volley isn't one shot copied
 	musketNear = sound({
-		ids = { "rbxassetid://130729359112925" },
+		ids = {
+			"rbxassetid://130729359112925",
+			"rbxassetid://130729359112925",
+			"rbxassetid://130729359112925",
+			"rbxassetid://129944384098631",
+		},
 		loud = 250,
-		pitch = { 0.93, 1.07 },
+		pitch = { 0.86, 1.13 },
 		reach = { 10, 1500 },
 		max = 14,
 		rank = 3,
@@ -61,7 +67,7 @@ local SOUNDS: { [string]: Def } = {
 	musketMid = sound({
 		ids = { "rbxassetid://129944384098631" },
 		loud = 100,
-		pitch = { 0.94, 1.05 },
+		pitch = { 0.88, 1.1 },
 		reach = { 10, 1500 },
 		max = 12,
 		rank = 2,
@@ -479,6 +485,27 @@ local SOUNDS: { [string]: Def } = {
 		reach = { 30, 260 },
 		gap = 5,
 		rank = 2,
+		seconds = 3,
+	}),
+
+	-- ── A campaign battle's warnings ──
+	-- An attack has set out: a drum roll, its first 2 s
+	attack = sound({
+		ids = { "rbxassetid://1842251033" },
+		loud = 170,
+		pitch = { 1.08, 1.08 },
+		gap = 2,
+		rank = 3,
+		seconds = 2.2,
+		cut = true,
+	}),
+	-- The enemy holds one of your places: a bugle, quick and high
+	fallen = sound({
+		ids = { "rbxassetid://1842335210" },
+		loud = 150,
+		pitch = { 1.18, 1.18 },
+		gap = 2,
+		rank = 3,
 		seconds = 3,
 	}),
 

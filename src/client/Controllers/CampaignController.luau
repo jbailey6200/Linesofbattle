@@ -43,6 +43,7 @@ local Sheet = require(script.Parent.Parent.UI.Sheet)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TimeWords = require(script.Parent.Parent.UI.TimeWords)
 local Toast = require(script.Parent.Parent.UI.Toast)
+local SoundPlayer = require(script.Parent.Parent.Sound.SoundPlayer)
 local UiSound = require(script.Parent.Parent.Sound.UiSound)
 
 local CampaignController = {}
@@ -599,7 +600,7 @@ local function update()
 		p.plateWave.Text = if n then Strings.format(L.WaveCount, { n = n, all = all }) else ""
 		if n and said ~= wave then
 			wave = said
-			UiSound.play("deny")
+			SoundPlayer.play("attack")
 			-- (Somebody says it: his subtitle takes this note's place.)
 			if scenes == nil or scenes.battle[`wave{n}`] == nil then
 				Toast.show(
@@ -643,7 +644,7 @@ local function update()
 				{ place = place, time = TimeWords.clock(math.max(0, till - Workspace:GetServerTimeNow())) }
 			)
 			if place ~= warned then
-				UiSound.play("deny")
+				SoundPlayer.play("fallen")
 			end
 		end
 		warned = if fallen then place else nil

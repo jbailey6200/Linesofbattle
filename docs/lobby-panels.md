@@ -134,7 +134,7 @@ Weapons count in battle (Jeremy, Dec 24 11:54 PM, "build corrected"; the numbers
 
 ## Shop (`shop-*.jpg`)
 - Tabs: Packs, Regiments, Dyes, Coats, Hats, Kit, Flag pieces (coats, hats and kit each on a turning soldier). The quartermaster and the Shop button open the same panel.
-- Gold: light infantry 4,000, cavalry 10,000, artillery 10,000, dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
+- Gold: light infantry 4,000, cavalry 6,000, artillery 6,000 (10,000 until Dec 26: about 55 battles), dye 1,500, hat 4,000, coat 4,000, kit 4,000, emblem 1,000.
   Free: lapelled coat, flared shako, field cap, cross-belts, knapsack (`Config/Economy`, `Config/Catalog`).
 - Three free battles with each locked unit type; one is used when he marches out with it, and the type stays his
   until that battle ends. He can dress it and place its stars while any are left.

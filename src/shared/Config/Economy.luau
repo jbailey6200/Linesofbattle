@@ -29,8 +29,10 @@ Lobby.TRIALS = 3
 -- Gold prices (docs/lobby-panels.md "Shop").
 Lobby.PRICES = table.freeze({
 	unit_light = 4000, -- (Robux target: 349)
-	unit_cavalry = 10000, -- (Robux target: 599)
-	unit_artillery = 10000,
+	-- (10,000 until Dec 25: about 55 battles, some 15 hours. A battle pays 150 to 200, so this is about a third of
+	-- that from nothing, and a dozen battles for who has kept his first 4,000.)
+	unit_cavalry = 6000, -- (Robux target: 599)
+	unit_artillery = 6000,
 	dye = 1500,
 	hat = 4000,
 	coat = 4000, -- the new uniform set (Config/UniformKit): coat cuts but the lapelled one

@@ -479,6 +479,13 @@ local Strings = {
 		Off = "Off",
 		Mute = "Off",
 		Percent = "{n}%",
+		CreditsTitle = "Credits",
+		-- (The horse's maker asks for this one: docs/licenses.md.)
+		Credits = {
+			"Horse model and movements by BlckBrryJam",
+			"Music by APM Music, sounds by Pro Sound Effects",
+			"Musket shots by ruqyv, marching feet by tempgz",
+		},
 	},
 
 	Time = {

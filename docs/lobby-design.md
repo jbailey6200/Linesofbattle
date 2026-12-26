@@ -66,6 +66,10 @@ Every request (play, leave, vote, claim, buy) is checked and rate limited on the
     (or light, if its side has no other light bot).
   - A line bot may charge foot within 50 studs that is loading, worn to 40% or caught from the flank, once
     in 120 s for each side. That came to about 7 charges a match, both sides together.
+  - Dec 26: each player's regiment has a line bot of its side go with it (`mates`): it marches and stands beside him
+    and shoots at the enemy he does. Line bots form square when horse rides at them and open again 5 s after it is gone.
+    They cross rivers by the bridges and fords to reach an enemy, go round their own guns, and close to 55 studs when
+    either regiment has 12 men or fewer. Tests: `tests/BotsPlay.spec.luau`.
 - **Touching regiments fight** (Dec 24, `Sim/Clash`): two enemy regiments in contact for 3 s go hand to hand
   with no charge ordered, and Charge works in contact at once (no impact: nobody ran in). Horse that
   stands against a square is thrown back.

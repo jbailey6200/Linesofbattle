@@ -1,6 +1,6 @@
 # Lines of Battle
 
-A Roblox horse-and-musket battle game. You are an officer on the field commanding one regiment (line infantry 40 men, light infantry 20, cavalry 20, artillery 20 with two guns). Battles are always 5 regiments against 5: at most 4 players a side, simple bots fill the rest. Between battles everyone stands in a field camp in the same server. Modes: Take and Hold and deathmatch, by vote. Five maps: Millfield, Rivercross, Ridge, Pinewood and Frozen Lake. One campaign battle against the AI. Kept private.
+A Roblox horse-and-musket battle game. You are an officer on the field commanding one regiment (line infantry 40 men, light infantry 20, cavalry 20, artillery 20 with two guns). Battles are always 5 regiments against 5: at most 4 players a side, simple bots fill the rest. Between battles everyone stands in a field camp in the same server. Modes: Take and Hold and deathmatch, by vote. Five maps: Millfield, Rivercross, Ridge, Pinewood and Frozen Lake. Two campaign battles against the AI. Kept private.
 
 **Branch:** `main` holds everything finished (Jeremy, Dec 24: only one thing to change). Start from it and merge back as soon as the check is green.
 

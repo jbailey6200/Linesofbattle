@@ -22,11 +22,11 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 - A load that fails in a live server: until a later try works the player has an empty stand-in that is never
   saved (Player attribute `ProfileReadOnly`; `ProfileView` `readOnly` and `loading`). Data from a newer version is never written over.
 
-## Profile, version 6
+## Profile, version 7
 
 ```lua
 {
-	dataVersion = 6,
+	dataVersion = 7,
 	gold = 0,                               -- whole number >= 0 (EconomyService is the only writer)
 	owned = { [itemId] = true },            -- Config/Catalog ids: unit_, dye_, hat_, coat_, kit_, pat_, emb_, fin_
 	armoury = { [weaponId] = { 0, 1, 0, 0 } }, -- copies: Cracked, Standard, Fine, Masterwork (Lobby/Armoury)
@@ -41,6 +41,9 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
 	trials = { unit_light = 3, unit_cavalry = 3, unit_artillery = 3 }, -- free battles left with a locked unit type
 	firstWin = -1,                          -- UTC day of the last first-win bonus
 	settings = { Sound = 0.3 },             -- Config/Settings: only what he changed
+	campaigns = { valley_road = { bridge = { won = true, stars = 2 } } }, -- best result of each (Campaign/CampaignRules)
+	fresh = { [weaponId] = true },          -- weapons out of a pack he hasn't looked at yet (Lobby/Seen)
+	seen = { [id] = true },                 -- earned finishes looked at, and guides shown (Lobby/Seen)
 	onboarding = 0,                         -- last step of the first-session funnel logged (0..7)
 	createdAt = 0, lastSeen = 0,
 }
@@ -80,6 +83,7 @@ One session-locked profile per player, DataStore `Profiles_v1` (Studio: `Dev_Pro
   first-session funnel. An old player gets no starter gold.
 - **5 → 6 (Dec 25, weapons from packs):** a weapon bought, or earned with stars, leaves `owned` and becomes Standard copies
   in `armoury` (bayonets two, the rest one), so each regiment keeps what it carries. Finishes stay in `owned`.
+- **6 → 7 (Dec 26):** `campaigns`, `fresh` and `seen`, all empty. Everything else is kept.
 
 ## Data requests
 

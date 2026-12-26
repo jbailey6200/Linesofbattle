@@ -33,6 +33,16 @@ for name, m in music.MOODS do
 		)
 	end
 end
+-- Clips that may take the place of the musket shots (docs/sound.md): to hear and measure.
+local MAYBE = {
+	musket = { 9117400413, 9117400597, 9117400666, 9117400892, 9117401200, 9117401411, 9112912936, 9112912379 },
+	distant = { 9114725082, 9114725318, 9114725314 },
+}
+for what, ids in MAYBE do
+	for _, id in ids do
+		table.insert(jobs, { slot = `maybe {what}`, id = `rbxassetid://{id}`, volume = 1, speed = 0.75 })
+	end
+end
 table.sort(jobs, function(a, b)
 	return a.slot < b.slot
 end)

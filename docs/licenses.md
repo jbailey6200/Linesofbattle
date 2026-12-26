@@ -23,11 +23,11 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 | 8094124941 | Napoleonic Flag | CT5461 | https://create.roblox.com/store/asset/8094124941 | 2026-12-21 | 4 scripts (deleted) | not used yet | in Jeremy's inventory | |
 | 14867170695 | e | vividinsecta | https://create.roblox.com/store/asset/14867170695 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 1 figure |
 | 17358496374 | Model | vividinsecta | https://create.roblox.com/store/asset/17358496374 | 2026-12-21 | none | not used yet | in Jeremy's inventory | 2 figures |
-| 130729359112925 | Musket Single Shot Close | ruqyv | https://create.roblox.com/store/asset/130729359112925 | not checked | audio | near musket shot (`musketNear` in Sound/SoundBank) | **to check** | the only close gunshot |
-| 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | not checked | audio | far musket shot (`musketMid`, `musketFar`) | **to check** | |
-| 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | not checked | audio | marching feet (`marchFeet`) | **to check** | |
-| 15372617280 | Large Mustache | TheCactusOverlord | https://create.roblox.com/store/asset/15372617280 | not checked | none (code comment) | moustache mesh 15372482767 | **to check** | |
-| 15059784032 | Mustache | The_ChickenMan08 | https://create.roblox.com/store/asset/15059784032 | not checked | none (code comment) | moustache mesh 15059729581 | **to check** | |
+| 130729359112925 | Musket Single Shot Close | ruqyv | https://create.roblox.com/store/asset/130729359112925 | 2026-12-26 | audio | near musket shot (`musketNear` in Sound/SoundBank) | Creator Store, free for every game. The page states no other terms and no source | the only close gunshot |
+| 129944384098631 | Musket Single Shot Distant | ruqyv | https://create.roblox.com/store/asset/129944384098631 | 2026-12-26 | audio | far musket shot (`musketMid`, `musketFar`) | Creator Store, free for every game. The page states no other terms and no source | |
+| 86035037107172 | Footsteps on the grass | tempgz | https://create.roblox.com/store/asset/86035037107172 | 2026-12-26 | audio | marching feet (`marchFeet`) | Creator Store, free for every game. The page states no other terms and no source | |
+| 15372617280 | Large Mustache | TheCactusOverlord | https://create.roblox.com/store/asset/15372617280 | 2026-12-26 | none (code comment) | moustache mesh 15372482767 | Creator Store, free for every game. The page states no other terms and no source | |
+| 15059784032 | Mustache | The_ChickenMan08 | https://create.roblox.com/store/asset/15059784032 | 2026-12-26 | none (code comment) | moustache mesh 15059729581 | Creator Store, free for every game. The page states no other terms and no source | |
 | 123337967899020 | crossings_fellBridge | Jeremy (our upload, private) | https://create.roblox.com/store/asset/123337967899020 | 2026-12-26 | audio | the line `fellBridge` in Config/CampaignScenes (The Crossings) | ours: spoken by Kokoro-82M, Apache 2.0 | "lines" needs permission to use it at its next save |
 | 108400100186782 | crossings_fellFord | Jeremy (our upload, private) | https://create.roblox.com/store/asset/108400100186782 | 2026-12-26 | audio | the line `fellFord` in Config/CampaignScenes (The Crossings) | ours: spoken by Kokoro-82M, Apache 2.0 | "lines" needs permission to use it at its next save |
 | 83605295659214 | crossings_filled | Jeremy (our upload, private) | https://create.roblox.com/store/asset/83605295659214 | 2026-12-26 | audio | the line `filled` in Config/CampaignScenes (The Crossings) | ours: spoken by Kokoro-82M, Apache 2.0 | "lines" needs permission to use it at its next save |
@@ -49,8 +49,9 @@ Skip anything named after another game (Blood and Iron, Guts & Blackpowder) or w
 
 ## Before the game goes public
 
-- **Horse 3381058398:** its maker asks for credit. No credit is in the game or its description yet.
+- **Horse 3381058398:** its maker asks for credit. The credit is in the game (Settings, Credits). It goes in the game's description too: `docs/store-page.md`.
 - **ForgeGUI art** (`docs/ui/forge`: HUD, camp icons, flag emblems) came from the free tier. A paid pack is needed first, and this repo goes private (Jeremy, Dec 22).
+- **The two musket shots and the marching feet:** free in the Creator Store, but nothing says who recorded them. Clips with clear rights are listed in `docs/sound.md`; swap them once somebody can listen.
 - **Rows marked "to check":** open the asset page, note the terms and the date.
 
 ## Sounds and music from Roblox's two partner libraries

@@ -165,6 +165,22 @@ function SettingsPanel.build(root: Frame, panels: any): any
 			end)
 		end
 	end
+	-- Below the settings: who made what (docs/licenses.md).
+	local credits = Instance.new("Frame")
+	credits.Name = "Credits"
+	credits.BackgroundTransparency = 1
+	credits.Size = UDim2.fromOffset(660, 44 + #S.Credits * 24)
+	credits.Position = UDim2.fromOffset(0, #Settings.LIST * ROW + 8)
+	credits.Parent = list
+	local head = Kit.label(credits, S.CreditsTitle, Kit.TEXT_SIZE, Kit.TEXT, true)
+	head.Size = UDim2.fromOffset(300, 30)
+	head.TextXAlignment = Enum.TextXAlignment.Left
+	for i, line in S.Credits do
+		local l = Kit.label(credits, line, 16, Kit.DIM)
+		l.Size = UDim2.fromOffset(640, 24)
+		l.Position = UDim2.fromOffset(0, 32 + (i - 1) * 24)
+		l.TextXAlignment = Enum.TextXAlignment.Left
+	end
 	local function show()
 		for _, fn in redraw do
 			fn()

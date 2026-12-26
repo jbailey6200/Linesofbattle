@@ -25,11 +25,12 @@ dropped, never kicked for; the first one dropped in a burst is answered with the
 | `BattlePay` | S→one | gold, kills, lines {reason, amount, xp}, xp, unit, result (below) | |
 | `SetSetting` | C→S | key, value | `Config/Settings.clean`; anywhere, also in battle |
 | `Lobby` | C→S | action, arg (below) | |
-| `Campaign` | C→S | "start", campaign id, battle id | in camp between battles, commanding nothing; a built battle he may play (battle 1 is free, the others for testers only, `Economy.TESTER_FREE`); 1 per 2 s. From his result card too: plays again or the next one at once |
+| `Campaign` | C→S | "start", campaign id, battle id | in camp, commanding nothing, at any time (in one server only while no player commands); a built battle he may play (`CampaignRules.open`); 1 per 2 s. From his result card too: plays again or the next one at once |
 | `Campaign` | C→S | "leave" | his result card is up: back to camp now; same rate |
 | `Campaign` | C→S | "ready" | his opening scene is over or skipped: his battle goes on; counts once, no rate |
 | `Campaign` | S→one | "refused", why (`Strings.Campaign.Refused`) | |
 | `SelectRegiment` | C→S | regiment id | one of his own, when he commands several; 8 per 2 s. His orders go to it; the one they already go to: his officer goes to it |
+| `Seen` | C→S | a list of up to 40 ids he has looked at (Lobby/Seen) | 6 per 3 s |
 | `LobbyTest` | C→S | "gold" or "day" | Studio, or Config/Economy TEST_TOOLS |
 
 **ProfileView, the newer fields**
@@ -73,7 +74,7 @@ refusal is also the Player attribute `LobbyRefused`.
 | `leave` | | `notInBattle` |
 | `vote` | choice id | `vote` |
 | `march` | true or nothing: march now. false: take it back | `notCamp` |
-| `busy` | true or false: a panel is open | (no reply) |
+| `busy` | true or false: a panel is open; "campaign": the campaign card is | (no reply) |
 
 When everyone in camp has pressed `march`, the countdown drops to 5 s.
 
