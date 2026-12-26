@@ -149,3 +149,12 @@ Jeremy, Dec 25, of the campaign's rule: "Yeah that makes sense. Might should imp
 - Bots under 30% of their men with no enemy within 130 studs go back for it (`Balance.bots.refill`). Under 25% a regiment can't move a banner anyway.
 - The player is told (UI/FreshMen) when he falls under half, when the wait begins, when it is broken off and when he is whole. `RegimentFresh<id>` on the Workspace is the server time he is whole.
 - Campaign battles keep their own rule (docs/campaigns.md).
+
+Measured, whole bot battles over the five maps (`tools/camptest`, Dec 25; `CAMP_REFILL`, `CAMP_BACK`, `CAMP_ONE`, `CAMP_YOYO`):
+
+| | Without | With |
+|---|---|---|
+| Take and Hold, 30 battles, the same seeds | 16.3 min, 293 lost a side, 3 to the clock | 14.9 min, 276 lost, 2 to the clock (25 more, other seeds: 16.8 min) |
+| Deathmatch, 15 battles | 14.8 min, 231 lost | 14.9 min, 217 lost |
+
+About 2 regiments a battle are filled up. A side whose bots do it, against one whose bots don't, won 42 of 90. One regiment that falls back under half every time against one that never does (kills/losses, 10 battles each): line 65/66 against 72/80, light 32/13 against 26/16, horse 193/94 against 200/98, guns 99/14 against 107/11. So it saves men and earns no more.
