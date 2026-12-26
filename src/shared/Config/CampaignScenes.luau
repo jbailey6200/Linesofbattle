@@ -72,33 +72,81 @@ local bridge: Scenes = {
 		open1 = line(
 			HALE,
 			"Lieutenant, the army is strung out along the south road, wagons, wounded and all. It needs ten more minutes.",
-			7.5
+			7.5,
+			"rbxassetid://95522148787004"
 		),
 		open2 = line(
 			HALE,
 			"There are two ways over this river. You have the stone bridge. Ensign Ward has the broad ford, and not enough men to hold it.",
-			8.6
+			8.6,
+			"rbxassetid://103264748455903"
 		),
-		open3 = line(HALE, "Keep them on the far bank until the wagons are clear. Then come and find us.", 5.6),
-		open4 = line(PIKE, "Drums on the north road, Lieutenant. Here they come.", 3.4),
-		wave2 = line(PIKE, "There's more of them! Both crossings again.", 2.8),
+		open3 = line(
+			HALE,
+			"Keep them on the far bank until the wagons are clear. Then come and find us.",
+			5.6,
+			"rbxassetid://82077293431598"
+		),
+		open4 = line(PIKE, "Drums on the north road, Lieutenant. Here they come.", 3.4, "rbxassetid://140673899133551"),
+		wave2 = line(PIKE, "There's more of them! Both crossings again.", 2.8, "rbxassetid://115940606834070"),
 		wave3 = line(
 			PIKE,
 			"Horse and foot, Lieutenant, and they're all going for the ford! Ward can't stop that alone.",
-			5.9
+			5.9,
+			"rbxassetid://70411484210159"
 		),
-		wave4 = line(PIKE, "That's everything they have left. Both crossings, all at once!", 3.9),
-		fellBridge = line(PIKE, "They've got the bridge! We take it back now, or not at all.", 3.6),
-		fellFord = line(WARD, "The ford's gone, Lieutenant! I need your regiment here, quickly!", 4.2),
-		retaken = line(PIKE, "It's ours again. Get them back in line.", 2.7),
-		worn = line(PIKE, "There's not many of us left, Lieutenant. There are fresh men at the hamlet.", 4.4),
-		filled = line(PIKE, "New men. They'll do.", 1.6),
-		twoMinutes = line(PIKE, "The last wagons are moving. Two more minutes.", 3.0),
-		won1 = line(HALE, "The wagons are clear, every last one. I wasn't sure you could do it, Lieutenant.", 5.3),
-		won2 = line(PIKE, "They'll be back by dark. We'd best be gone.", 2.8),
-		lostReserve = line(PIKE, "There's nobody left to send, Lieutenant. We have to go.", 3.7),
-		lostCrossing = line(PIKE, "They're over the river. We can't hold them now.", 2.9),
-		lost2 = line(HALE, "They're in among the wagons. Get your men out, Lieutenant, and save what you can.", 5.7),
+		wave4 = line(
+			PIKE,
+			"That's everything they have left. Both crossings, all at once!",
+			3.9,
+			"rbxassetid://79277011448412"
+		),
+		fellBridge = line(
+			PIKE,
+			"They've got the bridge! We take it back now, or not at all.",
+			3.6,
+			"rbxassetid://123337967899020"
+		),
+		fellFord = line(
+			WARD,
+			"The ford's gone, Lieutenant! I need your regiment here, quickly!",
+			4.2,
+			"rbxassetid://108400100186782"
+		),
+		retaken = line(PIKE, "It's ours again. Get them back in line.", 2.7, "rbxassetid://86410338350580"),
+		worn = line(
+			PIKE,
+			"There's not many of us left, Lieutenant. There are fresh men at the hamlet.",
+			4.4,
+			"rbxassetid://127181545846026"
+		),
+		filled = line(PIKE, "New men. They'll do.", 1.6, "rbxassetid://83605295659214"),
+		twoMinutes = line(PIKE, "The last wagons are moving. Two more minutes.", 3.0, "rbxassetid://102703202337391"),
+		won1 = line(
+			HALE,
+			"The wagons are clear, every last one. I wasn't sure you could do it, Lieutenant.",
+			5.3,
+			"rbxassetid://86008571058734"
+		),
+		won2 = line(PIKE, "They'll be back by dark. We'd best be gone.", 2.8, "rbxassetid://99231723674786"),
+		lostReserve = line(
+			PIKE,
+			"There's nobody left to send, Lieutenant. We have to go.",
+			3.7,
+			"rbxassetid://83936459746243"
+		),
+		lostCrossing = line(
+			PIKE,
+			"They're over the river. We can't hold them now.",
+			2.9,
+			"rbxassetid://128358279904311"
+		),
+		lost2 = line(
+			HALE,
+			"They're in among the wagons. Get your men out, Lieutenant, and save what you can.",
+			5.7,
+			"rbxassetid://90976675069367"
+		),
 	},
 	opening = {
 		-- High over the south road and the hamlet.

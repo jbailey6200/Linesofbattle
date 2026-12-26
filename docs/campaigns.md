@@ -58,7 +58,7 @@ Jeremy: "We should probably do cutscenes and voices and stuff for the campaign."
 - The endings play before the result card, by the reason it ended; none when the player left. The card's time is 20 s and the ending's.
 - Skip: the button, Space, Enter, or B on a gamepad. It skips the whole scene.
 - In battle one line plays at a time; a newer one waits up to 5 s. While somebody speaks the music is at 30%.
-- The voices are made with Kokoro (Apache 2.0). Clips, script and maker: the project folder `war-game/campaign/voices/`. They are not uploaded: that needs Jeremy's yes. Then put each number in its line's `clip` and its row in docs/licenses.md.
+- The voices are made with Kokoro (Apache 2.0). Clips, script and maker: the project folder `war-game/campaign/voices/`. All 18 were uploaded privately on Dec 25 with Jeremy's yes: never again. A new or changed line needs a new clip and a new yes; its number goes in `clip`, its row in docs/licenses.md.
 
 ## Playing it
 

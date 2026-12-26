@@ -9,6 +9,7 @@
 	The music goes down while somebody speaks.
 ]]
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -60,6 +61,24 @@ local function hush()
 		voice:Destroy()
 		voice = nil
 	end
+end
+
+-- Fetches a battle's clips ahead, so that nobody starts late.
+function Film.load(lines: { [string]: CampaignScenes.Line })
+	local clips: { Instance } = {}
+	for _, line in lines do
+		if line.clip then
+			local s = Instance.new("Sound")
+			s.SoundId = line.clip
+			table.insert(clips, s)
+		end
+	end
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, clips)
+		for _, s in clips do
+			s:Destroy()
+		end
+	end)
 end
 
 local function speak(line: CampaignScenes.Line)

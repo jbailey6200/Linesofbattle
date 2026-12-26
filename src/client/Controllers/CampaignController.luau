@@ -69,6 +69,7 @@ local resultFor = RESULTS_SECONDS -- and the ending's seconds
 local shownResult: string? = nil
 local goal: string? = nil -- the goal he has been shown
 local wave: string? = nil -- the attack he has been told of
+local loaded: any = nil -- the scenes whose voices have been fetched
 local opened = false -- this battle's opening has been shown
 local moments = Moments.new()
 local worn: { [number]: boolean } = {} -- my regiments he has been told are worn
@@ -488,6 +489,10 @@ local function update()
 		openCard(false)
 	end
 	local scenes = if inCampaign then CampaignScenes.get(attr("CampaignBattle")) else nil
+	if scenes and loaded ~= scenes then
+		loaded = scenes
+		Film.load(scenes.lines)
+	end
 	if attr("CampaignScene") ~= "opening" then
 		opened = false
 	elseif scenes and not opened then

@@ -52,6 +52,18 @@ return function(t: TestKit.Kit)
 				end
 			end)
 		end)
+		t.it("no two lines share a clip", function()
+			each(function(_, s)
+				local seen: { [string]: boolean } = {}
+				for _, line in s.lines do
+					if line.clip then
+						t.expect(string.match(line.clip, "^rbxassetid://%d+$") ~= nil).toBe(true)
+						t.expect(seen[line.clip] == nil).toBe(true)
+						seen[line.clip] = true
+					end
+				end
+			end)
+		end)
 		t.it("each moment can happen: a real attack, a real place", function()
 			each(function(_, s, def)
 				local names: { [string]: boolean } = {}
