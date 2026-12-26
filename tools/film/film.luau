@@ -1,0 +1,223 @@
+--!strict
+--[[
+	Films a campaign scene (Config/CampaignScenes) as the game plays it: the battle is the Sim's, its snapshots
+	and events go through the codecs as over the network, and the client's own SnapshotController,
+	SoldierRenderer, VfxController, Render/SceneCast and Campaign/Shots draw them in a World.
+	    lune run tools/film/film <campaign> <battle> <scene> <out folder> [from] [to] [fps]
+	scene: opening, won, or lost.<reason>. from, to: seconds of it. Then shoot.js draws the frames.
+	    FILM_AFTER=<s>  battle filmed after the scene (its last shot's camera stays)
+	    FILM_TICKS=<n>  ticks fought before a won or lost scene, with bots on both sides
+]]
+
+local process = require("@lune/process")
+local roblox = require("@lune/roblox") :: any
+
+local Particles = require("./Particles")
+local Take = require("./Take")
+local World = require("./World")
+
+local Balance = require("../../src/server-storage/Balance") :: any
+local Battle = require("../../src/shared/Sim/Battle") :: any
+local Campaigns = require("../../src/shared/Config/Campaigns") :: any
+local EventCodec = require("../../src/shared/Net/EventCodec") :: any
+local Scenario = require("../../src/shared/Campaign/Scenario") :: any
+local SnapshotBuilder = require("../../src/shared/Net/SnapshotBuilder") :: any
+local SnapshotCodec = require("../../src/shared/Net/SnapshotCodec") :: any
+local StatTiers = require("../../src/shared/Config/StatTiers") :: any
+
+local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
+
+local campaign, battleId, sceneName, out = process.args[1], process.args[2], process.args[3], process.args[4]
+local from = tonumber(process.args[5] or "0") :: number
+local to = tonumber(process.args[6] or "1e9") :: number
+local FPS = tonumber(process.args[7] or "30") :: number
+local AFTER = tonumber(process.env.FILM_AFTER or "0") :: number
+local STEPS = math.max(1, math.floor(60 / FPS + 0.5)) -- the game's frames to one of the film's
+local SETTLE = 5
+local ORIGIN = -1600
+
+local def = Campaigns.battle(campaign, battleId)
+local remotes = World.remotes()
+local stands = World.quiet()
+stands["shared/Remotes"] = remotes
+local world = World.new({
+	attributes = {
+		GameMode = "TakeAndHold",
+		BattleMap = def.map,
+		MatchMode = "Campaign",
+		CampaignBattle = `{campaign}/{battleId}`,
+	},
+	stands = stands,
+})
+local Current = world.load("shared/Maps/Current")
+local CampaignScenes = world.load("shared/Config/CampaignScenes")
+local Shots = world.load("shared/Campaign/Shots")
+local SceneCast = world.load("client/Render/SceneCast")
+
+-- The controllers a battle is drawn by; the others are not on a film.
+local filmed = CFrame.new(0, 40, 0)
+local lens = 70
+local controllers: { [string]: any } = {
+	CameraController = {
+		update = function()
+			world.camera.CFrame = filmed
+			world.camera.FieldOfView = lens
+		end,
+		isOverhead = function()
+			return false
+		end,
+		filming = function()
+			return true
+		end,
+		setBattle = function() end,
+		setSnapTarget = function() end,
+	},
+	LabelController = World.nothing(),
+	SpyglassController = World.nothing(),
+	InputController = World.nothing(),
+	BrigadeController = {
+		ids = function()
+			return { 1 }
+		end,
+	},
+}
+local ours = { "SnapshotController", "SoldierFactory", "SoldierRenderer", "VfxController" }
+for _, name in ours do
+	controllers[name] = world.load(`client/Controllers/{name}`)
+end
+for _, name in ours do
+	controllers[name].init(controllers)
+end
+for _, name in ours do
+	controllers[name].start()
+end
+
+local particles = Particles.new(world)
+
+-- The battle, as CampaignService sets it up: SETTLE ticks, then it stands still for the opening.
+local mine: { [number]: boolean } = {}
+for _, line in def.regiments do
+	mine[line.id] = line.player == true
+end
+local human = process.env.FILM_TICKS == nil
+local s = Scenario.start(def, {
+	seed = 7919,
+	balance = Balance,
+	statTiers = StatTiers,
+	isHuman = function(id: number): boolean
+		return human and mine[id] == true
+	end,
+})
+local options = { battleId = 1, originX = ORIGIN, originZ = ORIGIN }
+local function publish()
+	remotes.fire("Snapshot", SnapshotCodec.encode(SnapshotBuilder.snapshot(s, options)))
+	local batch = SnapshotBuilder.events(s, options)
+	if #batch.records > 0 then
+		remotes.fire("BattleEvent", EventCodec.encode(batch))
+	end
+end
+local roster = {}
+for _, r in s.regiments do
+	table.insert(roster, {
+		id = r.id,
+		side = r.side,
+		role = r.role,
+		slots = #r.alive,
+		x = r.x,
+		z = r.z,
+		arms = r.arms,
+		armTiers = r.armTiers,
+	})
+end
+for _ = 1, tonumber(process.env.FILM_TICKS or "0") :: number do
+	Battle.step(s)
+end
+world.clock = 100
+remotes.fire("BattleStart", { battleId = 1, startedAt = 0, originX = ORIGIN, originZ = ORIGIN, regiments = roster })
+local whole = { battleId = 1, originX = ORIGIN, originZ = ORIGIN, full = true }
+remotes.fire("FullState", SnapshotCodec.encode(SnapshotBuilder.snapshot(s, whole)))
+
+local ticked, owed = 0, 0
+local running = true
+local function frame(dt: number)
+	owed += dt
+	while owed >= 0.1 do
+		owed -= 0.1
+		if running then
+			ticked += 1
+			Battle.step(s)
+			publish()
+			if ticked == SETTLE and sceneName == "opening" then
+				running = false
+			end
+		end
+	end
+	world.step(dt, function()
+		world.run.RenderStepped:Fire(dt)
+	end)
+	particles.step(dt)
+end
+
+local scenes = CampaignScenes.get(`{campaign}/{battleId}`)
+local shots = if sceneName == "opening"
+	then scenes.opening
+	elseif sceneName == "won" then scenes.won
+	else scenes.lost[string.match(sceneName, "%.(.*)$") or "other"]
+local function where(of: string): (number, number)
+	if of == "place" then
+		return Current.NODES[1].x, Current.NODES[1].z
+	end
+	for _, r in s.regiments do
+		if mine[r.id] then
+			return r.x, r.z
+		end
+	end
+	return 0, 0
+end
+local look = Shots.view(shots[1], 0, Current.height, where)
+filmed = CFrame.lookAt(Vector3.new(table.unpack(look.eye)), Vector3.new(table.unpack(look.at)))
+for _ = 1, 60 do
+	frame(1 / 60)
+end
+
+local take = Take.new(world)
+local long = Shots.seconds(shots)
+local dt = 1 / FPS / STEPS
+SceneCast.play(scenes, sceneName)
+particles.warm(10)
+local first = 0
+for f = 0, math.floor(math.min(to, long + AFTER) * FPS) - 1 do
+	local t = f / FPS
+	local i, into = Shots.at(shots, t)
+	if i == nil then
+		i, into = #shots, shots[#shots].seconds
+	end
+	if shots[i].go then
+		running = true
+	end
+	look = Shots.view(shots[i], into, Current.height, where)
+	filmed = CFrame.lookAt(Vector3.new(table.unpack(look.eye)), Vector3.new(table.unpack(look.at)))
+	lens = look.lens
+	SceneCast.at(t)
+	for _ = 1, STEPS do
+		frame(dt)
+	end
+	if t >= from then
+		first += 1
+		take.frame({
+			t = t,
+			shot = i,
+			eye = look.eye,
+			at = look.at,
+			lens = look.lens,
+			light = SceneCast.light(),
+			puffs = particles.puffs(filmed.Position),
+		}, function(p: any): boolean
+			-- (nothing behind the camera but what may throw a shadow into the picture)
+			local d = p - filmed.Position
+			return d.Magnitude < 1400 and d:Dot(filmed.LookVector) > -60
+		end)
+	end
+end
+local frames, bytes = take.save(out, { fps = FPS, from = from, scene = sceneName })
+print(`{frames} frames, {bytes // 1024} KB, scene {long} s, {s.time} s of battle`)
