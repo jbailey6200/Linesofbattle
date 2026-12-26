@@ -24,7 +24,9 @@
 	                 plate says `goal` (and `timer`: "Fall back in 1:10") meanwhile; then the next. None: all of `nodes`, the whole battle
 	  camps          where your side's wiped-out regiments come back (nil: the map's camps)
 	  regiments      ids: side 1 odd, side 2 even (as LobbyRules.roster). player = yours to command
-	                 (several: you switch between them, Campaign/Brigade).
+	                 (several: you switch between them, Campaign/Brigade). name: what its plate says.
+	                 man: who of Config/People stands with its colours, one more than its strength. He is only
+	                 drawn (Render/NamedMan): the Sim never hears of him, so he is no target and can't fall.
 	                 enemy groups wait out of sight until `release` s, march to `goal` (a node id), then
 	                 fight as the camp's bots do. Allies guard `post` (a node id) from its near bank.
 	  stars          1 for the win; 2: lost at most `keepShare` of the reserve; 3: the bonus line
@@ -75,6 +77,7 @@ Campaigns.LIST = table.freeze({
 						side = 1,
 						role = "Line",
 						name = "Ward's Regiment",
+						man = "ward",
 						x = 190,
 						z = -45,
 						facing = N,
@@ -242,6 +245,7 @@ Campaigns.LIST = table.freeze({
 						side = 1,
 						role = "Line",
 						name = "Ward's Regiment",
+						man = "ward2",
 						player = true,
 						x = -330,
 						z = -35,
@@ -350,16 +354,27 @@ function Campaigns.get(id: string): any?
 	return nil
 end
 
--- The name a battle gives one of its regiments, by "campaign/battle" and id; nil: it goes by its number.
-function Campaigns.regimentName(key: any, id: number): string?
+local function regimentOf(key: any, id: number): any?
 	local campaign, battle = string.match(if type(key) == "string" then key else "", "^(.-)/(.+)$")
 	local def = if campaign and battle then Campaigns.battle(campaign, battle) else nil
 	for _, r in if def then def.regiments or {} else {} do
 		if r.id == id then
-			return r.name
+			return r
 		end
 	end
 	return nil
+end
+
+-- The name a battle gives one of its regiments, by "campaign/battle" and id; nil: it goes by its number.
+function Campaigns.regimentName(key: any, id: number): string?
+	local r = regimentOf(key, id)
+	return if r then r.name else nil
+end
+
+-- Who of Config/People stands with its colours, if anybody.
+function Campaigns.man(key: any, id: number): string?
+	local r = regimentOf(key, id)
+	return if r then r.man else nil
 end
 
 -- The battle and its number in the campaign.

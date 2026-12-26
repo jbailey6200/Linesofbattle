@@ -55,8 +55,9 @@ def lead(names):
 keep={n:R[n][3] for n in ('windR','windL')}
 lead(['windR','cutR','endR']); lead(['windL','cutL'])
 for n,u in keep.items(): R[n]=(*R[n][:3],u,R[n][4])   # wound up, the edge faces the way it will go
-import lance, pistol, hand   # the same riders with a lance, pistols on foot and mounted, the infantry sabre
+import lance, pistol, hand, officer   # the same riders with a lance, pistols on foot and mounted, the infantry sabre, an officer's sword
 for m in (lance,pistol,hand): R.update(m.poses(s,st,REIN)); CL.update(m.CL)
+R.update(officer.poses(st)); CL.update(officer.CL)
 import along as AL
 SWORD=lambda n: n.startswith(('hand_','ride_')) and 'pistol' not in n
 LOOSE=('hgrasp',)   # his fist on a hilt still in its scabbard: the hand goes where it can
@@ -74,7 +75,7 @@ def _arms(clip):
 # Sword clips run THROUGH their keys (Jeremy, Dec 25: only "a little better" while every pose was a dead stop): a smooth curve
 # in time through each number, so a cut is at full speed as it lands and carries on past it. The body leads the arm and
 # the wrist comes last, as in any throw or blow, and a foot that travels is lifted.
-LOOPS=('ride_sit','ride_trot','ride_charge','ride_raise','hand_guard','hand_charge')
+LOOPS=('ride_sit','ride_trot','ride_charge','ride_raise','hand_guard','hand_charge',*officer.LOOPS)
 LEAD=dict(body=.045,arm=0,elbow=-.012,wrist=-.028)      # seconds before (+) or behind (-) the clip's clock
 _curves={}
 def _curve(ts,V,loop):

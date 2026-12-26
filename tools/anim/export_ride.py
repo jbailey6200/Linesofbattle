@@ -35,7 +35,7 @@ def clip(t0,t1,fps):
     return fr,err
 SLOW=('lance_sit','pistol_ready','ride_pistol_ready','pistol_reload')   # 10 frames a second are enough
 CL={k:(0,v[-1][0],10 if k in SLOW else 20) for k,v in ride.CL.items()}
-FILES={'RideKeys':lambda n:n.startswith('ride_') and 'pistol' not in n,'LanceKeys':lambda n:n.startswith('lance_'),'PistolKeys':lambda n:'pistol' in n,'HandKeys':lambda n:n.startswith('hand_')}   # a script holds 200,000 letters at most
+FILES={'RideKeys':lambda n:n.startswith('ride_') and 'pistol' not in n,'LanceKeys':lambda n:n.startswith('lance_'),'PistolKeys':lambda n:'pistol' in n,'HandKeys':lambda n:n.startswith('hand_') and not n.startswith('hand_off_')}   # a script holds 200,000 letters at most
 f=lambda x:('%.3f'%x).rstrip('0').rstrip('.').replace('-0.','-.').replace('0.','.',1) if abs(x)<1 and abs(x)>=.0005 else (('%.3f'%x).rstrip('0').rstrip('.') if abs(x)>=.0005 else '0')
 def fmt(x):
     s='%.3f'%x; s=s.rstrip('0').rstrip('.'); return '0' if s in('-0','') else s

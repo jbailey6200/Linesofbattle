@@ -52,6 +52,11 @@ function RegimentView.grid(): any
 	return MAP_GRID
 end
 
+-- What the drawn men walk round.
+function RegimentView.world(): Steer.World
+	return WORLD
+end
+
 local EASE = 1.5
 local MOVED = 60 -- studs between two updates: the regiment was put somewhere else (as Interpolation's JUMP)
 local STRAY, JOG = 60, 14 -- a man this many studs from his place (a melee led him off) jogs back, at studs/s

@@ -6,6 +6,7 @@
 	  budget (PC 300, phone 120); mid (120 to 350) at 10 Hz; far (> 350) at 5 Hz. Regiments off screen
 	  are not updated. Far soldiers are simple blocks: one coat-colour block and a faction cap each,
 	  the rigs parked out of sight (RegimentView, 8.2).
+	- A campaign's characters stand with their regiments (Render/NamedMan).
 	- One workspace:BulkMoveTo per frame for every moved root.
 	SnapshotController calls update(dt) from the one RenderStepped loop (4.3).
 ]]
@@ -36,6 +37,7 @@ local SceneShow = require(script.Parent.Parent.Render.Anim.SceneShow)
 local StakeRows = require(script.Parent.Parent.Render.StakeRows)
 local AnimConfig = require(script.Parent.Parent.Render.Anim.AnimConfig)
 local RegimentView = require(script.Parent.Parent.Render.RegimentView)
+local NamedMan = require(script.Parent.Parent.Render.NamedMan)
 local KillMarkers = require(script.Parent.Parent.Render.KillMarkers)
 local StepLog = require(script.Parent.Parent.Render.StepLog)
 local SoldierFactory = require(script.Parent.SoldierFactory)
@@ -86,6 +88,8 @@ local rides = RideScenes.new() -- ... and cavalry's
 local everyone: { any } = {} -- every living fighter of every brawl drawn
 local bouts = Bouts.new() -- the paired scenes of every brawl (Dec 25)
 local byId: { [number]: RegimentView.View } = {}
+local named: { [number]: NamedMan.Named } = {} -- the campaign's characters, by their regiment
+local namedFor: any = nil -- the campaign battle they were made for (Workspace CampaignBattle)
 local clock = 0
 local partsList: { BasePart } = {}
 local cframeList: { CFrame } = {}
@@ -691,6 +695,11 @@ function SoldierRenderer.clear()
 	end
 	table.clear(views)
 	table.clear(byId)
+	for _, n in named do
+		NamedMan.destroy(n)
+	end
+	table.clear(named)
+	namedFor = nil
 	bouts = Bouts.new()
 	rides = RideScenes.new()
 	everyone = {}
@@ -764,6 +773,45 @@ end
 local function aimOf(targetId: number?): Vector3?
 	local t = if targetId and targetId ~= 0 then byId[targetId] else nil
 	return if t then Vector3.new(t.lastX, 0, t.lastZ) else nil
+end
+
+-- The character who stands with a regiment, if any.
+function SoldierRenderer.named(regimentId: number): NamedMan.Named?
+	return named[regimentId]
+end
+
+-- The campaign's characters, each with his regiment (Render/NamedMan), after its men.
+local function stepNamed(poses: { [number]: any }, info: any, dt: number)
+	local battle = workspace:GetAttribute("CampaignBattle")
+	if battle ~= namedFor then
+		namedFor = battle
+		for _, n in named do
+			NamedMan.destroy(n)
+		end
+		table.clear(named)
+		for _, v in views do
+			named[v.id] = NamedMan.of(battle, v.id, v.side) :: any
+		end
+	end
+	for id, n in named do
+		local v, pose = byId[id], poses[id]
+		if v and pose then
+			local F = SnapshotCodec.FLAGS
+			NamedMan.step(n, v, pose.x + info.originX, pose.z + info.originZ, pose.facing, pose.speed, pose.strength, {
+				pose = Poses.choose({
+					inMelee = bit32.btest(pose.flags, F.inMelee),
+					charging = bit32.btest(pose.flags, F.charging),
+					firedAgo = clock - v.firedAt,
+					reloadPhase = pose.reloadPhase or 255,
+					marching = pose.speed > 0,
+					holdFire = bit32.btest(pose.flags, F.holdFire),
+					hasTarget = pose.targetId ~= 0,
+				}),
+				loaded = (pose.reloadPhase or 255) / 255,
+				won = v.cheerAt ~= nil,
+			}, everyone, RegimentView.world(), clock, dt, partsList, cframeList)
+		end
+	end
 end
 
 function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [number]: { boolean } }, info: any)
@@ -957,6 +1005,7 @@ function SoldierRenderer.update(dt: number, poses: { [number]: any }, masks: { [
 	if march then
 		march(marchAt)
 	end
+	stepNamed(poses, info, dt)
 	stepRagdolls(camPos)
 	Horses.stepFalls(dt, camPos, partsList, cframeList)
 	for key, p in pendingShots do

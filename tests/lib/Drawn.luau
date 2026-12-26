@@ -38,11 +38,13 @@ export type World = {
 	view: any, -- RegimentView
 	camera: any,
 	steps: any, -- StepLog
+	load: (path: string) -> any, -- a module of src/, in this world ("client/Render/NamedMan")
 	onScreen: (at: any) -> boolean,
 }
 
--- A fresh copy of the client's drawing. `mode`: the map's GameMode.
-function Drawn.world(mode: string?): World
+-- A fresh copy of the client's drawing. `mode`: the map's GameMode. attributes: the workspace's others.
+-- stand: stand-ins of the caller's own, by path ("client/Controllers/SoldierFactory"), before ours.
+function Drawn.world(mode: string?, attributes: { [string]: any }?, stands: { [string]: any }?): World
 	local loaded: { [string]: any } = {}
 	local world: any = {
 		onScreen = function()
@@ -75,6 +77,9 @@ function Drawn.world(mode: string?): World
 		acquire = rig,
 		sideLook = function()
 			return { coat = roblox.Color3.new(), facings = roblox.Color3.new() }
+		end,
+		custom = function()
+			return {}
 		end,
 		handClip = function(_: any, name: string, u: number)
 			return name, u
@@ -122,6 +127,10 @@ function Drawn.world(mode: string?): World
 		["shared/Remotes"] = nothing(),
 	}
 
+	for path, module in stands or {} do
+		stand[path] = module
+	end
+
 	-- script and ReplicatedStorage.Shared as paths; require takes one, or a "./" string.
 	local function node(path: string): any
 		return setmetatable({}, {
@@ -149,7 +158,7 @@ function Drawn.world(mode: string?): World
 	local space = {
 		CurrentCamera = camera,
 		GetAttribute = function(_: any, name: string): any
-			return if name == "GameMode" then mode or "UnitTest" else nil
+			return if name == "GameMode" then mode or "UnitTest" else (attributes or {})[name]
 		end,
 		BulkMoveTo = function(_: any, parts: { any }, cframes: { any })
 			for i, p in parts do
@@ -237,6 +246,7 @@ function Drawn.world(mode: string?): World
 	world.view = load("client/Render/RegimentView")
 	world.steps = load("client/Render/StepLog")
 	world.camera = camera
+	world.load = load
 	world.renderer.init({
 		VfxController = nothing(),
 		CameraController = nothing(),
@@ -273,12 +283,13 @@ function Drawn.battle(
 		camera: { x: number, y: number, z: number }?,
 		onScreen: ((at: any) -> boolean)?,
 		each: ((state: any, now: number) -> ())?,
-		drawn: ((views: { any }, poses: any, now: number) -> ())?, -- after every frame
+		drawn: ((views: { any }, poses: any, now: number, world: World) -> ())?, -- after every frame
 		camps: any?, -- where the wiped out come back (Respawn)
 		fps: number?,
+		attributes: { [string]: any }?, -- the workspace's
 	}
 ): Log
-	local world = Drawn.world()
+	local world = Drawn.world(nil, opts.attributes)
 	local at = opts.camera or { x = 40, y = 12, z = 50 }
 	world.camera.CFrame = CFrame.new(at.x, at.y, at.z)
 	world.onScreen = opts.onScreen or world.onScreen
@@ -362,7 +373,7 @@ function Drawn.battle(
 		world.renderer.update(dt, poses, masks, info)
 		world.steps.frame(log, views, now, sees)
 		if opts.drawn then
-			opts.drawn(views, poses, now)
+			opts.drawn(views, poses, now, world)
 		end
 	end
 	return log

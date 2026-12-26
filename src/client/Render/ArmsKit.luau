@@ -253,6 +253,34 @@ function ArmsKit.unhand(model: Model)
 	end
 end
 
+--[[
+	An officer's sword in his fist (Render/NamedMan), on the joint the infantry sabre's clips move; nil takes it
+	away. Asked every frame: it is there as soon as its mesh is.
+]]
+function ArmsKit.sword(model: Model, id: string?)
+	local have = model:FindFirstChild("HandSabre")
+	if id and have and have:GetAttribute("Arm") == id then
+		return
+	end
+	local hand = model:FindFirstChild("RightHand")
+	local sword = if id
+			and hand
+			and hand:IsA("BasePart")
+		then make(id, "HandSabre", nil, ArmsKit.SIZE * model:GetScale(), nil)
+		else nil
+	if have and (id == nil or sword) then
+		have:Destroy()
+	end
+	if id and sword then
+		local grip = Instance.new("Motor6D")
+		grip.Name = "Hand Grip"
+		grip.Part0, grip.Part1 = hand :: BasePart, sword
+		grip.C1 = CFrame.new(-Config.items[id].middle * ArmsKit.SIZE * model:GetScale())
+		grip.Parent = sword
+		sword.Parent = model
+	end
+end
+
 -- An infantry sabre in its scabbard at his hip. True once it is there; nil: no mesh, he fights with the
 -- issue bayonet; false: on its way.
 local function hang(model: Model, id: string, finish: string?): boolean?

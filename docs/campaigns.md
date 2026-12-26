@@ -66,6 +66,18 @@ bridge, Ward's the line at the ford, and the second regiment in The Rearguard. T
 navy plaque, the one your orders go to on brass, your friends' green (white with the colour-blind setting), the enemy's
 in his side's colour.
 
+A battle can also put one of its people with a regiment (`man` in `Config/Campaigns`): Ward is with Ward's Regiment at
+the ford, and a lieutenant with the second regiment in The Rearguard (Jeremy, Dec 26: "there needs to be a model for ward
+specifically. Maybe he can't die and is added to the 40"). `Render/NamedMan` draws him, `Render/Anim/NamedClips` decides
+what he does, and any other named man could stand with any regiment the same way.
+- He is one more than the 40 and only drawn: the Sim never hears of him, so he is in no count, takes no order, is no
+  target and can't die. The battle goes exactly the same with or without him (`tests/NamedMan.spec.luau`).
+- He stands 3 studs before the colours with his sword (in the middle of a square), waves the men on, points and shouts
+  into a charge, gives the word for each volley, fights whoever comes near hand to hand, and cheers when it is won.
+- With all 40 gone he walks back toward camp, and comes out again with the fresh men.
+- His clips, and those of the walking wounded and others in the scenes: `tools/anim/officer.py`.
+- Not decided: whether Ward is ever lost. If so, in a scene of the story, never by a stray shot.
+
 ## Scenes and voices (Dec 25)
 
 Jeremy: "We should probably do cutscenes and voices and stuff for the campaign." The Crossings and The Rearguard have them. The scripts for people: the Claude Docs "The Crossings: script and scenes" and "The Rearguard: script and scenes". The Rearguard's clips are made (`voices/rearguard/`) but not uploaded: subtitles alone until Jeremy says yes. There the player is "Captain" and Ward a lieutenant.

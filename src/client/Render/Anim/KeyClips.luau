@@ -3,7 +3,8 @@
 	KeyClips: plays the soldier clips made in tools/anim (DrillKeys: port, aim, fire, reload;
 	FightKeys: charge, guard, thrust, parry, butt, hit; KneelKeys: light infantry on one knee; RideKeys:
 	riders with a sabre; LanceKeys: the same with a lance; PistolKeys: on foot and mounted; HandKeys: the
-	infantry sabre on foot; FieldKeys: squares, cheers and stakes; SceneKeys: the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
+	infantry sabre on foot; OfficerKeys: an officer with his sword, walking wounded and carriers; FieldKeys: squares,
+	cheers and stakes; SceneKeys: the paired melee scenes, one clip a role). sample() returns one CFrame per joint, in
 	KeyClips.JOINTS order, to write to each Motor6D.Transform, plus the ramrod and cartridge.
 
 	Frames are turned into CFrames once per clip, on first use.
@@ -14,6 +15,7 @@ local FightKeys = require("./FightKeys")
 local HandKeys = require("./HandKeys")
 local KneelKeys = require("./KneelKeys")
 local LanceKeys = require("./LanceKeys")
+local OfficerKeys = require("./OfficerKeys")
 local PistolKeys = require("./PistolKeys")
 local RideKeys = require("./RideKeys")
 local SceneKeys1 = require("./SceneKeys1")
@@ -33,6 +35,7 @@ local SOURCES = {
 	LanceKeys,
 	PistolKeys,
 	HandKeys,
+	OfficerKeys,
 	FieldKeys,
 	SceneKeys1,
 	SceneKeys2,
