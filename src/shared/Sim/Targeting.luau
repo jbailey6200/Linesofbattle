@@ -20,7 +20,10 @@ type BattleState = SimTypes.BattleState
 local Targeting = {}
 
 function Targeting.canBeTargeted(target: Regiment): boolean
-	return target.moraleState ~= "Broken" and target.moraleState ~= "Spent" and RegimentSim.isAlive(target)
+	return target.moraleState ~= "Broken"
+		and target.moraleState ~= "Spent"
+		and not target.sheltered -- (spawn protection)
+		and RegimentSim.isAlive(target)
 end
 
 -- Is e in melee with a regiment of `side`? Then that side must not fire into the melee.

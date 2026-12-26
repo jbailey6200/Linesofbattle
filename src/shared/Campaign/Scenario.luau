@@ -18,10 +18,8 @@
 	    bridge);
 	    an ally worn under PULL_BACK of its men: it walks back to the nearest camp and is filled up
 	    there (Respawn.fresh, as the camp's Play).
-	- refit: a player does the same himself. One of his regiments under REFIT of its men, standing at a
-	  camp of his (or at a place of a later stage: the lodge) is filled up there once it has stood still
-	  for REFIT.seconds, whatever enemies are near (Jeremy, Dec 25). The camp's battles do the same
-	  (Respawn.REFILL).
+	- refit: a player's regiments get fresh men a few at a time while they are at a camp of his, or at a place
+	  of a later stage (the lodge), as in every match (Respawn.REFILL).
 	- stage: a battle may be fought in stages (def.stages: "hold the front, then fall back to the
 	  lodge"). Only the nodes of the stage it is in can lose it. The ones given up are the
 	  enemy's from then on: his regiments don't turn back for them (one stood at the sawmill to the end),
@@ -39,6 +37,7 @@ local RegimentSim = require("../Sim/RegimentSim")
 local Respawn = require("../Sim/Respawn")
 local SimTypes = require("../Sim/SimTypes")
 local SimpleBots = require("../Sim/SimpleBots")
+local SpawnZone = require("../Sim/SpawnZone")
 local TakeAndHold = require("../Config/TakeAndHold")
 
 type Regiment = SimTypes.Regiment
@@ -53,8 +52,7 @@ Scenario.BANK = 15 -- studs past the node's centre (the river's middle): on the 
 Scenario.HOME = 30 -- studs: an ally this near where it started is home
 Scenario.PULL_BACK = 0.25 -- share of its men: an ally this worn walks back to a camp and is filled up there
 Scenario.AT_CAMP = 40 -- studs from the camp: it is there
-Scenario.REFIT = Respawn.REFILL.under -- share of its men: a player's regiment under this can be filled up
-Scenario.REFIT_WAIT = { near = Respawn.REFILL.near, seconds = Respawn.REFILL.seconds } -- studs from the camp or the place
+Scenario.REFIT = 0.5 -- share of its men: a player's regiment under this is told where fresh men join it
 Scenario.RESEND = 10 -- seconds before a march that stalled is ordered again
 Scenario.ENEMY_TICKETS = 1e9 -- the enemy has no loss limit: his waves are the limit
 
@@ -186,6 +184,7 @@ function Scenario.build(
 		grid = grid,
 		obstacles = map.obstacles(),
 		tickets = def.reserve,
+		spawnZone = SpawnZone.RADIUS, -- (his attacks go for the places you hold, never into your camps)
 		camps = { def.camps or (map.CAMPS :: any)[1], {} }, -- (a battle may bring its side's own, nearer)
 		hold = hold,
 		isHuman = isHuman,
@@ -252,22 +251,22 @@ local function march(ctx: Ctx, state: BattleState, r: Regiment, x: number, z: nu
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
 end
 
--- Once a second: a player's worn regiment standing where it can be filled up.
+-- Every tick: fresh men for a player's regiments at his camps, or at a later stage's place.
 local function refit(ctx: Ctx, state: BattleState)
-	local spots: { { x: number, z: number } } = {}
+	local spots: { any } = {}
 	for _, c in (state.camps :: any)[1] or {} do
 		table.insert(spots, c)
 	end
 	local stage, index = Scenario.stage(ctx.def, state.time)
 	if index > 1 then
 		for _, id in stage.nodes do
-			table.insert(spots, nodeOf(state, id) :: any)
+			local n = nodeOf(state, id) :: any
+			table.insert(spots, { x = n.x, z = n.z, near = Respawn.REFILL.near })
 		end
 	end
 	for _, r in state.regiments do
 		if r.side == 1 and ctx.isHuman(r.id) and r.role ~= "Artillery" then
-			local worn = able(r) and r.strength < Scenario.REFIT * r.startingStrength
-			Respawn.wait(state, r, worn, spots, Scenario.REFIT_WAIT)
+			Respawn.freshMen(state, r, spots)
 		end
 	end
 end
@@ -377,8 +376,8 @@ function Scenario.step(ctx: Ctx, state: BattleState)
 	end
 	if state.tick % SimpleBots.EVERY == 0 then
 		look(ctx, state)
-		refit(ctx, state)
 	end
+	refit(ctx, state)
 	SimpleBots.step(ctx.bots, state)
 end
 

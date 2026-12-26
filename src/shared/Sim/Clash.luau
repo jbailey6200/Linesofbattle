@@ -25,7 +25,11 @@ Clash.GRACE = 0.6 -- seconds: contact lost for less than this is the same contac
 Clash.NEAR = 150 -- studs between two regiments' fronts beyond which their men are not compared
 
 local function able(r: Regiment): boolean
-	return r.strength > 0 and r.charge == nil and r.moraleState ~= "Broken" and r.moraleState ~= "Spent"
+	return r.strength > 0
+		and not r.sheltered
+		and r.charge == nil
+		and r.moraleState ~= "Broken"
+		and r.moraleState ~= "Spent"
 end
 
 -- Do any two of their men stand within reach studs?

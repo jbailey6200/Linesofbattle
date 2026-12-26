@@ -39,6 +39,7 @@ local Formations = require(ReplicatedStorage.Shared.Sim.Formations)
 local OrderRules = require(ReplicatedStorage.Shared.Net.OrderRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SnapshotCodec = require(ReplicatedStorage.Shared.Net.SnapshotCodec)
+local SpawnZone = require(ReplicatedStorage.Shared.Sim.SpawnZone)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local LobbyPanels = require(script.Parent.Parent.UI.Lobby.LobbyPanels)
 local TargetMark = require(script.Parent.Parent.Render.TargetMark)
@@ -548,6 +549,29 @@ local function ownCarried(): boolean
 	return arms ~= nil and GunNames.isCarried(arms.gun)
 end
 
+-- Spawn protection (Sim/SpawnZone): this battle's circles, or nil; and is regiment id inside one of its own?
+local zoneText: any, zoneRead = nil, nil :: SpawnZone.Zones?
+local function zones(): SpawnZone.Zones?
+	local text = Workspace:GetAttribute("SpawnZone")
+	if text ~= zoneText then
+		zoneText, zoneRead = text, SpawnZone.read(text)
+	end
+	return zoneRead
+end
+
+local function protected(id: number?): boolean
+	local z, info, entry = zones(), battleInfo(), rosterEntry(id)
+	local pose = if id then controllers.SnapshotController.poses()[id] else nil
+	if z == nil or info == nil or entry == nil or pose == nil then
+		return false
+	elseif
+		bit32.btest(pose.flags, SnapshotCodec.FLAGS.charging) or bit32.btest(pose.flags, SnapshotCodec.FLAGS.inMelee)
+	then
+		return false
+	end
+	return SpawnZone.at(z.camps[entry.side], z.radius, pose.x + info.originX, pose.z + info.originZ) ~= nil
+end
+
 local function send(order: { [string]: any })
 	local info = battleInfo()
 	local remote = orderRemote
@@ -574,8 +598,21 @@ local function send(order: { [string]: any })
 			return
 		end
 	end
+	if (kind == "Charge" or kind == "Target") and protected(order.targetId) then
+		hint((Strings.Belt :: any).Protected, 2.5)
+		return
+	end
 	local wire: OrderCodec.Wire = { kind = kind, x = 0, z = 0, facing = nil, arg = 0 }
 	if kind == "Move" then
+		local ring, me = zones(), rosterEntry(ownId())
+		if ring and me then
+			-- Into an enemy camp's circle: they go to its edge, and he is told why (the server does the same).
+			local x, z = SpawnZone.outside(ring.camps[3 - me.side], ring.radius, order.x, order.z, 0)
+			if x ~= order.x or z ~= order.z then
+				hint((Strings.Belt :: any).ProtectedGround, 2.5)
+				order.x, order.z = x, z
+			end
+		end
 		pendingMarks = { x = order.x, z = order.z, at = os.clock(), used = 0 }
 		local z = order.z
 		if Workspace:GetAttribute("MatchState") == "Deploy" then
@@ -812,7 +849,7 @@ local function nearestByGap(): (number?, number)
 	local best, bestGap = nil, math.huge
 	for id, pose in controllers.SnapshotController.poses() do
 		local e = rosterEntry(id)
-		if e and e.side ~= entry.side and pose.strength > 0 then
+		if e and e.side ~= entry.side and pose.strength > 0 and not protected(id) then
 			local gap = controllers.SoldierRenderer.gapTo(id, x, z)
 			if gap < bestGap then
 				best, bestGap = id, gap
@@ -827,8 +864,9 @@ local function mortarMarks(): ({ number }, { [number]: boolean })
 	return TargetChoice.marks(Players.LocalPlayer:GetAttribute("MortarMarks"))
 end
 
--- The enemies within `reach` of my front (by their nearest man), nearest first, my pick first.
-local function enemiesInReach(reach: number): { number }
+-- The enemies within `reach` of my front (by their nearest man), nearest first, my pick first; those in their
+-- camps' circles left out, or (shielded) only those.
+local function enemiesInReach(reach: number, shielded: boolean?): { number }
 	local info = battleInfo()
 	local own = ownPose()
 	local entry = rosterEntry(ownId())
@@ -836,14 +874,14 @@ local function enemiesInReach(reach: number): { number }
 		return {}
 	end
 	local ids: { number }
-	if ownMortar() then
+	if ownMortar() and not shielded then
 		ids = mortarMarks()
 	else
 		local x, z = own.x + info.originX, own.z + info.originZ
 		local list: { TargetChoice.Enemy } = {}
 		for id, pose in controllers.SnapshotController.poses() do
 			local e = rosterEntry(id)
-			if e and e.side ~= entry.side and pose.strength > 0 then
+			if e and e.side ~= entry.side and pose.strength > 0 and (shielded == true) == protected(id) then
 				table.insert(list, { id = id, gap = controllers.SoldierRenderer.gapTo(id, x, z) })
 			end
 		end
@@ -979,6 +1017,19 @@ local function updateChoice()
 	)
 end
 
+-- The button can't do anything because of spawn protection: mine, or that of the only enemies in reach. Says so.
+local function shieldedHint(action: TargetChoice.Action): boolean
+	local belt = Strings.Belt :: any
+	if action ~= "Charge" and protected(ownId()) then
+		hint(belt.ProtectedOwn, 2.5)
+		return true
+	elseif #enemiesInReach(choiceReach(action)) == 0 and #enemiesInReach(choiceReach(action), true) > 0 then
+		hint(belt.Protected, 2.5)
+		return true
+	end
+	return false
+end
+
 local function press(id: string, arg: any?)
 	local m = machine
 	if m == nil then
@@ -1081,6 +1132,9 @@ local function press(id: string, arg: any?)
 				end
 			end
 		end
+		if target == nil and shieldedHint("Charge") then
+			return
+		end
 		if target == nil then
 			-- Dec 24, Jeremy: "a 'select' or 'target' button over enemy units when you press the fire
 			-- or charge button". One in reach: at him now; more: a button over each.
@@ -1100,6 +1154,14 @@ local function press(id: string, arg: any?)
 		send({ kind = "Charge", targetId = target })
 		hint(nil)
 		return
+	elseif
+		(id == "FireNow" or id == "Round" or id == "Canister")
+		and shieldedHint(if id == "FireNow" then "Fire" else id :: any)
+	then
+		TargetChoice.close(choice)
+		if id == "FireNow" then
+			return -- (the guns still take the load asked for)
+		end
 	elseif id == "FireNow" and pose then
 		if (pose.reloadPhase or 255) < 255 then
 			hint((Strings.Belt :: any)[if (pose.speed or 0) > 0 then "ReloadingHalt" else "Reloading"], 1.5)

@@ -85,7 +85,7 @@ function Charge.distances(r: Regiment, balance: SimTypes.Balance): (number, numb
 end
 
 -- May r charge target now? Returns ok and, if not, why: "busy", "resting" (since the last charge), "tired", "tooFar", "tooClose", "hidden",
--- "invalid" (for the HUD's lit or dimmed Charge button and the AI).
+-- "protected" (at its camp: SpawnZone), "invalid" (for the HUD's lit or dimmed Charge button and the AI).
 function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (boolean, string?)
 	local c = state.balance.charge
 	if r.role == "Artillery" or r.moraleState == "Broken" or r.moraleState == "Spent" or r.strength <= 0 then
@@ -110,6 +110,9 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 	end
 	if r.stamina < state.balance.stamina.minRun then
 		return false, "tired" -- no wind for the run (Stamina)
+	end
+	if target and target.sheltered and target.side ~= r.side then
+		return false, "protected"
 	end
 	if target == nil or target.side == r.side or not Targeting.canBeTargeted(target) then
 		return false, "invalid"
@@ -421,6 +424,12 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 			local target = byId(state, charge.targetId)
 			if target == nil or not RegimentSim.isAlive(target) or target.moraleState == "Spent" then
 				finish(r)
+				continue
+			end
+			if target.sheltered and charge.phase ~= "Brawl" then
+				-- It got home (SpawnZone).
+				finish(r)
+				event(state, r, target.id, "missed")
 				continue
 			end
 			-- A charger that breaks (or is spent) gives up the charge: it doesn't land it while routing.

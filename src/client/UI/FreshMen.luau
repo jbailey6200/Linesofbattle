@@ -1,44 +1,51 @@
 --!strict
 --[[
-	FreshMen: what a player is told about filling up a worn regiment at his camp (Sim/Respawn.REFILL), as
+	FreshMen: what a player is told about the men who join his regiment at its camp (Sim/Respawn.REFILL), as
 	words, tested in Lune; HudController shows them. Each is said once: that few men are left and where to
-	go, that the wait has begun, that it was broken off, and that the regiment is whole.
+	go, that fresh men are joining, and that the regiment is whole.
 ]]
 
 local FreshMen = {}
 
--- half: the regiment (its id) has been under half; waiting: it was standing at its camp.
-export type State = { id: number?, half: boolean, waiting: boolean }
+FreshMen.HALF = 0.5 -- share of its men: under this he is told to go back
+FreshMen.HURT = 0.75 -- ... and with more than this at camp nothing is said (a stray ball)
+
+-- half: the regiment (its id) has been under half; joining: he was told that fresh men are.
+export type State = { id: number?, half: boolean, joining: boolean }
 export type Now = {
 	id: number, -- the regiment I command
 	men: number, -- standing now
 	full: number, -- at full strength
-	under: number, -- share of its men it must be under (Respawn.REFILL.under)
-	left: number?, -- seconds until it is whole, while it waits
+	joining: boolean, -- it is at its camp and men are joining
 	fixed: boolean, -- a battery that never moves: it can't go back
 }
 
 function FreshMen.new(): State
-	return { id = nil, half = false, waiting = false }
+	return { id = nil, half = false, joining = false }
 end
 
 -- The key of the line to say now (Strings.FreshMen), or nil.
 function FreshMen.step(s: State, now: Now): string?
 	if s.id ~= now.id then
-		s.id, s.half, s.waiting = now.id, false, false
+		s.id, s.half, s.joining = now.id, false, false
 	end
 	if now.men <= 0 then -- wiped out: it comes back by itself
-		s.half, s.waiting = false, false
+		s.half, s.joining = false, false
 		return nil
 	end
-	local half = now.men < now.under * now.full
-	local wasHalf, wasWaiting = s.half, s.waiting
-	s.half, s.waiting = half, half and now.left ~= nil
-	if s.waiting then
-		return if wasWaiting then nil else "Wait"
-	elseif wasWaiting then
-		return if half then "Broken" else "Whole"
-	elseif half and not wasHalf and not now.fixed then
+	local wasHalf = s.half
+	s.half = now.men < FreshMen.HALF * now.full
+	if s.joining then
+		if now.men >= now.full then
+			s.joining = false
+			return "Whole"
+		end
+		s.joining = now.joining -- (he marched off before it was whole)
+		return nil
+	elseif now.joining and now.men < FreshMen.HURT * now.full then
+		s.joining = true
+		return "Joining"
+	elseif s.half and not wasHalf and not now.fixed then
 		return "GoBack"
 	end
 	return nil

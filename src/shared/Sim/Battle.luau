@@ -30,6 +30,7 @@ local Routing = require("./Routing")
 local Respawn = require("./Respawn")
 local Rng = require("./Rng")
 local SimTypes = require("./SimTypes")
+local SpawnZone = require("./SpawnZone")
 local Stakes = require("./Stakes")
 local Stamina = require("./Stamina")
 local Smoke = require("./Smoke")
@@ -54,7 +55,8 @@ export type Config = {
 	isHuman: ((regimentId: number) -> boolean)?, -- whether a person commands it (Odds)
 	tickets: number?, -- each side's tickets (default: Balance.tickets)
 	camps: { { SimTypes.Camp } }?, -- per side: wiped-out regiments come back here (Respawn)
-	refill: any?, -- Respawn.REFILL: a worn regiment is filled up at its camp (nil: never)
+	refill: boolean?, -- regiments get fresh men at their camps (Respawn.REFILL)
+	spawnZone: number?, -- studs round each camp no enemy enters or shoots into (SpawnZone.RADIUS)
 	respawnAs: ((state: BattleState, r: Regiment) -> { role: string, strength: number, stats: any? }?)?, -- (Respawn)
 	hold: SimTypes.Hold?, -- Take and Hold: Objectives.new(map.NODES, Config/TakeAndHold)
 }
@@ -82,6 +84,7 @@ function Battle.new(config: Config): BattleState
 		kills = {},
 		camps = config.camps,
 		refill = config.refill,
+		spawnZone = config.spawnZone,
 		hold = config.hold,
 		orders = {},
 		events = {},
@@ -100,6 +103,7 @@ function Battle.new(config: Config): BattleState
 		respawnAs = config.respawnAs,
 		steer = Steer.world(config.obstacles, config.grid),
 	}
+	SpawnZone.mark(state)
 	return state
 end
 
@@ -129,7 +133,7 @@ local function applyHits(
 ): number
 	local kills = 0
 	local before = target.strength
-	for _, slot in victims do
+	for _, slot in SpawnZone.exposed(state, target, victims) do
 		if RegimentSim.kill(target, slot) then
 			kills += 1
 			local event: SimTypes.Event =
@@ -229,7 +233,7 @@ local function markContacts(state: BattleState)
 		for j = i + 1, #list do
 			local a, b = list[i], list[j]
 			-- A spent regiment is out of the fight: it neither holds nor is held in melee (7.5).
-			local fighting = a.moraleState ~= "Spent" and b.moraleState ~= "Spent"
+			local fighting = a.moraleState ~= "Spent" and b.moraleState ~= "Spent" and not (a.sheltered or b.sheltered)
 			local brawling = a.brawl ~= nil or b.brawl ~= nil
 			if fighting and not brawling and a.side ~= b.side and Melee.inContact(a, b, state.balance) then
 				inMelee[a.id] = true
@@ -331,7 +335,7 @@ local function step(state: BattleState): { SimTypes.Event }
 		-- Deploy (10.4): regiments march to their start spots; nothing else happens yet.
 		for _, r in state.regiments do
 			if r.moraleState ~= "Spent" then
-				local event = Movement.step(r, dt, state.balance, state.grid)
+				local event = Movement.step(r, dt, state.balance, SpawnZone.grid(state, r.side))
 				if event then
 					table.insert(state.events, event)
 				end
@@ -349,7 +353,7 @@ local function step(state: BattleState): { SimTypes.Event }
 		if r.moraleState == "Broken" then
 			Routing.step(state, r, dt)
 		elseif r.moraleState ~= "Spent" and r.charge == nil and r.formingTo == nil then
-			local event = Movement.step(r, dt, state.balance, state.grid)
+			local event = Movement.step(r, dt, state.balance, SpawnZone.grid(state, r.side))
 			if event then
 				table.insert(state.events, event)
 			end
@@ -364,6 +368,7 @@ local function step(state: BattleState): { SimTypes.Event }
 	BrawlSim.step(state, dt, applyHits) -- the free-for-all hand to hand (Dec 22)
 	Collisions.resolve(state, dt)
 	stepMen(state, dt) -- item 11: each man walks to his spot; balls and melee use where he is
+	SpawnZone.hold(state) -- (spawn protection)
 	markContacts(state) -- 4
 	Clash.step(state) -- ... and those who have touched long enough go at it (Dec 24)
 	Fire.infantry(state, dt, HOOKS) -- 5

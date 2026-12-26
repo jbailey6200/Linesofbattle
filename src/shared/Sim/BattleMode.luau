@@ -7,23 +7,24 @@
 	  kept BattleService's empty grid, so both went through the houses.
 	- Only Take and Hold has nodes and points.
 	- Batteries begin limbered; mortars, which never move, set up forward (Ordnance.deploy).
-	- A worn regiment is filled up at its camp (Respawn.REFILL).
+	- A regiment gets fresh men at its camp (Respawn.REFILL), and each camp its circle (SpawnZone).
 	- seconds: the mode's own clock (a voted deathmatch had Take and Hold's 25:00).
 ]]
 
 local MatchRules = require("./MatchRules")
 local Objectives = require("./Objectives")
 local Ordnance = require("./Ordnance")
-local Respawn = require("./Respawn")
+local SpawnZone = require("./SpawnZone")
 
 local BattleMode = {}
 
 function BattleMode.apply(config: any, map: any, rules: any, hold: boolean)
 	config.grid = map.grid()
 	for _, spec in config.regiments or {} do
-		Ordnance.deploy(spec, config.balance, config.grid)
+		Ordnance.deploy(spec, config.balance, config.grid, SpawnZone.RADIUS + SpawnZone.EDGE)
 	end
-	config.refill = Respawn.REFILL
+	config.refill = true
+	config.spawnZone = SpawnZone.RADIUS
 	if hold then
 		config.hold = Objectives.new(map.NODES, rules)
 	end

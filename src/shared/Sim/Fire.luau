@@ -84,7 +84,7 @@ function Fire.reachShareNow(state: BattleState, r: Regiment, target: Regiment): 
 	local balance = state.balance
 	local range = Arsenal.gun(r, balance).effectiveRange
 	local slots = Arcs.firingSlots(r, balance)
-	if #slots == 0 then
+	if #slots == 0 or r.sheltered then
 		return 0
 	end
 	local men: { Arcs.Mark } = {}
@@ -375,7 +375,7 @@ function Fire.infantry(state: BattleState, dt: number, hooks: Hooks)
 			if not inArc or (found and Targeting.beyondCone(r, found, balance)) then
 				Targeting.autoFace(state, r, weapon.maxRange, dt, found)
 			end
-			local target = if inArc then found else nil
+			local target = if inArc and not r.sheltered then found else nil -- (nobody shoots out of a camp)
 
 			if r.commandFireAt ~= nil and state.time >= (r.commandFireAt :: number) then
 				r.commandFireAt = nil

@@ -28,7 +28,6 @@ local Grid = require("./Grid")
 local Objectives = require("./Objectives")
 local Ordnance = require("./Ordnance")
 local RegimentSim = require("./RegimentSim")
-local Respawn = require("./Respawn")
 local SimTypes = require("./SimTypes")
 local Stakes = require("./Stakes")
 local Targeting = require("./Targeting")
@@ -56,11 +55,12 @@ export type Bots = {
 	isHuman: (number) -> boolean,
 	goals: { [number]: { x: number, z: number, at: number, back: boolean? } }, -- last move sent, by regiment (back: falling back)
 	seen: { [number]: number }, -- when each battery last had an enemy to fire on
+	resting: { [number]: boolean }, -- worn, and gone back to camp for fresh men (goBack)
 	charged: { [number]: number }, -- when each regiment last charged an opening (it outlives a wipe-out)
 }
 
 function SimpleBots.new(isHuman: (number) -> boolean): Bots
-	return { isHuman = isHuman, goals = {}, seen = {}, charged = {} }
+	return { isHuman = isHuman, goals = {}, seen = {}, resting = {}, charged = {} }
 end
 
 -- The camp's unit types: each player's own pick (roles, by regiment id), and on each side one bot, the
@@ -431,7 +431,7 @@ local function battery(bots: Bots, state: BattleState, r: Regiment): boolean
 		local mark = Artillery.marks(state, r)[1]
 		enemy, d = if mark then mark.target else nil, if mark then mark.d else math.huge
 	end
-	if enemy and d <= engage then
+	if enemy and d <= engage and not r.sheltered then
 		bots.seen[r.id] = state.time
 		if limbered then
 			bots.goals[r.id] = nil
@@ -478,20 +478,27 @@ local function battery(bots: Bots, state: BattleState, r: Regiment): boolean
 	return true
 end
 
--- Worn, and nobody on it: back to the nearest camp to be filled up (Balance.bots.refill, Respawn.REFILL), a little apart
--- from the others there. Once on the way it goes on unless an enemy is on it. Returns whether that is what it does.
+-- Worn, and nobody on it: back to the nearest camp for fresh men (Balance.bots.refill, Respawn.REFILL), a little apart
+-- from the others there, and stays, firing at whoever comes, until it is nearly whole. Returns whether that is what it does.
 local function goBack(bots: Bots, state: BattleState, r: Regiment): boolean
 	local b = state.balance.bots.refill
-	if not Respawn.worn(state, r) or r.strength >= b.own * r.startingStrength or Battery.fixed(r) then
+	local share = r.strength / r.startingStrength
+	if not state.refill or state.camps == nil or share >= b.till or Battery.fixed(r) then
+		bots.resting[r.id] = nil
 		return false
 	end
-	if r.refillAt then
-		return true -- fresh men are on their way: it stands there and fires at whoever comes
+	if share >= b.own and not bots.resting[r.id] then
+		return false
+	end
+	if r.refillAt and bots.resting[r.id] and r.move == nil then
+		return true -- fresh men are joining it
 	end
 	local enemy, d = nearestEnemy(state, r, b.away)
-	if enemy and d <= b.away then
+	if enemy and d <= b.away and r.refillAt == nil then
+		bots.resting[r.id] = nil
 		return false
 	end
+	bots.resting[r.id] = true
 	local best: SimTypes.Camp? = nil
 	local bestD = math.huge
 	for _, camp in (state.camps :: any)[r.side] do
@@ -606,6 +613,7 @@ function SimpleBots.step(bots: Bots, state: BattleState)
 			table.insert(list, r)
 		elseif not able(r) or bots.isHuman(r.id) then
 			bots.goals[r.id] = nil -- a player has it, or it is down: forget its march
+			bots.resting[r.id] = nil
 		end
 	end
 	for side = 1, 2 do

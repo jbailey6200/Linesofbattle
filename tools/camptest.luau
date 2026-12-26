@@ -6,7 +6,8 @@
 	  CAMP_MAP=Ridge (or another) for another map than Millfield.
 	  CAMP_HORSE=1 for a horse regiment a side (bots ride it as they do one its player left).
 	  CAMP_GUNS=twelve (or another of Config/GunNames): that gun for the batteries, which come back with it.
-	  CAMP_REFILL=off: worn regiments aren't filled up at camp; "seconds=20": other numbers (Respawn.REFILL).
+	  CAMP_REFILL=off: no fresh men at camp; "every=5,share=0.1": other numbers (Respawn.REFILL).
+	  CAMP_ZONE=off: no circles of spawn protection; 150: another size (SpawnZone.RADIUS).
 	  CAMP_ONE=Cavalry (or another unit type): regiment 1 is a player's of that type, who never goes back for men, or
 	  with CAMP_YOYO=1 does under half every time; the line ends with its kills and losses.
 	  CAMP_BACK=1 (or 2): only that side's bots go back to be filled up; 0: neither.
@@ -39,6 +40,7 @@ local Maps = {
 	FrozenLake = require("../src/shared/Maps/FrozenLake") :: any,
 }
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local Respawn = require("../src/shared/Sim/Respawn")
 local SimpleBots = require("../src/shared/Sim/SimpleBots")
 local StatTiers = require("../src/shared/Config/StatTiers")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
@@ -137,10 +139,15 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 	if refill == "off" then
 		config.refill = nil
 	elseif refill then
-		config.refill = table.clone(config.refill)
+		(Respawn :: any).REFILL = table.clone(Respawn.REFILL)
 		for k, v in string.gmatch(refill, "(%w+)=([%d%.]+)") do
-			config.refill[k] = tonumber(v)
+			(Respawn :: any).REFILL[k] = tonumber(v)
 		end
+	end
+	if process.env.CAMP_ZONE == "off" then
+		config.spawnZone = nil
+	elseif process.env.CAMP_ZONE then
+		config.spawnZone = tonumber(process.env.CAMP_ZONE)
 	end
 	-- Where regiment `id` stands all battle long (CAMP_SIT), or nil.
 	local function post(id: number): any
@@ -177,7 +184,7 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 		end
 		config.ai = function(state: any)
 			for _, g in groups do
-				B.bots.refill = { own = g.own, away = g.away }
+				B.bots.refill = { own = g.own, away = g.away, till = usual.till }
 				SimpleBots.step(g.bots, state)
 			end
 			B.bots.refill = usual
@@ -231,9 +238,10 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 					kills[role[e.by]] = (kills[role[e.by]] or 0) + 1
 				end
 				lost[role[e.regiment]] = (lost[role[e.regiment]] or 0) + 1
-			elseif e.kind == "Respawn" and before[e.regiment] > 0 then
-				filled += 1
-				fresh += (Battle.regiment(s, e.regiment) :: any).strength - before[e.regiment]
+			elseif e.kind == "FreshMen" then
+				local r = Battle.regiment(s, e.regiment) :: any
+				filled += if r.strength == r.startingStrength then 1 else 0
+				fresh += r.strength - before[e.regiment]
 			elseif e.kind == "Charge" then
 				if e.what == "start" then
 					if role[e.regiment] == "Cavalry" then

@@ -30,6 +30,7 @@ local HoldMode = require(game:GetService("ServerScriptService").Server.Util.Hold
 local UnitTestMode = require(game:GetService("ServerScriptService").Server.Util.UnitTestMode)
 local LobbyMode = require(game:GetService("ServerScriptService").Server.Util.LobbyMode)
 local SimpleBots = require(ReplicatedStorage.Shared.Sim.SimpleBots)
+local SpawnZone = require(ReplicatedStorage.Shared.Sim.SpawnZone)
 local Balance = require(ServerStorage.Balance)
 
 local BattleService = {}
@@ -189,6 +190,7 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?, override:
 	UnitTestMode.battle(config) -- the unit testing ground: every AI decision off, no camps
 	CampaignBattle.finish(config, override)
 	state = Battle.new(config)
+	workspace:SetAttribute("SpawnZone", SpawnZone.say(state)) -- (the clients draw the circles: Render/CampRings)
 	accumulator = 0
 	services.ReplicationService.battleStarted(state, battleId)
 	local dt = Balance.tickSeconds
@@ -204,7 +206,9 @@ function BattleService.startBattle(regiments: { Spec }, seed: number?, override:
 			accumulator -= dt
 			ticks += 1
 			for _, e in Battle.step(state) :: { any } do
-				if e.kind == "Respawn" then
+				if e.kind == "FreshMen" then
+					services.ReplicationService.whole() -- (who is alive goes out now, not with the next keyframe)
+				elseif e.kind == "Respawn" then
 					-- A bot may come back as another unit type: every client rebuilds its men (else a no-op).
 					local r = Battle.regiment(state, e.regiment)
 					if r then

@@ -41,6 +41,32 @@ local function groundAt(state: BattleState, x: number, z: number): number
 	return if state.grid then Grid.heightAt(state.grid, x, z) else 0
 end
 
+-- Does the line from (x, z) to b's middle cross a camp's circle that neither end is in (SpawnZone)?
+local function across(state: BattleState, x: number, z: number, b: Regiment): boolean
+	local radius = state.spawnZone
+	if radius == nil or state.camps == nil then
+		return false
+	end
+	local cx, cz = RegimentSim.center(b)
+	local dx, dz = cx - x, cz - z
+	local long = math.max(dx * dx + dz * dz, 1e-6)
+	for _, camps in state.camps do
+		for _, c in camps do
+			local t = ((c.x - x) * dx + (c.z - z) * dz) / long
+			if
+				t > 0
+				and t < 1
+				and RegimentSim.distance(c.x, c.z, x + dx * t, z + dz * t) < radius
+				and RegimentSim.distance(c.x, c.z, x, z) >= radius
+				and RegimentSim.distance(c.x, c.z, cx, cz) >= radius
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 --[[
 	Line of sight from a point of regiment a (its front center, or a gun) to b's center, cached for 1 s
 	per (a, point, b). Returns the result, what blocked it and the crest distance (LineOfSight.detail).
@@ -58,6 +84,10 @@ function Visibility.sightFrom(
 	local balance = state.balance
 	if cached and state.time - cached.at < balance.los.cacheSeconds then
 		return cached.result :: LineOfSight.Result, (cached :: any).reason, (cached :: any).crest
+	end
+	if across(state, fromX, fromZ, b) then
+		state.losCache[key] = { result = "blocked", at = state.time, reason = "friend", crest = 0 } :: any
+		return "blocked", "friend", 0
 	end
 	local blockers: { LineOfSight.Box } = {}
 	local myGround = groundAt(state, fromX, fromZ)

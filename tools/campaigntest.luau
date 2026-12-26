@@ -10,7 +10,7 @@
 	fire, charges an enemy on it and goes back to be filled up when worn; with several regiments he does it with each in turn. Idle should
 	lose, fight should mostly win.
 	CAMPAIGN_BRAVE=1: he goes back to be filled up with an enemy on him too, and stays there while he waits.
-	CAMPAIGN_REFIT=0: seconds a worn regiment waits to be filled up (Scenario.REFIT_WAIT).
+	CAMPAIGN_ZONE=off: no circles of spawn protection round your camps; 90: another size (SpawnZone.RADIUS).
 	CAMPAIGN_PLAYER=one: as fight, but only ever with his first regiment (is switching worth it?).
 ]]
 
@@ -32,7 +32,7 @@ local FIRST = tonumber(process.args[4]) or 1
 
 local PLAYER = process.env.CAMPAIGN_PLAYER
 local BRAVE = process.env.CAMPAIGN_BRAVE == "1"
-Scenario.REFIT_WAIT.seconds = tonumber(process.env.CAMPAIGN_REFIT) or Scenario.REFIT_WAIT.seconds
+local ZONE = process.env.CAMPAIGN_ZONE
 
 local def = Campaigns.battle(CAMPAIGN, BATTLE)
 assert(def and not def.planned, `no playable battle {CAMPAIGN}/{BATTLE}`)
@@ -102,10 +102,10 @@ local function fight(f: Fighter, s: any, ctx: Scenario.Ctx)
 	local n = f.node
 	local cx, cz = RegimentSim.center(r)
 	-- Worn, and nobody near: back to be filled up (Scenario.REFIT; `fight` only with nobody near).
+	if r.refillAt and f.sent == "refit" and r.strength < 0.9 * r.startingStrength then
+		return -- fresh men are joining it
+	end
 	if r.strength < Scenario.REFIT * r.startingStrength then
-		if r.refillAt then
-			return -- fresh men are on their way
-		end
 		local far = true
 		for _, e in s.regiments do
 			far = far and (BRAVE or not (e.side == 2 and able(e) and gap(e, cx, cz) < 200))
@@ -172,6 +172,9 @@ for seed = FIRST, FIRST + SEEDS - 1 do
 			end
 			else nil,
 	})
+	if ZONE then
+		s.spawnZone = tonumber(ZONE) -- (off: nil)
+	end
 	local fighters: { Fighter } = {}
 	for i, id in mine do
 		if PLAYER == "fight" or (PLAYER == "one" and i == 1) then

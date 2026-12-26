@@ -140,23 +140,29 @@ Bots, 20 matches (`CAMP_MAP=Rivercross lune run tools/camptest`): 10 wins each s
 
 Jeremy approved the sketches (`docs/pics/maps`) on Dec 24. The Ridge is line infantry's: one long hill, its three nodes on the crest. Pinewood is light infantry's: lanes a line fits, woods and footpaths between them. The Frozen Lake is cavalry's: open snow, the ice slow (`ford` cells) and bare. A map's `THEME` holds its ground colours and its light; the client puts the light on when he takes the field, for the camp has its own. Tree looks 4 to 8 (firs, autumn oaks, a bare tree) are always built from parts.
 
-## Filling up at camp
+## Fresh men at camp, and spawn protection
 
-Jeremy, Dec 25, of the campaign's rule: "Yeah that makes sense. Might should implement that in multiplayer matches." In both modes a regiment under half its men that stands at one of its own camps is whole again after 15 s (`Respawn.REFILL`: within 60 studs of the camp). Marching, charging, hand to hand or changing formation starts the wait again. Enemies near and being shot at don't: "It should have nothing to do with enemies close. Obviously they'll just get shot" (Jeremy, Dec 25; until then none within 200 studs and no hit for 10 s). It is for every unit type; the two fixed mortars can't walk back, the small one can.
+Jeremy, Dec 25: "Might should implement that in multiplayer matches", then "It should be a number of men spawned back per x seconds. Much cleaner", then "maybe there's a wider circular border around all camps that enemies can't walk or shoot thru. Gives an error 'spawn protection' so they can go back and refill at a standard rate". (Until then a regiment under half its men was filled up at once after standing at its camp for 15 s, and could be shot there.)
 
-- The men lost stay lost: each death has already come off the side's limit in a deathmatch, and nothing is given back.
-- The way back is what it costs: a camp is 200 to 300 studs behind a side's own places, and a wiped-out regiment is back in 20 s, in Take and Hold often at a place nearer the fight.
-- Bots under 30% of their men with no enemy within 130 studs go back for it (`Balance.bots.refill`), and stand there until they are whole. Under 25% a regiment can't move a banner anyway.
-- The player is told (UI/FreshMen) when he falls under half, when the wait begins, when it is broken off and when he is whole. `RegimentFresh<id>` on the Workspace is the server time he is whole.
-- Campaign battles do the same at a camp or a later stage's place (docs/campaigns.md).
+**Fresh men** (`Respawn.REFILL`): 2 men of 40, or 1 of 20, join a regiment every 3 s while its middle is inside the circle of one of its own camps, so an almost empty one is whole in about a minute. Any missing men count, not only under half, and it may march. Not while charging or hand to hand. They come up from 10 studs behind. The two fixed mortars can't walk back.
 
-Measured, whole bot battles over the five maps (`tools/camptest`, Dec 25; `CAMP_REFILL`, `CAMP_BACK`, `CAMP_ONE`, `CAMP_YOYO`):
+**The circle** (`Sim/SpawnZone`, 110 studs round every camp, `state.spawnZone`):
 
-| | Without | With |
-|---|---|---|
-| Take and Hold, 30 battles, the same seeds | 16.3 min, 293 lost a side, 3 to the clock | 14.9 min, 276 lost, 2 to the clock (25 more, other seeds: 16.8 min) |
-| Deathmatch, 15 battles | 14.8 min, 231 lost | 14.9 min, 217 lost |
+- No enemy gets in: the circle is solid ground on his side's grid, so marches go round it; an order into it ends 15 studs outside; whoever is pushed in is set back out, man by man in a fight. Unseen walls stop his officer.
+- A regiment with its middle inside its own circle is `sheltered`: nobody can shoot, bomb or charge it, and it can't shoot out either. A charge at one that gets home stops. Charging out ends the shelter at once.
+- No aimed fire crosses a circle. Bombs and shells fly over it.
+- 110 keeps clear of every point's own circle on every map and in every campaign battle (the nearest is the lodge of The Rearguard, by 5 studs; tests/SpawnZone checks it).
+- A mortar that can't move sets up outside it (`Ordnance.site`), or it could never fire.
+- The clients read the circles from the workspace attribute `SpawnZone` ("110;side,x,z;..."): dashes on the grass in the side's colour (Render/CampRings), and "Spawn protection: ..." when an order goes into an enemy's circle, a target is in one, or the player's own men can't fire from theirs.
 
-About 2 regiments a battle are filled up. A side whose bots do it, against one whose bots don't, won 41 of 90. One regiment that falls back under half every time against one that never does (kills/losses, 10 battles each): line 65/66 against 72/80, light 32/13 against 26/16, horse 193/94 against 200/98, guns 99/14 against 107/11. So it saves men and earns no more.
+The men lost stay lost: each death has already come off the side's limit in a deathmatch. Bots under 30% of their men with no enemy within 130 studs go back (`Balance.bots.refill`) and stay until they have 90%; they leave sheltered enemies alone. The player is told (UI/FreshMen) when he falls under half, when men begin to join and when he is whole; `RegimentFresh<id>` is true while they join.
 
-With enemies near allowed (Dec 25, `CAMP_SIT`; 15 battles each unless said): two regiments that only stand 130 studs before the enemy's middle camp and shoot lose it for their side, 4-11 in Take and Hold and 1-14 in deathmatch (without filling up 2-8 and 0-10). Three that only stand at their own camps lose too, 0-10 of 10 and 2-13. Ordinary battles come out as before (14.2 min, 9-6). So no safe zone was built (Jeremy: "maybe there's a safe zone or some shit idk"). Bots don't gang up on a camp as players might: watch for it.
+Measured, whole bot battles over the five maps (`tools/camptest`; `CAMP_ZONE`, `CAMP_REFILL`, `CAMP_SIT`, `CAMP_YOYO`):
+
+| | Battles | Length | Wins | Lost a side |
+|---|---|---|---|---|
+| Take and Hold | 15 | 14.7 min | 8-7 | 280 |
+| Deathmatch | 10 | 15.0 min | 6-4 | 215 |
+
+Before any of this they took 16.3 and 14.8 minutes. A line regiment that goes back under half every time killed 77 and lost 76 a battle, against 80 and 104 for an ordinary bot in its place.
+Watch for in play: in a deathmatch a side in the lead can sit in its circles until the clock runs out. In Take and Hold it loses the places that way.

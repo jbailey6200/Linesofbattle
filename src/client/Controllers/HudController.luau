@@ -21,11 +21,14 @@ local Workspace = game:GetService("Workspace")
 
 ReplicatedStorage:WaitForChild("Shared", 10)
 local RegimentSizes = require(ReplicatedStorage.Shared.Config.RegimentSizes)
+local Current = require(ReplicatedStorage.Shared.Maps.Current)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local GunNames = require(ReplicatedStorage.Shared.Config.GunNames)
-local Respawn = require(ReplicatedStorage.Shared.Sim.Respawn)
+local SpawnZone = require(ReplicatedStorage.Shared.Sim.SpawnZone)
 local Banner = require(script.Parent.Parent.UI.Banner)
+local CampRings = require(script.Parent.Parent.Render.CampRings)
 local FreshMen = require(script.Parent.Parent.UI.FreshMen)
+local SideColors = require(script.Parent.Parent.UI.SideColors)
 local Toast = require(script.Parent.Parent.UI.Toast)
 local UIConfig = require(script.Parent.Parent.UI.UIConfig)
 local BrassHud = require(script.Parent.Parent.UI.BrassHud)
@@ -429,7 +432,7 @@ local function buildBanner(screen: ScreenGui)
 	}
 end
 
--- My worn regiment and its camp (UI/FreshMen). In a campaign battle CampaignController says
+-- Fresh men at my regiment's camp (UI/FreshMen). In a campaign battle CampaignController says
 -- where to go back to.
 local fresh = FreshMen.new()
 local function freshMen(info: any, own: any)
@@ -444,19 +447,22 @@ local function freshMen(info: any, own: any)
 	end
 	for _, r in info.regiments do
 		if r.id == own then
-			local at = Workspace:GetAttribute(`RegimentFresh{own}`)
-			local left = if type(at) == "number" then math.max(0, at - Workspace:GetServerTimeNow()) else nil
 			local gun = if r.arms then r.arms.gun else nil
 			local key = FreshMen.step(fresh, {
 				id = own,
 				men = pose.strength,
 				full = (r.slots or 2) - 2,
-				under = Respawn.REFILL.under,
-				left = left,
+				joining = Workspace:GetAttribute(`RegimentFresh{own}`) == true,
 				fixed = gun ~= nil and GunNames.isMortar(gun) and not GunNames.isCarried(gun),
 			})
 			if key and not (campaign and key == "GoBack") then
-				local words = Strings.format((Strings.FreshMen :: any)[key], { n = math.ceil(left or 0) })
+				-- (At a campaign's lodge they join him too, but there is no circle round it.)
+				local zones = SpawnZone.read(Workspace:GetAttribute("SpawnZone"))
+				local x, z = pose.x + info.originX, pose.z + info.originZ
+				local safe = key == "Joining"
+					and zones ~= nil
+					and SpawnZone.at(zones.camps[r.side], zones.radius, x, z) ~= nil
+				local words = (Strings.FreshMen :: any)[if safe then "JoiningSafe" else key]
 				Toast.show(words, if key == "GoBack" then 7 else 4, if campaign then 0.6 else nil)
 			end
 		end
@@ -488,6 +494,16 @@ function HudController.update()
 		end
 	end
 	freshMen(info, own)
+	local zone = if state == "Camp" then nil else Workspace:GetAttribute("SpawnZone")
+	CampRings.show(
+		`{zone}:{Workspace:GetAttribute("BattleMap")}:{ownSide}:{SideColors.orange()}`,
+		Current,
+		SpawnZone.read(zone),
+		ownSide,
+		function(side: number): Color3
+			return SideColors.get("map", side)
+		end
+	)
 	-- My regiment is wiped out: when it comes back (the server sets the moment).
 	local backAt = if type(own) == "number" then Workspace:GetAttribute(`RegimentBack{own}`) else nil
 	local backIn = if type(backAt) == "number" then backAt - Workspace:GetServerTimeNow() else nil

@@ -28,6 +28,7 @@ local Morale = require("./Morale")
 local Movement = require("./Movement")
 local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
+local SpawnZone = require("./SpawnZone")
 local Stakes = require("./Stakes")
 local Stamina = require("./Stamina")
 local Targeting = require("./Targeting")
@@ -112,7 +113,8 @@ local function startMove(state: BattleState, r: Regiment, x: number, z: number, 
 			end
 		end
 	end
-	Movement.order(r, x, z, facing, state.grid, state.balance)
+	x, z = SpawnZone.goal(state, r.side, x, z)
+	Movement.order(r, x, z, facing, SpawnZone.grid(state, r.side), state.balance)
 end
 
 -- Is (x, z) away from every enemy r is in contact with?
@@ -430,7 +432,8 @@ function Orders.afterMovement(state: BattleState, r: Regiment)
 		local far = RegimentSim.distance(r.x, r.z, tx, tz) > f.minGap
 		if far and state.time - r.followPlannedAt >= f.replanSeconds then
 			r.followPlannedAt = state.time
-			Movement.order(r, tx, tz, nil, state.grid, state.balance)
+			tx, tz = SpawnZone.goal(state, r.side, tx, tz)
+			Movement.order(r, tx, tz, nil, SpawnZone.grid(state, r.side), state.balance)
 			if r.move then
 				if r.followMarching or r.formation == "Limbered" then
 					r.move.marchForward = true

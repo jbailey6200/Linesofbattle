@@ -136,16 +136,22 @@ function Ordnance.site(
 	x: number,
 	z: number,
 	balance: SimTypes.Balance,
-	grid: Grid.Grid?
+	grid: Grid.Grid?,
+	clear: number? -- at least this far from it (out of the camp's circle: SpawnZone)
 ): (number, number)
 	if not GunNames.isMortar(name) then
 		return x, z
 	end
 	local d = math.sqrt(x * x + z * z)
-	local want = Ordnance.gun(name, balance).range * 0.8
+	local want = math.min(Ordnance.gun(name, balance).range * 0.8, d - (clear or 0))
 	local best = 1
-	for step = 10, math.max(0, d - want) + 9, 10 do
-		local k = math.max(d - step, math.min(d, want)) / math.max(d, 1)
+	local need = d - (clear or 0) -- (it has to come at least this near the middle)
+	for step = 10, math.max(0, d - want) + (if clear then 150 else 9), 10 do
+		local last = step >= d - want + 10
+		if last and best * d <= need then
+			break -- (only a camp with a wood or a house in the way looks further on)
+		end
+		local k = (if last then d - step else math.max(d - step, math.min(d, want))) / math.max(d, 1)
 		local ground = if grid then Grid.terrainAt(grid, x * k, z * k) else "open"
 		if ground ~= "building" and ground ~= "river" and ground ~= "wood" then
 			best = k
@@ -155,13 +161,13 @@ function Ordnance.site(
 end
 
 -- The start of a battery in a battle being built: a mortar set up forward, guns behind their teams, ready to go.
-function Ordnance.deploy(spec: any, balance: SimTypes.Balance, grid: Grid.Grid?)
+function Ordnance.deploy(spec: any, balance: SimTypes.Balance, grid: Grid.Grid?, clear: number?)
 	local name = if spec.role == "Artillery" and spec.arms then GunNames.of(spec.arms.gun) else nil
 	if name == nil then
 		return
 	end
 	if GunNames.isMortar(name) then
-		spec.x, spec.z = Ordnance.site(name, spec.x, spec.z, balance, grid)
+		spec.x, spec.z = Ordnance.site(name, spec.x, spec.z, balance, grid, clear)
 	elseif spec.formation == nil then
 		spec.formation = "Limbered"
 	end

@@ -8,6 +8,7 @@ local CampaignRules = require("../src/shared/Campaign/CampaignRules")
 local Campaigns = require("../src/shared/Config/Campaigns")
 local Objectives = require("../src/shared/Sim/Objectives")
 local RegimentSim = require("../src/shared/Sim/RegimentSim")
+local Respawn = require("../src/shared/Sim/Respawn")
 local Scenario = require("../src/shared/Campaign/Scenario")
 local StatTiers = require("../src/shared/Config/StatTiers")
 local TakeAndHold = require("../src/shared/Config/TakeAndHold")
@@ -227,27 +228,25 @@ return function(t: TestKit.Kit)
 			wear()
 			local few = a.strength
 			t.expect(few).toBeLessThan(a.startingStrength / 2)
-			local function at(x: number, z: number, time: number)
-				a.x, a.z, s.time = x, z, time
-				s.tick = 0
-				Scenario.step(ctx, s)
+			local every, more = Respawn.REFILL.every, math.floor(Respawn.REFILL.share * a.startingStrength + 0.5)
+			-- Two looks, `every` seconds apart: the first ones join at the second.
+			local function stay(x: number, z: number, time: number)
+				a.x, a.z, a.refillAt = x, z, nil
+				for _, at in { time, time + every } do
+					s.time = at
+					Scenario.step(ctx, s)
+				end
 			end
-			local wait = Scenario.REFIT_WAIT.seconds
-			at(0, -30, 1) -- at the crossroads: no
+			stay(0, -30, 1) -- at the crossroads: no
 			t.expect(a.strength).toBe(few)
-			at(0, -285, 1) -- the lodge, too early
+			stay(0, -285, 1) -- the lodge, too early
 			t.expect(a.strength).toBe(few)
-			at(-60, -450, 1) -- a camp
-			t.expect(a.strength).toBe(few)
-			at(-60, -450, 1 + wait)
-			t.expect(a.strength).toBe(a.startingStrength)
+			stay(-60, -450, 1) -- a camp
+			t.expect(a.strength).toBe(few + more)
 			t.expect(a.x).toBeNear(-60, 1)
-			wear()
 			foe.x, foe.z = 0, -200
-			at(0, -285, rear.stages[1].till) -- the lodge, an enemy at hand
-			t.expect(a.strength).toBe(few)
-			at(0, -285, rear.stages[1].till + wait)
-			t.expect(a.strength).toBe(a.startingStrength)
+			stay(0, -285, rear.stages[1].till) -- the lodge, an enemy at hand
+			t.expect(a.strength).toBe(few + 2 * more)
 		end)
 		t.it("names each attack and where it is going", function()
 			local names = { [1] = "Crossroads", [2] = "Sawmill", [4] = "South lodge" }

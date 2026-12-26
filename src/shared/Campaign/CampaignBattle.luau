@@ -37,7 +37,7 @@ function CampaignBattle.override(def: any, isHuman: ((number) -> boolean)?): ((c
 		for k, v in own do
 			config[k] = v
 		end
-		config.refill = nil -- (the scenario fills up its player's regiments itself: Scenario.REFIT)
+		config.refill = nil -- (the scenario sends its player's regiments fresh men itself: Scenario.refit)
 		config.respawnAs = nil -- (nobody changes his unit type when he comes back)
 		slot.ctx = ctx
 	end,

@@ -728,23 +728,19 @@ function MatchService.start()
 				if Workspace:GetAttribute(`Staking{r.id}`) ~= doing then
 					Workspace:SetAttribute(`Staking{r.id}`, doing)
 				end
-				-- (... and when a worn one waiting at its camp is whole.)
-				for key, due in
-					{
-						[`RegimentBack{r.id}`] = Respawn.backAt(state, r) or false,
-						[`RegimentFresh{r.id}`] = r.refillAt or false,
-					} :: { [string]: any }
-				do
-					if due == false then
-						Workspace:SetAttribute(key, nil)
-					else
-						local was = Workspace:GetAttribute(key)
-						local at = now() + due - state.time
-						if type(was) ~= "number" or math.abs(was - at) > 1 then
-							Workspace:SetAttribute(key, at)
-						end
+				local back = Respawn.backAt(state, r)
+				local key = `RegimentBack{r.id}`
+				if back == nil then
+					Workspace:SetAttribute(key, nil)
+				else
+					local was = Workspace:GetAttribute(key)
+					local at = now() + back - state.time
+					if type(was) ~= "number" or math.abs(was - at) > 1 then
+						Workspace:SetAttribute(key, at)
 					end
 				end
+				-- Fresh men are joining it at its camp.
+				Workspace:SetAttribute(`RegimentFresh{r.id}`, if r.refillAt then true else nil)
 			end
 			local l = loop
 			if l and matchState == "Battle" and outcome == nil and not campaignOn then
