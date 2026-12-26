@@ -166,3 +166,9 @@ Measured, whole bot battles over the five maps (`tools/camptest`; `CAMP_ZONE`, `
 
 Before any of this they took 16.3 and 14.8 minutes. A line regiment that goes back under half every time killed 77 and lost 76 a battle, against 80 and 104 for an ordinary bot in its place.
 In a deathmatch a side in the lead could sit in its circles until the clock ran out. Since Dec 26 a regiment that has stood whole in its circle for 45 s (`SpawnZone.LINGER`, deathmatch only) is not sheltered again until it has left it; its player is told (`RegimentLapsed<id>`). In Take and Hold sitting there loses the places, so nothing changes.
+
+## The river
+
+Only Rivercross has deep water. Marches go by path and never enter it. Since Dec 26 nothing else does either (Sim/Water): a charge with the river in between is refused ("The river is in the way"), a charge or a pursuit that comes to the bank pulls up, a rout runs for the nearest crossing, men fighting hand to hand stay on the bank (in the Sim and as drawn), and a line whose spots lie in the water stands along the bank. Bots with the river between them and an enemy march round by a crossing.
+
+`lune run tools/wet [bridge | rearguard | hold | standard] [battles] [first seed]` plays whole battles on Rivercross and counts anybody in the water. It should print no kinds (once in 17 battles: one gunner, for one tick).

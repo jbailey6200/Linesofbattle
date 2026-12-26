@@ -64,7 +64,7 @@ return function(t: TestKit.Kit)
 			local s = battle({
 				{ id = 1, x = 0, z = -110, facing = 0 },
 				{ id = 2, x = 0, z = 110, facing = PI },
-			}, nil, { obstacles = Rivercross.obstacles() })
+			}, nil, { obstacles = Rivercross.obstacles(), grid = Rivercross.grid() })
 			run(s, 240)
 			local a, b = Battle.regiment(s, 1) :: any, Battle.regiment(s, 2) :: any
 			t.expect(a.strength + b.strength < 70).toBe(true)

@@ -23,7 +23,9 @@
 	Locomotion states) and decides kills; the clients step it with the drawn men for the look.
 ]]
 
+local Grid = require("./Grid")
 local Locomotion = require("./Locomotion")
+local Water = require("./Water")
 
 local Brawl = {}
 
@@ -140,8 +142,16 @@ function Brawl.step(
 	dt: number,
 	now: number,
 	joinColours: { [number]: boolean },
-	footReach: number?
+	footReach: number?,
+	grid: Grid.Grid?
 ): { Blow }
+	-- (Where each man stood: nobody fights his way into the river. Water.)
+	local stood: { { x: number, z: number } } = {}
+	if grid then
+		for i, f in fighters do
+			stood[i] = { x = f.pos.x, z = f.pos.z }
+		end
+	end
 	local byKey: { [number]: Fighter } = {}
 	for _, f in fighters do
 		byKey[f.key] = f
@@ -515,6 +525,10 @@ function Brawl.step(
 		if d > most then
 			p.x, p.z = was.x + dx / d * most, was.z + dz / d * most
 		end
+	end
+	for i, was in stood do
+		local p = fighters[i].pos
+		p.x, p.z = Water.step(grid, was.x, was.z, p.x, p.z)
 	end
 	return blows
 end

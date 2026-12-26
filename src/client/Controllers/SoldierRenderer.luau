@@ -625,7 +625,7 @@ local function stepBrawls(poses: { [number]: any }, dt: number)
 				join[g.id] = own <= 0.25 * (g.slots - Formations.BEARERS)
 					or clock - (brawlSince[g.id] or clock) >= Brawl.JOIN_LATE
 			end
-			Brawl.step(fighters, dt, clock, join, Bouts.REACH)
+			Brawl.step(fighters, dt, clock, join, Bouts.REACH, RegimentView.grid())
 			local at, kind = BattleSound.blows(fighters, clock, dt)
 			if at then
 				controllers.VfxController.blow(at, kind)

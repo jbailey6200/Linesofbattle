@@ -15,11 +15,13 @@ Jeremy, Dec 24: "pay to unlock campaigns with the first battle being free and th
 
 Hold the stone bridge and the broad ford for 10:00. Your side: your line at the bridge, a bot line at the ford, bot light infantry beside the bridge, and a bot battery (gun_british, in action from the start) on the rise west of the bridge. Reserve 200 men (your side's tickets); wiped-out regiments come back at the hamlet behind the crossings, or at a crossing you hold.
 Lost if the reserve is spent, the enemy holds both crossings at once, or he keeps either one for 90 s (`loseIfHeldFor`; the plate counts it down, "Retake Broad ford: 1:12").
-Enemy (none come back): a line at each crossing at once (contact at about 0:38), again at 1:45, line and 14 horse at the ford at 5:00, a line at each at 7:20. Enemy line regiments are 27 men (a tired pursuit), 24 from 5:00 on. Later waves wait out of sight at the north edge until their time.
+Enemy (none come back): a line at each crossing at once (contact at about 0:38), again at 1:45, line and 14 horse at the ford at 5:00, a line at each at 7:20. Enemy line regiments are 27 men (a tired pursuit) at first, 24 from 1:45 on. Later waves wait out of sight at the north edge until their time.
 Stars: the win; lost at most 120 men (`keepShare` of the reserve); neither crossing ever fell.
 
 How hard (Dec 25 evening, 12 seeds each): `CAMPAIGN_PLAYER=idle` (no orders at all) won 0; `CAMPAIGN_PLAYER=fight` (a simple script that goes where it is needed, charges, and goes back to be filled up) won 11, 1.3 stars on average. The first version lost only on both crossings at once and sent the second wave to the bridge alone: idle won 11 of 12.
 On Dec 26, after the bots learned to form square and finish remnants, that script won only 16 of 24, so the last two attacks were made smaller: now 22 of 24, 2.0 stars, and idle none of 12.
+
+Later on Dec 26 the river became a real obstacle (see docs/take-and-hold.md, "The river") and bots stopped dithering on the bank: 16 of 24 again, so the 1:45 attack went from 27 to 24 men a regiment: now 19 of 24, 1.8 stars, idle 1 of 12.
 With lines of 30 men the fighting script won 5 of 10. That is the knob for a harder battle.
 An enemy battery with the second wave was tried on the first version and lost 11 of 12.
 

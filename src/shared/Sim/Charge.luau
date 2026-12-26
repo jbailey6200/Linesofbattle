@@ -41,6 +41,7 @@ local RegimentSim = require("./RegimentSim")
 local SimTypes = require("./SimTypes")
 local Stakes = require("./Stakes")
 local Targeting = require("./Targeting")
+local Water = require("./Water")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -85,6 +86,7 @@ function Charge.distances(r: Regiment, balance: SimTypes.Balance): (number, numb
 end
 
 -- May r charge target now? Returns ok and, if not, why: "busy", "resting" (since the last charge), "tired", "tooFar", "tooClose", "hidden",
+-- "water" (the river lies between),
 -- "protected" (at its camp: SpawnZone), "invalid" (for the HUD's lit or dimmed Charge button and the AI).
 function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (boolean, string?)
 	local c = state.balance.charge
@@ -118,7 +120,7 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 		return false, "invalid"
 	end
 	local reach = Charge.distances(r, state.balance)
-	local gap = Charge.gap(r, target)
+	local gap, ax, az = Charge.gap(r, target)
 	if gap > reach then
 		return false, "tooFar"
 	end
@@ -127,6 +129,9 @@ function Charge.check(state: BattleState, r: Regiment, target: Regiment?): (bool
 	end
 	if Targeting.sight(state, r, target) == "blocked" then
 		return false, "hidden"
+	end
+	if Water.between(state.grid, r.x, r.z, ax, az) then
+		return false, "water"
 	end
 	return true, nil
 end
@@ -320,8 +325,13 @@ local function rushIn(state: BattleState, dt: number)
 				local diff = RegimentSim.angleDiff(h, target.facing)
 				if math.abs(diff) < math.rad(60) then -- only if it faces the charge
 					local fx, fz = RegimentSim.forward(h)
-					target.x += fx * c.rushSpeed * dt
-					target.z += fz * c.rushSpeed * dt
+					target.x, target.z = Water.step(
+						state.grid,
+						target.x,
+						target.z,
+						target.x + fx * c.rushSpeed * dt,
+						target.z + fz * c.rushSpeed * dt
+					)
 					target.marching = true
 				end
 			end
@@ -348,7 +358,8 @@ function Charge.turnAway(state: BattleState, r: Regiment, target: Regiment)
 	local clear = balance.weapons[target.weapon].effectiveRange + 40 - RegimentSim.distance(cx, cz, r.x, r.z)
 	local back = math.max(c.bounceBack, clear)
 	finish(r)
-	Movement.order(r, r.x + fx * back, r.z + fz * back, away)
+	local bx, bz = Water.bank(state.grid, r.x + fx * back, r.z + fz * back)
+	Movement.order(r, bx, bz, away)
 	r.withdrawing = true -- pulling back is part of the bounce: contact doesn't stop it
 	event(state, r, target.id, "bounce")
 end
@@ -481,7 +492,8 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 					local h = RegimentSim.headingTo(cx, cz, r.x, r.z)
 					local fx, fz = RegimentSim.forward(h)
 					finish(r)
-					Movement.order(r, cx + fx * c.falterShort, cz + fz * c.falterShort, h + math.pi)
+					local sx, sz = Water.bank(state.grid, cx + fx * c.falterShort, cz + fz * c.falterShort)
+					Movement.order(r, sx, sz, h + math.pi)
 					event(state, r, target.id, "faltered")
 				elseif row and row <= Stakes.STOP then
 					ontoStakes(state, r, target, applyHits)
@@ -495,11 +507,18 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				else
 					local h = RegimentSim.headingTo(r.x, r.z, ax, az)
 					local fx, fz = RegimentSim.forward(h)
-					r.facing = h
-					r.x += fx * stepSpeed * dt
-					r.z += fz * stepSpeed * dt
-					charge.runup += stepSpeed * dt
-					r.marching = true
+					local nx, nz = r.x + fx * stepSpeed * dt, r.z + fz * stepSpeed * dt
+					if Water.at(state.grid, nx, nz) then
+						-- The target got the river between them: they pull up on the bank.
+						finish(r)
+						Disorder.set(r, state.time, c.missDisorder)
+						event(state, r, target.id, "missed")
+					else
+						r.facing = h
+						r.x, r.z = nx, nz
+						charge.runup += stepSpeed * dt
+						r.marching = true
+					end
 				end
 			elseif charge.phase == "Brawl" then
 				if r.brawl == nil then
@@ -531,10 +550,16 @@ function Charge.step(state: BattleState, dt: number, applyHits: Melee.ApplyHits)
 				else
 					local h = RegimentSim.headingTo(r.x, r.z, cx, cz)
 					local fx, fz = RegimentSim.forward(h)
-					r.facing = h
-					r.x += fx * speed * dt
-					r.z += fz * speed * dt
-					r.marching = true
+					local nx, nz = r.x + fx * speed * dt, r.z + fz * speed * dt
+					if Water.at(state.grid, nx, nz) then
+						finish(r) -- they don't follow a rout across the river
+						Disorder.set(r, state.time, c.pursuitDisorder)
+						event(state, r, target.id, "end")
+					else
+						r.facing = h
+						r.x, r.z = nx, nz
+						r.marching = true
+					end
 				end
 			end
 		end

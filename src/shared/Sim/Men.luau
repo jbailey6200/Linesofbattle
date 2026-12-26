@@ -107,6 +107,14 @@ function Men.aboutFace(r: Regiment)
 	end
 end
 
+-- Where a man put straight onto his spot stands: beside whatever is in it.
+local function place(world: Steer.World?, p: Vec2): (number, number)
+	if world then
+		return Steer.freeNear(world, p.x, p.z)
+	end
+	return p.x, p.z
+end
+
 --[[
 	Steps every living man of `r` by dt toward his spot. `speed` is the regiment's own marching speed
 	(Movement.speed). Men of the dead are dropped.
@@ -131,7 +139,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 	if men == nil then
 		local fresh: { [number]: Locomotion.State } = {}
 		for slot, p in spots do
-			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
+			local x, z = place(world, p)
 			fresh[slot] = Locomotion.new(x, z, r.facing, horse)
 		end
 		r.men = fresh
@@ -146,7 +154,7 @@ function Men.step(r: Regiment, dt: number, speed: number, world: Steer.World?)
 		if p == nil then
 			men[slot] = nil
 		elseif s == nil or math.abs(s.x - p.x) + math.abs(s.z - p.z) > snap then
-			local x, z = if world then Steer.freeNear(world, p.x, p.z) else p.x, p.z
+			local x, z = place(world, p)
 			men[slot] = Locomotion.new(x, z, r.facing, horse)
 		else
 			local rank = math.min(math.floor(math.max(layout[slot].z, 0) / rankStep + 0.5), Men.RANKS_DELAYED - 1)

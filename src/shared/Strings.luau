@@ -157,6 +157,7 @@ local Strings = {
 			hidden = "They can't see that enemy",
 			tooFar = "Too far to charge",
 			tooClose = "Too close: horses need a run-up",
+			water = "The river is in the way",
 			protected = "Spawn protection: they are in their camp",
 		},
 		TooFarChargePick = "Too far to charge your target",

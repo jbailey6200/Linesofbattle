@@ -256,19 +256,18 @@ end
 
 local function approach(bots: Bots, state: BattleState, r: Regiment, enemy: Regiment, d: number, close: number?)
 	local x, z, facing = SimpleBots.stepToward(r, enemy, d, close)
+	local ground = if state.grid then Grid.terrainAt(state.grid, x, z) else "open"
+	if ground == "river" or ground == "building" then
+		-- Nobody can be sent there (Dec 25: at Rivercross both sides stood on their own bank for a whole
+		-- deathmatch). By the way round to where the enemy stands: over a crossing.
+		x, z = RegimentSim.center(enemy)
+	end
 	local goal = bots.goals[r.id]
 	if goal and RegimentSim.distance(goal.x, goal.z, x, z) <= SimpleBots.AGAIN and r.move ~= nil then
 		return -- on its way
 	end
 	bots.goals[r.id] = { x = x, z = z, at = state.time }
 	Battle.order(state, r.id, { kind = "Move", x = x, z = z, facing = facing })
-	if r.move == nil then
-		-- The step ends in a river or a building, so the order was dropped (Dec 25: at Rivercross both sides stood on
-		-- their own bank for a whole deathmatch). By the way round to where the enemy stands: over a crossing.
-		local cx, cz = RegimentSim.center(enemy)
-		bots.goals[r.id] = { x = cx, z = cz, at = state.time }
-		Battle.order(state, r.id, { kind = "Move", x = cx, z = cz, facing = facing })
-	end
 end
 
 --[[

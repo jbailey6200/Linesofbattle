@@ -132,6 +132,7 @@ export type Regiment = {
 	move: MoveOrder?,
 	path: { { x: number, z: number } }?, -- waypoints to move.x/z (A*, smoothed)
 	pathIndex: number,
+	routPath: { { x: number, z: number } }?, -- a rout's way round the river (Routing)
 	needsRepath: boolean, -- a wheel moved the front center off its path; re-plan when it steps off
 	autoColumn: boolean, -- in Column only for a narrow gap; returns to Line after (7.3)
 	marching: boolean,

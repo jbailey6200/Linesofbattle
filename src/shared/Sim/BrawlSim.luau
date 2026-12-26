@@ -359,7 +359,7 @@ function BrawlSim.step(state: BattleState, dt: number, applyHits: Melee.ApplyHit
 			end
 			return known
 		end
-		local blows = Brawl.step(fighters, dt, state.time, join)
+		local blows = Brawl.step(fighters, dt, state.time, join, nil, state.grid)
 		for _, b in blows do
 			local ar, dr = byGroup[b.attacker.group], byGroup[b.defender.group]
 			local slot = b.defender.key - dr.id * 1000

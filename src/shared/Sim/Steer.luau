@@ -17,6 +17,7 @@
 
 local Grid = require("./Grid")
 local Locomotion = require("./Locomotion")
+local Water = require("./Water")
 
 local Steer = {}
 
@@ -81,6 +82,13 @@ end
 function Steer.freeNear(w: World, x: number, z: number): (number, number)
 	if not Steer.blocked(w, x, z) then
 		return x, z
+	end
+	if Water.at(w.grid, x, z) then
+		-- A spot out in the river (a line drawn up along the bank): he stands on the bank.
+		x, z = Water.bank(w.grid, x, z)
+		if not Steer.blocked(w, x, z) then
+			return x, z
+		end
 	end
 	for ring = 1, Steer.FREE_SEARCH do
 		local n = math.max(8, ring * 8)

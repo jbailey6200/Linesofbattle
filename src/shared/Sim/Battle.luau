@@ -35,6 +35,7 @@ local Stakes = require("./Stakes")
 local Stamina = require("./Stamina")
 local Smoke = require("./Smoke")
 local Targeting = require("./Targeting")
+local Water = require("./Water")
 
 type Regiment = SimTypes.Regiment
 type BattleState = SimTypes.BattleState
@@ -299,6 +300,14 @@ function Battle.setOfficer(state: BattleState, regimentId: number, x: number?, z
 end
 
 local function stepMen(state: BattleState, dt: number)
+	-- Whatever moved it (a wheel, friends pushing past, a fight across the ford), no regiment's middle
+	-- stays out in the river (Dec 25).
+	for _, r in state.regiments do
+		r.x, r.z = Water.bank(state.grid, r.x, r.z)
+		if r.moraleState ~= "Broken" then
+			r.routPath = nil
+		end
+	end
 	if not Men.enabled then
 		return
 	end

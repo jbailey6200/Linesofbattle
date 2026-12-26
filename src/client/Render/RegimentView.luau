@@ -47,6 +47,11 @@ end)
 
 local RegimentView = {}
 
+-- The field's grid, for the men who fight hand to hand (they keep out of its river).
+function RegimentView.grid(): any
+	return MAP_GRID
+end
+
 local EASE = 1.5
 local MOVED = 60 -- studs between two updates: the regiment was put somewhere else (as Interpolation's JUMP)
 local STRAY, JOG = 60, 14 -- a man this many studs from his place (a melee led him off) jogs back, at studs/s
