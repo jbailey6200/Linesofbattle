@@ -2,15 +2,17 @@
 --[[
 	CampaignController (docs/campaigns.md): the campaign's screens. Only while the server runs the camp
 	(Workspace LobbyOn).
-	- In camp (MatchState Camp, commanding nothing): a "Campaign" button at the left edge. It opens the
-	  campaign card: each campaign's battles in order, battle 1 "Free" with its briefing and Play, the rest
-	  "Coming soon" (a tester can try every built one: Economy.TESTER_FREE). Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
+	- In camp (commanding nothing, also while others fight): a "Campaign" button at the left edge. It opens the
+	  campaign card: each campaign's battles in order, battle 1 "Free" with its briefing and Play, the next
+	  open once it is won, those not built "Coming soon" (a tester can try every built one:
+	  Economy.TESTER_FREE); the best stars of each won battle beside it. While it is open the server knows
+	  he is busy, so the march out leaves him to it. Play sends ("start", campaignId, battleId) on the Campaign remote; a refusal comes back
 	  as ("refused", why) and shows as a toast.
 	- In a campaign battle (MatchMode Campaign, commanding a regiment): a plate at the top left with the
 	  battle's name, its goal and the time left to hold (Workspace CampaignName, CampaignGoal,
 	  CampaignEndsAt).
 	- At its end: the result card (Player attribute CampaignResult, JSON): won or lost and why, the stars
-	  and their lines, and the time until he is back in camp.
+	  and their lines, the gold and experience it paid, and the time until he is back in camp.
 	Drawn from attributes four times a second. Frames from the ForgeGUI sheet when it is there.
 ]]
 
@@ -59,6 +61,7 @@ local CARD_TOP = 54 -- px: under Roblox's buttons and the player list's, on touc
 local RESULTS_SECONDS = 20 -- CampaignService.RESULTS_SECONDS
 
 local remote: RemoteEvent? = nil
+local lobby: RemoteEvent? = nil -- ("busy" while his card is open)
 local parts: any = nil
 local TOAST_AT = 0.6 -- above the prompt line, which shows the goal at the same time
 local controllers: { [string]: any } = {}
@@ -74,6 +77,7 @@ local opened = false -- this battle's opening has been shown
 local moments = Moments.new()
 local worn: { [number]: boolean } = {} -- my regiments he has been told are worn
 local onward: { campaign: string, battle: string }? = nil -- what the result card's red button starts
+local marchTold = false -- ... and that the camp marches out
 local warned: string? = nil -- the fallen crossing he has been told of
 
 local function touch(): boolean
@@ -87,7 +91,7 @@ end
 
 -- May it be played here (the server checks again): the free ones, and for a tester every built one.
 local function playable(campaign: any, index: number): boolean
-	return (CampaignRules.open(campaign, index, LobbyState.tester()))
+	return (CampaignRules.open(campaign, index, LobbyState.tester(), LobbyState.campaigns()))
 end
 
 local function skin(o: ImageLabel | ImageButton, name: string, corner: number, plain: Color3)
@@ -170,6 +174,18 @@ local function starLines(def: any): { string }
 	return out
 end
 
+-- The word at the end of a battle's row.
+local function tagOf(campaign: any, index: number, ready: boolean): string
+	if ready then
+		return if campaign.battles[index].free
+			then L.Free
+			elseif CampaignRules.open(campaign, index, false, LobbyState.campaigns()) then L.Open
+			else L.Test
+	end
+	local _, why = CampaignRules.open(campaign, index, false, LobbyState.campaigns())
+	return if why == "previous" then L.Previous elseif why == "pass" then L.Pass else L.Soon
+end
+
 local function fillCard()
 	local p = parts
 	if p == nil then
@@ -187,7 +203,12 @@ local function fillCard()
 		local head = label(p.list, 17 * k, INK)
 		head.TextXAlignment = Enum.TextXAlignment.Left
 		head.Text = campaign.name
-		box(head, 0, y, p.listW, 24 * k)
+		box(head, 0, y, p.listW * 0.62, 24 * k)
+		local got, most = CampaignRules.stars(campaign, LobbyState.campaigns())
+		local sum = label(p.list, 12 * k, INK)
+		sum.TextXAlignment = Enum.TextXAlignment.Right
+		sum.Text = Strings.format(L.StarCount, { n = got, all = most })
+		box(sum, p.listW * 0.62, y, p.listW * 0.38 - 8 * k, 24 * k)
 		y += 24 * k
 		local blurb = label(p.list, 12 * k, INK, BODY)
 		blurb.TextXAlignment = Enum.TextXAlignment.Left
@@ -213,8 +234,23 @@ local function fillCard()
 			box(name, 8 * k, 0, p.listW * 0.65, rowH)
 			local tag = label(row, 12 * k, if ready then Color3.fromHex("2F6B3A") else GREY)
 			tag.TextXAlignment = Enum.TextXAlignment.Right
-			tag.Text = if not ready then L.Soon elseif b.free then L.Free else L.Test
-			box(tag, p.listW * 0.6, 0, p.listW * 0.4 - 8 * k, rowH)
+			local his = (LobbyState.campaigns() or {})[campaign.id]
+			local entry = if his then his[b.id] else nil
+			tag.Text = tagOf(campaign, i, ready)
+			box(tag, p.listW * 0.55, 0, p.listW * 0.45 - 8 * k, rowH)
+			if entry and entry.won and ready and Sheet.has("star") then -- his best stars, in place of a word
+				tag.Text = ""
+				for s = 1, 3 do
+					local star = Instance.new("ImageLabel")
+					star.Name = "Best"
+					star.BackgroundTransparency = 1
+					Sheet.cut(star, "star")
+					star.ImageColor3 = if s <= entry.stars then Color3.fromHex("C98A1B") else GREY
+					star.ImageTransparency = if s <= entry.stars then 0 else 0.6
+					box(star, p.listW - (8 + (4 - s) * 19) * k, (rowH - 18 * k) / 2, 18 * k, 18 * k)
+					star.Parent = row
+				end
+			end
 			if ready then
 				row.Activated:Connect(function()
 					UiSound.play("click")
@@ -245,6 +281,9 @@ local function openCard(on: boolean)
 	if on and chosen == nil then
 		local c = Campaigns.LIST[1]
 		chosen = if c then { campaign = c.id, battle = c.battles[1].id } else nil
+	end
+	if on ~= p.card.Visible and lobby and not LobbyPanels.isOpen() then
+		lobby:FireServer("busy", if on then "campaign" else false)
 	end
 	p.card.Visible = on
 	if dim then
@@ -336,7 +375,7 @@ local function build(parent: Frame, w: number, h: number)
 	box(plateWave, 130 * k, 7 * k, 108 * k, 18 * k)
 
 	-- The result card.
-	local rw, rh = math.min(360 * k, w - 24 * k), 286 * k
+	local rw, rh = math.min(360 * k, w - 24 * k), 308 * k
 	local result = Instance.new("ImageLabel")
 	result.Name = "CampaignResult"
 	skin(result, "panelParchment", 16 * k, Color3.fromHex("E8DCB8"))
@@ -371,6 +410,8 @@ local function build(parent: Frame, w: number, h: number)
 		)
 		rows[i] = { words = line, tick = tick }
 	end
+	local pay = label(result, 14 * k, INK)
+	box(pay, 22 * k, 200 * k, rw - 44 * k, 22 * k)
 	local tall = math.max(44, 44 * k)
 	local go, goWords = button(result, "buttonRed", L.Again, 16 * k, function()
 		if onward and remote then
@@ -407,6 +448,7 @@ local function build(parent: Frame, w: number, h: number)
 		stars = stars,
 		rows = rows,
 		goWords = goWords,
+		pay = pay,
 		back = back,
 	}
 end
@@ -483,11 +525,19 @@ local function update()
 		return
 	end
 	local inCampaign = attr("MatchMode") == "Campaign"
-	local inCamp = attr("MatchState") == "Camp" and mine() == nil
+	-- (He may go while the others fight: CampaignService.)
+	local inCamp = mine() == nil and not inCampaign and (attr("MatchState") == "Camp" or attr("MatchState") == "Battle")
 	p.open.Visible = inCamp
 	if not inCamp and p.card.Visible then
 		openCard(false)
 	end
+	-- Reading the briefing as the camp marches out: said once, as over an open panel.
+	local soon = p.card.Visible and Players.LocalPlayer:GetAttribute("MarchSoon") == true
+	if soon and not marchTold then
+		local left = math.max(0, (attr("MatchEndsAt") or 0) - Workspace:GetServerTimeNow())
+		Toast.show(Strings.format((Strings.Lobby :: any).Soon, { time = TimeWords.clock(left) }), 6)
+	end
+	marchTold = soon
 	local scenes = if inCampaign then CampaignScenes.get(attr("CampaignBattle")) else nil
 	if scenes and loaded ~= scenes then
 		loaded = scenes
@@ -632,6 +682,9 @@ local function update()
 				row.tick.Visible = got
 			end
 		end
+		p.pay.Text = if type(res.gold) == "number" and type(res.xp) == "number"
+			then Strings.format(L.Pay, { gold = res.gold, xp = res.xp })
+			else ""
 		p.back.Text =
 			Strings.format(L.Back, { time = TimeWords.clock(math.max(0, resultFor - (os.clock() - resultAt))) })
 	end
@@ -651,6 +704,7 @@ function CampaignController.start()
 		end
 		local r = Remotes.event("Campaign")
 		remote = r
+		lobby = Remotes.event("Lobby")
 		r.OnClientEvent:Connect(function(what: any, why: any)
 			if what == "refused" then
 				Toast.show(L.Refused[why] or L.Refused.unknown)

@@ -64,6 +64,8 @@ local MAPS: { [string]: any } = {
 	FrozenLake = require("../Maps/FrozenLake"),
 }
 
+-- The player's own line infantry: weapons by slot, their tiers, and his stars by skill.
+export type Mine = { arms: { [string]: string }?, armTiers: { [string]: number }?, stars: { [string]: number }? }
 export type Outcome = { won: boolean, reason: string, stars: number, starLines: { boolean }, place: string? }
 
 export type Ctx = {
@@ -115,13 +117,14 @@ end
 -- commands a regiment (the server's OrderService.isOwned; nil in the tools: bots play everyone).
 function Scenario.build(
 	def: any,
-	opts: { seed: number, balance: any, statTiers: any?, isHuman: ((number) -> boolean)? }
+	opts: { seed: number, balance: any, statTiers: any?, isHuman: ((number) -> boolean)?, mine: Mine? }
 ): (any, Ctx)
 	local map = Scenario.map(def)
 	local specs: { any } = {}
 	local byId: { [number]: any } = {}
 	for _, r in def.regiments do
 		byId[r.id] = r
+		local mine: Mine? = if r.player and r.role == "Line" then opts.mine else nil
 		table.insert(specs, {
 			id = r.id,
 			side = r.side,
@@ -130,7 +133,9 @@ function Scenario.build(
 			x = r.x,
 			z = r.z,
 			facing = r.facing,
-			arms = r.arms or SimpleBots.arms(r.id, r.role),
+			arms = if mine and mine.arms then mine.arms else r.arms or SimpleBots.arms(r.id, r.role),
+			armTiers = if mine and mine.arms then mine.armTiers else nil,
+			tiers = if mine then mine.stars else nil,
 			formation = r.formation,
 		})
 	end

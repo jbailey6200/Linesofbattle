@@ -2,14 +2,15 @@
 --[[
 	CampaignService (Config/Campaigns, Campaign/Scenario; docs/campaigns.md): campaign battles.
 
-	The Campaign remote, from a player in camp: ("start", campaignId, battleId). Checked: the camp is
-	running and between battles, he commands nothing, the battle is built and he may play it
-	(Campaign/CampaignRules: battle 1 is free; there is no pass yet, so nobody owns one, and the others
-	are open to testers only: DataService.isTester, Economy.TESTER_FREE).
+	The Campaign remote, from a player in camp: ("start", campaignId, battleId). Checked: he commands
+	nothing, the battle is built and he may play it (Campaign/CampaignRules: battle 1 is free; while there
+	is no pass to buy, winning a battle opens the next; a tester has every built one: DataService.isTester,
+	Economy.TESTER_FREE). On a public server that is all: he may go while the others fight.
 	- In Studio, and on a server reserved for a campaign, it is played right here: the camp's loop
 	  pauses (MatchService.campaign), the battle's map is built (MapService.use), the battle starts
 	  with the scenario's own config (BattleService.startBattle's override) and he commands its player
-	  regiments. In plain Studio nobody can travel between servers, so this is how it is tested.
+	  regiments. A battle he shares with somebody is in the way ("busy"); one only bots are still
+	  fighting ends for it. In plain Studio nobody can travel between servers, so this is how it is tested.
 	- On a live public server it would pause everyone's camp, so it reserves a server of this place
 	  and sends him there with the battle in his teleport data; that server plays it when he arrives
 	  (and checks him again: teleport data comes from the client). Alone, with no camp.
@@ -23,7 +24,10 @@
 	While it runs: Workspace CampaignEndsAt (server time it is won, or this stage of it ends),
 	CampaignName, CampaignGoal, CampaignTimer, CampaignWave (Campaign/Waves), CampaignRefit, CampaignBattle; and
 	CampaignFallen, CampaignFallenUntil while the enemy holds a crossing that must be taken back.
-	Not yet: saving the record (CampaignRules.record), pay, a pass, co-op.
+	His own regiments carry his line infantry's weapons and stars, and wear its look.
+	The result is saved (Lobby/Profile campaigns: won, and the best stars) and paid (ProgressionService.
+	campaignEnded) as the battle ends, before the ending scene. Leaving it is neither.
+	Not yet: a pass, co-op.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -73,6 +77,11 @@ local function reserved(): boolean
 	return game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 end
 
+-- Is it played in this server (Studio, a reserved server), or does he go to one of his own?
+local function playsHere(): boolean
+	return RunService:IsStudio() or reserved()
+end
+
 local function refuse(player: Player, why: string)
 	Remotes.event("Campaign"):FireClient(player, "refused", why)
 end
@@ -117,7 +126,12 @@ local function allowed(player: Player, campaignId: any, battleId: any): (any?, s
 	if campaign == nil or def == nil or index == nil then
 		return nil, "unknown"
 	end
-	local ok, why = CampaignRules.open(campaign, index, services.DataService.isTester(player))
+	local ok, why = CampaignRules.open(
+		campaign,
+		index,
+		services.DataService.isTester(player),
+		(services.DataService.get(player) or {} :: any).campaigns
+	)
 	if not ok then
 		return nil, why
 	end
@@ -130,11 +144,11 @@ local function check(player: Player, campaignId: any, battleId: any): (any?, str
 	if def == nil then
 		return nil, why
 	end
-	if not LobbyMode.on() or services.MatchService.getState() ~= "Camp" or run ~= nil then
-		return nil, "busy"
-	end
 	if services.OrderService.regimentOf(player) ~= nil then
 		return nil, "inBattle"
+	end
+	if not LobbyMode.on() or run ~= nil or (playsHere() and not services.MatchService.campaignRoom()) then
+		return nil, "busy"
 	end
 	return def, nil
 end
@@ -175,7 +189,17 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 	end
 	r.over = true
 	services.BattleService.setRunning(false)
+	local left = reason == "left"
+	services.TelemetryService.custom(
+		r.player,
+		"Campaign ended",
+		{ r.battleId, if left then "left" elseif won then "won" else "lost", tostring(stars) }
+	)
 	if r.player.Parent then
+		-- Saved now, not when the card closes: he may leave the game on it.
+		local got = if left
+			then nil
+			else services.ProgressionService.campaignEnded(r.player, won, stars, r.campaignId, r.battleId)
 		r.player:SetAttribute(
 			"CampaignResult",
 			HttpService:JSONEncode({
@@ -186,13 +210,16 @@ local function finish(r: Run, won: boolean, reason: string, stars: number, lines
 				stars = stars,
 				lines = lines,
 				place = place,
+				gold = if got then got.gold else nil,
+				xp = if got then got.xp else nil,
+				best = if got then got.best else nil,
 			})
 		)
 	end
 	-- (He left it himself: back to camp almost at once.)
 	local ending = CampaignScenes.ending(CampaignScenes.key(r.campaignId, r.battleId), won, reason)
 	local seconds = CampaignService.RESULTS_SECONDS + CampaignScenes.seconds(ending)
-	task.delay(if reason == "left" then 3 else seconds, leave, r, false)
+	task.delay(if left then 3 else seconds, leave, r, false)
 end
 
 -- The opening is over: the battle goes on, its clock from now.
@@ -219,7 +246,9 @@ local function begin(r: Run): boolean
 	for name, value in CampaignBattle.bare(def) do
 		Workspace:SetAttribute(name, value)
 	end
-	local override, slot = CampaignBattle.override(def, services.OrderService.isOwned)
+	local arms, armTiers = services.ShopService.armsFor(player, "Line")
+	local mine = { arms = arms, armTiers = armTiers, stars = services.ProgressionService.starsOf(player, "Line") }
+	local override, slot = CampaignBattle.override(def, services.OrderService.isOwned, mine)
 	services.BattleService.startBattle({}, os.time(), override)
 	local state = services.BattleService.current()
 	local ctx = slot.ctx :: Scenario.Ctx
@@ -248,6 +277,8 @@ local function begin(r: Run): boolean
 		r.opening = false
 	end
 	services.BattleService.setRunning(true)
+	services.TelemetryService.marchedOut(player, "Line", "Campaign")
+	services.TelemetryService.custom(player, "Campaign started", { r.battleId })
 	return true
 end
 
@@ -296,7 +327,7 @@ local function start(player: Player, campaignId: any, battleId: any)
 		refuse(player, why or "unknown")
 		return
 	end
-	if RunService:IsStudio() or reserved() then
+	if playsHere() then
 		play(player, campaignId, battleId, def, again)
 		return
 	end

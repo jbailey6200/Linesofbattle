@@ -5,6 +5,7 @@
 
 local CODES: { [string]: boolean } = {
 	battle_pay = true, -- the end of a battle (ProgressionService.matchEnded)
+	campaign_pay = true, -- the end of a campaign battle (ProgressionService.campaignEnded)
 	first_win = true, -- the first win of the UTC day
 	starter = true, -- a new profile's first gold (Lobby/Profile.fresh)
 	login_reward = true, -- the 7-day calendar

@@ -15,7 +15,7 @@
 	      "play" in the same battle then waits out the respawn time (Player attribute PlayAgainAt).
 	    "vote", choice id: MatchService counts it while the vote is open.
 	    "march", true (or nothing) or false: he wants to march now (MatchService counts them).
-	    "busy", boolean: a camp panel (shop, designer) is open; at the march out he stays in camp, warned
+	    "busy", boolean or "campaign": a camp panel (shop, designer; the campaign's card) is open; at the march out he stays in camp, warned
 	      15 s before (MarchSoon) and told after.
 	  A refused request also sets the Player attribute LobbyRefused (why), for checks.
 ]]
@@ -307,9 +307,9 @@ local function onRequest(player: Player, action: any, arg: any)
 			refuse(player, "march", "notCamp")
 		end
 	elseif action == "busy" then
-		if type(arg) == "boolean" then
-			services.MatchService.setBusy(player, arg)
-			if arg then
+		if type(arg) == "boolean" or arg == "campaign" then -- (the campaign card: reading, not shopping)
+			services.MatchService.setBusy(player, arg ~= false)
+			if arg == true then
 				services.TelemetryService.shop(player, "Opened a panel")
 			end
 		end

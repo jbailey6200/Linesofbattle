@@ -56,7 +56,8 @@ local function number(v: any): number?
 end
 
 local function showResults(playerGui: Instance, pay: any)
-	if type(pay) ~= "table" then
+	-- (The battle he had left, ended because he started a campaign battle: the gold came, the card would cover it.)
+	if type(pay) ~= "table" or Workspace:GetAttribute("MatchMode") == "Campaign" then
 		return
 	end
 	local me = Players.LocalPlayer

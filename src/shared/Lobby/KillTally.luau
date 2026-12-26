@@ -86,6 +86,7 @@ function KillTally.step(t: Tally, regiments: { any }, ownerOf: { [number]: numbe
 	if state then
 		count(t, state, ownerOf)
 	end
+	local counted: { [number]: boolean } = {} -- (a campaign player has several regiments: one tick is one tick)
 	for _, r in regiments do
 		local now = r.killed or 0
 		local before = t.seen[r.id] or 0
@@ -94,7 +95,10 @@ function KillTally.step(t: Tally, regiments: { any }, ownerOf: { [number]: numbe
 		end
 		local owner = ownerOf[r.id]
 		if owner then
-			t.ticks[owner] = (t.ticks[owner] or 0) + 1
+			if not counted[owner] then
+				counted[owner] = true
+				t.ticks[owner] = (t.ticks[owner] or 0) + 1
+			end
 			t.side[owner] = r.side
 			if now > before then
 				t.kills[owner] = (t.kills[owner] or 0) + (now - before)

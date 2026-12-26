@@ -489,6 +489,16 @@ return function(t: TestKit.Kit)
 			t.expect(a.charge).toBe(nil)
 		end)
 
+		t.it("counts a second once for a player with two regiments (a campaign battle)", function()
+			local tally = KillTally.new(1)
+			local two = { { id = 1, side = 1, killed = 3 }, { id = 3, side = 1, killed = 2 }, { id = 2, side = 2 } }
+			for _ = 1, 10 do
+				KillTally.step(tally, two, { [1] = 77, [3] = 77 })
+			end
+			t.expect(KillTally.seconds(tally, 77)).toBe(10)
+			t.expect(KillTally.share(tally, 77)).toBe(1)
+			t.expect(tally.kills[77]).toBe(5)
+		end)
 		t.it("a banner raised counts for the player whose regiment stands there, and nobody else", function()
 			local s = battle()
 			local node = s.hold.nodes[1]

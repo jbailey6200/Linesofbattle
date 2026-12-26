@@ -28,6 +28,7 @@ end
 -- A gold reason (Util/Reasons) as an AnalyticsEconomyTransactionType name.
 local KINDS: { [string]: string } = {
 	battle_pay = "Gameplay",
+	campaign_pay = "Gameplay",
 	first_win = "TimedReward",
 	login_reward = "TimedReward",
 	starter = "Onboarding",

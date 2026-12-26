@@ -397,6 +397,20 @@ return function(t: TestKit.Kit)
 			run(s, 20)
 			t.expect(r.x == x and r.z == z and r.move == nil).toBe(true)
 		end)
+		t.it("his regiments carry his own weapons and stars, nobody else's do", function()
+			local config = campConfig()
+			local arms = { musket = "his_musket" }
+			CampaignBattle.finish(
+				config,
+				(CampaignBattle.override(def, nil, { arms = arms, armTiers = { musket = 2 }, stars = { Firing = 1 } }))
+			)
+			for _, r in config.regiments do
+				local his = r.id == CampaignBattle.playerRegiments(def)[1]
+				t.expect(r.arms == arms).toBe(his)
+				t.expect(r.armTiers ~= nil).toBe(his)
+				t.expect(r.tiers ~= nil).toBe(his)
+			end
+		end)
 		t.it("clears every attribute it set: nodes bare, the rest gone", function()
 			local left = CampaignBattle.leftovers(def)
 			for _, name in { "Tickets1", "Points2", "PointsToWin", "CampaignGoal", "RegimentBack18", "Stakes1" } do

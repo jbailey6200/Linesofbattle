@@ -158,9 +158,11 @@ end
 -- A campaign battle (CampaignService) in this server: the camp's clock and vote stop, MatchState is
 -- Battle and MatchMode "Campaign", and the camp's own end of battle, idle and kill checks leave it
 -- alone. On again while it is on: its clock starts now (the map was being built). Off: back to camp
--- with a fresh countdown. False if the camp isn't running or is mid-battle.
+-- with a fresh countdown. A battle nobody is in any more ends for it (those who fought in it are paid).
+-- False if the camp isn't running or somebody is in a battle.
 local campaignOn = false
 local marching = false -- the march out has begun (it waits for the map): no campaign may start under it
+local endForCampaign: () -> () = function() end -- ends a battle nobody is in (below)
 local decided: any = nil -- the vote's winner, from its close to the march out
 function MatchService.campaign(on: boolean, seconds: number?): boolean
 	local l = loop
@@ -172,7 +174,9 @@ function MatchService.campaign(on: boolean, seconds: number?): boolean
 			endsAt = now() + (seconds or 0)
 			publish()
 			return true
-		elseif matchState ~= "Camp" or marching then
+		end
+		endForCampaign()
+		if matchState ~= "Camp" or marching then
 			return false
 		end
 		campaignOn = true
@@ -436,7 +440,8 @@ local function marchOut()
 	publishLobby()
 end
 
-local function endBattle(o: MatchRules.Outcome, state: any)
+-- atOnce: not from the battle's own tick, so it can be cleared away now.
+local function endBattle(o: MatchRules.Outcome, state: any, atOnce: boolean?)
 	local l = loop :: LobbyRules.Loop
 	outcome = o
 	services.BattleService.setRunning(false)
@@ -481,8 +486,37 @@ local function endBattle(o: MatchRules.Outcome, state: any)
 			end
 		end)
 	end
-	-- Not inside the tick that ended it: BattleService is still stepping this state.
-	task.defer(services.BattleService.stopBattle)
+	if atOnce then
+		services.BattleService.stopBattle()
+	else
+		-- Not inside the tick that ended it: BattleService is still stepping this state.
+		task.defer(services.BattleService.stopBattle)
+	end
+end
+
+-- A battle only bots are fighting any more (everyone in it has gone back to camp).
+local function botsOnly(): boolean
+	local state = services.BattleService.current()
+	if matchState ~= "Battle" or campaignOn or outcome ~= nil or marching or state == nil then
+		return false
+	end
+	for _, r in state.regiments do
+		if services.OrderService.ownerOf(r.id) then
+			return false
+		end
+	end
+	return true
+end
+
+-- May a campaign battle start in this server now: in camp, or over a battle nobody is in.
+function MatchService.campaignRoom(): boolean
+	return loop ~= nil and not campaignOn and not marching and (matchState == "Camp" or botsOnly())
+end
+
+endForCampaign = function()
+	if botsOnly() then
+		endBattle({ winner = 0, reason = "abandoned" } :: any, services.BattleService.current(), true)
+	end
 end
 
 local function startLobby()

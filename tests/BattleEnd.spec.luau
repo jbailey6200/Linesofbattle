@@ -103,6 +103,15 @@ return function(t: TestKit.Kit)
 			t.expect(r.lines[1].gold).toBe(30)
 		end)
 
+		t.it("a campaign battle pays but leaves the kills boards alone", function()
+			local data = Profile.default(1798000000)
+			local i = input("job:6")
+			i.kills, i.offBoards = 25, true
+			local before = data.kills.total
+			t.expect(BattleEnd.settle(data, i) ~= nil).toBe(true)
+			t.expect(data.kills.total).toBe(before)
+		end)
+
 		t.it("credits the profile's unit when the commanded one isn't a unit", function()
 			local data = Profile.default(1798000000)
 			local i = input("job:3")

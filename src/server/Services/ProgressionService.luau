@@ -11,6 +11,7 @@
 	  idempotent per battle: calling it twice pays once.
 	- A share: what he commanded of the battle, less any idle time (idle). Under two minutes pays nothing.
 	  A private server pays half and never writes to the kills boards. Nor does a profile that isn't saved.
+	- Campaign battles: campaignEnded, from CampaignService: the record, and pay by CampaignRules.
 	- Experience: the regiment type he commanded gains it with the pay (Lobby/Experience). PlaceStar
 	  puts an earned star on a skill, in camp only; MatchService reads starsOf when a battle is built.
 	- Login reward: ClaimReward (once per UTC day, Lobby/Calendar), granted here.
@@ -37,6 +38,7 @@ local Workspace = game:GetService("Workspace")
 ReplicatedStorage:WaitForChild("Shared", 10)
 local BattleEnd = require(ReplicatedStorage.Shared.Lobby.BattleEnd)
 local Calendar = require(ReplicatedStorage.Shared.Lobby.Calendar)
+local CampaignRules = require(ReplicatedStorage.Shared.Campaign.CampaignRules)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Experience = require(ReplicatedStorage.Shared.Lobby.Experience)
 local KillTally = require(ReplicatedStorage.Shared.Lobby.KillTally)
@@ -114,15 +116,11 @@ local function onTick(state: any)
 		return -- Deploy only marches; it isn't part of the battle's length
 	end
 	local ownerOf: { [number]: number } = {}
-	for _, player in Players:GetPlayers() do
-		local id = player:GetAttribute("RegimentId")
-		if type(id) == "number" then
-			ownerOf[id] = player.UserId
-		end
-	end
 	for _, r in state.regiments do
-		local owner = ownerOf[r.id]
+		local player = services.OrderService.ownerOf(r.id) -- (every regiment of his: a campaign battle gives him several)
+		local owner = if player then player.UserId else nil
 		if owner then
+			ownerOf[r.id] = owner
 			unitOf[owner] = r.role
 		else
 			ownerOf[r.id] = Roll.botKey(r.id) -- (the player list counts the bots' too)
@@ -224,6 +222,54 @@ function ProgressionService.matchEnded(results: { [string]: any }?): { [Player]:
 		end
 	end
 	return out
+end
+
+-- A campaign battle is over (CampaignService): its result goes into his record and he is paid, all of it the
+-- first time he wins it or for a loss, part of it for winning it again (CampaignRules.REPLAY_RATE). Its
+-- kills pay but don't count for the kills boards. What he got, for the result card.
+function ProgressionService.campaignEnded(
+	player: Player,
+	won: boolean,
+	stars: number,
+	campaignId: string,
+	battleId: string
+): { gold: number, xp: number, first: boolean, best: number }?
+	local userId = player.UserId
+	local now = os.time()
+	local paid: BattleEnd.Result? = nil
+	local first, best = false, 0
+	services.DataService.update(player, function(d: any)
+		local record, new, rate = CampaignRules.record(d.campaigns, campaignId, battleId, won, stars)
+		d.campaigns = record
+		first, best = new, record[campaignId][battleId].stars
+		paid = BattleEnd.settle(d, {
+			key = `{services.DataService.jobId()}:{battleCount}`,
+			now = now,
+			weekId = Calendar.weekId(now),
+			today = services.DataService.today(player),
+			share = KillTally.share(tally, userId),
+			seconds = KillTally.seconds(tally, userId),
+			kills = tally.kills[userId] or 0,
+			killsBy = tally.by[userId],
+			won = won,
+			rate = rate,
+			mode = "Campaign",
+			commanded = unitOf[userId],
+			offBoards = true,
+		})
+	end)
+	local result = paid
+	if result == nil then
+		return nil
+	end
+	services.EconomyService.grant(player, result.gold, "campaign_pay")
+	services.TelemetryService.step(player, "Battle finished")
+	local session = services.DataService.session(player)
+	if session then
+		task.spawn(services.DataService.saveNow, session)
+		publishRank(player, session.data)
+	end
+	return { gold = result.gold, xp = result.xp, first = first, best = best }
 end
 
 -- The stars of a player's regiment, skill by skill, for the battle being built (Sim/Stats tiers).

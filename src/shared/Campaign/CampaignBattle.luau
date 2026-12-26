@@ -25,7 +25,12 @@ end
 
 export type Slot = { ctx: Scenario.Ctx? }
 
-function CampaignBattle.override(def: any, isHuman: ((number) -> boolean)?): ((config: any) -> (), Slot)
+-- mine: what the player's own regiments carry and their stars (his line infantry's; nil: as issued).
+function CampaignBattle.override(
+	def: any,
+	isHuman: ((number) -> boolean)?,
+	mine: Scenario.Mine?
+): ((config: any) -> (), Slot)
 	local slot: Slot = { ctx = nil }
 	return function(config: any)
 		local own, ctx = Scenario.build(def, {
@@ -33,6 +38,7 @@ function CampaignBattle.override(def: any, isHuman: ((number) -> boolean)?): ((c
 			balance = config.balance,
 			statTiers = config.statTiers,
 			isHuman = isHuman,
+			mine = mine,
 		})
 		for k, v in own do
 			config[k] = v

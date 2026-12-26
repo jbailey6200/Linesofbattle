@@ -29,6 +29,7 @@ export type Input = {
 	rate: number?, -- gold: 1, or less on a private server
 	killsBy: { [string]: number }?, -- KillTally.by: the same kills by what made them
 	pointsTaken: number?, -- objectives his regiment took
+	offBoards: boolean?, -- a campaign battle: its kills aren't counted for the kills boards
 	-- For the result screen only:
 	mode: string?,
 	battleSeconds: number?,
@@ -94,7 +95,9 @@ function BattleEnd.settle(data: any, input: Input): Result?
 	local xp = Pay.xp(lines)
 	data.battles[input.key] = input.now
 	Profile.trim(data.battles, Lobby.SAVE.keepBattles)
-	Profile.addKills(data, input.kills, input.weekId)
+	if not input.offBoards then
+		Profile.addKills(data, input.kills, input.weekId)
+	end
 	local before = Experience.earned(data.regiments[unit].xp, unit)
 	local rank = Ranks.of(Ranks.total(data.regiments))
 	data.regiments[unit].xp += xp
